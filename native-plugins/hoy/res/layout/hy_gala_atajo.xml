@@ -2,7 +2,7 @@
 <!--
   Gala (v434) · un atajo del tablero de Hoy: el cuadro de vidrio de 60 dp
   con su ícono en oro, la cuenta (solo Ruta) y el rótulo debajo. Se incluye
-  cuatro veces en hy_hoy_gala.xml (Ruta, Nuevo, Escribir, Buscar); el
+  cinco veces en hy_hoy_gala.xml (Ruta, Cerca desde la v473, Nuevo, Escribir, Buscar); el
   ícono, el texto y el toque los pone HoyPantallaGala. Toda la columna se
   toca (más de 48 dp).
 -->

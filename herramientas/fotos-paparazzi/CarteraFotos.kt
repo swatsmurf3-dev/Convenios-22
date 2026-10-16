@@ -164,6 +164,62 @@ abstract class CarteraCasos(modoSol: Boolean) : Base(modoSol) {
         foto(Montaje.raiz(act))
     }
 
+    /**
+     * v474 · Las zonas en el mapa de Google (Gala.ZONAS_EN_MAPA). Paparazzi no
+     * dibuja Google Maps: la foto pinta el tono del mapa, las zonas desde las
+     * casas inventadas de sus clientes y las etiquetas que caben
+     * (ZonasMapaGala.sinMapa). Un cliente de Centro vive en medio de Mainero
+     * (la isla), Jaumave queda a 40 km (fichas: fuera de la ciudad) e Hidalgo
+     * Oriente no tiene ningún punto (fichas: sin ubicar).
+     */
+    @Test fun zonasEnElMapa() {
+        org.junit.Assume.assumeTrue("Gala.ZONAS_EN_MAPA apagado", mx.controla.convau.Gala.ZONAS_EN_MAPA)
+        mx.controla.convau.ZonasMapaGala.sinMapa = true
+        // El centro de cada zona, en metros al este y al norte del centro de Ciudad Victoria.
+        val centros = mapOf(
+            "Revolución Verde" to (-1800.0 to 2100.0), "Libertad" to (200.0 to 3000.0),
+            "Vamos Tamaulipas Poniente" to (1900.0 to 2300.0), "Pedro Sosa" to (-1500.0 to 400.0),
+            "Centro" to (100.0 to 1200.0), "Mainero" to (1900.0 to 500.0), "Las Brisas" to (-2000.0 to -1300.0),
+            "Echeverría" to (-100.0 to -500.0), "Infonavit Framboyanes" to (1700.0 to -1300.0),
+            "Tamatán" to (-1100.0 to -2900.0), "Valle de Aguayo" to (900.0 to -2500.0),
+            "Jaumave" to (-21000.0 to -36000.0),
+        )
+        val m = 6371000.0 * Math.PI / 180
+        val lat0 = 23.7330
+        val lng0 = -99.1640
+        val r = java.util.Random(474)
+        var isla = false
+        val lista = CarteraDePrueba.crudos.map { (k, c) ->
+            // Hidalgo Oriente y «Sin zona», sin punto.
+            val centro = centros[c["zona"]?.toString() ?: ""] ?: return@map k to c
+            var x = centro.first + r.nextGaussian() * 380
+            var y = centro.second + r.nextGaussian() * 380
+            if (c["zona"] == "Centro" && !isla) {
+                // El de la zona equivocada: dentro de Mainero (no debajo de su etiqueta).
+                isla = true
+                x = 2150.0
+                y = 150.0
+            }
+            k to (c + mapOf("domLat" to lat0 + y / m, "domLng" to lng0 + x / (m * Math.cos(Math.toRadians(lat0)))))
+        }
+        Montaje.poner(mx.controla.convau.FirebaseNativeBridge, "clientesCrudos", lista)
+        val act = abrir()
+        val sv = act.findViewById<androidx.core.widget.NestedScrollView>(mx.controla.convau.R.id.crgInicio)
+        Reloj.asentar(Montaje.raiz(act))
+        // Hasta «Zonas»: el mapa y las fichas de abajo a la vista.
+        var y = 0
+        var v: android.view.View = act.findViewById(mx.controla.convau.R.id.crgZonasCabeza)
+        while (v !== sv) {
+            y += v.top
+            v = v.parent as android.view.View
+        }
+        sv.scrollTo(0, y - (12 * act.resources.displayMetrics.density).toInt())
+        foto(Montaje.raiz(act))
+        // Y más abajo: las fichas de lo que no se dibuja en la ciudad.
+        sv.scrollTo(0, y + (300 * act.resources.displayMetrics.density).toInt())
+        foto(Montaje.raiz(act), "fichas")
+    }
+
     @Test fun inicioListaDeZonas() {
         val act = abrir()
         Montaje.llamar(gala(act), "elegirVista", "lista")

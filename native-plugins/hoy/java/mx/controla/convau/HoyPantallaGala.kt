@@ -94,7 +94,7 @@ class HoyPantallaGala(private val act: HoySheet) {
         }
     }
 
-    private enum class Nivel { TABLERO, ZONA, RUTA }
+    private enum class Nivel { TABLERO, ZONA, RUTA, CERCA }
 
     private val ctx: Context = act
     private val inflador = LayoutInflater.from(act)
@@ -133,6 +133,7 @@ class HoyPantallaGala(private val act: HoySheet) {
 
     private val atajos = act.findViewById<LinearLayout>(R.id.hygAtajos)
     private val atajoRuta = act.findViewById<View>(R.id.hygAtajoRuta)
+    private val atajoCerca = act.findViewById<View>(R.id.hygAtajoCerca)
     private val atajoNuevo = act.findViewById<View>(R.id.hygAtajoNuevo)
     private val atajoEscribir = act.findViewById<View>(R.id.hygAtajoEscribir)
     private val atajoBuscar = act.findViewById<View>(R.id.hygAtajoBuscar)
@@ -164,7 +165,7 @@ class HoyPantallaGala(private val act: HoySheet) {
     /** v454 · Las marcas de hoy en la zona y en la ruta (Gala.MARCAS_EN_HOY). */
     private val marcas = HoyMarcas(act)
 
-    /** v470 · La ruta en el mapa y «Dónde pararme» (Gala.MAPA_RUTA, solo para Angel). */
+    /** v470 · La ruta en el mapa y «Dónde pararme» (Gala.MAPA_RUTA, Angel y, desde la v476, García). */
     private val mapaRuta = HoyRutaMapa(
         act,
         alVolver = { irATablero() },
@@ -173,6 +174,7 @@ class HoyPantallaGala(private val act: HoySheet) {
         marcada = { p -> marcas.linea(p.clienteId, p.telefono) != null },
     )
     private val cajaVistaLista = act.findViewById<FrameLayout>(R.id.hygRutaVistaLista)
+    private val cajaVistaMapa = act.findViewById<FrameLayout>(R.id.hygRutaVistaMapa)
     private var selectorLista: SelectorRuta? = null
     private var selectorMapa: SelectorRuta? = null
     /** v470 · «lista» o «mapa» en la ruta (estado de presentación, se recuerda). */
@@ -277,6 +279,9 @@ class HoyPantallaGala(private val act: HoySheet) {
         brillo.scaleY = 80f
 
         montarAtajo(atajoRuta, R.drawable.gala_ic_mapa, "Ruta") { abrirRuta() }
+        // v473 · «Cerca de mí»: el ícono de «centrarme», el de dónde estás.
+        montarAtajo(atajoCerca, R.drawable.gala_ic_yo, "Cerca") { abrirCerca() }
+        atajoCerca.contentDescription = "Cerca de mí: los clientes de tu cartera a menos de 1 kilómetro"
         montarAtajo(atajoNuevo, R.drawable.gala_ic_nuevo_cliente, "Nuevo") { act.nuevoClienteGala() }
         montarAtajo(atajoEscribir, R.drawable.gala_ic_mensaje, "Escribir") { act.irAPestanaGala(R.id.shTabMensajes) }
         montarAtajo(atajoBuscar, R.drawable.gala_ic_buscar, "Buscar") {
@@ -472,6 +477,8 @@ class HoyPantallaGala(private val act: HoySheet) {
                 if (z == null) irATablero() else pintarZona(z, animar = false)
             }
             Nivel.RUTA -> if (d.paradas.isEmpty()) irATablero() else repintarRuta(d)
+            // v473 · Una carga nueva: se vuelve a buscar desde el mismo punto (un cobro de hoy lo saca).
+            Nivel.CERCA -> mapaRuta.mostrarCerca(FirebaseNativeBridge.clientesCrudosParaEspejo(), abrir = false)
             Nivel.TABLERO -> {}
         }
         primeraPintura = false
@@ -581,6 +588,7 @@ class HoyPantallaGala(private val act: HoySheet) {
         when (nivel) {
             Nivel.ZONA -> d.zonas.firstOrNull { it.clave == zonaClave }?.let { pintarListaZona(it, colorDeZona(it), animar = false) }
             Nivel.RUTA -> if (d.paradas.isNotEmpty()) repintarRuta(d)
+            Nivel.CERCA -> {}
             Nivel.TABLERO -> {}
         }
     }
@@ -596,7 +604,7 @@ class HoyPantallaGala(private val act: HoySheet) {
     /** Atrás: en una zona o en la ruta vuelve al tablero (en el mapa, antes cierra lo abierto). true = lo atendió. */
     fun atras(): Boolean {
         if (nivel == Nivel.TABLERO) return false
-        if (nivel == Nivel.RUTA && mapaRuta.atras()) return true
+        if ((nivel == Nivel.RUTA || nivel == Nivel.CERCA) && mapaRuta.atras()) return true
         irATablero()
         return true
     }
@@ -693,6 +701,8 @@ class HoyPantallaGala(private val act: HoySheet) {
 
         // Ruta solo si llegó ruta del banco; con su número.
         atajoRuta.visibility = if (d.paradas.isEmpty()) View.GONE else View.VISIBLE
+        // v473 · Cerca, solo para quien ve los mapas (MapaRuta.permitido) y con el mapa.
+        atajoCerca.visibility = if (cercaPermitido()) View.VISIBLE else View.GONE
         atajoRuta.findViewById<TextView>(R.id.hgaCuenta).apply {
             text = ClientesGala.miles(d.paradas.size)
             visibility = if (d.paradas.isEmpty()) View.GONE else View.VISIBLE
@@ -939,9 +949,11 @@ class HoyPantallaGala(private val act: HoySheet) {
         nivel = n
         tablero.visibility = if (n == Nivel.TABLERO) View.VISIBLE else View.GONE
         vistaZona.visibility = if (n == Nivel.ZONA) View.VISIBLE else View.GONE
-        // v470 · La ruta en el mapa o en la lista (Gala.MAPA_RUTA).
-        val enMapa = n == Nivel.RUTA && rutaEnMapa()
+        // v470 · La ruta en el mapa o en la lista (Gala.MAPA_RUTA); v473 · «Cerca de mí», en el mismo mapa.
+        val enMapa = (n == Nivel.RUTA && rutaEnMapa()) || n == Nivel.CERCA
         vistaRuta.visibility = if (n == Nivel.RUTA && !enMapa) View.VISIBLE else View.GONE
+        // «Lista | Mapa» es de la ruta: en «Cerca» no va (INVISIBLE: el encabezado no se mueve).
+        cajaVistaMapa.visibility = if (n == Nivel.CERCA) View.INVISIBLE else View.VISIBLE
         if (!enMapa) mapaRuta.ocultar()
     }
 
@@ -979,6 +991,18 @@ class HoyPantallaGala(private val act: HoySheet) {
         vistaRuta.scrollTo(0, 0)
         pintarRuta(d, animar = true)
         GalaMov.entrarDeLado(vistaRuta)
+    }
+
+    // ── v473 · «Cerca de mí» (Gala.CERCA_DE_MI) ──────────────────────
+
+    private fun cercaPermitido(): Boolean = Gala.CERCA_DE_MI && Gala.MAPA_RUTA && MapaRuta.permitido(idGestor())
+
+    /** El mapa centrado en el gestor con los clientes de su cartera a 1 km o menos (PLAN-GALA §35). */
+    private fun abrirCerca() {
+        if (!cercaPermitido()) return
+        pararBrillo()
+        mostrar(Nivel.CERCA)
+        mapaRuta.mostrarCerca(FirebaseNativeBridge.clientesCrudosParaEspejo(), abrir = true)
     }
 
     // ── v470 · Lista | Mapa en la ruta (Gala.MAPA_RUTA) ──────────────

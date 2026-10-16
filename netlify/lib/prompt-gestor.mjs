@@ -1109,6 +1109,11 @@ const NIEGA_PIDE = /\b(?:no|ni|nunca|tampoco)\s+(?:(?:me|le|lo|la|se|les)\s+)?(?
 // quiere que pase a cobrarle», «no quiere que vaya por el abono» sí son tu visita.)
 const NO_VISITA_SIGUE = String.raw`(?=\s*$|\s+(?:a|por|en|hasta)\s+(?:su\s+|la\s+)?(?:casa|domicilio)\b|\s+(?:ya|mas|nadie|seguido|tanto|otra\s+vez|porque|xq|pq|pues|y|ni|q|que)\b|\s+a\s+(?:cobrar|buscar|visitar|molestar)\w*|\s+por\s+(?:el|su)\s+(?:abono|pago|dinero)\b)`;
 const L_NO_VISITA = new RegExp(String.raw`\b(?:no|ni|nunca|tampoco)\s+(?:(?:me|le|lo|la|se|les)\s+)?(?:quiere|queria|quiso|quisiera|gusta\w*|desea)\s+(?:que\s+(?:(?:lo|la|le|les)\s+)?(?:pase|pasara|pasen|vaya|fuera|vayan|llegue|llegara|lleguen|visite|visitara|visiten|busque|buscara)\b${NO_VISITA_SIGUE}|visitas?\b)|\b(?:pidio|pide|dijo|me\s+dijo)\s+que\s+(?:ya\s+)?no\s+(?:(?:lo|la|le)\s+)?(?:pase|pasara|vaya|fuera|llegue|llegara|visite|visitara|busque|buscara)\b${NO_VISITA_SIGUE}|^no\s+(?:pasar|ir|llegar|visitar(?:lo|la)?|buscar(?:lo|la)?)\s+(?:a|en|por)\s+(?:su\s+)?(?:casa|domicilio)\b`);
+// v477 · También dicho como orden o sin «a su casa» («no lo visites», «no vayas
+// a su casa», «no pases a cobrarle», «ya no pasar»): con la oferta de pasar en
+// cada mensaje (CIERRE_V477), la nota que la niega tiene que reconocerse. Con
+// día u hora («no pases hoy») sigue siendo cuándo, no si (L_NO_VISITA_FUERA).
+const L_NO_VISITA_V477 = new RegExp(String.raw`^(?:ya\s+)?no\s+(?:(?:lo|la|le|les)\s+)?(?:visites|visitar(?:lo|la)?|vayas|ir|pases|pasar|busques|buscar(?:lo|la)?)\b${NO_VISITA_SIGUE}`);
 const L_NO_VISITA_FUERA = /\b(?:hoy|manana|lunes|martes|miercoles|jueves|viernes|sabado|domingo|tarde|noche|temprano|semana|quincena|hora|ahorita|rato|whats\w*|wats\w*|mensaje|msj|telefono|cel\w*|llam\w*)\b|\ba\s+las?\s+\d/;
 // La oferta ya se cerró («le dije que no», «no aplica», «el PAX no lo autorizó»).
 // Se lee por cláusula: «no hay» y «rechaz…» cierran solo solos al final («quiere
@@ -1590,7 +1595,7 @@ export function leerNotaGestor(nota, { dia: diaHoy = '', hora = 12, fecha = '', 
       prohibe('\\bentre\\s+semana\\b|\\bsolo\\s+(?:est[aá]|lo\\s+encuentro|la\\s+encuentro)\\b', 'cuándo está en su casa no se le dice');
     }
     // No quiere que pases a su domicilio: la cláusula entra como texto y la oración no ofrece pasar.
-    if (!lugares.length && L_NO_VISITA.test(k) && !L_NO_VISITA_FUERA.test(k)) { noVisita = true; cat('noVisita', 'no quiere que pases a su domicilio: no se le ofrece pasar'); }
+    if (!lugares.length && (L_NO_VISITA.test(k) || (CIERRE_V477 && L_NO_VISITA_V477.test(k))) && !L_NO_VISITA_FUERA.test(k)) { noVisita = true; cat('noVisita', 'no quiere que pases a su domicilio: no se le ofrece pasar'); }
     // («pidió que pasara a la tienda donde trabaja» no es su domicilio; «que la buscara por whats» es contacto.)
     const pv = !negada && !gestorHabla && !lugares.length && !L_CONTACTO.test(k) && L_PIDEVISITA.test(k);
     if (pv || L_CONFIRMA.test(k)) {
@@ -2888,7 +2893,7 @@ export const TONOS_ANGEL = {
       // (Sin sus palabras: con «qué posibilidad tiene hoy» escrito, el modelo lo
       // copiaba en el 68 % de los mensajes; él, en el 15 %.)
       d.abierta && (d.requerido
-        ? `Lo que pides va como una pregunta amable: si${d.diaFijo ? ' ese día' : ' hoy'} puede realizar su pago (el de arriba), y tú pasas a recibirlo.`
+        ? `Lo que pides va como una pregunta amable: si${d.diaFijo ? ' ese día' : ' hoy'} puede realizar su pago (el de arriba)${d.cierre ? '' : ', y tú pasas a recibirlo'}.`
         : `Lo que pides va como una pregunta abierta: que él te diga qué puede${d.diaFijo ? '' : ' y cuándo'}, y tú te acomodas.`),
     ],
   },
@@ -2955,7 +2960,7 @@ export const EXPLICA_TONO_SRC = '\\bdando\\s+por\\s+hecho\\b|\\bno\\s+quisiera\\
 //             sugerido o el PAX (van en su propia oración)
 export const ORDENES_ANGEL = [
   { id: 'dato', tonos: ['suave', 'media', 'alta'], txt: () => 'Después de la entrada, primero lo de su cuenta y después lo que pides.' },
-  { id: 'paso', tonos: ['suave', 'media', 'alta'], si: d => d.dondeAndas && !d.noSabe && !d.breve && (!d.sinZona || d.diaFijo),
+  { id: 'paso', tonos: ['suave', 'media', 'alta'], si: d => d.dondeAndas && !d.noSabe && !d.breve && (!d.sinZona || d.diaFijo) && !d.sinPaso,
     txt: d => `Después de la entrada, primero ${d.diaFijo ? 'cuándo pasas' : 'dónde andas o cuándo pasas'}, y después lo de su cuenta y lo que pides.` },
   { id: 'pregunta', tonos: ['suave'], si: d => !d.molesto && !d.breve && !d.pregunta, txt: () => 'Después de la entrada, primero le preguntas cómo ha estado, y después lo de su cuenta y lo que pides.' },
   { id: 'directo', tonos: ['media', 'alta'], si: d => !d.noSabe && !d.fijaAparte, txt: () => 'Después de la entrada, lo de su cuenta y lo que pides en la misma oración.' },
@@ -2988,14 +2993,15 @@ export const FIRMES_NOSABE_ANGEL = [
  *   semilla  lo que cambia en cada generación (los ejemplos que vio) y el cliente
  */
 export function tonoDelMensaje(c, { lect = null, seg = false, comoPidio = '', dondeAndas = true, semilla = '', noSabe = false, breve = false,
-                                   fijaAparte = false, diaFijo = false, pregunta = false, hoyTxt = ' hoy' } = {}) {
+                                   fijaAparte = false, diaFijo = false, pregunta = false, hoyTxt = ' hoy', sinPaso = false } = {}) {
   if (!TONO_POR_PRESION) return null;
   // (r3: el chip tal como lo tocó el gestor; con Alta en «No sé si ya pagó» el
   // árbitro lo encajaba a Media y salía igual.)
   const chip0 = c.presionChip || c.presion;
   const chip = ['suave', 'media', 'alta'].includes(chip0) ? chip0 : 'media';
   const tono = chip !== 'alta' && lect && lect.tono ? 'suave' : chip;
-  const d = { molesto: c.tipo === 'molesto', dondeAndas, noSabe, breve, fijaAparte, diaFijo, pregunta, sinZona: PIDE_REQUERIDO };
+  // (v477 · `sinPaso`: con la oferta de pasar al final, el orden no empieza por tu paso.)
+  const d = { molesto: c.tipo === 'molesto', dondeAndas, noSabe, breve, fijaAparte, diaFijo, pregunta, sinZona: PIDE_REQUERIDO, sinPaso };
   const ordenes = seg || comoPidio ? [] : ORDENES_ANGEL.filter(o => o.tonos.includes(tono) && (!o.si || o.si(d)));
   const o = ordenes.length ? ordenes[fnv(semilla + '|' + tono) % ordenes.length] : null;
   const firmes = noSabe ? FIRMES_NOSABE_ANGEL : PIDE_REQUERIDO ? FIRMES_V466_ANGEL : FIRMES_ANGEL;
@@ -3037,6 +3043,21 @@ function promptAngel(c, { sel, anteriores = [] }) {
   // (sus ejemplos ya dicen «mañana»: renderEjemplo); «hoy» chocaba con ellos.
   const nocheSinNota = franja === 'noche' && !diaNota && !franjaNota && !sinHoyNota;
   const diaPaso = diaNota || (nocheSinNota ? 'mañana' : '');
+  // v477 · El cierre que escogió JS (elegirEjemplosAngel): la oferta de pasar,
+  // tal cual, y la despedida. CI null: sin oferta (el interruptor, o su oración
+  // o lo que busca la nota habla de tu paso). r2 · Con el día de tu paso
+  // delante de «puedo» (el de la nota, o mañana si ya es de noche), y la
+  // despedida de JS también sin oferta (DV).
+  const DV = CIERRE_V477 && sel.cierre && sel.cierre.despedida ? sel.cierre.despedida : '';
+  const CI = CIERRE_V477 && sel.cierre && sel.cierre.oferta
+    ? { ...sel.cierre, oferta: ofertaConDiaV477(sel.cierre.oferta, cuandoTxt || (nocheSinNota ? 'mañana' : '')) } : null;
+  // r3 · La nota dice que no quiere que pases (con cualquier chip): sin oferta y
+  // sin la visita en lo que pides (SV: sin visita, por la oferta o por la nota).
+  const noPasarNota = CIERRE_V477 && !!(lect && Array.isArray(lect.cats) && lect.cats.includes('noVisita'));
+  const SV = !!CI || noPasarNota;
+  // Con Alta, lo autorizado o «Abono parcial» el lector no lo dice ni lo
+  // prohíbe (manda el chip): aquí, en «Además» y en la revisión.
+  const noPasarChip = noPasarNota && !(lect.prohibir || []).some(x => /no quiere que pases/.test(String(x.txt || '')));
   const conDia = t => (c.oferta || !diaPaso ? t : enDiaDeNota(t, diaPaso, { unicode: true }));
   // r2 · Los lectores de la nota dicen «sin preguntarle (directo)»: la forma de
   // sus ejemplos sí pregunta («dígame qué posibilidad tiene»), y la revisión
@@ -3068,12 +3089,13 @@ function promptAngel(c, { sel, anteriores = [] }) {
     semilla: (Array.isArray(sel.ids) ? sel.ids.join('.') : '') + '|' + String(c.semilla || sel.cuenta || c.nombre || ''),
     noSabe: c.situacion === 'seguimiento', breve, fijaAparte: !!sugerido || !!c.oferta, diaFijo: !!diaPaso, hoyTxt,
     pregunta: /¿/.test(String((sel.entrada && sel.entrada.texto) || '')),
+    ...(SV ? { sinPaso: true } : {}),
   });
   const loQuePide = sugerido ? 'su pago sugerido (abajo)' : c.oferta ? 'lo que tienes autorizado para su cuenta (abajo)' : '';
   // v466 · Lo que pide es su pago, con su monto (PIDE_REQUERIDO): «su pago de *$1,375*».
   const PR = PIDE_REQUERIDO;
   const suPago = `su pago${monto ? ` de *${monto}*` : ''}`;
-  const busca0 = alta
+  const busca00 = alta
     ? `Que${hoyTxt} quede ${PR ? suPago : 'su abono'}. Firme y directo, con respeto: sin rodeos y sin amenazas; le dices que pasas a su domicilio a recibirlo.`
     : T && T.tono === 'suave' && PR
       ? `Lo que buscan sus ejemplos — cómo está · si ya pagó, su comprobante · si no, ${loQuePide || `que${noHoyLect ? '' : hoyTxt} realice ${suPago}`} · pasar a su domicilio a recibirlo. Pídelo a la manera de UNO de los ejemplos, no con estas palabras, y sin prisa.`
@@ -3088,9 +3110,13 @@ function promptAngel(c, { sel, anteriores = [] }) {
     : `Lo mismo que buscan sus ejemplos de abajo — cómo va · si ya pagó, su comprobante · si no, ${
       sugerido ? 'su pago sugerido (abajo)' : c.oferta ? 'lo que tienes autorizado para su cuenta (abajo)' : PR ? `${suPago}${noHoyLect ? '' : hoyTxt}` : `cómo se encuentra y con qué abono puede${noHoyLect ? '' : hoyTxt}`
     } · pasar a su domicilio, según lo que te diga. Pídelo a la manera de UNO de los ejemplos, no con estas palabras.`;
+  // v477 · La visita va al final, en la oferta («Además»): no en lo que pides.
+  const busca0 = SV ? busca00.replace(/ · pasar a su domicilio(?: a recibirlo|, según lo que te diga)/, '').replace(/; le dices que pasas a su domicilio a recibirlo\./, '.') : busca00;
   // Lo que busca la nota manda (como en promptChat): «que te mande su comprobante cuando deposite».
   // (v466 · Con PIDE_REQUERIDO, su pago con su monto; el parcial, solo si el gestor lo pidió.)
-  const buscaLect = lect && lect.busca && !alta && !sugerido && !c.oferta ? (parcialPedidoV466(c, lect) ? sinNoPreguntar(lect.busca) : conSuPagoV466(sinNoPreguntar(lect.busca), suPago)) : '';
+  const buscaLect0 = lect && lect.busca && !alta && !sugerido && !c.oferta ? (parcialPedidoV466(c, lect) ? sinNoPreguntar(lect.busca) : conSuPagoV466(sinNoPreguntar(lect.busca), suPago)) : '';
+  // (v477: la frase de siempre de los lectores, «…: le ofreces pasar a su domicilio», la dice la oferta.)
+  const buscaLect = CI && buscaLect0 ? buscaLect0.replace(BUSCA_OFRECE_V477, '.') : buscaLect0;
   const busca = conDia(buscaLect ? (/comprobante|no le pides abono/i.test(buscaLect) ? buscaLect : `${buscaLect} ${comprobanteTxt}`) : busca0);
   // Cuando el caso cambia lo que se pide (Alta, el PAX, el sugerido, la nota),
   // de sus ejemplos solo la manera: la idea es la de arriba.
@@ -3124,7 +3150,8 @@ function promptAngel(c, { sel, anteriores = [] }) {
     : diaNota ? (niegaHoy ? `${noSabe ? pagoTxt + ' ' : ''}${PR ? 'Tu nota dice que no pasas a su domicilio sino hasta otro día' : 'Tu nota dice que no pasas por su zona sino hasta otro día'}: el mensaje le avisa que pasas en estos días. No le digas dónde andas ni por qué.`
                           : `${noSabe ? pagoTxt + ' ' : ''}${PR ? `Tu nota dice que pasas a su domicilio ${cuandoTxt}` : `Tu nota dice que pasas por su zona ${cuandoTxt}`}: es lo que le avisa el mensaje, no «hoy».`)
     : franjaNota ? `${sitTxt0} Pasas ${franjaNota} (lo dice tu nota).`
-    : franja === 'noche' ? `${noSabe ? pagoTxt + ' ' : ''}Ya es de noche: si le dices que pasas a su domicilio, que sea mañana; no le digas «hoy».`
+    // (r3 · Si la nota dice que no quiere que pases, sin tu paso.)
+    : franja === 'noche' ? `${noSabe ? pagoTxt + ' ' : ''}Ya es de noche: ${noPasarNota ? 'lo que pides es para mañana' : 'si le dices que pasas a su domicilio, que sea mañana'}; no le digas «hoy».`
     : sitTxt0;
   const intento = lect && c.tipo === 'noContesta' ? lect.intento : '';
   // r3 · Lo de «un parcial también está bien» va abajo, en «Además», después
@@ -3229,7 +3256,8 @@ function promptAngel(c, { sel, anteriores = [] }) {
   // el mercado») no tenía nada de su nota y salió p10 calcado, con «hoy».
   if (lect && !alta && !c.oferta) {
     const si = Array.isArray(lect.si) ? lect.si : [], no = Array.isArray(lect.no) ? lect.no : [];
-    if (si.includes('hora')) ademas.push(`Que te diga a qué hora (o qué día) le encuentras, y pasas a su domicilio por ${PR ? 'su pago' : 'su abono'}.`);
+    // (v477: con la oferta de pasar al final, esa es la visita: aquí, solo el día o la hora que le queda.)
+    if (si.includes('hora')) ademas.push(SV ? 'Que te diga qué día o a qué hora le queda mejor.' : `Que te diga a qué hora (o qué día) le encuentras, y pasas a su domicilio por ${PR ? 'su pago' : 'su abono'}.`);
     if (noHoyLect) ademas.push('No le pidas que sea hoy: que te diga cuándo.');
     if (noVisitaLect) ademas.push('No le digas que lo tienes en tu visita de hoy: pasas cuando te diga.');
   }
@@ -3258,9 +3286,17 @@ function promptAngel(c, { sel, anteriores = [] }) {
   if (alta) {
     // r2 · Con Alta, de sus ejemplos solo la voz: la idea (qué posibilidad
     // tiene, «cualquiera está bien») es la contraria.
-    ademas.push(`${T ? 'Presión alta: lo' : `Presión alta: más firme que sus ejemplos. De ellos toma solo la voz (cómo saluda,${seg ? '' : ' cómo se presenta,'} cómo habla y cómo se despide). Lo`} que pides es que${hoyTxt} quede ${PR ? suPago : 'su abono'} y que pasas a su domicilio a recibirlo (por ejemplo: «${mayus(conDia(PR ? 'hoy paso a su domicilio a recibir su pago' : 'hoy paso a su domicilio a recibirle su abono'))}», con tus palabras). Si ya pagó, que te mande el comprobante, en media oración y sin dudar del atraso. No le preguntes qué posibilidad tiene ni le digas que cualquier respuesta está bien.${consecFrase ? ` La consecuencia real, en su propia oración y tal cual: «${consecFrase}»` : ''}`);
+    ademas.push(`${T ? 'Presión alta: lo' : `Presión alta: más firme que sus ejemplos. De ellos toma solo la voz (cómo saluda,${seg ? '' : ' cómo se presenta,'} cómo habla y cómo se despide). Lo`} que pides es que${hoyTxt} quede ${PR ? suPago : 'su abono'}${SV ? '' : ` y que pasas a su domicilio a recibirlo (por ejemplo: «${mayus(conDia(PR ? 'hoy paso a su domicilio a recibir su pago' : 'hoy paso a su domicilio a recibirle su abono'))}», con tus palabras)`}. Si ya pagó, que te mande el comprobante, en media oración y sin dudar del atraso. No le preguntes qué posibilidad tiene ni le digas que cualquier respuesta está bien.${consecFrase ? ` La consecuencia real, en su propia oración y tal cual: «${consecFrase}»` : ''}`);
     if (consecFrase) literales.push(consecFrase);
   }
+  // v477 · La oferta de pasar, al final y tal cual: la única vez que va la visita.
+  if (CI) {
+    literales.push(CI.oferta);
+    ademas.push(`Al final, antes de la despedida, tal cual: «${CI.oferta}» Es la única vez que le dices que puedes pasar a su domicilio: antes no lo digas.`);
+  }
+  // r3 · En lugar de la oferta: con lo autorizado, sin esto, el modelo la usaba
+  // para presionar («…para que no tengamos que pasar a su domicilio»).
+  if (noPasarChip) ademas.push('Tu nota dice que no quiere que pases a su domicilio: no le ofreces pasar ni le dices que tendrías que ir.');
   const tel = String(c.telefono || '').trim();
   const telFrase = tel ? `Si gusta, también me puede marcar al ${tel}.` : '';
   if (telFrase) {
@@ -3268,9 +3304,10 @@ function promptAngel(c, { sel, anteriores = [] }) {
     ademas.push(`Antes de la despedida, tal cual: «${telFrase}»`);
   }
   if (!monto && !sugerido && !c.oferta) ademas.push(dias ? `Sin cantidades: sus ejemplos traen el monto de su cliente; en su lugar, ${seg ? 'si lo dices, ' : ''}su atraso en días: ${diasTxt}.` : 'Sin cantidades: sus ejemplos traen el monto de su cliente; este mensaje no lleva ninguno.');
-  if (diaNota && !c.oferta) ademas.push(`Tu paso es ${cuandoTxt}: dilo así y no digas «hoy» (en los ejemplos ya va así).`);
-  else if (franjaNota) ademas.push(`Di que pasas ${franjaNota} (lo dice tu nota).`);
-  else if (nocheSinNota && !c.oferta) ademas.push('Ya es de noche: si le dices que pasas a su domicilio, es mañana; no digas «hoy» ni «al rato» (en los ejemplos ya va así).');
+  // (v477 r2 · Con la oferta, tu paso va en ella, con su día.)
+  if (diaNota && !c.oferta) ademas.push(CI ? `Tu paso es ${cuandoTxt}: lo dice la oferta del final; no digas «hoy» (en los ejemplos ya va así).` : `Tu paso es ${cuandoTxt}: dilo así y no digas «hoy» (en los ejemplos ya va así).`);
+  else if (franjaNota) ademas.push(CI ? `Tu paso es ${franjaNota}: lo dice la oferta del final.` : `Di que pasas ${franjaNota} (lo dice tu nota).`);
+  else if (nocheSinNota && !c.oferta) ademas.push(SV ? 'Ya es de noche: lo que pides es para mañana; no digas «hoy» ni «al rato» (en los ejemplos ya va así).' : 'Ya es de noche: si le dices que pasas a su domicilio, es mañana; no digas «hoy» ni «al rato» (en los ejemplos ya va así).');
   const ademasSec = ademas.length ? `\n\n## Además, en este mensaje\n${ademas.map(x => '- ' + x).join('\n')}` : '';
   // v461 r3 · El largo en palabras (LARGOS_ANGEL), con lo que el caso obliga.
   const palabrasDe = x => String(x || '').split(/\s+/).filter(Boolean).length;
@@ -3282,7 +3319,7 @@ function promptAngel(c, { sel, anteriores = [] }) {
   // nota, antes de «Además»: manda sobre los ejemplos. Con el orden de JS.
   const tonoSec = T ? `\n\n## El tono de este mensaje (manda sobre los ejemplos)\n${
     TONOS_ANGEL[T.tono].como({ noSabe, breve, detallado: c.extension === 'detallado', molesto: c.tipo === 'molesto', noPuede: c.tipo === 'noPuede',
-                               abierta: !otraIdea, diaFijo: !!diaPaso, pregunta: /¿/.test(entradaTxt), firme: T.firme, requerido: PR }).filter(Boolean)
+                               abierta: !otraIdea, diaFijo: !!diaPaso, pregunta: /¿/.test(entradaTxt), firme: T.firme, requerido: PR, ...(SV ? { cierre: true } : {}) }).filter(Boolean)
       .map((x, i) => i ? x : `${T.porNota ? 'Como pide tu nota' : TONOS_ANGEL[T.tono].nombre}: ${minus(x)}`)
       .concat(T.orden ? [T.orden.txt] : [])
       .concat([`Largo: de ${largo[0]} a ${largo[1]} palabras en total, contando la entrada y la despedida.`]).map(x => '- ' + x).join('\n')}` : '';
@@ -3319,6 +3356,7 @@ function promptAngel(c, { sel, anteriores = [] }) {
       : `${T ? (T.tono === 'suave' ? ' Más completo que ellos (el largo, abajo).' : ' Más completo que un mensaje normal (el largo, abajo).') : ` Más completo que ellos: de 7 a ${9 + mas} oraciones en total, contando la entrada y la despedida (unas 110 a 130 palabras).`} Además de lo suyo, ${
         // (v461: con Media y Alta no se explica por qué escribe antes de pasar.)
         !T || T.tono === 'suave' ? (PR ? 'di por qué le escribes (lo de arriba) y que, si ya pagó, puede que todavía no se refleje' : 'di por qué le escribes antes de pasar y que, si ya pagó, puede que todavía no se refleje')
+        : SV ? (T.tono === 'media' ? 'dile que, en cuanto te mande su comprobante, lo revisas' : 'dile que te confirme hoy mismo cómo va su pago')
         : T.tono === 'media' ? 'dile que te diga a qué hora le encuentras y que, en cuanto te mande su comprobante, lo revisas'
         : 'dile que te confirme a qué hora le encuentras'}.`) : '')
     + (breve ? ` Más breve que ellos${T ? ' (el largo, abajo)' : `: de 3 a ${4 + mas} oraciones en total, contando el saludo, la despedida y las que van tal cual (abajo)`}. Quita las explicaciones de por qué ${PR ? 'le escribe' : 'escribe antes de pasar'}; ${[cuenta && 'la cuenta', monto && 'el monto', 'lo que pides'].filter(Boolean).join(', ').replace(/, ([^,]+)$/, ' y $1')} se quedan.` : '');
@@ -3348,7 +3386,7 @@ ${datos.map(x => '- ' + x).join('\n')}
 ${ejemplosSec}${anteriorSec}${notaSec ? '\n\n' + notaSec.trimEnd() : ''}${tonoSec}${ademasSec}
 
 ## Formato
-Un solo párrafo (o los que usan los ejemplos), sin emojis ni firma. Negritas de WhatsApp (*…*) solo en la cuenta y el monto, como en los ejemplos. ${entradaTxt ? `Entra con la entrada de arriba${seg ? '' : ' (el saludo y tu presentación)'} y sale como ellos` : `Entra y sale como ellos: ${seg ? 'el saludo de la hora al principio' : 'el saludo de la hora y tu presentación al principio'} y`}, al final, con la despedida en su propia oración y sin nada después: «${despUna}» (o «${despOtra}», o la de los ejemplos). En medio no agradeces ni le deseas que esté bien, ${PR ? 'y no dices dónde andas ni por dónde vas a andar' : 'y dices zona o sector, no colonia'}. Habla como él: «revisar» (no «checar»), «dígame» (no «indíqueme»), ${PR ? `pasar a recibir su pago (no «páseme el dinero», ni «trámite» ni «estado de cuenta»); lo que pides es su pago completo${monto ? ', con su monto' : ''}` : 'pasar a recibir su abono (no «páseme el dinero», ni «trámite» ni «estado de cuenta»)'}${loQueTenga}. Para decir que te aparece: «todavía me aparece» o «en este momento me aparece» (sin «ahorita» ni diminutivos). Responde solo con el texto del mensaje.`;
+Un solo párrafo (o los que usan los ejemplos), sin emojis ni firma. Negritas de WhatsApp (*…*) solo en la cuenta y el monto, como en los ejemplos. ${CI ? `${entradaTxt ? `Entra con la entrada de arriba${seg ? '' : ' (el saludo y tu presentación)'}` : `Entra con ${seg ? 'el saludo de la hora' : 'el saludo de la hora y tu presentación'}`} y sale con la oferta de pasar a su domicilio (arriba, tal cual) y, al final, la despedida en su propia oración y sin nada después: «${CI.despedida}»` : DV ? `${entradaTxt ? `Entra con la entrada de arriba${seg ? '' : ' (el saludo y tu presentación)'}` : `Entra con ${seg ? 'el saludo de la hora' : 'el saludo de la hora y tu presentación'}`} y sale con la despedida en su propia oración y sin nada después: «${DV}»` : `${entradaTxt ? `Entra con la entrada de arriba${seg ? '' : ' (el saludo y tu presentación)'} y sale como ellos` : `Entra y sale como ellos: ${seg ? 'el saludo de la hora al principio' : 'el saludo de la hora y tu presentación al principio'} y`}, al final, con la despedida en su propia oración y sin nada después: «${despUna}» (o «${despOtra}», o la de los ejemplos)`}. En medio no agradeces ni le deseas que esté bien, ${PR ? 'y no dices dónde andas ni por dónde vas a andar' : 'y dices zona o sector, no colonia'}. Habla como él: «revisar» (no «checar»), «dígame» (no «indíqueme»), ${CI || DV ? `«su pago» (no «el dinero», ni «trámite» ni «estado de cuenta»)${PR ? `; lo que pides es su pago completo${monto ? ', con su monto' : ''}` : ''}` : PR ? `pasar a recibir su pago (no «páseme el dinero», ni «trámite» ni «estado de cuenta»); lo que pides es su pago completo${monto ? ', con su monto' : ''}` : 'pasar a recibir su abono (no «páseme el dinero», ni «trámite» ni «estado de cuenta»)'}${loQueTenga}. Para decir que te aparece: «todavía me aparece» o «en este momento me aparece» (sin «ahorita» ni diminutivos). Responde solo con el texto del mensaje.`;
 
   // 6 · LA REVISIÓN (vGestor v3, forma 'angel').
   // v464 · Lo que es de forma (REPARAR_ANGEL): tras las vueltas, si solo queda
@@ -3371,7 +3409,7 @@ Un solo párrafo (o los que usan los ejemplos), sin emojis ni firma. Negritas de
   }
   // r2 · La despedida, la fórmula y nada después (DESPEDIDA_ANGEL_SRC_IA): lo
   // que el modelo meta dentro o detrás ya no se salta la revisión.
-  exigir.push({ src: '(?:^|[.!?…]\\s+)' + DESPEDIDA_ANGEL_SRC_IA, flags: 'iu', txt: `la despedida al final, en su propia oración y sin nada después («${despUna}»)` });
+  exigir.push({ src: '(?:^|[.!?…]\\s+)' + DESPEDIDA_ANGEL_SRC_IA, flags: 'iu', txt: `la despedida al final, en su propia oración y sin nada después («${DV || despUna}»)` });
   const DESPEDIDA_OTRA = { manana: 'tarde|noche', tarde: 'noche', noche: 'd[ií]a|tarde' };
   prohibir.push({ src: `Que\\s+tenga[^.!?]*\\b(?:${DESPEDIDA_OTRA[franja]})\\b`, flags: 'i', txt: `es ${parte}: la despedida de la hora`, enTodo: true });
   // Los clientes de sus ejemplos: ni sus nombres, ni sus cuentas, ni sus montos.
@@ -3417,6 +3455,13 @@ Un solo párrafo (o los que usan los ejemplos), sin emojis ni firma. Negritas de
     prohibir.push({ src: ASIGNADO_V466_SRC, flags: 'i', enTodo: true, txt: ASIGNADO_V466_TXT });
     if (!c.oferta && !parcialNota) prohibir.push({ src: PARCIAL_V466_SRC, flags: 'i', txt: `lo que pides es su pago completo${monto ? `, con su monto (*${monto}*)` : ''}, no una parte ni lo que tenga` });
   }
+  // v477 · La visita, una sola vez: en la oferta (lo que va tal cual no cuenta). De forma: el código la quita.
+  if (CI) prohibir.push({ src: VISITA_V477_SRC, flags: 'i', txt: `la visita va una sola vez, al final y tal cual («${CI.oferta}»): antes no le digas que pasas a su domicilio`, ...FM });
+  // r3 · Si la nota dice que no quiere que pases y el lector no lo prohibió (Alta, lo autorizado o
+  // «Abono parcial»), aquí: es de fondo, como el del lector. También «ir a su casa» y «visitarlo»
+  // (las atrapa el lector), pero no el «pase» suelto: con Alta, «que no deje que pase más tiempo».
+  if (noPasarChip)
+    prohibir.push({ src: VISITA_V477_SRC + '|\\bsu\\s+casa\\b|\\bvisit\\w*', flags: 'i', txt: 'tu nota dice que no quiere que pases a su domicilio: no le ofrezcas pasar' });
   if (!monto && !sugerido && !c.oferta) prohibir.push({ src: '\\$\\s*\\d|\\bpesos\\b', flags: 'i', txt: 'este mensaje va sin cantidades' });
   if (sugerido || c.oferta) prohibir.push({ src: 'parcial|aunque\\s+no\\s+sea|lo\\s+que\\s+(tenga|pueda)|a\\s+la\\s+mano', flags: 'i', txt: sugerido ? 'que puede ser menos de lo que le pides' : 'con lo autorizado para su cuenta no se ofrece un parcial' });
   // r2 · El pago sugerido no es su atraso («*$600 de atraso*» con un atraso de $1,533).
@@ -3489,14 +3534,18 @@ Un solo párrafo (o los que usan los ejemplos), sin emojis ni firma. Negritas de
   return {
     angel: true, system, user: diaNota || sinHoyNota || nocheSinNota ? 'Escribe el mensaje para este cliente.' : 'Escribe el mensaje de hoy para este cliente.',
     fijas: [], angulo: 'angel', clave: null, claveTxt: '', cierre: '', cierreId: '', noDecir: null, cuando,
-    revision: { forma: 'angel', preguntas: true, lista: 'angel', exigir, prohibir, literales, libres, anteriores,
+    // (v477 r2 · Con el largo en palabras —el tono, v461—, sin el conteo de
+    // oraciones: contaba la entrada y la oferta, y en Corto avisaba siempre.)
+    revision: { forma: 'angel', preguntas: true, lista: 'angel', exigir, prohibir, literales, libres: CIERRE_V477 && T ? null : libres, anteriores,
                 nombresCliente: [c.nombre, tn, sel.nombre].filter(Boolean), textosEjemplo: sel.textos.slice(),
                 ...(T ? { tonoAngel: T.tono, ordenAngel: T.orden ? T.orden.id : '', largoAngel: largo, literalFlexible: true } : {}),
                 // v464 · La hora del saludo y la despedida, para repararTextoAngel; y
                 // lo que va tal cual también tras «que» (literalPresenteIA).
                 ...(REPARAR_ANGEL ? { franjaAngel: franja, literalTrasQue: true } : {}),
                 // v466 · Las correcciones que mandaban a la zona o al parcial (CAMBIOS_V466).
-                ...(PR ? { cambiosNoDecir: CAMBIOS_V466 } : {}) },
+                ...(PR ? { cambiosNoDecir: CAMBIOS_V466 } : {}),
+                // v477 · La oferta y la despedida, para repararTextoAngel.
+                ...(DV ? { cierreAngel: { oferta: CI ? CI.oferta : '', despedida: DV } } : {}) },
   };
 }
 
@@ -3541,6 +3590,31 @@ const FORMULA_DESPEDIDA = '¡?Que\\s+tenga\\s+(?:(?:un|una)\\s+)?(?:excelente|mu
 export const despedidaDeLaHora = franja => (franja === 'manana' ? 'Que tenga un excelente día.' : `Que tenga una excelente ${franja === 'tarde' ? 'tarde' : 'noche'}.`);
 
 /**
+ * v477 · `texto` con la oferta de pasar (tal cual) antes de la despedida del
+ * final, o al final si no hay despedida; sin cambio si ya la trae.
+ */
+export function ponerOfertaV477(texto, oferta) {
+  const t = String(texto || '');
+  if (!oferta || t.replace(/\*/g, '').includes(oferta)) return t;
+  const conPunto = x => (/[.!?…]$/.test(x) ? x : x + '.');
+  const fin = new RegExp('(^|[.!?…]\\s+)(' + FORMULA_DESPEDIDA + '\\s*[.!]?\\s*)$', 'iu').exec(t);
+  if (!fin) return conPunto(t.trim()) + ' ' + oferta;
+  const i = fin.index + fin[1].length;
+  return conPunto(t.slice(0, i).trim()) + ' ' + oferta + ' ' + t.slice(i).trim();
+}
+/**
+ * v477 · Un mensaje escrito como en la v467 («…su pago de *$1,250* y paso a su
+ * domicilio a recibirlo. Que tenga…»), como lo escribiría el modelo con la
+ * v477: sin la visita en lo que pide y con la oferta de `cierre` antes de la
+ * despedida. Sin cierre (o con el interruptor apagado), tal cual. Para las
+ * pruebas que arman un mensaje «obediente».
+ */
+export function conCierreV477(texto, cierre) {
+  if (!CIERRE_V477 || !cierre || !cierre.oferta) return String(texto || '');
+  return ponerOfertaV477(sinVisitaModeloV477(texto, cierre.oferta), cierre.oferta);
+}
+
+/**
  * v464 · El texto con lo cosmético arreglado: { texto, cambios } (cambios: lo
  * que se cambió, «de → a», para el diagnóstico; vacío si quedó igual).
  *   g  la revisión de la forma 'angel' (literales, nombresCliente, franjaAngel)
@@ -3569,12 +3643,22 @@ export function repararTextoAngel(texto, g = {}) {
     aplicar(r.rx, r.a, r.fuera ? `«${r.id}» fuera` : '');
   }
   const franja = g.franjaAngel;
+  // v477 · La oferta de pasar y la despedida que escogió JS (o nada: la v467).
+  // (r2: la despedida también sin oferta.)
+  const CA = CIERRE_V477 && g.cierreAngel ? g.cierreAngel : null;
+  const CI = CA && CA.oferta ? CA : null;
+  const despedidaDe = fr => (CA && CA.despedida ? CA.despedida : despedidaDeLaHora(fr));
   if (SALUDO_DE_LA_HORA[franja]) {
     // El saludo de otra hora, en todo el texto (como la revisión) → el de la hora.
     const bien = SALUDO_DE_LA_HORA[franja];
     aplicar(/\bbuen[oa]s\s+(?:d[ií]as|tardes|noches)\b/gi, m => (sinAcentos(m).replace(/\s+/g, ' ') === sinAcentos(bien) ? m : comoEl(m, bien)));
     // La despedida de otra hora → la de la hora.
-    aplicar(new RegExp('¡?Que\\s+tenga[^.!?]*?\\b(?:' + DESPEDIDA_OTRA_HORA[franja] + ')\\b[^.!?]*[.!]?', 'giu'), despedidaDeLaHora(franja));
+    aplicar(new RegExp('¡?Que\\s+tenga[^.!?]*?\\b(?:' + DESPEDIDA_OTRA_HORA[franja] + ')\\b[^.!?]*[.!]?', 'giu'), despedidaDe(franja));
+  }
+  // v477 · La visita fuera de lo que pide (la oferta, tal cual, no se toca).
+  if (CI) {
+    const sin = sinVisitaModeloV477(t, CI.oferta);
+    if (sin !== t) { t = sin; cambios.push('la visita fuera de lo que pide (va en la oferta)'); }
   }
   // La despedida pegada a la oración de antes («…su abono Que tenga…», «…, que tenga…»).
   aplicar(new RegExp('([a-záéíóúñü0-9)*])\\s+(' + FORMULA_DESPEDIDA + ')', 'gu'), (m, a, d) => `${a}. ${d}`, 'la despedida en su propia oración');
@@ -3591,9 +3675,14 @@ export function repararTextoAngel(texto, g = {}) {
       t = conPunto((t.slice(0, i) + t.slice(i + m[2].length)).trim()) + ' ' + m[2].trim();
       cambios.push('la despedida al final');
     } else if (!new RegExp(FORMULA_DESPEDIDA, 'iu').test(t) && SALUDO_DE_LA_HORA[franja]) {
-      t = conPunto(t.trim()) + ' ' + despedidaDeLaHora(franja);
-      cambios.push(`la despedida («${despedidaDeLaHora(franja)}»)`);
+      t = conPunto(t.trim()) + ' ' + despedidaDe(franja);
+      cambios.push(`la despedida («${despedidaDe(franja)}»)`);
     }
+  }
+  // v477 · La oferta, si no salió: antes de la despedida del final (o al final).
+  if (CI) {
+    const con = ponerOfertaV477(t, CI.oferta);
+    if (con !== t) { t = con; cambios.push(`la oferta de pasar («${CI.oferta}»)`); }
   }
   // La puntuación: «., » y «, ,», la coma antes del punto, el punto doble y los espacios.
   aplicar(/([.!])\s*,\s*([a-záéíóúñ]?)/g, (m, p, l) => p + ' ' + l.toUpperCase(), 'la puntuación');
@@ -4027,6 +4116,214 @@ function cifrasDeOferta(oferta) {
 // la v466 byte por byte.
 export const NO_CONTESTA_DE_LA_NOTA = true && process.env.CONVAU_NOCONTESTA !== 'apagado';
 
+// v477 · EL CIERRE OFRECE PASAR, NO LO ANUNCIA (Angel, 11-oct: «lo único que no
+// quiero es que siempre diga "paso personalmente a su domicilio", prefiero
+// cierres como, si requiere o está en su disponibilidad dar algún abono puedo
+// pasar a su domicilio si lo necesita, que tenga buen día!»).
+// En la v466, al quitar la zona de sus 60, la visita quedó pegada a lo que pide
+// («…dígame si hoy puede realizar su pago de *$1,250* y paso personalmente a su
+// domicilio a recibirlo»), y el prompt la pedía en «Qué buscas» y, en Alta, con
+// «Hoy paso a su domicilio a recibir su pago». Sus 60 de la v432 la ofrecían al
+// final y con condición («si cuenta con algún abono, puedo…»). Ahora:
+//   · lo que pide termina en su pago (sus 60 sin la visita: sinVisitaV477);
+//   · al final, antes de la despedida, una oferta con condición, tal cual y con
+//     sus palabras (OFERTAS_V477), que JS rota sin repetir la de los últimos
+//     mensajes a ese cliente; con Alta, el sugerido, lo autorizado del PAX o
+//     una alternativa, una sin «algún abono» (FIRMES_V477);
+//   · la despedida también rota (DESPEDIDAS_V477), con su «¡Que tenga buen día!»;
+//   · si la nota dice cuándo pasas (el día o la franja), o qué buscar con tu
+//     paso, manda la nota y no hay oferta (cierreDelCasoV477): como en la v467.
+// La revisión pide la oferta tal cual y marca como de forma la visita en otra
+// parte; el código la quita y pone la oferta (repararTextoAngel). El banco de
+// respaldo, igual (banco-angel.mjs).
+// INTERRUPTOR: CIERRE_V477 en false (o CONVAU_CIERRE=apagado) = la v467.
+// Va sobre la v466 (sus 60 nuevos, lo que pide su pago): con PIDE_REQUERIDO
+// apagado también se apaga, y apagar la v466 sigue siendo la v465.
+export const CIERRE_V477 = true && PIDE_REQUERIDO && process.env.CONVAU_CIERRE !== 'apagado';
+// Con «algún abono»: Suave, Media y «No sé si ya pagó» (él la escribió así).
+export const OFERTAS_V477 = [
+  { id: 'disp', t: 'Si requiere o está en su disponibilidad dar algún abono, puedo pasar a su domicilio si lo necesita.' },        // Angel, 11-oct
+  { id: 'tiene', t: 'Si tiene la disponibilidad de dar algún abono, puedo pasar a su domicilio a recibirlo.' },                   // suyo, ronda 11 (sin la zona ni «o un parcial»)
+  { id: 'oport', t: 'Si tiene oportunidad de dar un abono, puedo pasar a su domicilio por él.' },                                  // aprobado, ronda 12 (ídem)
+  { id: 'confirme', t: 'Dependiendo de lo que me confirme, puedo organizarme para pasar a su domicilio y recibir algún abono.' },  // sus 60: p19
+  { id: 'diga', t: 'De acuerdo con lo que me diga, puedo pasar a su domicilio para avanzar con algún abono.' },                     // sus 60: p10
+];
+// Sin «algún abono»: lo que pide es su pago (Alta), su pago sugerido, lo
+// autorizado del PAX o la alternativa elegida.
+export const FIRMES_V477 = [
+  { id: 'necesita', t: 'Si lo necesita, puedo pasar a su domicilio a recibirlo.' },                                       // su «puedo pasar a su domicilio si lo necesita»
+  { id: 'confirmeF', t: 'Dependiendo de lo que me confirme, puedo organizarme para pasar a su domicilio a recibirlo.' },  // p19, con «a recibirlo»
+  { id: 'digaF', t: 'De acuerdo con lo que me diga, puedo pasar a su domicilio a recibirlo.' },                            // p10, ídem
+];
+// Las suyas: la del 11-oct y las de sus 60. (La revisión ya las acepta todas:
+// DESPEDIDA_ANGEL_SRC_IA.)
+export const DESPEDIDAS_V477 = {
+  manana: [{ id: 'buen', peso: 2, t: '¡Que tenga buen día!' }, { id: 'excelente', peso: 1, t: 'Que tenga un excelente día.' }, { id: 'muybuen', peso: 1, t: 'Que tenga un muy buen día.' }],
+  tarde: [{ id: 'buen', peso: 2, t: '¡Que tenga buena tarde!' }, { id: 'excelente', peso: 1, t: 'Que tenga una excelente tarde.' }, { id: 'muybuen', peso: 1, t: 'Que tenga una muy buena tarde.' }],
+  noche: [{ id: 'buen', peso: 2, t: '¡Que tenga buena noche!' }, { id: 'excelente', peso: 1, t: 'Que tenga una excelente noche.' }, { id: 'muybuen', peso: 1, t: 'Que tenga una muy buena noche.' }],
+};
+/** Para comparar frases: sin acentos, mayúsculas, signos ni asteriscos. */
+export const normCierreV477 = t => sinAcentos(String(t || '')).replace(/[¡!¿?.,;:*«»"]/g, ' ').replace(/\s+/g, ' ').trim();
+// Lo que se escogió en los últimos mensajes a este cliente, en sus palancas
+// (el teléfono guarda solo los primeros 600 caracteres de cada mensaje: la
+// oferta, al final, no siempre queda): las ofertas, la más reciente al final,
+// y la última despedida. «angel-cierre:disp.tiene|buen».
+export const PALANCA_CIERRE_V477 = 'angel-cierre:';
+export function leerPalancaCierreV477(valor) {
+  const [os = '', d = ''] = String(valor || '').split('|');
+  return { o: os.split('.').filter(x => /^[a-zA-Z]+$/.test(x)), d: /^[a-z]+$/.test(d) ? d : '' };
+}
+/** El valor de la última palanca 'angel-cierre:' de las que viajan (sin el prefijo). */
+export function palancaCierreDeV477(palancasGastadas) {
+  let valor = '';
+  for (const p of (Array.isArray(palancasGastadas) ? palancasGastadas : [])) if (typeof p === 'string' && p.startsWith(PALANCA_CIERRE_V477)) valor = p.slice(PALANCA_CIERRE_V477.length);
+  return valor;
+}
+/**
+ * v477 · El cierre de este mensaje: la oferta (tal cual) y la despedida.
+ *   firme       sin «algún abono» (FIRMES_V477)
+ *   usadas      lo de la palanca: { o: ofertas (la más reciente al final), d }
+ *   anteriores  los mensajes del gestor a este cliente, el más reciente al final
+ *               (los de antes de la v477 o del banco no traen palanca)
+ *   recientes   las últimas oraciones de los mensajes a TODOS (la memoria de
+ *               variedad, «Cierres recientes»: casi siempre la despedida), la
+ *               más reciente primero
+ *   sinOferta   r2: solo la despedida (la nota dice que no quiere que pases, su
+ *               oración o lo que busca habla de tu paso); las ofertas que ya
+ *               salieron siguen en la palanca
+ * La oferta, en el orden de una semilla del cliente y el día, sin repetir la de
+ * sus últimos cuatro mensajes; la despedida, sin repetir la de su último
+ * mensaje ni la del último mensaje a cualquier cliente.
+ * Devuelve { oferta, despedida, o, d, palanca } (palanca: el valor que sigue;
+ * sin oferta, oferta y o vacías).
+ */
+export function elegirCierreV477({ firme = false, franja = 'manana', semilla = '', fecha = '', tipo = '', usadas = null, anteriores = [], recientes = [], sinOferta = false } = {}) {
+  const llave = (que, id) => fnv(que + id + '|' + semilla + '|' + fecha + '|' + tipo);
+  const u = usadas && typeof usadas === 'object' ? { o: Array.isArray(usadas.o) ? usadas.o : [], d: usadas.d || '' } : { o: [], d: '' };
+  const previos = (Array.isArray(anteriores) ? anteriores : []).slice(-4).map(normCierreV477).filter(Boolean);
+  const ultimo = previos.length ? previos[previos.length - 1] : '';
+  const os = (firme ? FIRMES_V477 : OFERTAS_V477).slice().sort((a, b) => (llave('o', a.id) - llave('o', b.id)) || (a.id < b.id ? -1 : 1));
+  const recientesO = u.o.slice(-4);
+  const dicha = x => recientesO.includes(x.id) || previos.some(p => p.includes(normCierreV477(x.t)));
+  const laUltima = x => u.o[u.o.length - 1] === x.id || (!!ultimo && ultimo.includes(normCierreV477(x.t)));
+  const o = os.find(x => !dicha(x)) || os.find(x => !laUltima(x)) || os[0];
+  const ds = (DESPEDIDAS_V477[franja] || DESPEDIDAS_V477.manana).flatMap(x => Array.from({ length: Math.max(1, x.peso || 1) }, (_, j) => ({ ...x, n: x.id + j })))
+    .sort((a, b) => (llave('d', a.n) - llave('d', b.n)) || (a.n < b.n ? -1 : 1));
+  const recienteTodos = normCierreV477((Array.isArray(recientes) ? recientes : [])[0] || '');
+  const enSuUltimo = x => u.d === x.id || (!!ultimo && ultimo.endsWith(normCierreV477(x.t)));
+  const d = ds.find(x => !enSuUltimo(x) && recienteTodos !== normCierreV477(x.t)) || ds.find(x => !enSuUltimo(x)) || ds[0];
+  if (sinOferta) return { oferta: '', despedida: d.t, o: '', d: d.id, palanca: u.o.slice(-4).join('.') + '|' + d.id };
+  const palanca = [...u.o.filter(x => x !== o.id), o.id].slice(-4).join('.') + '|' + d.id;
+  return { oferta: o.t, despedida: d.t, o: o.id, d: d.id, palanca };
+}
+/**
+ * v477 r2 · La oferta con el día de tu paso delante de «puedo» (lo que dice la
+ * nota, «el viernes», «en la tarde»; o «mañana» si ya es de noche): «Si
+ * requiere o está en su disponibilidad dar algún abono, el viernes puedo pasar
+ * a su domicilio si lo necesita.». Sin día, tal cual.
+ */
+export function ofertaConDiaV477(oferta, dia) {
+  const d = String(dia || '').trim();
+  return d ? String(oferta || '').replace(/\bpuedo\b/, d + ' puedo') : String(oferta || '');
+}
+// Las ofertas en un texto, también con el día delante de «puedo» (para quitarlas
+// de lo ya mandado: anterioresDesdeIA).
+const OFERTAS_RX_V477 = () => new RegExp([...OFERTAS_V477, ...FIRMES_V477]
+  .map(o => o.t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\bpuedo\b/, '(?:[^.!?]{1,40}\\s)?puedo')).join('|'), 'g');
+export function sinOfertasV477(texto) {
+  return String(texto || '').replace(OFERTAS_RX_V477(), ' ');
+}
+// El caso que lleva oferta y cuál: { aplica, firme, porque, dia }. Sin oferta
+// (r2: solo la despedida) si escoge la oración de su paso (el lector, `fijo`:
+// también «no quiere que pases»), o si lo que busca la nota ya habla de su
+// domicilio (no la frase de siempre «le ofreces pasar a su domicilio»). Si la
+// nota dice cuándo pasas (el día o la franja), con oferta y ese día (`dia`;
+// r1: sin oferta, como la v467). Como lo calcula promptAngel. (El «que te diga
+// a qué hora le encuentras» que agregan algunas notas —su horario, cobra otro
+// día, buen cliente— se queda sin la visita: «que te diga qué día o a qué hora
+// le queda mejor»; la visita va en la oferta.) Firme con el chip de Alta tal
+// como lo tocó el gestor (en «No sé si ya pagó» la situación lo encaja a
+// Media: tonoDelMensaje).
+export function cierreDelCasoV477(c) {
+  if (!CIERRE_V477 || !c) return { aplica: false, porque: 'interruptor apagado' };
+  const lect = c.lectura || null;
+  const alta = c.presion === 'alta';
+  const altaChip = alta || c.presionChip === 'alta';
+  const sugerido = c.sugerido > 0;
+  const fijo = lect && !c.oferta ? lect.fijo : null;
+  const cuando = c.cuando && !(fijo && fijo.sinPaso && !(lect && lect.cuando === c.cuando)) ? c.cuando : null;
+  // r3 · La nota dice que no quiere que pases: sin oferta también con Alta, lo
+  // autorizado o «Abono parcial» (Angel, 12-oct: «Hazlo»). En la r1 y la r2
+  // ahí mandaba el chip y salía la oferta.
+  if (lect && Array.isArray(lect.cats) && lect.cats.includes('noVisita')) return { aplica: false, porque: 'la nota dice que no quiere que pases' };
+  if (fijo) return { aplica: false, porque: 'la oración de la nota' };
+  if (lect && lect.busca && !alta && !sugerido && !c.oferta && /domicilio/i.test(lect.busca) && !BUSCA_OFRECE_V477.test(lect.busca)) return { aplica: false, porque: 'lo que busca la nota habla de tu paso' };
+  // r2 · La nota que dice cuándo pasas («el viernes paso por su casa», «solo
+  // está en la tarde»): también con la oferta, con ese día (promptAngel lo pone
+  // delante de «puedo»). En la r1 se quedaba como la v467 («…para pasar a su
+  // domicilio a recibirlo»), justo lo que Angel no quiere.
+  return { aplica: true, firme: altaChip || sugerido || !!c.oferta || !!(!c.oferta && ALTERNATIVAS[c.solucion]), porque: '',
+           ...(cuando ? { dia: [cuando.dia, cuando.franja].filter(Boolean).join(' ') } : {}) };
+}
+// La frase de siempre de los lectores: «…: le ofreces pasar a su domicilio.».
+export const BUSCA_OFRECE_V477 = /:?\s*le\s+ofreces\s+pasar\s+a\s+su\s+domicilio\.?\s*$/i;
+// La visita pegada a lo que pide, en sus 60 de la v466 y en lo que escribe el
+// modelo: un conector («, porque», «para», «y», «,») y, entre él y
+// «paso/pasar», solo palabras de la visita, hasta el final de la oración. No
+// si en ese pedazo va un dato (*cuenta*, *monto*, cifras) o el comprobante.
+const RELLENO_VISITA_V477 = '(?:(?:dependiendo\\s+de\\s+lo\\s+que\\s+me\\s+confirme|con\\s+gusto|así\\s+sé\\s+si|saber\\s+si|que\\s+(?:yo\\s+)?pueda|veo\\s+(?:si\\s+todavía\\s+alcanzo\\s+a|a\\s+qué\\s+hora)|todavía(?:\\s+alcanzo\\s+a|\\s+puedo)?|alcanzo\\s+a|hoy(?:\\s+mismo)?|ma[ñn]ana|puedo|podría|pueda|organizarme(?:\\s+(?:para|y))?)\\s+)*';
+const COLA_VISITA_V477 = new RegExp('(?:,\\s*porque\\s+|,\\s*para\\s+|\\s+para\\s+|\\s+y\\s+|,\\s+)' + RELLENO_VISITA_V477 + '(?:pas(?:o|ar[eé]?)|acudir|acercarme)\\b(?![^.?!]*[*\\d])(?![^.?!]*comprobante)[^.?!]*', 'gi');
+// Las oraciones que solo son la visita (en sus 60 y las del modelo).
+const ORACION_VISITA_V477 = /(?:^|(?<=[.!?]\s))(?:Con\s+gusto\s+|Hoy\s+(?:mismo\s+)?|Mañana\s+|Así\s+)?(?:paso|puedo\s+pasar|pasaré|podría\s+pasar)\s+(?:personalmente\s+|con\s+usted\s+|hoy\s+)?(?:a|por)\s+(?:su\s+domicilio|recibir\w*)\b(?![^.!?]*[*\d])[^.!?]*[.!?]\s*/g;
+// Lo que solo es de sus 60 (oraciones y preguntas por la hora de la visita).
+const SUS60_VISITA_V477 = [
+  [/\s*Con gusto paso a recibirlo y atiendo el pendiente directamente con usted\./, ''],                             // p07
+  [/\s*Con eso yo sé cómo organizarme y paso a su domicilio a recibirlo\./, ''],                                    // p22
+  [/\s*De esa manera sé si paso a su domicilio a recibirlos\./, ''],                                                // p28
+  [/\s*Dependiendo de lo que me confirme, puedo pasar por su domicilio a recibir su pago\./, ''],                   // s16
+  [/dígame a qué hora puedo pasar hoy a su domicilio a recibir su pago de \*\{monto\}\*/, 'dígame si hoy puede realizar su pago de *{monto}*'], // p10 p24
+  [/Necesito saber si paso por su domicilio o si ya quedó atendida la cuenta\./, 'Necesito saber si ya quedó atendida la cuenta.'],             // s10
+  [/Quería saber si debo pasar por su domicilio o si ya quedó realizado el pago\./, 'Quería saber si ya quedó realizado el pago.'],             // s17
+  [/actualmente y, si hoy puede realizar su pago de \*\{monto\}\*, paso personalmente a recibirlo\./, 'actualmente y si hoy puede realizar su pago de *{monto}*.'], // p13
+];
+/**
+ * v477 · El texto sin la visita: lo que pide termina en su pago. Para sus 60
+ * (con `sus60`, también lo que solo es de ellos) y para el texto del modelo
+ * (repararTextoAngel, sin tocar `respetar`: la oferta tal cual).
+ */
+export function sinVisitaV477(t, { sus60 = false, respetar = [] } = {}) {
+  let x = String(t == null ? '' : t);
+  const guardadas = [];
+  for (const r of (Array.isArray(respetar) ? respetar : []).filter(Boolean)) {
+    x = x.split(r).join(`\u0000${guardadas.length}\u0000`);
+    guardadas.push(r);
+  }
+  if (sus60) for (const [rx, a] of SUS60_VISITA_V477) x = x.replace(rx, a);
+  x = x.replace(ORACION_VISITA_V477, '').replace(COLA_VISITA_V477, '');
+  return x.replace(/\u0000(\d+)\u0000/g, (m, i) => guardadas[Number(i)]).replace(/[ \t]{2,}/g, ' ').trim();
+}
+// La oferta dicha con otras palabras por el modelo («Si tiene la
+// disponibilidad de dar algún abono, con gusto paso a su domicilio…»): la
+// oración entera sale (la tal cual va al final); cortarle la cola dejaría
+// «Si tiene la disponibilidad de dar algún abono.» suelto.
+const OFERTA_PARECIDA_V477 = /^(?:Y\s+)?(?:Si\b|Dependiendo\b|De\s+acuerdo\b|En\s+caso\s+de\s+que\b|Cuando\b|Con\s+gusto\b|Igual(?:mente)?\b)/i;
+/**
+ * v477 · El texto del modelo sin la visita fuera de la oferta: la oración que
+ * ofrece pasar con otras palabras, entera; la visita pegada a lo que pide, su
+ * cola (sinVisitaV477). La oferta tal cual (`oferta`) no se toca.
+ */
+export function sinVisitaModeloV477(texto, oferta) {
+  const rxVisita = new RegExp(VISITA_V477_SRC, 'i');
+  const partes = String(texto || '').split(/(?<=[.!?])\s+/);
+  // (No las dos salidas —«Si ya pagó…», «Si no, …»— ni la que trae un dato o el comprobante: de esas, solo la cola.)
+  const parecida = o => OFERTA_PARECIDA_V477.test(o.trim()) && !/[*\d]/.test(o) && !/comprobante/i.test(o) && !/^(?:Y\s+)?si\s+(?:no|todav[ií]a\s+no|a[uú]n\s+no|ya)\b/i.test(o.trim());
+  const quedan = partes.filter(o => !(o !== oferta && !o.includes(oferta || '\u0000') && rxVisita.test(o) && parecida(o)));
+  return sinVisitaV477(quedan.join(' '), { respetar: [oferta] });
+}
+// La visita fuera de la oferta (para la revisión, de forma): «personalmente»
+// con el verbo de ir, «domicilio», «paso/pasar a recibir…».
+export const VISITA_V477_SRC = '\\b(?:paso|pasar[eé]?|pasando|acudir|acercarme|ir)\\s+personalmente\\b|\\bdomicilio\\b|\\b(?:paso|pasar[eé]?)\\s+(?:hoy\\s+(?:mismo\\s+)?|con\\s+usted\\s+|ma[ñn]ana\\s+)?(?:a|por)\\s+(?:recibir\\w*|su\\s+(?:casa|pago|abono))\\b';
+
 /**
  * El caso del prompt a partir de la entrada de armarCobranza (o de la del
  * número libre), o null si este prompt no aplica y va el de siempre.
@@ -4178,6 +4475,9 @@ export function anterioresDesdeIA(misMensajes, noRepetir, { angel = false } = {}
     // realizó algún pago, envíeme…», «Si ya lo hizo…», «Y si usted ya…»—: el
     // «Qué buscas» la pide en cada mensaje.)
     if (angel) libre = libre.replace(COMPROBANTE_ANGEL_RX, '');
+    // (v477 · Y la oferta de pasar con la visita que traiga: la oferta va tal
+    // cual y rota, y «Ya se lo dijiste igual» no la puede cambiar.)
+    if (angel && CIERRE_V477) libre = sinVisitaV477(sinOfertasV477(libre));   // (r2: también con el día delante de «puedo»)
     libre = libre.replace(CIERRE_RX, '').trim();
     if (libre.length >= 20 && !out.includes(libre)) out.push(libre);
   }
@@ -4219,7 +4519,7 @@ export function armarGestorIA(entrada, { ahora, ejemplos = null, recado = null, 
     const montoEnTexto = c.sugerido > 0 ? c.sugerido : (sel.tipo === 'primer' && c.monto > 0 ? c.monto : 0);
     return {
       systemPrompt: p.system, userPrompt: p.user,
-      palancas: [sel.palanca],
+      palancas: [sel.palanca, ...(CIERRE_V477 && sel.cierre && sel.cierre.palanca ? [PALANCA_CIERRE_V477 + sel.cierre.palanca] : [])],
       gestor: { v: 3, forma: 'angel', angulo: 'angel', fijas: [], cierre: '', clave: '', claveFlags: '', claveTxt: '', tipo: c.tipo,
                 tipoAngel: sel.tipo, ejemplos: sel.ids.slice(), nombreSaludo: sel.nombre || '',
                 ...p.revision, montoEnTexto, cifrasExtra, ...(p.cuando ? { cuando: p.cuando } : {}),

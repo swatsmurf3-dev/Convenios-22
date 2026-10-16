@@ -309,6 +309,7 @@ abstract class HoyCasos(modoSol: Boolean) : Base(modoSol) {
         Montaje.poner(FirebaseNativeBridge, "clientesCrudos", lista)
         mx.controla.convau.HoyRutaMapa.sinMapa = true
         mx.controla.convau.HoyRutaMapa.yoFijo = null
+        mx.controla.convau.HoyRutaMapa.precisionFija = null
         mx.controla.convau.HoyRutaMapa.deshacerMs = 0L
         mx.controla.convau.PrefsNativas.contexto()?.let { mx.controla.convau.GalaEstado.ponerGestionadosRuta(it, emptySet()) }
         return ids
@@ -357,6 +358,119 @@ abstract class HoyCasos(modoSol: Boolean) : Base(modoSol) {
         val mapa = Montaje.leer(gala(act), "mapaRuta")!!
         Montaje.llamar(mapa, "alternarDonde")
         Montaje.llamar(mapa, "alternarNombres")
+        foto(Montaje.raiz(act))
+    }
+
+    // ── v475 · «Desde aquí» (Gala.DESDE_AQUI) ────────────────────────
+
+    /** Un punto a `este` y `norte` metros del centro de las paradas de prueba (el de rutaConPuntos). */
+    private fun cercaDelCentro(este: Double, norte: Double): Pair<Double, Double> {
+        val m = 6371000.0 * Math.PI / 180
+        return (23.7330 + norte / m) to (-99.1640 + este / (m * Math.cos(Math.toRadians(23.7330))))
+    }
+
+    /**
+     * Parado a 60 m al sur del centro de la primera cuadra: las paradas 1 a 5
+     * quedan a 150 m o menos (la 2, a 136 m: «orilla»). Paparazzi no dibuja
+     * Google Maps: se ven los botones y la tarjeta.
+     */
+    @Test fun galaRutaDesdeAqui() {
+        soloGala()
+        rutaConPuntos()
+        mx.controla.convau.HoyRutaMapa.yoFijo = cercaDelCentro(0.0, -60.0)
+        val act = abrir(vistaRuta = "mapa")
+        Montaje.llamar(gala(act), "abrirRuta")
+        Montaje.llamar(Montaje.leer(gala(act), "mapaRuta")!!, "abrirAqui")
+        foto(Montaje.raiz(act))
+    }
+
+    /** Con los nombres y su distancia (la de 136 m dice «orilla») y una ubicación de ±45 m. */
+    @Test fun galaRutaDesdeAquiNombres() {
+        soloGala()
+        rutaConPuntos()
+        mx.controla.convau.HoyRutaMapa.yoFijo = cercaDelCentro(0.0, -60.0)
+        mx.controla.convau.HoyRutaMapa.precisionFija = 45.0
+        val act = abrir(vistaRuta = "mapa")
+        Montaje.llamar(gala(act), "abrirRuta")
+        val mapa = Montaje.leer(gala(act), "mapaRuta")!!
+        Montaje.llamar(mapa, "abrirAqui")
+        Montaje.llamar(mapa, "alternarNombres")
+        foto(Montaje.raiz(act))
+    }
+
+    /** Lejos de todas: nadie a 150 m, la más cercana y «Cómo llegar». */
+    @Test fun galaRutaDesdeAquiNadie() {
+        soloGala()
+        rutaConPuntos()
+        mx.controla.convau.HoyRutaMapa.yoFijo = cercaDelCentro(300.0, -300.0)
+        val act = abrir(vistaRuta = "mapa")
+        Montaje.llamar(gala(act), "abrirRuta")
+        Montaje.llamar(Montaje.leer(gala(act), "mapaRuta")!!, "abrirAqui")
+        foto(Montaje.raiz(act))
+    }
+
+    // ── v473 · «Cerca de mí» (Gala.CERCA_DE_MI) ──────────────────────
+
+    /**
+     * La cartera con la casa inventada alrededor de Ciudad Victoria: los
+     * primeros 40 clientes en espiral, de 70 m a unos 2 km de donde está el
+     * gestor (`yoFijo`). Paparazzi no dibuja Google Maps: se ve la tarjeta.
+     */
+    private fun cercaConPuntos(yo: Pair<Double, Double> = Pair(23.7330, -99.1640)): List<String> {
+        val m = 6371000.0 * Math.PI / 180
+        val conPunto = CarteraDePrueba.crudos.mapIndexed { i, (k, c) ->
+            if (i >= 40) k to c else {
+                val r = 70.0 + 48.0 * i
+                val t = i * 2.39996
+                k to (c + mapOf(
+                    "domLat" to 23.7330 + r * Math.sin(t) / m,
+                    "domLng" to -99.1640 + r * Math.cos(t) / (m * Math.cos(Math.toRadians(23.7330))),
+                ))
+            }
+        }
+        Montaje.poner(FirebaseNativeBridge, "clientesCrudos", conPunto)
+        mx.controla.convau.HoyRutaMapa.sinMapa = true
+        mx.controla.convau.HoyRutaMapa.yoFijo = yo
+        mx.controla.convau.HoyRutaMapa.precisionFija = null
+        mx.controla.convau.HoyRutaMapa.deshacerMs = 0L
+        return conPunto.map { it.first }
+    }
+
+    @Test fun galaCerca() {
+        soloGala()
+        cercaConPuntos()
+        val act = abrir()
+        Montaje.llamar(gala(act), "abrirCerca")
+        foto(Montaje.raiz(act))
+    }
+
+    @Test fun galaCercaTodos() {
+        soloGala()
+        cercaConPuntos()
+        val act = abrir()
+        Montaje.llamar(gala(act), "abrirCerca")
+        Montaje.llamar(Montaje.leer(gala(act), "mapaRuta")!!, "alternarTodosCerca")
+        foto(Montaje.raiz(act))
+    }
+
+    @Test fun galaCercaCliente() {
+        soloGala()
+        cercaConPuntos()
+        val act = abrir()
+        Montaje.llamar(gala(act), "abrirCerca")
+        val mapa = Montaje.leer(gala(act), "mapaRuta")!!
+        // El más cercano: el primero de la lista.
+        val r = Montaje.leer(mapa, "cerca") as mx.controla.convau.Cercanos.Resultado
+        Montaje.llamar(mapa, "elegirCerca", r.cerca.first().clienteId)
+        foto(Montaje.raiz(act))
+    }
+
+    /** Desde Jaumave: nadie de la cartera a 1 km, y el más cercano con su punto. */
+    @Test fun galaCercaNadie() {
+        soloGala()
+        cercaConPuntos(yo = Pair(23.4100, -99.3760))
+        val act = abrir()
+        Montaje.llamar(gala(act), "abrirCerca")
         foto(Montaje.raiz(act))
     }
 

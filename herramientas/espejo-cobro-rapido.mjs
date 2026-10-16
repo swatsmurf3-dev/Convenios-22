@@ -325,6 +325,8 @@ class CobroRapidoTest {
 
 if (ARGS.includes('--junit-kotlin')) {
   process.stdout.write(await kotlinDeLaPrueba());
+  // Antes de salir, que llegue todo lo escrito: con la salida a una tubería (spawnSync, el CI), process.exit() corta lo que quedó en cola (v476: banco-angel daba 18 de 175 casos con la máquina cargada).
+  await new Promise(r => process.stdout.write('', r));
   process.exit(0);
 }
 

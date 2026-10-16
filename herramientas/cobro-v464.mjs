@@ -106,6 +106,8 @@ if (process.argv[2] === '--matriz') {
     const j = await soloPrompt(M.AP, crudoDe({ cli: cliente(k.dia), hoja: k.hoja, ahora: aLas(JUE, k.hora) }));
     process.stdout.write(JSON.stringify({ id: k.id, sys: j.systemPrompt, user: j.userPrompt, gestor: j.gestor }) + '\n');
   }
+  // Antes de salir, que llegue todo lo escrito: con la salida a una tubería (spawnSync, el CI), process.exit() corta lo que quedó en cola (v476: banco-angel daba 18 de 175 casos con la máquina cargada).
+  await new Promise(r => process.stdout.write('', r));
   process.exit(0);
 }
 
@@ -128,13 +130,16 @@ function mensajeDe(sys) {
   const entrada = (sys.match(/Empieza así, tal cual \(es [^)]*\): «([^»]+)»/) || [])[1] || 'Buenos días. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca.';
   const cuenta = (sys.match(/Su cuenta, con # y en negritas: \*([^*]+)\*/) || [])[1] || '';
   const monto = (sys.match(/Su atraso, en negritas: \*([^*]+)\*/) || [])[1] || '';
-  const desp = (sys.match(/sin nada después: «(Que tenga [^»]+)»/) || [])[1] || 'Que tenga un excelente día.';
+  const desp0 = (sys.match(/sin nada después: «(Que tenga [^»]+)»/) || [])[1] || 'Que tenga un excelente día.';
+  // v477 · Con la oferta de pasar al final (tal cual), lo que pide termina en su pago.
+  const oferta = (sys.match(/Al final, antes de la despedida, tal cual: «([^»]+)»/) || [])[1] || '';
+  const desp = oferta ? oferta + ' ' + desp0 : desp0;
   const lg = (sys.match(/Largo: de (\d+) a (\d+) palabras/) || []).slice(1).map(Number);
   // (Lo que el caso obliga: su día de pago, si el prompt lo pide.)
   const fue = (sys.match(/\n- Su día de pago fue el (\S+): dilo/) || [])[1];
   const dp = /\n- Hoy es su día de pago \(/.test(sys) ? DP_HOY() : fue ? `Su día de pago fue el ${fue} y no veo su abono.` : '';
   const o = [entrada, ...(dp ? [dp] : []), `Su cuenta *${cuenta}* me aparece con *${monto}* de atraso.`,
-             PR ? `Si ya pagó, mándeme su comprobante; si no, ${PIDE()} realizar su pago de *${monto}* y paso a su domicilio a recibirlo.`
+             PR ? `Si ya pagó, mándeme su comprobante; si no, ${PIDE()} realizar su pago de *${monto}*${oferta ? '' : ' y paso a su domicilio a recibirlo'}.`
                 : 'Si ya pagó, mándeme su comprobante; si no, dígame con qué abono puede hoy y paso a su domicilio a recibirlo.'];
   let k = 0;
   while (lg.length === 2 && k < RELLENO.length && palabras(o.join(' ') + ' ' + desp) < lg[0] + 3) o.splice(o.length - 1, 0, RELLENO[k++]);
@@ -178,6 +183,7 @@ if (process.argv[2] === '--handler') {
     const g = await generar(M.AP, crudoDe({ ahora: aLas(JUE, 11) }), modo);
     process.stdout.write(JSON.stringify({ modo, modelo: g.js.modelo, ok: g.js.final && g.js.final.ok, texto: g.js.final && g.js.final.texto, respaldo: g.js.final && g.js.final.banco && g.js.final.banco.respaldo }) + '\n');
   }
+  await new Promise(r => process.stdout.write('', r));
   process.exit(0);
 }
 
@@ -245,12 +251,13 @@ if (P.REPARAR_ANGEL) {
   console.log('\nB · lo de forma y lo de fondo (forma: true, relajarGestorAngel, vGestorAngel relajado)');
   const conForma = r => [...(gBase.prohibir || []), ...(gBase.exigir || [])].filter(x => x.forma === true).map(x => String(x.txt));
   const formas = conForma();
-  ok(formas.length >= 4 && formas.every(t => /^palabras que él no usa|quedo pendiente|^Presión (suave|media|alta)|^Largo: pasa de|^el largo: de|día de pago/.test(t)),
-    `en la revisión (Media), «forma» solo en sus palabras, «quedo pendiente», el tono, el largo y su día de pago (${formas.length})`, formas.join(' / '));
+  // (v477 · y la visita fuera de la oferta: el código la quita.)
+  ok(formas.length >= 4 && formas.every(t => /^palabras que él no usa|quedo pendiente|^Presión (suave|media|alta)|^Largo: pasa de|^el largo: de|día de pago|^la visita va una sola vez/.test(t)),
+    `en la revisión (Media), «forma» solo en sus palabras, «quedo pendiente», el tono, el largo y su día de pago${P.CIERRE_V477 ? ' (y la visita fuera de la oferta)' : ''} (${formas.length})`, formas.join(' / '));
   const alta = await soloPrompt(AP, crudoDe({ hoja: { tono: 'alta' } }));
   const formasAlta = [...(alta.gestor.prohibir || []), ...(alta.gestor.exigir || [])].filter(x => x.forma).map(x => x.txt);
   ok(formasAlta.some(t => /^Presión alta: que se note/.test(t)) && formasAlta.some(t => /^Presión alta: no le preguntas/.test(t)), 'con Alta, la firmeza y la salida también son de forma');
-  const fondoMarcado = [...(gBase.prohibir || []), ...(gBase.exigir || [])].filter(x => x.forma && /cuenta|monto|presentación|saludo|despedida|ejemplos|domicilio|días/.test(String(x.txt)) && !/^palabras que él no usa|quedo pendiente/.test(String(x.txt)));
+  const fondoMarcado = [...(gBase.prohibir || []), ...(gBase.exigir || [])].filter(x => x.forma && /cuenta|monto|presentación|saludo|despedida|ejemplos|domicilio|días/.test(String(x.txt)) && !/^palabras que él no usa|quedo pendiente|^la visita va una sola vez/.test(String(x.txt)));
   ok(!fondoMarcado.length, 'nada de fondo lleva «forma» (la cuenta, el monto, la presentación, el saludo, la despedida, los ejemplos, el domicilio, los días)', fondoMarcado.map(x => x.txt).join(' / '));
   ok(G.DICHAS_DE_FONDO_IA.every(n => G.NO_DECIR_ANGEL_IA.some(f => f.nombre === n)), `lo de fondo de la lista («${G.DICHAS_DE_FONDO_IA.join('», «')}») sigue en NO_DECIR_ANGEL_IA con ese nombre`);
   const opc = { contexto: 'mensajes', permitirCifras: true, cifrasEsperadas: [1250, ...(gBase.cifrasExtra || [])], gestor: gBase };

@@ -667,6 +667,8 @@ if (!modoZona && !modoJunitZona) {
       compromisos: compromisosJunit(), zonas: ZONAS_JUNIT_NODO, zonasNc: ZONAS_JUNIT_NODO_NC, cobros: COBROS_JUNIT };
     if (modoJunit === '--junit=kotlin') process.stdout.write(kotlinDeLaPrueba(datos));
     else console.log(JSON.stringify(datos, null, 1));
+    // Antes de salir, que llegue todo lo escrito: con la salida a una tubería (spawnSync, el CI), process.exit() corta lo que quedó en cola (v476: banco-angel daba 18 de 175 casos con la máquina cargada).
+    await new Promise(r => process.stdout.write('', r));
     process.exit(0);
   }
   let total = 0, fallos = 0;
@@ -988,6 +990,7 @@ if (modoJunitZona) {
   salida.locale = HORAS_LOCALE.map(([a, b]) => Math.sign(a.localeCompare(b)));
   salida.codificar = TEXTOS_CODIFICAR.map(s => { try { return encodeURIComponent(s); } catch { return null; } });
   process.stdout.write(JSON.stringify(salida));
+  await new Promise(r => process.stdout.write('', r));
   process.exit(0);
 }
 

@@ -256,7 +256,7 @@ import { PROMPTS_ESCANEO } from '../../www/ia-nucleo-escaneo.js';
 // salir por armarCobranza, que sigue aquí completo y sin tocar. Se decide en
 // el handler y no dentro de armarCobranza a propósito: las pruebas que
 // importan armarCobranza siguen probando el prompt de siempre.
-import { armarGestorIA, repararAngelIA, arregloPrimeroAngel } from '../lib/prompt-gestor.mjs';
+import { armarGestorIA, repararAngelIA, arregloPrimeroAngel, CIERRE_V477, PALANCA_CIERRE_V477 } from '../lib/prompt-gestor.mjs';
 // El interruptor es el `true`. CONVAU_PROMPT_V3=apagado solo lo ponen las
 // pruebas que comparan el servidor contra el prompt del teléfono
 // (armar-final, memoria-escrita y final-en-el-telefono), que es el de siempre.
@@ -1842,6 +1842,15 @@ export const handler = async (event) => {
     const pals = (entrada.memoria && Array.isArray(entrada.memoria.palancasGastadas)) ? entrada.memoria.palancasGastadas : [];
     const ej = pals.filter(x => typeof x === 'string' && x.startsWith(PALANCA_ANGEL_EJ)).pop();
     if (ej) prompts = { ...prompts, palancas: [...prompts.palancas, ej] };
+  }
+  // v477 · Las ofertas de pasar que ya salieron a este cliente ('angel-cierre:')
+  // sobreviven a los mensajes sin oferta (la nota dice cuándo pasas, el
+  // comprobante, «Saber qué pasó», la notificación), igual que los ejemplos:
+  // la bolsa guarda dos rondas y sin esto la rotación volvía a empezar.
+  if (CIERRE_V477 && prompts && Array.isArray(prompts.palancas) && !prompts.palancas.some(x => typeof x === 'string' && x.startsWith(PALANCA_CIERRE_V477))) {
+    const pals = (entrada.memoria && Array.isArray(entrada.memoria.palancasGastadas)) ? entrada.memoria.palancasGastadas : [];
+    const ci = pals.filter(x => typeof x === 'string' && x.startsWith(PALANCA_CIERRE_V477)).pop();
+    if (ci) prompts = { ...prompts, palancas: [...prompts.palancas, ci] };
   }
 
   // v457 · El banco de recados: como el de Angel, solo en el modo final y en

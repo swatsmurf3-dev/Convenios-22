@@ -31,6 +31,7 @@ import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
@@ -46,6 +47,7 @@ import com.google.android.gms.maps.MapView
 import com.google.android.gms.maps.model.BitmapDescriptor
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.LatLng
+import com.google.android.gms.maps.model.CircleOptions
 import com.google.android.gms.maps.model.LatLngBounds
 import com.google.android.gms.maps.model.MarkerOptions
 import com.google.android.gms.maps.model.PolygonOptions
@@ -55,7 +57,7 @@ import com.google.android.gms.maps.model.PolygonOptions
  * HoyRutaMapa — la ruta del banco en el mapa y «Dónde pararme» (v470)
  * ═══════════════════════════════════════════════════════════════════
  *
- * Gala.MAPA_RUTA y Gala.DONDE_PARARME, solo para Angel. PLAN-GALA.md §34.
+ * Gala.MAPA_RUTA y Gala.DONDE_PARARME, para Angel y (v476) García: MapaRuta.permitido. PLAN-GALA.md §34.
  * Vive en la MISMA HoySheet, como el resto de Hoy en Gala: HoyPantallaGala
  * decide cuándo se ve (Lista | Mapa) y le pasa el día y la cartera cruda;
  * aquí, el mapa, los marcadores, las dos tarjetas y la ubicación.
@@ -85,6 +87,17 @@ import com.google.android.gms.maps.model.PolygonOptions
  * la marca «Párate aquí» (MarcaParate), y la tarjeta de «Dónde pararme» va
  * compacta: los números de parada en una línea y los nombres al tocarla.
  *
+ * «CERCA DE MÍ» (v473, Gala.CERCA_DE_MI): el mismo mapa en modo CERCA, que
+ * abre el atajo «Cerca» de Hoy. Los clientes de la cartera a 1 km o menos
+ * (Cercanos, nucleo), numerados por cercanía y con el aro del color de su
+ * estado; se busca al abrir y al tocar «centrarme», no al caminar.
+ *
+ * «DESDE AQUÍ» (v475, Gala.DESDE_AQUI): el modo AQUI de la ruta. Las paradas
+ * pendientes a 150 m o menos de donde está el gestor ahora (DesdeAqui,
+ * nucleo), con su círculo; se vuelve a contar con cada ubicación nueva, y
+ * si no cambió quién queda dentro solo se mueve el círculo (las paradas no
+ * parpadean). El mapa no lo sigue: se encuadra al entrar y al centrarse.
+ *
  * LA UBICACIÓN: el permiso se pide aquí, la primera vez que se abre el mapa
  * (CLAUDE.md §7). El punto azul lo pone el SDK; la posición para el empate
  * de «Dónde pararme» y para «centrarme» sale de LocationManager (sin otra
@@ -110,13 +123,16 @@ class HoyRutaMapa(
         /** Cuánto se queda «Deshacer» a la vista; 0 = no se quita solo (las fotos: Paparazzi corre los relojes). */
         @Volatile @JvmStatic var deshacerMs = 6000L
 
+        /** Solo las fotos: el error de la ubicación (con yoFijo no hay Location que lo diga). */
+        @Volatile @JvmStatic var precisionFija: Double? = null
+
         private val VICTORIA = LatLng(23.7369, -99.1411)
         private const val TAG_AREA = "·área·"
     }
 
-    private enum class Modo { PARADAS, PUNTOS }
-    private enum class Estilo { NORMAL, TENUE, SIN_DEUDA, ELEGIDO }
-    private enum class Encuadre { NINGUNO, PARADAS, AREA }
+    private enum class Modo { PARADAS, PUNTOS, CERCA, AQUI }
+    private enum class Estilo { NORMAL, TENUE, SIN_DEUDA, ELEGIDO, CORRIENTE, VENCIDO, BANCO }
+    private enum class Encuadre { NINGUNO, PARADAS, AREA, CERCA, AQUI }
 
     private val ctx: Context = act
     private val raiz = act.findViewById<FrameLayout>(R.id.hygRutaMapa)
@@ -128,6 +144,8 @@ class HoyRutaMapa(
     private val nota = act.findViewById<TextView>(R.id.hygRutaMapaNota)
     private val abajo = act.findViewById<LinearLayout>(R.id.hygRutaMapaAbajo)
     private val donde = act.findViewById<TextView>(R.id.hygRutaMapaDonde)
+    /** v475 · «Desde aquí», en su renglón debajo de «Dónde pararme». */
+    private val aquiBoton = act.findViewById<TextView>(R.id.hygRutaMapaAqui)
     private val yo = act.findViewById<ImageButton>(R.id.hygRutaMapaYo)
     private val sinUbicacion = act.findViewById<TextView>(R.id.hygRutaMapaSinUbicacion)
     private val tarjeta = act.findViewById<LinearLayout>(R.id.hygRutaMapaTarjeta)
@@ -161,7 +179,22 @@ class HoyRutaMapa(
     private var parate: Pair<BitmapDescriptor, Float>? = null
     /** Solo las fotos (sin mapa): la marca «Párate aquí» en medio de lo que se ve, y dónde cae su punto. */
     private var vistaParate: ImageView? = null
+
+    // v473 · «Cerca de mí»: la cartera, lo encontrado, desde dónde y lo abierto.
+    private var crudosCerca: List<Pair<String, Map<String, Any?>>> = emptyList()
+    private var cerca: Cercanos.Resultado? = null
+    private var dondeBusque: Pair<Double, Double>? = null
+    private var buscarAlLlegar = false
+    private var elegidoCerca: String? = null
+    private var verTodosCerca = false
     private var anclaVistaParate = 1f
+    // v475 · «Desde aquí»: lo contado, desde dónde, con qué error y el círculo (para moverlo sin repintar).
+    private var aqui: DesdeAqui.Resultado? = null
+    private var aquiDesde: Pair<Double, Double>? = null
+    private var aquiPrecision: Double? = null
+    private var buscarAquiAlLlegar = false
+    private var circuloAqui: com.google.android.gms.maps.model.Circle? = null
+    private var huellaAqui = ""
     private var ultimosGestionados: List<String> = emptyList()
     private var encuadrado = false
     private var pidioPermiso = false
@@ -181,6 +214,16 @@ class HoyRutaMapa(
                 centrarAlLlegar = false
                 nota.visibility = View.GONE
                 centrarEn(l.latitude, l.longitude)
+            }
+            if (buscarAlLlegar && modo == Modo.CERCA) {
+                buscarAlLlegar = false
+                nota.visibility = View.GONE
+                buscarCercaDesde(l.latitude, l.longitude, moverCamara = true)
+            }
+            // v475 · «Desde aquí» se vuelve a contar con cada ubicación nueva (PLAN-GALA §37).
+            if (modo == Modo.AQUI) {
+                nota.visibility = View.GONE
+                calcularAqui(moverCamara = aquiDesde == null, forzar = false)
             }
         }
         // Explícitos: antes de Android 11 no traen cuerpo y faltar uno truena (AbstractMethodError).
@@ -202,9 +245,15 @@ class HoyRutaMapa(
                 if (r.values.any { it }) {
                     nota.visibility = View.GONE
                     activarUbicacion()
+                    if (modo == Modo.CERCA && cerca == null) buscarCercaAhora()
+                    if (modo == Modo.AQUI && aqui == null) calcularAqui(moverCamara = true, forzar = true)
                 } else {
                     centrarAlLlegar = false
+                    buscarAlLlegar = false
+                    buscarAquiAlLlegar = false
                     ponerNota(MapaRuta.sinPermiso())
+                    if (modo == Modo.CERCA && cerca == null) tarjetaCerca(animar = false)
+                    if (modo == Modo.AQUI && aqui == null) tarjetaAqui(animar = false)
                 }
             }
         } catch (err: Throwable) {
@@ -233,6 +282,20 @@ class HoyRutaMapa(
             it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
             alternarDonde()
         }
+        aquiBoton.background = GalaPiezas.vidrio(ctx, 24f, relleno, color(R.color.gala_oro_borde))
+        aquiBoton.setTextColor(cOroBrillo)
+        aquiBoton.elevation = Gala.dpF(ctx, 6f)
+        ContextCompat.getDrawable(ctx, R.drawable.gala_ic_yo)?.mutate()?.let { d ->
+            d.setTint(cOroBrillo)
+            val t = Gala.dp(ctx, 18f)
+            d.setBounds(0, 0, t, t)
+            aquiBoton.setCompoundDrawablesRelative(d, null, null, null)
+        }
+        aquiBoton.text = DesdeAqui.boton()
+        aquiBoton.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            abrirAqui()
+        }
         yo.background = GalaPiezas.vidrio(ctx, 24f, relleno, borde)
         yo.elevation = Gala.dpF(ctx, 6f)
         yo.setOnClickListener {
@@ -255,6 +318,7 @@ class HoyRutaMapa(
             deshacerUltimo()
         }
         donde.visibility = if (Gala.DONDE_PARARME) View.VISIBLE else View.GONE
+        aquiBoton.visibility = if (Gala.DESDE_AQUI) View.VISIBLE else View.GONE
         // El relleno del mapa sigue a lo que lo tapa: el velo de arriba y lo de abajo (v472).
         val alCambiar = View.OnLayoutChangeListener { _, _, t, _, b, _, ot, _, ob -> if (t != ot || b != ob) ajustarRelleno() }
         arriba.addOnLayoutChangeListener(alCambiar)
@@ -280,6 +344,9 @@ class HoyRutaMapa(
                 elegida = null
                 area = null
                 verNombres = false
+                elegidoCerca = null
+                buscarAlLlegar = false
+                olvidarAqui()
                 tarjeta.visibility = View.GONE
                 deshacer.visibility = View.GONE
             }
@@ -294,7 +361,9 @@ class HoyRutaMapa(
             prepararMapa()
             if (abrir) pedirPermisoUnaVez()
             empezarUbicacion()
-            if (modo == Modo.PUNTOS) calcularArea(moverCamara = false) else {
+            if (modo == Modo.PUNTOS) calcularArea(moverCamara = false)
+            else if (modo == Modo.AQUI) calcularAqui(moverCamara = false, forzar = true)
+            else {
                 val e = elegida
                 val p = if (e == null) null else d.paradas.firstOrNull { it.clienteId == e }
                 if (p == null) {
@@ -313,6 +382,7 @@ class HoyRutaMapa(
 
     fun ocultar() {
         visible = false
+        buscarAlLlegar = false
         raiz.visibility = View.GONE
         pararUbicacion()
         manos.removeCallbacks(quitarDeshacer)
@@ -321,8 +391,17 @@ class HoyRutaMapa(
     /** Atrás dentro del mapa: primero «Dónde pararme», luego la tarjeta. true = lo atendió. */
     fun atras(): Boolean {
         if (!visible) return false
+        if (modo == Modo.CERCA) {
+            if (elegidoCerca == null) return false
+            cerrarClienteCerca()
+            return true
+        }
         if (modo == Modo.PUNTOS) {
             salirDePuntos()
+            return true
+        }
+        if (modo == Modo.AQUI) {
+            salirDeAqui()
             return true
         }
         if (elegida != null) {
@@ -446,9 +525,17 @@ class HoyRutaMapa(
                     mapa = m
                     configurar(m)
                     aviso.visibility = View.GONE
-                    if (modo == Modo.PUNTOS) calcularArea(moverCamara = true) else {
-                        pintarMapa()
-                        acomodar(Encuadre.PARADAS)
+                    when (modo) {
+                        Modo.PUNTOS -> calcularArea(moverCamara = true)
+                        Modo.AQUI -> calcularAqui(moverCamara = true, forzar = true)
+                        Modo.CERCA -> {
+                            pintarMapa()
+                            acomodar(Encuadre.CERCA)
+                        }
+                        Modo.PARADAS -> {
+                            pintarMapa()
+                            acomodar(Encuadre.PARADAS)
+                        }
                     }
                 } catch (err: Throwable) {
                     Traza.anota("HoyRutaMapa.listo", err)
@@ -469,10 +556,20 @@ class HoyRutaMapa(
         m.uiSettings.isIndoorLevelPickerEnabled = false
         m.setOnMarkerClickListener { mk ->
             val id = mk.tag as? String
-            if (id != null && id != TAG_AREA && modo == Modo.PARADAS) elegir(id)
+            if (id != null && id != TAG_AREA) when (modo) {
+                Modo.PARADAS -> elegir(id)
+                Modo.CERCA -> elegirCerca(id)
+                Modo.PUNTOS, Modo.AQUI -> Unit
+            }
             true
         }
-        m.setOnMapClickListener { if (modo == Modo.PARADAS) cerrarTarjeta() }
+        m.setOnMapClickListener {
+            when (modo) {
+                Modo.PARADAS -> cerrarTarjeta()
+                Modo.CERCA -> cerrarClienteCerca()
+                Modo.PUNTOS, Modo.AQUI -> Unit
+            }
+        }
         ajustarRelleno()
         if (permiso()) activarUbicacion()
     }
@@ -516,6 +613,8 @@ class HoyRutaMapa(
                     Encuadre.NINGUNO -> Unit
                     Encuadre.PARADAS -> encuadrar()
                     Encuadre.AREA -> encuadrarArea()
+                    Encuadre.CERCA -> encuadrarCerca()
+                    Encuadre.AQUI -> encuadrarAqui()
                 }
             }
         })
@@ -548,6 +647,17 @@ class HoyRutaMapa(
     /** Los marcadores (y, en «Dónde pararme», el área), desde cero. */
     private fun pintarMapa() {
         val m = mapa ?: return
+        if (modo == Modo.CERCA) {
+            m.clear()
+            pintarCerca(m)
+            return
+        }
+        if (modo == Modo.AQUI) {
+            m.clear()
+            pintarAqui(m)
+            pintarSinUbicacion()
+            return
+        }
         val d = dia ?: return
         m.clear()
         val gest = if (modo == Modo.PUNTOS) gestionados() else emptySet()
@@ -601,10 +711,16 @@ class HoyRutaMapa(
     private fun puntoEnMapa(p: HoyGala.Parada): MapaRuta.Punto? = MapaRuta.casa(crudos[p.clienteId])
 
     private fun pintarSinUbicacion() {
+        if (modo == Modo.CERCA) {
+            // En «cerca» no hay paradas: ni el botón ni el aviso de la ruta (el de la llave se queda).
+            sinUbicacion.visibility = View.GONE
+            if (mapView != null || sinMapa) aviso.visibility = View.GONE
+            return
+        }
         val paradas = dia?.paradas ?: return
         val n = paradas.count { puntoEnMapa(it) == null }
         // En «Dónde pararme» lo dice la tarjeta («N clientes sin ubicación…»): el botón solo quitaría mapa (v472).
-        val t = if (modo == Modo.PUNTOS) null else MapaRuta.sinUbicacion(n)
+        val t = if (modo == Modo.PUNTOS || modo == Modo.AQUI) null else MapaRuta.sinUbicacion(n)
         if (t == null) {
             sinUbicacion.visibility = View.GONE
         } else {
@@ -619,9 +735,14 @@ class HoyRutaMapa(
     }
 
     private fun pintarBotones() {
-        donde.text = if (modo == Modo.PUNTOS) "Ver paradas" else "Dónde pararme"
-        donde.contentDescription = if (modo == Modo.PUNTOS) "Volver a ver las paradas"
+        // Dentro de «Dónde pararme» o de «Desde aquí», un solo botón: «Ver paradas» (v475).
+        val enModo = modo == Modo.PUNTOS || modo == Modo.AQUI
+        donde.visibility = if ((Gala.DONDE_PARARME && modo == Modo.PARADAS) || enModo) View.VISIBLE else View.GONE
+        donde.text = if (enModo) "Ver paradas" else "Dónde pararme"
+        donde.contentDescription = if (enModo) "Volver a ver las paradas"
         else "Dónde pararme: el lugar desde donde alcanzas a más clientes a 150 metros o menos"
+        aquiBoton.visibility = if (Gala.DESDE_AQUI && modo == Modo.PARADAS) View.VISIBLE else View.GONE
+        aquiBoton.contentDescription = DesdeAqui.boton() + ": los clientes de la ruta a 150 metros o menos de donde estás"
     }
 
     /** Al abrir: que quepan todas las paradas con punto. Una vez por apertura. */
@@ -684,12 +805,17 @@ class HoyRutaMapa(
         }
         // Aro.
         p.style = Paint.Style.STROKE
-        p.strokeWidth = Gala.dpF(ctx, 2f)
+        // v473 · Los de «cerca» llevan el color de su estado (CLAUDE.md §12), un poco más grueso.
+        val deEstado = estilo == Estilo.CORRIENTE || estilo == Estilo.VENCIDO || estilo == Estilo.BANCO
+        p.strokeWidth = Gala.dpF(ctx, if (deEstado) 3f else 2f)
         p.color = when (estilo) {
             Estilo.NORMAL -> 0xFFD9C08A.toInt()
             Estilo.TENUE -> 0xFFA7A196.toInt()
             Estilo.SIN_DEUDA -> 0xFF1ED3C6.toInt()
             Estilo.ELEGIDO -> 0xFFF1E2B8.toInt()
+            Estilo.CORRIENTE -> 0xFFFF7845.toInt()
+            Estilo.VENCIDO -> 0xFFFF4D4D.toInt()
+            Estilo.BANCO -> 0xFF4A9EFF.toInt()
         }
         c.drawCircle(cx, cx, r - p.strokeWidth / 2, p)
         // El número.
@@ -808,6 +934,10 @@ class HoyRutaMapa(
             salirDePuntos()
             return
         }
+        if (modo == Modo.AQUI) {
+            salirDeAqui()
+            return
+        }
         modo = Modo.PUNTOS
         elegida = null
         pintarBotones()
@@ -828,9 +958,12 @@ class HoyRutaMapa(
         if (sinMapa) ponerVistaParate()
     }
 
-    /** La siguiente área con los que faltan (los de hoy sin «Ya los gestioné»). */
-    private fun calcularArea(moverCamara: Boolean) {
-        val d = dia ?: return
+    /**
+     * Los que faltan: las paradas de hoy sin «Ya los gestioné», con punto, una
+     * vez cada cliente; y cuántos no tienen punto. Los mismos para «Dónde
+     * pararme» y para «Desde aquí».
+     */
+    private fun pendientesConPunto(d: HoyGala.Dia): Pair<List<PuntosDeGestion.Cliente>, Int> {
         val gest = gestionados()
         val pendientes = ArrayList<PuntosDeGestion.Cliente>()
         var sin = 0
@@ -844,6 +977,13 @@ class HoyRutaMapa(
             }
             pendientes.add(PuntosDeGestion.Cliente(p.clienteId, b.lat, b.lng))
         }
+        return Pair(pendientes, sin)
+    }
+
+    /** La siguiente área con los que faltan (los de hoy sin «Ya los gestioné»). */
+    private fun calcularArea(moverCamara: Boolean) {
+        val d = dia ?: return
+        val (pendientes, sin) = pendientesConPunto(d)
         sinPunto = sin
         val u = yoActual()
         val antes = area?.ids
@@ -875,7 +1015,10 @@ class HoyRutaMapa(
             tarjeta.addView(renglonParadas(enArea))
             if (verNombres) {
                 val tope = 8
-                for (p in enArea.take(tope)) tarjeta.addView(renglonArea(p, a.metros[p.clienteId] ?: 0.0))
+                for (p in enArea.take(tope)) {
+                    val m = a.metros[p.clienteId] ?: 0.0
+                    tarjeta.addView(renglonArea(p, MapaRuta.aMetros(m), MapaRuta.aMetros(m) + " del centro", cTenue))
+                }
                 if (enArea.size > tope) tarjeta.addView(textoTarjeta("y " + (enArea.size - tope) + " más", cTenue, 6f))
             }
         }
@@ -936,8 +1079,15 @@ class HoyRutaMapa(
         return renglon
     }
 
-    /** Abre o cierra los nombres del área; lo que se ve del mapa cambia, así que se vuelve a encuadrar. */
+    /** Abre o cierra los nombres; lo que se ve del mapa cambia, así que se vuelve a encuadrar. */
     private fun alternarNombres() {
+        if (modo == Modo.AQUI) {
+            if (aqui?.dentro.isNullOrEmpty()) return
+            verNombres = !verNombres
+            tarjetaAqui(animar = false)
+            acomodar(Encuadre.AQUI)
+            return
+        }
         if (area == null) return
         verNombres = !verNombres
         tarjetaArea(animar = false)
@@ -954,8 +1104,11 @@ class HoyRutaMapa(
         }
     }
 
-    /** «3 · María Guadalupe Olvera … a 80 m»: el número de parada, el nombre y la distancia al centro. */
-    private fun renglonArea(p: HoyGala.Parada, metros: Double): View {
+    /**
+     * «3 · María Guadalupe Olvera … a 80 m»: el número de parada, el nombre y
+     * la distancia (al centro del área, o al gestor en «Desde aquí»).
+     */
+    private fun renglonArea(p: HoyGala.Parada, distancia: String, dicha: String, colorDistancia: Int): View {
         val renglon = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -963,7 +1116,7 @@ class HoyRutaMapa(
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                 topMargin = Gala.dp(ctx, 4f)
             }
-            contentDescription = "Parada " + p.orden + ": " + p.nombre + ", " + MapaRuta.aMetros(metros) + " del centro"
+            contentDescription = "Parada " + p.orden + ": " + p.nombre + ", " + dicha
         }
         renglon.addView(TextView(ctx).apply {
             text = p.orden
@@ -981,10 +1134,10 @@ class HoyRutaMapa(
             ellipsize = TextUtils.TruncateAt.END
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         renglon.addView(TextView(ctx).apply {
-            text = MapaRuta.aMetros(metros)
+            text = distancia
             typeface = Gala.mono(ctx)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
-            setTextColor(cTenue)
+            setTextColor(colorDistancia)
             setPadding(Gala.dp(ctx, 8f), 0, 0, 0)
         })
         return renglon
@@ -1010,17 +1163,18 @@ class HoyRutaMapa(
         }
     }
 
+    /** Los del área (o, en «Desde aquí», los de dentro del círculo) salen de la cuenta, con «Deshacer». */
     private fun yaLosGestione() {
-        val a = area ?: return
-        val todos = gestionados() + a.ids
-        GalaEstado.ponerGestionadosRuta(ctx, todos)
-        ultimosGestionados = a.ids
-        deshacerTexto.text = MapaRuta.gestionados(a.ids.size)
-        deshacerBoton.contentDescription = "Deshacer: " + MapaRuta.gestionados(a.ids.size)
+        val ids = if (modo == Modo.AQUI) aqui?.dentro?.map { it.id } ?: return else area?.ids ?: return
+        if (ids.isEmpty()) return
+        GalaEstado.ponerGestionadosRuta(ctx, gestionados() + ids)
+        ultimosGestionados = ids
+        deshacerTexto.text = MapaRuta.gestionados(ids.size)
+        deshacerBoton.contentDescription = "Deshacer: " + MapaRuta.gestionados(ids.size)
         deshacer.visibility = View.VISIBLE
         manos.removeCallbacks(quitarDeshacer)
         if (deshacerMs > 0) manos.postDelayed(quitarDeshacer, deshacerMs)
-        calcularArea(moverCamara = true)
+        if (modo == Modo.AQUI) calcularAqui(moverCamara = false, forzar = true) else calcularArea(moverCamara = true)
     }
 
     private fun deshacerUltimo() {
@@ -1029,7 +1183,599 @@ class HoyRutaMapa(
         ultimosGestionados = emptyList()
         manos.removeCallbacks(quitarDeshacer)
         deshacer.visibility = View.GONE
-        if (modo == Modo.PUNTOS) calcularArea(moverCamara = true) else pintarMapa()
+        when (modo) {
+            Modo.PUNTOS -> calcularArea(moverCamara = true)
+            Modo.AQUI -> calcularAqui(moverCamara = false, forzar = true)
+            Modo.PARADAS, Modo.CERCA -> pintarMapa()
+        }
+    }
+
+    // ═════════════════════════════════════════════════════════════════
+    // «DESDE AQUÍ» (v475, Gala.DESDE_AQUI) · PLAN-GALA §37
+    // ═════════════════════════════════════════════════════════════════
+
+    private fun abrirAqui() {
+        if (!Gala.DESDE_AQUI || modo != Modo.PARADAS) return
+        modo = Modo.AQUI
+        elegida = null
+        area = null
+        verNombres = false
+        olvidarAqui()
+        pintarBotones()
+        // Necesita la ubicación: si no hay permiso, se pide aquí (las fotos no tienen a quién pedírselo).
+        if (!sinMapa && !permiso()) pedirPermiso()
+        calcularAqui(moverCamara = true, forzar = true)
+    }
+
+    private fun salirDeAqui() {
+        modo = Modo.PARADAS
+        verNombres = false
+        olvidarAqui()
+        nota.visibility = View.GONE
+        tarjeta.visibility = View.GONE
+        deshacer.visibility = View.GONE
+        manos.removeCallbacks(quitarDeshacer)
+        pintarBotones()
+        pintarMapa()
+        pintarSinUbicacion()
+    }
+
+    private fun olvidarAqui() {
+        aqui = null
+        aquiDesde = null
+        aquiPrecision = null
+        buscarAquiAlLlegar = false
+        circuloAqui = null
+        huellaAqui = ""
+    }
+
+    /** El error de la ubicación en metros, si se sabe. */
+    private fun precisionActual(): Double? =
+        precisionFija ?: ubicacion?.takeIf { it.hasAccuracy() }?.accuracy?.toDouble()
+
+    /**
+     * Cuenta otra vez desde donde está. `forzar` (al entrar, al centrarse, al
+     * marcar o con datos nuevos) repinta todo; con una ubicación nueva, si no
+     * cambió quién queda dentro, solo se mueve el círculo y la tarjeta se
+     * rehace solo si cambió lo que dice.
+     */
+    private fun calcularAqui(moverCamara: Boolean, forzar: Boolean) {
+        if (modo != Modo.AQUI) return
+        val d = dia ?: return
+        val (pendientes, sin) = pendientesConPunto(d)
+        sinPunto = sin
+        val u = yoActual()
+        if (u == null) {
+            aqui = null
+            aquiDesde = null
+            buscarAquiAlLlegar = permiso()
+            pintarMapa()
+            pintarSinUbicacion()
+            tarjetaAqui(animar = forzar)
+            acomodar(Encuadre.NINGUNO)
+            return
+        }
+        val nuevo = DesdeAqui.buscar(pendientes, u.first, u.second)
+        val antes = aqui
+        val mismos = antes != null && antes.dentro.map { it.id } == nuevo.dentro.map { it.id } &&
+            antes.masCercano?.id == nuevo.masCercano?.id
+        aqui = nuevo
+        aquiDesde = u
+        aquiPrecision = precisionActual()
+        buscarAquiAlLlegar = false
+        val circulo = circuloAqui
+        if (!forzar && mismos && circulo != null) {
+            // Solo caminó: el círculo va con él y las paradas se quedan como estaban.
+            try { circulo.center = LatLng(u.first, u.second) } catch (err: Throwable) { Traza.anota("HoyRutaMapa.circuloAqui", err) }
+        } else {
+            pintarMapa()
+            pintarSinUbicacion()
+        }
+        // La primera cuenta entra con su movimiento; las de después, sin moverse.
+        if (forzar || huellaTarjetaAqui() != huellaAqui) tarjetaAqui(animar = (forzar && moverCamara) || antes == null)
+        acomodar(if (moverCamara) Encuadre.AQUI else Encuadre.NINGUNO)
+    }
+
+    /** Lo que dice la tarjeta: si no cambió, no se rehace (la ubicación llega cada pocos metros). */
+    private fun huellaTarjetaAqui(): String {
+        val r = aqui ?: return "sin:" + buscarAquiAlLlegar
+        val dentro = r.dentro.joinToString(",") { if (verNombres) it.id + "@" + Math.round(it.metros) else it.id }
+        val cercano = r.masCercano?.let { it.id + "@" + Math.round(it.metros / 10.0) } ?: ""
+        return dentro + "|" + cercano + "|" + DesdeAqui.precision(aquiPrecision) + "|" + sinPunto + "|" + verNombres
+    }
+
+    /** El círculo de 150 m alrededor del gestor; las de dentro en dorado, las demás tenues (la más cercana, si no hay nadie). */
+    private fun pintarAqui(m: GoogleMap) {
+        circuloAqui = null
+        val d = dia ?: return
+        aquiDesde?.let { (la, ln) ->
+            circuloAqui = m.addCircle(
+                CircleOptions()
+                    .center(LatLng(la, ln))
+                    .radius(DesdeAqui.RADIO_M)
+                    .strokeColor(0xE6B08A3E.toInt())
+                    .strokeWidth(Gala.dpF(ctx, 2.5f))
+                    .fillColor(0x33D9C08A)
+                    .zIndex(0.5f)
+            )
+        }
+        val r = aqui
+        val dentro = r?.dentro?.mapTo(HashSet()) { it.id } ?: emptySet()
+        val cercano = if (dentro.isEmpty()) r?.masCercano?.id else null
+        for (p in d.paradas) {
+            val punto = puntoEnMapa(p) ?: continue
+            val estilo = when {
+                p.clienteId in dentro -> Estilo.ELEGIDO
+                p.clienteId == cercano -> if (p.sinDeuda.isNotEmpty()) Estilo.SIN_DEUDA else Estilo.NORMAL
+                else -> Estilo.TENUE
+            }
+            val mk = m.addMarker(
+                MarkerOptions()
+                    .position(LatLng(punto.lat, punto.lng))
+                    .icon(icono(p.orden, estilo))
+                    .anchor(0.5f, 0.5f)
+                    .zIndex(when (estilo) { Estilo.ELEGIDO -> 3f; Estilo.TENUE -> 1f; else -> 2f })
+                    .title(p.orden + " · " + p.nombre)
+            )
+            mk?.tag = p.clienteId
+        }
+    }
+
+    private fun tarjetaAqui(animar: Boolean) {
+        val d = dia ?: return
+        val r = aqui
+        tarjeta.removeAllViews()
+        val cabeza = TextView(ctx).apply {
+            typeface = Gala.serif(ctx)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f)
+            setTextColor(cTinta)
+            includeFontPadding = false
+        }
+        tarjeta.addView(cabeza)
+        val porId = d.paradas.associateBy { it.clienteId }
+        val botones = filaDeBotones()
+        when {
+            r == null -> {
+                cabeza.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
+                cabeza.text = if (buscarAquiAlLlegar) DesdeAqui.buscando() else DesdeAqui.sinUbicacion()
+                if (!buscarAquiAlLlegar) botones.addView(boton("Buscar dónde estoy", oro = true, icono = R.drawable.gala_ic_yo) { centrarEnMi() },
+                    LinearLayout.LayoutParams(0, Gala.dp(ctx, 48f), 1f))
+            }
+            r.dentro.isNotEmpty() -> {
+                cabeza.text = DesdeAqui.titulo(r.dentro.size)
+                tarjeta.addView(textoTarjeta(DesdeAqui.texto(), cTenue, 4f))
+                val enAqui = r.dentro.mapNotNull { a -> porId[a.id]?.let { Pair(it, a.metros) } }
+                tarjeta.addView(renglonParadas(enAqui.map { it.first }))
+                if (verNombres) {
+                    val tope = 8
+                    for ((p, m) in enAqui.take(tope)) {
+                        val t = DesdeAqui.distancia(m)
+                        tarjeta.addView(renglonArea(p, t, "$t de ti", if (DesdeAqui.orilla(m)) cAmbar else cTenue))
+                    }
+                    if (enAqui.size > tope) tarjeta.addView(textoTarjeta("y " + (enAqui.size - tope) + " más", cTenue, 6f))
+                }
+                botones.addView(boton("Ya los gestioné", oro = true) { yaLosGestione() },
+                    LinearLayout.LayoutParams(0, Gala.dp(ctx, 48f), 1f))
+            }
+            r.masCercano != null -> {
+                val c = r.masCercano
+                cabeza.text = DesdeAqui.titulo(0)
+                tarjeta.addView(textoTarjeta(DesdeAqui.nadie(porId[c.id]?.orden ?: "?", c.metros), cTenue, 4f))
+                val casa = MapaRuta.casa(crudos[c.id])
+                if (casa != null) botones.addView(boton("Cómo llegar", oro = true, icono = R.drawable.gala_ic_llegar) { comoLlegar(casa) },
+                    LinearLayout.LayoutParams(0, Gala.dp(ctx, 48f), 1f))
+            }
+            else -> {
+                cabeza.text = "Listo"
+                tarjeta.addView(textoTarjeta(MapaRuta.terminado(), cTenue, 4f))
+                botones.addView(boton("Ver paradas", oro = false) { salirDeAqui() },
+                    LinearLayout.LayoutParams(0, Gala.dp(ctx, 48f), 1f))
+            }
+        }
+        if (r != null) DesdeAqui.precision(aquiPrecision)?.let { tarjeta.addView(textoTarjeta(it, cAmbar, 8f)) }
+        MapaRuta.fueraDeLaCuenta(sinPunto)?.let { tarjeta.addView(textoTarjeta(it, cAmbar, 8f)) }
+        if (botones.childCount > 0) tarjeta.addView(botones)
+        tarjeta.contentDescription = cabeza.text.toString()
+        tarjeta.visibility = View.VISIBLE
+        huellaAqui = huellaTarjetaAqui()
+        if (animar) GalaMov.subir(tarjeta, 0L, 14f, 380L)
+    }
+
+    /** El círculo entero (y la más cercana, si no hay nadie dentro), en lo que se ve del mapa. */
+    private fun encuadrarAqui() {
+        val m = mapa ?: return
+        val mv = mapView ?: return
+        val (la, ln) = aquiDesde ?: return
+        if (mv.width == 0 || mv.height == 0) {
+            mv.post { encuadrarAqui() }
+            return
+        }
+        try {
+            // Los cuatro puntos cardinales del círculo (111 320 m por grado de latitud).
+            val dLat = DesdeAqui.RADIO_M / 111320.0
+            val dLng = DesdeAqui.RADIO_M / (111320.0 * Math.cos(Math.toRadians(la)))
+            val b = LatLngBounds.Builder()
+            b.include(LatLng(la + dLat, ln))
+            b.include(LatLng(la - dLat, ln))
+            b.include(LatLng(la, ln + dLng))
+            b.include(LatLng(la, ln - dLng))
+            val r = aqui
+            if (r != null && r.dentro.isEmpty()) r.masCercano?.let { c ->
+                MapaRuta.casa(crudos[c.id])?.let { b.include(LatLng(it.lat, it.lng)) }
+            }
+            m.animateCamera(CameraUpdateFactory.newLatLngBounds(b.build(), margenEncuadre()))
+        } catch (err: Throwable) {
+            Traza.anota("HoyRutaMapa.encuadrarAqui", err)
+        }
+    }
+
+    // ═════════════════════════════════════════════════════════════════
+    // «CERCA DE MÍ» (v473, Gala.CERCA_DE_MI) · PLAN-GALA §35
+    // ═════════════════════════════════════════════════════════════════
+
+    /**
+     * Abre el mapa en «cerca» (abrir = true) o, con una carga nueva de la
+     * cartera, vuelve a buscar desde el mismo punto: la lista no se mueve
+     * sola al caminar, solo al abrir y al tocar «centrarme».
+     */
+    fun mostrarCerca(crudosLista: List<Pair<String, Map<String, Any?>>>?, abrir: Boolean) {
+        if (!Gala.MAPA_RUTA || !Gala.CERCA_DE_MI) return
+        if (!abrir && modo != Modo.CERCA) return
+        try {
+            crudosCerca = crudosLista ?: emptyList()
+            if (abrir) {
+                modo = Modo.CERCA
+                elegida = null
+                area = null
+                elegidoCerca = null
+                verTodosCerca = false
+                cerca = null
+                dondeBusque = null
+                buscarAlLlegar = false
+                olvidarAqui()
+                tarjeta.visibility = View.GONE
+                deshacer.visibility = View.GONE
+                manos.removeCallbacks(quitarDeshacer)
+            }
+            raiz.visibility = View.VISIBLE
+            visible = true
+            val (t, cursiva) = Cercanos.titulo()
+            titulo.text = SpannableString("$t $cursiva").apply {
+                setSpan(FuenteSpanGala(Gala.serifItalica(ctx), Gala.tono(ctx, 0xFFC7D7F2)), t.length + 1, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            pintarBotones()
+            prepararMapa()
+            if (abrir) pedirPermisoUnaVez()
+            empezarUbicacion()
+            if (abrir) buscarCercaAhora() else rebuscarCerca()
+            pintarSinUbicacion()
+        } catch (err: Throwable) {
+            Traza.anota("HoyRutaMapa.mostrarCerca", err)
+            ponerAviso(MapaRuta.falloMapa("cerca", err.message ?: err.javaClass.simpleName))
+        }
+    }
+
+    /** Desde donde está ahora; si aún no se sabe, en cuanto llegue la ubicación. */
+    private fun buscarCercaAhora() {
+        val u = yoActual()
+        if (u != null) {
+            buscarCercaDesde(u.first, u.second, moverCamara = true)
+            return
+        }
+        cerca = null
+        dondeBusque = null
+        buscarAlLlegar = permiso()
+        pintarMapa()
+        tarjetaCerca(animar = true)
+        acomodar(Encuadre.NINGUNO)
+    }
+
+    private fun buscarCercaDesde(lat: Double, lng: Double, moverCamara: Boolean) {
+        dondeBusque = Pair(lat, lng)
+        // «Ahora» el de Hoy: el reloj fijo de las fotos o el de verdad.
+        val ahora = HoyPantallaGala.relojFijo ?: System.currentTimeMillis()
+        val r = Cercanos.buscar(crudosCerca, lat, lng, ahora, java.util.TimeZone.getDefault())
+        cerca = r
+        val puntos = puntosCerca()
+        val abierto = puntos.firstOrNull { it.clienteId == elegidoCerca }
+        if (abierto == null) elegidoCerca = null
+        pintarMapa()
+        if (abierto != null) tarjetaClienteCerca(abierto, animar = false) else tarjetaCerca(animar = moverCamara)
+        acomodar(if (moverCamara) Encuadre.CERCA else Encuadre.NINGUNO)
+    }
+
+    /** Con la cartera nueva, desde el mismo punto; si todavía no se buscó, ahora. */
+    private fun rebuscarCerca() {
+        val d = dondeBusque
+        if (d != null) buscarCercaDesde(d.first, d.second, moverCamara = false)
+        else if (!buscarAlLlegar) buscarCercaAhora()
+    }
+
+    /** Lo que va en el mapa: los de 1 km o menos o, si no hay nadie, el más cercano. */
+    private fun puntosCerca(): List<Cercanos.Cerca> {
+        val r = cerca ?: return emptyList()
+        return r.cerca.ifEmpty { listOfNotNull(r.masCercano) }
+    }
+
+    private fun estiloDe(t: Cercanos.Tono): Estilo = when (t) {
+        Cercanos.Tono.CORRIENTE -> Estilo.CORRIENTE
+        Cercanos.Tono.VENCIDO -> Estilo.VENCIDO
+        Cercanos.Tono.BANCO -> Estilo.BANCO
+    }
+
+    /** El color del estado para el texto de la tarjeta (con el Sol, oscurecido por Gala.tono). */
+    private fun colorDe(t: Cercanos.Tono): Int = Gala.tono(ctx, when (t) {
+        Cercanos.Tono.CORRIENTE -> 0xFFFF7845
+        Cercanos.Tono.VENCIDO -> 0xFFFF4D4D
+        Cercanos.Tono.BANCO -> 0xFF4A9EFF
+    })
+
+    /** El color del letrero: el del estado, salvo «paga el lunes» y «al corriente», que no piden ir hoy. */
+    private fun colorEtiqueta(c: Cercanos.Cerca): Int =
+        if (c.tono == Cercanos.Tono.CORRIENTE && c.etiqueta != "PAGA HOY") cTenue else colorDe(c.tono)
+
+    /** Los puntos de «cerca» y el círculo de 1 km alrededor de donde se buscó. */
+    private fun pintarCerca(m: GoogleMap) {
+        dondeBusque?.let { (la, ln) ->
+            m.addCircle(
+                CircleOptions()
+                    .center(LatLng(la, ln))
+                    .radius(Cercanos.RADIO_M)
+                    .strokeColor(0x99B08A3E.toInt())
+                    .strokeWidth(Gala.dpF(ctx, 1.5f))
+                    .fillColor(0x12D9C08A)
+                    .zIndex(0.2f)
+            )
+        }
+        for (c in puntosCerca()) {
+            val estilo = if (c.clienteId == elegidoCerca) Estilo.ELEGIDO else estiloDe(c.tono)
+            val mk = m.addMarker(
+                MarkerOptions()
+                    .position(LatLng(c.lat, c.lng))
+                    .icon(icono(c.orden, estilo))
+                    .anchor(0.5f, 0.5f)
+                    .zIndex(if (estilo == Estilo.ELEGIDO) 3f else 2f)
+                    .title(c.orden + " · " + c.nombre)
+            )
+            mk?.tag = c.clienteId
+        }
+    }
+
+    /** La tarjeta de la lista: cuántos, los 3 más cercanos y «Ver los N»; o por qué no hay lista. */
+    private fun tarjetaCerca(animar: Boolean) {
+        tarjeta.removeAllViews()
+        val r = cerca
+        val cabeza = TextView(ctx).apply {
+            typeface = Gala.serif(ctx)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
+            setTextColor(cTinta)
+            includeFontPadding = false
+        }
+        tarjeta.addView(cabeza)
+        when {
+            r == null -> {
+                cabeza.text = if (buscarAlLlegar) Cercanos.buscando() else Cercanos.sinUbicacion()
+                if (!buscarAlLlegar) {
+                    val botones = filaDeBotones()
+                    botones.addView(boton("Buscar dónde estoy", oro = true, icono = R.drawable.gala_ic_yo) { centrarEnMi() },
+                        LinearLayout.LayoutParams(0, Gala.dp(ctx, 48f), 1f))
+                    tarjeta.addView(botones)
+                }
+            }
+            r.cerca.isNotEmpty() -> {
+                cabeza.text = Cercanos.cuantos(r.cerca.size, r.dentro)
+                val lista = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+                for (c in if (verTodosCerca) r.cerca else r.cerca.take(3)) lista.addView(renglonCerca(c))
+                val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    topMargin = Gala.dp(ctx, 6f)
+                }
+                if (verTodosCerca && r.cerca.size > 3) {
+                    // La lista completa con su propio scroll: tope del 40 % de la pantalla, para que el mapa se siga viendo.
+                    val tope = maxOf(Gala.dp(ctx, 200f), (raiz.height * 0.4f).toInt())
+                    tarjeta.addView(ScrollTope(ctx, tope).apply { addView(lista) }, lp)
+                } else tarjeta.addView(lista, lp)
+                if (r.cerca.size > 3) tarjeta.addView(enlace(Cercanos.verTodos(r.cerca.size, verTodosCerca)) { alternarTodosCerca() })
+            }
+            r.masCercano != null -> {
+                cabeza.text = Cercanos.nadie()
+                tarjeta.addView(textoTarjeta(Cercanos.masCercano(r.masCercano), cTenue, 4f))
+                tarjeta.addView(renglonCerca(r.masCercano))
+            }
+            else -> cabeza.text = Cercanos.sinPuntos()
+        }
+        tarjeta.contentDescription = cabeza.text.toString()
+        tarjeta.visibility = View.VISIBLE
+        if (animar) GalaMov.subir(tarjeta, 0L, 14f, 380L)
+    }
+
+    /** Un ScrollView con alto tope: la lista completa de «cerca» no tapa el mapa entero. */
+    private class ScrollTope(ctx: Context, private val tope: Int) : ScrollView(ctx) {
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(tope, MeasureSpec.AT_MOST))
+        }
+    }
+
+    /** «Ver los 18» / «Ocultar»: texto que se toca, 48 dp de alto. */
+    private fun enlace(texto: String, alTocar: () -> Unit): TextView = TextView(ctx).apply {
+        text = texto
+        typeface = Gala.sansSemi(ctx)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+        setTextColor(cOroBrillo)
+        gravity = Gravity.CENTER_VERTICAL
+        minHeight = Gala.dp(ctx, 48f)
+        stateListAnimator = android.animation.AnimatorInflater.loadStateListAnimator(ctx, R.animator.gala_toque)
+        isClickable = true
+        isFocusable = true
+        setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            alTocar()
+        }
+    }
+
+    /** «1 · Nombre … a 120 m · $250 / VENCIDO»: el número, el nombre, la distancia y la cifra con su letrero. */
+    private fun renglonCerca(c: Cercanos.Cerca): View {
+        val renglon = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = Gala.dp(ctx, 48f)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            contentDescription = c.orden + ": " + c.nombre + ", " + Cercanos.distancia(c.metros) + ". " +
+                (if (c.monto.isEmpty()) "" else c.monto + ", ") + c.etiqueta + ". Toca para ver su tarjeta."
+            stateListAnimator = android.animation.AnimatorInflater.loadStateListAnimator(ctx, R.animator.gala_toque)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                elegirCerca(c.clienteId)
+            }
+        }
+        renglon.addView(TextView(ctx).apply {
+            text = c.orden
+            typeface = Gala.mono(ctx)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextColor(colorDe(c.tono))
+            minWidth = Gala.dp(ctx, 26f)
+        })
+        renglon.addView(TextView(ctx).apply {
+            text = c.nombre
+            typeface = Gala.sansMedia(ctx)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f)
+            setTextColor(cTinta)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        renglon.addView(TextView(ctx).apply {
+            text = Cercanos.distancia(c.metros)
+            typeface = Gala.mono(ctx)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextColor(cTenue)
+            setPadding(Gala.dp(ctx, 8f), 0, 0, 0)
+        })
+        val cifra = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.END
+            minimumWidth = Gala.dp(ctx, 70f)
+            setPadding(Gala.dp(ctx, 10f), 0, 0, 0)
+        }
+        if (c.monto.isNotEmpty()) cifra.addView(TextView(ctx).apply {
+            text = c.monto
+            typeface = Gala.sansSemi(ctx)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            setTextColor(cTinta)
+            gravity = Gravity.END
+        })
+        cifra.addView(TextView(ctx).apply {
+            text = c.etiqueta
+            typeface = Gala.mono(ctx)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+            setTextColor(colorEtiqueta(c))
+            gravity = Gravity.END
+            maxLines = 1
+        })
+        renglon.addView(cifra)
+        return renglon
+    }
+
+    /** Abre o cierra la lista completa; lo que se ve del mapa cambia, así que se vuelve a encuadrar. */
+    private fun alternarTodosCerca() {
+        if (cerca == null) return
+        verTodosCerca = !verTodosCerca
+        tarjetaCerca(animar = false)
+        acomodar(Encuadre.CERCA)
+    }
+
+    private fun elegirCerca(id: String) {
+        val c = puntosCerca().firstOrNull { it.clienteId == id } ?: return
+        elegidoCerca = id
+        pintarMapa()
+        tarjetaClienteCerca(c, animar = true)
+        acomodar(Encuadre.NINGUNO)
+    }
+
+    private fun cerrarClienteCerca() {
+        if (elegidoCerca == null) return
+        elegidoCerca = null
+        pintarMapa()
+        tarjetaCerca(animar = false)
+        acomodar(Encuadre.NINGUNO)
+    }
+
+    /** La tarjeta del cliente: el renglón de la ruta (con WhatsApp), «Cómo llegar» y «Ficha». */
+    private fun tarjetaClienteCerca(c: Cercanos.Cerca, animar: Boolean) {
+        tarjeta.removeAllViews()
+        val aro = colorDe(c.tono)
+        val fondo = color(R.color.gala_fondo)
+        val v = act.layoutInflater.inflate(R.layout.hy_gala_parada, tarjeta, false)
+        v.findViewById<TextView>(R.id.hgpNodo).apply {
+            text = c.orden
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(fondo)
+                setStroke(Gala.dp(ctx, 2f), aro)
+            }
+        }
+        v.findViewById<TextView>(R.id.hgpNombre).text = c.nombre
+        v.findViewById<TextView>(R.id.hgpMonto).apply {
+            // Sin cifra, el letrero va en su lugar («RUTA», «sin cifra»).
+            text = c.monto.ifEmpty { c.etiqueta }
+            setTextColor(if (c.monto.isEmpty()) colorEtiqueta(c) else cTinta)
+        }
+        v.findViewById<TextView>(R.id.hgpNumero).text = c.numero
+        v.findViewById<TextView>(R.id.hgpMeta).text = Cercanos.distancia(c.metros) + " · " + c.meta
+        v.findViewById<TextView>(R.id.hgpMontoRotulo).apply {
+            text = c.etiqueta
+            setTextColor(colorEtiqueta(c))
+            visibility = if (c.monto.isEmpty()) View.GONE else View.VISIBLE
+        }
+        v.findViewById<View>(R.id.hgpMarca).visibility = View.GONE
+        v.contentDescription = c.nombre + ", número " + c.numero + ". " + Cercanos.distancia(c.metros) + ", " + c.meta + ". " +
+            (if (c.monto.isEmpty()) "" else c.monto + ", ") + c.etiqueta + ". Toca para abrir su ficha."
+        v.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            act.fichaGala(c.clienteId)
+        }
+        if (Gala.WHATSAPP_EN_HOY) {
+            val whats = v.findViewById<View>(R.id.hgpWhats)
+            whats.visibility = View.VISIBLE
+            GalaWhatsApp.vestir(whats, v.findViewById(R.id.hgpWhatsIcono), c.telefono.any { it.isDigit() }, c.nombre) {
+                GalaWhatsApp.abrir(act, c.telefono, c.clienteId)
+            }
+        }
+        tarjeta.addView(v, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        val botones = filaDeBotones()
+        botones.addView(boton("Cómo llegar", oro = true, icono = R.drawable.gala_ic_llegar) {
+            comoLlegar(MapaRuta.Punto(c.lat, c.lng))
+        }, LinearLayout.LayoutParams(0, Gala.dp(ctx, 48f), 1f).apply { marginEnd = Gala.dp(ctx, 10f) })
+        botones.addView(boton("Ficha", oro = false) { act.fichaGala(c.clienteId) },
+            LinearLayout.LayoutParams(0, Gala.dp(ctx, 48f), 1f))
+        tarjeta.addView(botones)
+        tarjeta.contentDescription = c.nombre
+        tarjeta.visibility = View.VISIBLE
+        if (animar) GalaMov.subir(tarjeta, 0L, 14f, 380L)
+    }
+
+    /** Que quepan donde buscó y los puntos, en lo que se ve del mapa. */
+    private fun encuadrarCerca() {
+        val m = mapa ?: return
+        val mv = mapView ?: return
+        val d = dondeBusque ?: return
+        if (mv.width == 0 || mv.height == 0) {
+            mv.post { encuadrarCerca() }
+            return
+        }
+        try {
+            val puntos = puntosCerca()
+            if (puntos.isEmpty()) {
+                m.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(d.first, d.second), 15f))
+                return
+            }
+            val b = LatLngBounds.Builder()
+            b.include(LatLng(d.first, d.second))
+            for (c in puntos) b.include(LatLng(c.lat, c.lng))
+            m.animateCamera(CameraUpdateFactory.newLatLngBounds(b.build(), margenEncuadre()))
+        } catch (err: Throwable) {
+            Traza.anota("HoyRutaMapa.encuadrarCerca", err)
+        }
     }
 
     // ═════════════════════════════════════════════════════════════════
@@ -1102,6 +1848,28 @@ class HoyRutaMapa(
         }
         activarUbicacion()
         val u = yoActual()
+        if (modo == Modo.CERCA) {
+            // En «cerca», centrarse es volver a buscar desde donde está ahora (PLAN-GALA §35).
+            if (u != null) buscarCercaDesde(u.first, u.second, moverCamara = true)
+            else {
+                buscarAlLlegar = true
+                ponerNota(Cercanos.buscando())
+                nota.setTextColor(cTenue)
+                tarjetaCerca(animar = false)
+            }
+            return
+        }
+        if (modo == Modo.AQUI) {
+            // En «Desde aquí», centrarse es volver a contar desde donde está ahora y encuadrar el círculo.
+            if (u != null) calcularAqui(moverCamara = true, forzar = true)
+            else {
+                buscarAquiAlLlegar = true
+                ponerNota(DesdeAqui.buscando())
+                nota.setTextColor(cTenue)
+                tarjetaAqui(animar = false)
+            }
+            return
+        }
         if (u != null) centrarEn(u.first, u.second)
         else {
             centrarAlLlegar = true
