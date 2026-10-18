@@ -2606,6 +2606,16 @@ jobs:
         run: |
           node herramientas/campana-v478.mjs
 
+      # Paso propio (v481): la campaña en su propio mensaje y sin «cómo está».
+      # Con campaña, sin comprobante: la razón de escribir, su atraso, las
+      # cifras juntas (su sugerido si cubre su próximo pago), el porqué y la
+      # activación tal cual, en párrafos. El arreglo quita la oración del
+      # comprobante y el «¿cómo está?». Apagados (CONVAU_CAMPANA481 y
+      # CONVAU_COMOESTA), la v480 byte por byte.
+      - name: Validar la campaña en su propio mensaje (campana-v481)
+        run: |
+          node herramientas/campana-v481.mjs
+
       # Paso propio (v418): el modo crudo de armar-prompt. La ficha, la
       # negociacion v1 y el numero libre de la hoja mandan los datos tal
       # cual y el servidor arma la entrada con www/ia-entrada.js, el mismo

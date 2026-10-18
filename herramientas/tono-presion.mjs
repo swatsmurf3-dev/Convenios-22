@@ -205,7 +205,11 @@ if (P.TONO_POR_PRESION) {
     }
   }
   const resumen = TONOS.map(t => t + ' ' + Object.entries(usados[t]).map(([k, v]) => k + '×' + v).join(',')).join(' · ');
-  ok(!fuera.length && TONOS.every(t => Object.keys(usados[t]).length >= 2), `en 40 clientes cada chip usa al menos dos órdenes, solo los suyos, y el prompt lo dice (${resumen})`, fuera.slice(0, 5).join(' | '));
+  // (v481 · Sin «cómo está» —SIN_COMO_ESTA_V481— Suave ya no tiene el orden «pregunta»: con el
+  // requerido y sin día fijo le queda uno, «dato».)
+  const minOrdenes = t => (P.SIN_COMO_ESTA_V481 && t === 'suave' ? 1 : 2);
+  ok(!fuera.length && TONOS.every(t => Object.keys(usados[t]).length >= minOrdenes(t)) && !(P.SIN_COMO_ESTA_V481 && usados.suave.pregunta),
+     `en 40 clientes cada chip usa ${P.SIN_COMO_ESTA_V481 ? 'sus órdenes (Suave ya sin «pregunta»)' : 'al menos dos órdenes'}, solo los suyos, y el prompt lo dice (${resumen})`, fuera.slice(0, 5).join(' | '));
   ok(!usados.media.pregunta && !usados.alta.pregunta && !usados.suave.directo, '«pregunta» solo con Suave; «directo» solo con Media y Alta');
   const mol = [], nob = [];
   for (let i = 0; i < 20; i++) {
@@ -374,7 +378,12 @@ if (P.TONO_POR_PRESION) {
     `Alta: la frase de la firmeza rota (${[...firmes].join(' · ')}) y la revisión cita la que tocó`);
   // 12 · Si la entrada ya pregunta cómo está, ni «Pregúntale…» ni el orden «pregunta».
   const conPreg = todos({ id: 'pq' }, 'suave').filter(p => /Empieza así, tal cual \([^)]*\): «[^»]*¿/.test(p.systemPrompt));
-  ok(conPreg.length > 0 && conPreg.every(p => !/Pregúntale cómo se encuentra/.test(tonoDe(p)) && p.gestor.ordenAngel !== 'pregunta'),
+  // (v481 · Sin «cómo está»: ninguna entrada lo pregunta y Suave tampoco.)
+  if (P.SIN_COMO_ESTA_V481) {
+    const su = todos({ id: 'pq' }, 'suave');
+    ok(!conPreg.length && su.every(p => !/Pregúntale cómo se encuentra/.test(tonoDe(p)) && /No le preguntes cómo está/.test(tonoDe(p)) && p.gestor.ordenAngel !== 'pregunta'),
+      `sin «cómo está» (v481): ninguna entrada lo pregunta (${conPreg.length} de ${clientes.length}) y Suave dice que no lo pregunte`);
+  } else ok(conPreg.length > 0 && conPreg.every(p => !/Pregúntale cómo se encuentra/.test(tonoDe(p)) && p.gestor.ordenAngel !== 'pregunta'),
     `si la entrada ya pregunta cómo está (${conPreg.length} de ${clientes.length}), Suave no lo pregunta otra vez`);
   // «No necesito que me dé una respuesta» (s22, de Suave) no es urgencia; con Alta tampoco cuenta como firmeza.
   const prS = armar(M, { id: 's22' }, 'suave'), prA = armar(M, { id: 's22' }, 'alta');

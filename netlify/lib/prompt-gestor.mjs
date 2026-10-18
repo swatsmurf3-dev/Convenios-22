@@ -407,6 +407,26 @@ export const ANGULOS_DIALOGO_ALTA = [
     ej: ['Le escribo para que hoy mismo me diga qué pasó con sus pagos, ¿me lo platica por aquí?',
          '¿Qué fue lo que pasó con su cuenta? Su respuesta la necesito hoy para revisarla'] },
 ];
+// v481 · SIN «CÓMO ESTÁ» (Angel, 18-oct, del mensaje de Jorge: «Eso de saludarlo y
+// saber cómo está o similar no me gusta»). Lo pedía el chip Suave («pregúntale
+// cómo se encuentra o cómo le ha ido»), el orden 'pregunta' y la entrada «¿Cómo
+// está?» (ejemplos-angel.mjs). Se quedan «Gusto en saludarlo nuevamente»
+// (cortesía, ronda 9) y «Hola, ¿qué tal?». «Saber qué pasó» no cambia: ahí la
+// pregunta es el mensaje entero, y sus ángulos son de todos los gestores
+// (ANGULOS_DIALOGO_POR_PRESION).
+// INTERRUPTOR: SIN_COMO_ESTA_V481 en false (o CONVAU_COMOESTA=apagado) = la v480.
+// Va sobre la v478 como CAMPANA_V481 (REQUERIDO → CIERRE → CAMPANA): con
+// cualquiera de esos apagado también se apaga. Aquí por el entorno y no por
+// las constantes: se declaran más abajo y esta se usa al cargar el módulo.
+export const SIN_COMO_ESTA_V481 = true && process.env.CONVAU_COMOESTA !== 'apagado'
+  && !['CONVAU_REQUERIDO', 'CONVAU_CIERRE', 'CONVAU_CAMPANA'].some(k => process.env[k] === 'apagado');
+// Lo que le pregunta cómo está a ÉL (la revisión, de forma; el arreglo quita la
+// pregunta o la oración que no lleva nada que tenga que salir). No «cómo está
+// la situación» ni «cómo se encuentra su cuenta»: es de la cuenta, y lo dicen
+// 10 de sus 60 (p02, p05, p10, p13, p19, p21, p26, p30, s13, s22).
+export const COMO_ESTA_V481_SRC = '¿\\s*(?:y\\s+)?c[oó]mo\\s+(?:est[aá]|se\\s+encuentra|ha\\s+estado|le\\s+ha\\s+ido|le\\s+va|va\\s+todo)(?:\\s+(?:usted|el\\s+d[ií]a\\s+de\\s+hoy|hoy|en\\s+estos\\s+d[ií]as|esta\\s+semana))?\\s*\\?'
+  + '|\\bc[oó]mo\\s+(?:ha\\s+estado|le\\s+ha\\s+ido|le\\s+va)\\b|\\bc[oó]mo\\s+(?:est[aá]|se\\s+encuentra)\\s+(?:usted|el\\s+d[ií]a\\s+de\\s+hoy)\\b'
+  + '|\\bsaber\\s+de\\s+usted\\b|\\bsaludarl[oa]\\s+(?:primero|para\\s+saber)\\b';
 export const ANGULOS_DIALOGO_POR_PRESION = {
   suave: ANGULOS_DIALOGO.filter(a => ['saber', 'comova', 'preguntar'].includes(a.id)),
   media: ANGULOS_DIALOGO.filter(a => ['preguntar', 'revisar', 'saber'].includes(a.id)),
@@ -2887,9 +2907,12 @@ export const TONOS_ANGEL = {
   suave: {
     nombre: 'Presión suave',
     como: d => [
-      'Como alguien que lo busca para saber cómo está, no para cobrarle. Igual de cálido que los ejemplos o más, y sin prisa.',
+      SIN_COMO_ESTA_V481 ? 'Como alguien que lo busca, no que le cobra. Igual de cálido que los ejemplos o más, y sin prisa.'
+        : 'Como alguien que lo busca para saber cómo está, no para cobrarle. Igual de cálido que los ejemplos o más, y sin prisa.',
       // (Corto o al que le molesta no le cabe; si la entrada ya lo pregunta, no dos veces.)
-      !d.molesto && !d.breve && !d.pregunta && 'Pregúntale cómo se encuentra o cómo le ha ido, en una oración tuya.',
+      // (v481 · Sin «cómo está»: después de la entrada, lo tuyo.)
+      SIN_COMO_ESTA_V481 ? 'No le preguntes cómo está, cómo ha estado ni cómo le ha ido, ni le digas que quieres saber de él: después de la entrada, lo tuyo.'
+        : !d.molesto && !d.breve && !d.pregunta && 'Pregúntale cómo se encuentra o cómo le ha ido, en una oración tuya.',
       // (Sin sus palabras: con «qué posibilidad tiene hoy» escrito, el modelo lo
       // copiaba en el 68 % de los mensajes; él, en el 15 %.)
       d.abierta && (d.requerido
@@ -2962,7 +2985,7 @@ export const ORDENES_ANGEL = [
   { id: 'dato', tonos: ['suave', 'media', 'alta'], txt: () => 'Después de la entrada, primero lo de su cuenta y después lo que pides.' },
   { id: 'paso', tonos: ['suave', 'media', 'alta'], si: d => d.dondeAndas && !d.noSabe && !d.breve && (!d.sinZona || d.diaFijo) && !d.sinPaso,
     txt: d => `Después de la entrada, primero ${d.diaFijo ? 'cuándo pasas' : 'dónde andas o cuándo pasas'}, y después lo de su cuenta y lo que pides.` },
-  { id: 'pregunta', tonos: ['suave'], si: d => !d.molesto && !d.breve && !d.pregunta, txt: () => 'Después de la entrada, primero le preguntas cómo ha estado, y después lo de su cuenta y lo que pides.' },
+  { id: 'pregunta', tonos: ['suave'], si: d => !SIN_COMO_ESTA_V481 && !d.molesto && !d.breve && !d.pregunta, txt: () => 'Después de la entrada, primero le preguntas cómo ha estado, y después lo de su cuenta y lo que pides.' },
   { id: 'directo', tonos: ['media', 'alta'], si: d => !d.noSabe && !d.fijaAparte, txt: () => 'Después de la entrada, lo de su cuenta y lo que pides en la misma oración.' },
 ];
 
@@ -3065,6 +3088,10 @@ function promptAngel(c, { sel, anteriores = [] }) {
   const sinNoPreguntar = t => String(t || '').replace(/\s+y\s+sin\s+preguntarle(?:\s+directo)?/gi, '')
     .replace(/\s*Sin\s+preguntarle(?:\s+directo)?:\s*se\s+lo\s+ofreces\./gi, '').replace(/\s*Sin\s+preguntarle(?:\s+directo)?:\s*/gi, ' ').replace(/\s{2,}/g, ' ').trim();
   const quien = c.origen === 'libre' ? 'a una persona con crédito de Banco Azteca' : 'a un cliente que ya conoces';
+  // v481 · Con la campaña, sin comprobante ni «quizá ya pagó» en cualquier
+  // Extensión: si ya pagó por su cuenta, la campaña ya no se le aplica (Angel).
+  // «No sé si ya pagó» no cambia este mensaje.
+  const campana481 = !!c.oferta && esCampanaV481(c.oferta);
 
   // 1 · QUÉ BUSCAS (lo que buscan sus mensajes).
   // r3 · En telegráfico (CLAUDE.md §11), sin una oración que se pueda copiar:
@@ -3082,29 +3109,37 @@ function promptAngel(c, { sel, anteriores = [] }) {
   // v461 · El tono del chip (o el de la nota) y el orden del primer mensaje
   // (null con TONO_POR_PRESION apagado: la v460). «Dónde andas» no va de
   // primero si la nota no deja decirlo o lo dice ella.
-  const T = tonoDelMensaje(c, {
+  const T0 = tonoDelMensaje(c, {
     lect, seg,
     comoPidio: lect && (lect.cuenta === 'info' || (lect.cuenta === 'contacto' && c.tipo !== 'noContesta')) ? lect.cuenta : '',
     dondeAndas: !niegaHoy && !(lect && lect.sit) && !(lect && Array.isArray(lect.no) && (lect.no.includes('busco') || lect.no.includes('programado'))),
     semilla: (Array.isArray(sel.ids) ? sel.ids.join('.') : '') + '|' + String(c.semilla || sel.cuenta || c.nombre || ''),
-    noSabe: c.situacion === 'seguimiento', breve, fijaAparte: !!sugerido || !!c.oferta, diaFijo: !!diaPaso, hoyTxt,
+    noSabe: c.situacion === 'seguimiento' && !campana481, breve, fijaAparte: !!sugerido || !!c.oferta, diaFijo: !!diaPaso, hoyTxt,
     pregunta: /¿/.test(String((sel.entrada && sel.entrada.texto) || '')),
     ...(SV ? { sinPaso: true } : {}),
   });
+  // v481 · El orden del mensaje de campaña (Normal y Detallado; el seguimiento, como estaba).
+  const T = T0 && campana481 && !seg && !breve
+    ? { ...T0, orden: { id: 'campana', txt: 'Después de la entrada: primero por qué le escribes (la campaña de regularización autorizada para su cuenta, con su cuenta); luego su atraso, en su propia oración; luego la campaña (lo que paga, lo que le cubre y por qué sale en menos); al final, la activación y la oferta de pasar.' } }
+    : T0;
   const loQuePide = sugerido ? 'su pago sugerido (abajo)' : c.oferta ? 'lo que tienes autorizado para su cuenta (abajo)' : '';
   // v466 · Lo que pide es su pago, con su monto (PIDE_REQUERIDO): «su pago de *$1,375*».
   const PR = PIDE_REQUERIDO;
   const suPago = `su pago${monto ? ` de *${monto}*` : ''}`;
   // v478 · Con la campaña explicada, Alta pide lo de la campaña, no su atraso (con
   // el modelo real: «…la campaña de *$2,943*… le pido que hoy quede su pago de *$6,229*»).
-  const pagoCampana = CAMPANA_V478 && c.oferta && !breve && esCampanaV478(c.oferta)
+  // (v481 · También en Corto: el mensaje de campaña pide lo de la campaña.)
+  const pagoCampana = CAMPANA_V478 && c.oferta && (!breve || campana481) && esCampanaV478(c.oferta)
     ? (Array.isArray(c.cifrasOferta) && c.cifrasOferta[0] ? `su pago de la campaña, *${dinero(Number(c.cifrasOferta[0]))}*` : 'su pago de la campaña') : '';
   const busca00 = alta
     ? `Que${hoyTxt} quede ${PR ? (pagoCampana || suPago) : 'su abono'}. Firme y directo, con respeto: sin rodeos y sin amenazas; le dices que pasas a su domicilio a recibirlo.`
+    // v481 · Con la campaña, lo que buscas es que la aproveche (sin comprobante: «Además»).
+    : campana481
+      ? `Que aproveche la campaña de regularización que tienes autorizada para su cuenta (abajo): ${pagoCampana || 'su pago de la campaña'} · pasar a su domicilio a recibirlo. ${T && T.tono === 'suave' ? 'Con su voz y sin prisa' : 'Con su voz'}, no con estas palabras.`
     : T && T.tono === 'suave' && PR
-      ? `Lo que buscan sus ejemplos — cómo está · si ya pagó, su comprobante · si no, ${loQuePide || `que${noHoyLect ? '' : hoyTxt} realice ${suPago}`} · pasar a su domicilio a recibirlo. Pídelo a la manera de UNO de los ejemplos, no con estas palabras, y sin prisa.`
+      ? `Lo que buscan sus ejemplos — ${SIN_COMO_ESTA_V481 ? '' : 'cómo está · '}si ya pagó, su comprobante · si no, ${loQuePide || `que${noHoyLect ? '' : hoyTxt} realice ${suPago}`} · pasar a su domicilio a recibirlo. Pídelo a la manera de UNO de los ejemplos, no con estas palabras, y sin prisa.`
     : T && T.tono === 'suave'
-      ? `Lo que buscan sus ejemplos — cómo está · si ya pagó, su comprobante · si no, ${loQuePide || `con qué abono puede${diaPaso ? '' : ' y cuándo'}`} · pasar a su domicilio, según lo que te diga. Pídelo a la manera de UNO de los ejemplos, no con estas palabras, y sin prisa.`
+      ? `Lo que buscan sus ejemplos — ${SIN_COMO_ESTA_V481 ? '' : 'cómo está · '}si ya pagó, su comprobante · si no, ${loQuePide || `con qué abono puede${diaPaso ? '' : ' y cuándo'}`} · pasar a su domicilio, según lo que te diga. Pídelo a la manera de UNO de los ejemplos, no con estas palabras, y sin prisa.`
     : T && sugerido
       // (r3: con «si no, su pago sugerido» el modelo lo metía a media oración
       // —«si no, Su pago sugerido es de $600,»— y la revisión lo marcaba.)
@@ -3129,7 +3164,7 @@ function promptAngel(c, { sel, anteriores = [] }) {
   // 2 · EL CLIENTE (los datos exactos).
   // (La situación del chip —«No sé si ya pagó»— no es el tipo de sus ejemplos:
   // primer mensaje del día o seguimiento.)
-  const noSabe = c.situacion === 'seguimiento';
+  const noSabe = c.situacion === 'seguimiento' && !campana481;
   const sit = noSabe ? 'seguimiento' : 'visita';
   // v464 · Su día de pago (DIA_DE_PAGO_ANGEL), solo en el primer mensaje: 'hoy'
   // (es hoy y el mensaje puede decir «hoy»), 'fue' («No sé si ya pagó» con
@@ -3157,6 +3192,9 @@ function promptAngel(c, { sel, anteriores = [] }) {
     // (r3 · Si la nota dice que no quiere que pases, sin tu paso.)
     : franja === 'noche' ? `${noSabe ? pagoTxt + ' ' : ''}Ya es de noche: ${noPasarNota ? 'lo que pides es para mañana' : 'si le dices que pasas a su domicilio, que sea mañana'}; no le digas «hoy».`
     : sitTxt0;
+  // v481 · Con la campaña, la razón de escribir es ella (la noche o tu nota, detrás).
+  const sitTxtV481 = campana481 && !seg
+    ? `Por qué le escribes: la campaña de regularización que el banco autorizó para su cuenta.${sitTxt !== sitTxt0 ? ' ' + sitTxt : ''}` : sitTxt;
   const intento = lect && c.tipo === 'noContesta' ? lect.intento : '';
   // r3 · Lo de «un parcial también está bien» va abajo, en «Además», después
   // de los ejemplos (posicional): aquí, antes, se perdía (d25).
@@ -3195,7 +3233,7 @@ function promptAngel(c, { sel, anteriores = [] }) {
     `Tú: ${yo}, gestor de cobranza de Banco Azteca${yoPila !== yo ? ` (de pila, ${yoPila})` : ''}.`,
     seg ? `Ya le escribiste hoy${cuenta ? ' con esta cuenta' : ''}${Number.isFinite(sel.minutos) ? ` (el último mensaje, hace ${Math.round(sel.minutos)} min)` : ''} y no ha contestado: este es tu seguimiento, como los de los ejemplos. No te presentes otra vez.${das.length ? ` No repitas ${das.join(' ni ')}: ya van en tu mensaje${minTxt} (sus seguimientos no los repiten).` : ''} No te ha contestado: lo tuyo fue un mensaje, no una plática.`
         : `Es tu primer mensaje de hoy${cuenta ? ' con esta cuenta' : ''}: ${entradaTxt ? `la entrada ya trae tu presentación${das.length ? (T && T.orden ? '; le das ' : '; después le das ') + das.join(' y ') : ''}` : `te presentas${das.length ? ' y le das ' + das.join(' y ') : ''}`}${T && T.orden && entradaTxt && das.length ? ' (en el orden de abajo)' : ', como en los ejemplos'}.${sugerido ? ' La única cantidad del mensaje es su pago sugerido (abajo): no la presentes como su atraso.' : ''}`,
-    sitTxt, DP === 'hoy' && !noSabe ? `Hoy es su día de pago (${diaPagoTxt}).` : '', tipoTxt, tonoTxt,
+    sitTxtV481, DP === 'hoy' && !noSabe ? `Hoy es su día de pago (${diaPagoTxt}).` : '', tipoTxt, tonoTxt,
   ].filter(Boolean);
 
   // 3 · LA NOTA (como en promptChat: lo que ningún lector reconoció).
@@ -3213,7 +3251,8 @@ function promptAngel(c, { sel, anteriores = [] }) {
   const prohibir = [];
   const esc = x => String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   // v478 · La campaña explicada (null: no es campaña, Corto o el interruptor; la v477).
-  const CAMP = c.oferta && !breve ? elegirCampanaV478({ oferta: c.oferta, extension: c.extension === 'detallado' ? 'detallado' : 'normal',
+  // (v481 · Con CAMPANA_V481, la de la v481: el porqué y la comparación también en Normal.)
+  const CAMP = c.oferta && !breve ? (CAMPANA_V481 ? elegirCampanaV481 : elegirCampanaV478)({ oferta: c.oferta, extension: c.extension === 'detallado' ? 'detallado' : 'normal',
     // (En el seguimiento no se repite su monto: sin compararlo.)
     monto: !seg && Number(c.monto) > 0 ? Math.round(Number(c.monto)) : 0, sugerido: Math.round(Number(c.sugerido) || Number(c.sugeridoBanco) || 0),
     dias: Number(c.dias) || 0, diaPagoHoy: DP === 'hoy', conConsecuencia: alta && !!c.consecuencia, usadas: c.campanaUsada || null,
@@ -3242,7 +3281,31 @@ function promptAngel(c, { sel, anteriores = [] }) {
     // la v459 de ejemplo («Le tengo autorizada una oferta para su cuenta: …»).
     const ejOf = lect && lect.fijoOferta ? lect.fijoOferta.ej[sit] || lect.fijoOferta.ej.visita : null;
     const ejOferta = ejOf && ejOf[0] ? ejOf[0] : 'Le tengo autorizada una oferta para su cuenta: «…»';
-    if (!CAMP) ademas.push(`En lugar de preguntarle qué posibilidad tiene, le dices lo que tienes autorizado para su cuenta (abajo), en su propia oración, después de lo del comprobante, con sus cifras tal cual y en dígitos. Lo copió el gestor tal como lo leyó: de ahí salen las cifras, la redacción es tuya. No las sumes, no las restes, no calcules descuentos ni porcentajes y no agregues condiciones, fechas ni plazos que no estén ahí. No pegues la nota ni sus abreviaturas. Por ejemplo: «${ejOferta}», con lo autorizado en lugar de «…» (con tus palabras).\n${aislarContenidoNoConfiable(c.oferta, 'lo autorizado para su cuenta')}`);
+    if (!CAMP) ademas.push(`En lugar de preguntarle qué posibilidad tiene, le dices lo que tienes autorizado para su cuenta (abajo), en su propia oración, ${campana481 ? '' : 'después de lo del comprobante, '}con sus cifras tal cual y en dígitos. Lo copió el gestor tal como lo leyó: de ahí salen las cifras, la redacción es tuya. No las sumes, no las restes, no calcules descuentos ni porcentajes y no agregues condiciones, fechas ni plazos que no estén ahí. No pegues la nota ni sus abreviaturas. Por ejemplo: «${ejOferta}», con lo autorizado en lugar de «…» (con tus palabras).\n${aislarContenidoNoConfiable(c.oferta, 'lo autorizado para su cuenta')}`);
+    else if (CAMP.v481) {
+      // v481 · La campaña en su propio mensaje: lo que paga y le cubre, junto a lo
+      // que pagaría normalmente; por qué sale en menos y la activación, tal cual.
+      const cifraTxt = n => `*${dinero(n)}*`;
+      ademas.push(`En lugar de preguntarle qué posibilidad tiene, le explicas la campaña de regularización que tienes autorizada para su cuenta (abajo): lo que paga con ella, con sus cifras tal cual y en dígitos, y lo que le cubre, solo con lo que dice lo autorizado (si no dice qué le cubre, que con eso su cuenta queda al corriente). Lo copió el gestor tal como lo leyó: de ahí salen las cifras, la redacción es tuya (no copies su texto). No las sumes, no las restes, no digas cuánto se ahorra, no calcules descuentos ni porcentajes y no agregues condiciones, fechas ni plazos que no estén ahí. No pegues la nota ni sus abreviaturas.\n${aislarContenidoNoConfiable(c.oferta, 'lo autorizado para su cuenta')}`);
+      // (Lo que gana va con las cifras: en la prueba real, suelto detrás del
+      // porqué, el modelo lo pegaba a esa oración y ya no salía tal cual.)
+      const gana = 'y su cuenta queda al corriente';
+      if (CAMP.comparar) ademas.push(CAMP.comparar.cubreProximo
+        ? `Para que vea lo que le conviene, una cifra junto a la otra, sin restarlas ni decir cuánto se ahorra: para ponerse al corriente y dejar cubierto su pago de la próxima semana, normalmente serían ${cifraTxt(CAMP.comparar.cifra)}; con la campaña, todo eso queda cubierto con ${cifraTxt(CAMP.comparar.campana)} ${gana} (con tus palabras).`
+        : `Para que vea lo que le conviene, una cifra junto a la otra, sin restarlas ni decir cuánto se ahorra: ${CAMP.comparar.contra === 'atraso' ? `su atraso, ${cifraTxt(CAMP.comparar.cifra)}` : `su pago sugerido, ${cifraTxt(CAMP.comparar.cifra)}`}, y con la campaña, ${cifraTxt(CAMP.comparar.campana)}, ${gana} (con tus palabras).`);
+      else ademas.push('Lo que gana: con la campaña su cuenta queda al corriente (con tus palabras, sin cifras nuevas y sin hablar de intereses).');
+      if (CAMP.porque) {
+        literales.push(CAMP.porque.t);
+        ademas.push(`Después, por qué sale en menos, en su propia oración, tal cual y con su punto final: «${CAMP.porque.t}» No le agregues nada a esa oración ni vuelvas a hablar de intereses.`);
+      }
+      if (CAMP.detallado && CAMP.porque) ademas.push('Que se note que la campaña es pagándolo en una sola exhibición (con tus palabras, sin cifras nuevas).');
+      if (CAMP.riesgo) {
+        literales.push(RIESGO_V478);
+        ademas.push(`Lleva ${Math.round(Number(c.dias))} días de atraso: con la campaña su cuenta deja de crecer. Dilo en su propia oración y tal cual: «${RIESGO_V478}»`);
+      }
+      literales.push(CAMP.activa.t);
+      ademas.push(`Después, en su propia oración, tal cual y con su punto final: «${CAMP.activa.t}»`);
+    }
     else {
       // v478 · La campaña explicada: Normal, lo que paga, qué le cubre y que se
       // activa con un gestor; Detallado, además las cifras una junto a otra, lo
@@ -3260,6 +3323,8 @@ function promptAngel(c, { sel, anteriores = [] }) {
     }
     // r2 · Como en la v459: las cifras de la oferta tienen que salir.
     if (Array.isArray(c.cifrasOferta) && c.cifrasOferta.length) exigir.push({ alguno: c.cifrasOferta, txt: 'las cifras de lo que tienes autorizado para su cuenta' });
+    // v481 · Con la campaña, sin comprobante (si ya pagó por su cuenta, ya no se le aplica).
+    if (campana481) ademas.push('Sin comprobante: no le pides comprobante ni le dices que a lo mejor ya pagó o que todavía no se refleja. Si ya pagó por su cuenta, la campaña ya no se le puede aplicar.');
   }
   const alt = !c.oferta ? ALTERNATIVAS[c.solucion] : null;
   if (alt) {
@@ -3311,7 +3376,7 @@ function promptAngel(c, { sel, anteriores = [] }) {
   if (alta) {
     // r2 · Con Alta, de sus ejemplos solo la voz: la idea (qué posibilidad
     // tiene, «cualquiera está bien») es la contraria.
-    ademas.push(`${T ? 'Presión alta: lo' : `Presión alta: más firme que sus ejemplos. De ellos toma solo la voz (cómo saluda,${seg ? '' : ' cómo se presenta,'} cómo habla y cómo se despide). Lo`} que pides es que${hoyTxt} quede ${PR ? (pagoCampana || suPago) : 'su abono'}${SV ? '' : ` y que pasas a su domicilio a recibirlo (por ejemplo: «${mayus(conDia(PR ? 'hoy paso a su domicilio a recibir su pago' : 'hoy paso a su domicilio a recibirle su abono'))}», con tus palabras)`}. Si ya pagó, que te mande el comprobante, en media oración y sin dudar del atraso. No le preguntes qué posibilidad tiene ni le digas que cualquier respuesta está bien.${consecFrase ? ` La consecuencia real, en su propia oración y tal cual: «${consecFrase}»` : ''}`);
+    ademas.push(`${T ? 'Presión alta: lo' : `Presión alta: más firme que sus ejemplos. De ellos toma solo la voz (cómo saluda,${seg ? '' : ' cómo se presenta,'} cómo habla y cómo se despide). Lo`} que pides es que${hoyTxt} quede ${PR ? (pagoCampana || suPago) : 'su abono'}${SV ? '' : ` y que pasas a su domicilio a recibirlo (por ejemplo: «${mayus(conDia(PR ? 'hoy paso a su domicilio a recibir su pago' : 'hoy paso a su domicilio a recibirle su abono'))}», con tus palabras)`}.${campana481 ? '' : ' Si ya pagó, que te mande el comprobante, en media oración y sin dudar del atraso.'} No le preguntes qué posibilidad tiene ni le digas que cualquier respuesta está bien.${consecFrase ? ` La consecuencia real, en su propia oración y tal cual: «${consecFrase}»` : ''}`);
     if (consecFrase) literales.push(consecFrase);
   }
   // v477 · La oferta de pasar, al final y tal cual: la única vez que va la visita.
@@ -3343,7 +3408,11 @@ function promptAngel(c, { sel, anteriores = [] }) {
          // v478 · La campaña: lo que va tal cual ya cuenta (la activación, los moratorios) y lo
          // autorizado lleva sus 15. Con el modelo real, Detallado salía de 117 a 149 palabras
          // contra un largo de 171 a 216: en Detallado, 10 menos.
-         + (CAMP && CAMP.detallado ? -10 : 0) }) : null;
+         + (CAMP && CAMP.detallado ? -10 : 0)
+         // v481 · La campaña en su propio mensaje: el largo lo pone lo que lleva (su
+         // atraso, las cifras juntas, el porqué y la activación), no el de sus ejemplos.
+         // El de Jorge que aprobó Angel tiene 143 palabras (Suave, Normal): 123–163.
+         + (CAMP && CAMP.v481 ? (T.tono === 'suave' ? -35 : -10) + (CAMP.detallado ? 10 : 0) : 0) }) : null;
   // v461 · El tono del chip (o el de la nota), después de los ejemplos y de la
   // nota, antes de «Además»: manda sobre los ejemplos. Con el orden de JS.
   const tonoSec = T ? `\n\n## El tono de este mensaje (manda sobre los ejemplos)\n${
@@ -3370,7 +3439,7 @@ function promptAngel(c, { sel, anteriores = [] }) {
   const nEj = sel.textos.length;
   const cuantos = nEj === 4 ? 'cuatro' : nEj === 3 ? 'tres' : nEj === 2 ? 'dos' : 'un';
   const ejemplosSec = `## Así se les escribe a otros clientes\n${seg ? `Son ${cuantos} seguimientos, con tu nombre, a OTROS clientes (ya se les había escrito ese día y no contestaron)` : `Son ${cuantos} primeros mensajes del día, con tu nombre, a OTROS clientes`}, con los datos de ellos (su nombre, su cuenta y su monto), no los de este:\n\n`
-    + sel.textos.map((t, i) => `Ejemplo ${i + 1}:\n${t}`).join('\n\n')
+    + sel.textos.map(t => ejemploSinV481(t, { campana: campana481 })).map((t, i) => `Ejemplo ${i + 1}:\n${t}`).join('\n\n')
     + (T
       // v461 · De ellos, la voz; el tono y el orden, los de «El tono de este mensaje».
       ? '\n\nEscribe uno NUEVO para este cliente. De ellos toma su voz: cómo saluda, cómo se presenta, sus palabras y cómo se despide.'
@@ -3383,6 +3452,8 @@ function promptAngel(c, { sel, anteriores = [] }) {
     // (r3: con el tono del chip, el largo va en palabras en «El tono de este mensaje».)
     + (detallado ? (seg ? (T ? ' Un poco más completo que un seguimiento normal (el largo, abajo).' : ` Un poco más completo que ellos: de 4 a ${7 + mas} oraciones en total, contando el saludo y la despedida.`)
       : `${T ? (T.tono === 'suave' ? ' Más completo que ellos (el largo, abajo).' : ' Más completo que un mensaje normal (el largo, abajo).') : ` Más completo que ellos: de 7 a ${9 + mas} oraciones en total, contando la entrada y la despedida (unas 110 a 130 palabras).`} Además de lo suyo, ${
+        // (v481 · Con la campaña, ni el comprobante ni «si ya pagó».)
+        campana481 ? 'la campaña completa, como va abajo' :
         // (v461: con Media y Alta no se explica por qué escribe antes de pasar.)
         !T || T.tono === 'suave' ? (PR ? 'di por qué le escribes (lo de arriba) y que, si ya pagó, puede que todavía no se refleje' : 'di por qué le escribes antes de pasar y que, si ya pagó, puede que todavía no se refleje')
         : SV ? (T.tono === 'media' ? 'dile que, en cuanto te mande su comprobante, lo revisas' : 'dile que te confirme hoy mismo cómo va su pago')
@@ -3415,7 +3486,7 @@ ${datos.map(x => '- ' + x).join('\n')}
 ${ejemplosSec}${anteriorSec}${notaSec ? '\n\n' + notaSec.trimEnd() : ''}${tonoSec}${ademasSec}
 
 ## Formato
-Un solo párrafo (o los que usan los ejemplos), sin emojis ni firma. Negritas de WhatsApp (*…*) solo en la cuenta y el monto, como en los ejemplos. ${CI ? `${entradaTxt ? `Entra con la entrada de arriba${seg ? '' : ' (el saludo y tu presentación)'}` : `Entra con ${seg ? 'el saludo de la hora' : 'el saludo de la hora y tu presentación'}`} y sale con la oferta de pasar a su domicilio (arriba, tal cual) y, al final, la despedida en su propia oración y sin nada después: «${CI.despedida}»` : DV ? `${entradaTxt ? `Entra con la entrada de arriba${seg ? '' : ' (el saludo y tu presentación)'}` : `Entra con ${seg ? 'el saludo de la hora' : 'el saludo de la hora y tu presentación'}`} y sale con la despedida en su propia oración y sin nada después: «${DV}»` : `${entradaTxt ? `Entra con la entrada de arriba${seg ? '' : ' (el saludo y tu presentación)'} y sale como ellos` : `Entra y sale como ellos: ${seg ? 'el saludo de la hora al principio' : 'el saludo de la hora y tu presentación al principio'} y`}, al final, con la despedida en su propia oración y sin nada después: «${despUna}» (o «${despOtra}», o la de los ejemplos)`}. En medio no agradeces ni le deseas que esté bien, ${PR ? 'y no dices dónde andas ni por dónde vas a andar' : 'y dices zona o sector, no colonia'}. Habla como él: «revisar» (no «checar»), «dígame» (no «indíqueme»), ${CI || DV ? `«su pago» (no «el dinero», ni «trámite» ni «estado de cuenta»)${PR ? `; lo que pides es su pago completo${monto ? ', con su monto' : ''}` : ''}` : PR ? `pasar a recibir su pago (no «páseme el dinero», ni «trámite» ni «estado de cuenta»); lo que pides es su pago completo${monto ? ', con su monto' : ''}` : 'pasar a recibir su abono (no «páseme el dinero», ni «trámite» ni «estado de cuenta»)'}${loQueTenga}. Para decir que te aparece: «todavía me aparece» o «en este momento me aparece» (sin «ahorita» ni diminutivos). Responde solo con el texto del mensaje.`;
+${campana481 && !seg && !breve ? 'En párrafos cortos, separados por una línea en blanco: la entrada; por qué le escribes; su atraso y la campaña; por qué sale en menos y lo que gana; la activación y la oferta de pasar; y la despedida, sola al final. Sin emojis ni firma. Negritas de WhatsApp (*…*) solo en la cuenta y las cifras.' : 'Un solo párrafo (o los que usan los ejemplos), sin emojis ni firma. Negritas de WhatsApp (*…*) solo en la cuenta y el monto, como en los ejemplos.'} ${CI ? `${entradaTxt ? `Entra con la entrada de arriba${seg ? '' : ' (el saludo y tu presentación)'}` : `Entra con ${seg ? 'el saludo de la hora' : 'el saludo de la hora y tu presentación'}`} y sale con la oferta de pasar a su domicilio (arriba, tal cual) y, al final, la despedida en su propia oración y sin nada después: «${CI.despedida}»` : DV ? `${entradaTxt ? `Entra con la entrada de arriba${seg ? '' : ' (el saludo y tu presentación)'}` : `Entra con ${seg ? 'el saludo de la hora' : 'el saludo de la hora y tu presentación'}`} y sale con la despedida en su propia oración y sin nada después: «${DV}»` : `${entradaTxt ? `Entra con la entrada de arriba${seg ? '' : ' (el saludo y tu presentación)'} y sale como ellos` : `Entra y sale como ellos: ${seg ? 'el saludo de la hora al principio' : 'el saludo de la hora y tu presentación al principio'} y`}, al final, con la despedida en su propia oración y sin nada después: «${despUna}» (o «${despOtra}», o la de los ejemplos)`}. En medio no agradeces ni le deseas que esté bien, ${PR ? 'y no dices dónde andas ni por dónde vas a andar' : 'y dices zona o sector, no colonia'}. Habla como él: «revisar» (no «checar»), «dígame» (no «indíqueme»), ${CI || DV ? `«su pago» (no «el dinero», ni «trámite» ni «estado de cuenta»)${PR ? `; lo que pides es su pago completo${monto ? ', con su monto' : ''}` : ''}` : PR ? `pasar a recibir su pago (no «páseme el dinero», ni «trámite» ni «estado de cuenta»); lo que pides es su pago completo${monto ? ', con su monto' : ''}` : 'pasar a recibir su abono (no «páseme el dinero», ni «trámite» ni «estado de cuenta»)'}${loQueTenga}. Para decir que te aparece: «todavía me aparece» o «en este momento me aparece» (sin «ahorita» ni diminutivos). Responde solo con el texto del mensaje.`;
 
   // 6 · LA REVISIÓN (vGestor v3, forma 'angel').
   // v464 · Lo que es de forma (REPARAR_ANGEL): tras las vueltas, si solo queda
@@ -3502,6 +3573,13 @@ Un solo párrafo (o los que usan los ejemplos), sin emojis ni firma. Negritas de
   if (diasC) prohibir.push({ src: `(?<!\\d)(?<!\\b(?:hace|en|dentro\\s+de)\\s+)(?!${diasC}\\s)\\d{1,3}\\s+d[ií]as?(?![\\p{L}])`, flags: 'iu', txt: `sus días de atraso son ${diasC}: no escribas otro número de días` });
   else prohibir.push({ src: '(?<!\\d)\\d{1,3}\\s+d[ií]as?\\s+(?:de\\s+atraso|sin\\s+pagar|vencid)', flags: 'iu', txt: 'no tienes sus días de atraso: no los inventes' });
   prohibir.push({ src: '\\b(?:al|a\\s+su|en\\s+su)\\s+(?:trabajo|empleo|negocio|local|puesto|tienda|oficina)\\b|\\bal\\s+mercado\\b', flags: 'i', txt: 'el abono se recibe en su domicilio, no en su trabajo' });
+  // v481 · Con la campaña, sin comprobante ni «quizá ya pagó» (de forma: el arreglo quita la oración).
+  if (campana481) {
+    prohibir.push({ src: COMPROBANTE_V481_SRC, flags: 'i', txt: 'con la campaña no le pides comprobante ni le dices que a lo mejor ya pagó: si ya pagó por su cuenta, la campaña ya no se le aplica', ...FM });
+    exigir.push({ src: 'campa[ñn]a', flags: 'i', txt: 'la campaña de regularización autorizada para su cuenta', ...FM });
+  }
+  // v481 · Sin «cómo está» (de forma: el arreglo quita la pregunta o la oración).
+  if (SIN_COMO_ESTA_V481) prohibir.push({ src: COMO_ESTA_V481_SRC, flags: 'i', txt: 'no le preguntes cómo está ni cómo le ha ido, ni le digas que quieres saber de él: después de la entrada, lo tuyo', ...FM });
   // v478 · Con la campaña, las cifras una junto a otra: sin calcular cuánto se ahorra (de fondo).
   if (CAMP) prohibir.push({ src: AHORRO_V478_SRC, flags: 'i', txt: 'no calcules ni digas cuánto se ahorra (ni porcentajes, ni «la mitad», ni la diferencia): pon las cifras una junto a otra, tal cual' });
   if (!alt && !c.oferta) prohibir.push({ src: fijo && fijo.id === 'liquidar' ? '\\bplan\\s+de\\s+pagos?\\b|\\bdescuento|\\breestructur' : '\\bplan\\s+de\\s+pagos?\\b|\\bdescuento|\\bliquidar\\s+(su|la|el)\\b|\\bliquidaci[oó]n|\\breestructur', flags: 'i', txt: 'sin oferta autorizada ni alternativa elegida no se ofrecen planes ni descuentos' });
@@ -3581,8 +3659,48 @@ Un solo párrafo (o los que usan los ejemplos), sin emojis ni firma. Negritas de
                 // v478 · La campaña: la activación tal cual (repararTextoAngel), la cifra que
                 // se pone junto a lo autorizado (vCifras) y la palanca.
                 ...(CAMP ? { campanaAngel: { activa: CAMP.activa.t, cifras: CAMP.comparar ? [String(CAMP.comparar.cifra)] : [], palanca: CAMP.palanca,
-                                             forma: CAMP.forma ? CAMP.forma.id : '', detallado: CAMP.detallado } } : {}) },
+                                             forma: CAMP.forma ? CAMP.forma.id : '', detallado: CAMP.detallado,
+                                             ...(CAMP.v481 ? { v481: true, porque: CAMP.porque ? CAMP.porque.t : '' } : {}) } } : {}),
+                // v481 · Las oraciones que el arreglo quita si no llevan nada que tenga que salir.
+                ...(campana481 || SIN_COMO_ESTA_V481 ? { quitarAngel: [
+                  ...(campana481 ? [{ src: COMPROBANTE_V481_SRC, flags: 'i', que: 'el comprobante (con la campaña)' }] : []),
+                  ...(SIN_COMO_ESTA_V481 ? [{ src: COMO_ESTA_V481_SRC, flags: 'i', que: '«cómo está»', pregunta: true }] : []),
+                ] } : {}) },
   };
+}
+
+// ── v481 · LO QUE NO SE ENSEÑA DE SUS EJEMPLOS ────────────────────────
+// Con la campaña, sus oraciones del comprobante (las traen sus 60: si ya pagó
+// por su cuenta, la campaña ya no se le aplica); sin «cómo está», su «¿Cómo
+// está?» (p11, s03). Lo demás de su voz, tal cual.
+const COMPROBANTE_EJ_V481_RX = /\bcomprobante\b|\bya\s+(?:lo\s+)?(?:pag[oó]|realiz[oó]|hizo)\b|\bya\s+(?:tuvo\s+oportunidad\s+de|pudo)\s+(?:pagar|realizar|hacer)|\bse\s+refle(?:je|ja)\b|\bya\s+(?:lo\s+)?(?:haya|hubiera)\s+(?:pagado|realizado|hecho)\b|\bya\s+est[aá]\s+hecho\b|\bcualquiera\s+de\s+esas\b/i;
+export function ejemploSinV481(texto, { campana = false } = {}) {
+  let t = String(texto || '');
+  if (SIN_COMO_ESTA_V481) t = t.replace(/(Hola,)\s*¿\s*c[oó]mo\s+est[aá]\?\s*B/gu, '$1 b').replace(/\s*¿\s*C[oó]mo\s+est[aá]\?/giu, '');
+  if (campana) t = t.split(/(?<=[.!?…])\s+/).filter(o => !COMPROBANTE_EJ_V481_RX.test(o)).join(' ');
+  return t;
+}
+
+// ── v481 · LA ORACIÓN QUE NO VA, FUERA (g.quitarAngel) ────────────────
+// La pregunta (con `pregunta`: solo el «¿…?» que casa, dentro de su oración) y
+// la oración entera que casa, si no lleva nada que tenga que salir: una cifra,
+// la cuenta, las negritas, lo que va tal cual, la oferta, el saludo, la
+// presentación ni la despedida. Lo que queda protegido lo marca la revisión.
+export function quitarOracionesV481(texto, q, g = {}) {
+  let t = String(texto || '');
+  if (!q || !q.src) return t;
+  let rx;
+  try { rx = new RegExp(q.src, String(q.flags || '').replace(/g/g, '')); } catch { return t; }
+  if (q.pregunta) {
+    t = t.replace(/(,\s*|\s*)(¿[^¿?]*\?)/g, (m, pre, pq) => (rx.test(pq) ? (pre.includes(',') ? '.' : /\n/.test(pre) ? pre : '') : m));
+  }
+  const fijas = [...(Array.isArray(g.literales) ? g.literales : []), g.cierreAngel && g.cierreAngel.oferta].filter(Boolean).map(x => normCierreV477(x));
+  const protegida = o => /[$#*\d]/.test(o) || /\bbuen[oa]s?\s+(?:d[ií]as|tardes|noches)\b|\bgestor\s+de\s+cobranza\b|\bque\s+tenga\b|\bcampa[ñn]a\b/i.test(o)
+    || fijas.some(f => f && (normCierreV477(o).includes(f) || f.includes(normCierreV477(o))));
+  const partes = t.split(/((?<=[.!?…])\s+)/);
+  const fuera = partes.map((o, i) => (i % 2 === 0 && o.trim() && rx.test(o) && !protegida(o) ? '' : o));
+  t = fuera.join('').replace(/[ \t]+\n/g, '\n').replace(/\n[ \t]+/g, '\n').replace(/\n{3,}/g, '\n\n').replace(/[ \t]{2,}/g, ' ').trim();
+  return t;
 }
 
 // ── v464 · LO QUE EL CÓDIGO ARREGLA (REPARAR_ANGEL) ──────────────────
@@ -3693,8 +3811,13 @@ export function repararTextoAngel(texto, g = {}) {
   }
   // v477 · La visita fuera de lo que pide (la oferta, tal cual, no se toca).
   if (CI) {
-    const sin = sinVisitaModeloV477(t, CI.oferta);
+    const sin = sinVisitaModeloV477(t, CI.oferta, { parrafos: CAMPANA_V481 && !!(g.campanaAngel && g.campanaAngel.v481) });
     if (sin !== t) { t = sin; cambios.push('la visita fuera de lo que pide (va en la oferta)'); }
+  }
+  // v481 · El comprobante con la campaña y el «cómo está»: la oración, fuera.
+  for (const q of (Array.isArray(g.quitarAngel) ? g.quitarAngel : [])) {
+    const sin = quitarOracionesV481(t, q, g);
+    if (sin !== t) { t = sin; cambios.push(`${q.que || 'una oración'} fuera`); }
   }
   // La despedida pegada a la oración de antes («…su abono Que tenga…», «…, que tenga…»).
   aplicar(new RegExp('([a-záéíóúñü0-9)*])\\s+(' + FORMULA_DESPEDIDA + ')', 'gu'), (m, a, d) => `${a}. ${d}`, 'la despedida en su propia oración');
@@ -3714,6 +3837,27 @@ export function repararTextoAngel(texto, g = {}) {
       t = conPunto(t.trim()) + ' ' + despedidaDe(franja);
       cambios.push(`la despedida («${despedidaDe(franja)}»)`);
     }
+  }
+  // v481 · Lo que va tal cual de la campaña (el porqué, la activación) con una
+  // cola pegada («…por el atraso, logrando que su cuenta quede al corriente.»):
+  // la cola fuera, si no trae cifras ni negritas.
+  if (CAMPANA_V481 && g.campanaAngel && g.campanaAngel.v481) {
+    for (const L of [g.campanaAngel.porque, g.campanaAngel.activa].map(x => String(x || '')).filter(x => /\.$/.test(x))) {
+      const base = L.slice(0, -1);
+      const i = t.indexOf(base);
+      if (i < 0 || t.slice(i, i + L.length) === L) continue;
+      const m = /^([,;:]\s*[^.!?…\n]*?)([.!?…])/.exec(t.slice(i + base.length));
+      if (m && !/[*$\d]/.test(m[1])) { t = t.slice(0, i) + L + t.slice(i + base.length + m[0].length); cambios.push(`lo que se pegó a «${L}» fuera`); }
+    }
+  }
+  // v481 · Por qué sale en menos, si no salió: antes de la activación (o de la
+  // oferta de pasar, o de la despedida del final).
+  const PQ = CAMPANA_V481 && g.campanaAngel && g.campanaAngel.porque ? String(g.campanaAngel.porque) : '';
+  if (PQ && !normCierreV477(t).includes(normCierreV477(PQ))) {
+    const ACt = g.campanaAngel.activa ? String(g.campanaAngel.activa) : '';
+    const i = ACt && normCierreV477(t).includes(normCierreV477(ACt)) ? t.indexOf(ACt) : CI ? t.indexOf(CI.oferta) : -1;
+    const con = i > 0 ? (t.slice(0, i).trimEnd().replace(/([^.!?…\s])$/, '$1.') + ' ' + PQ + ' ' + t.slice(i).trimStart()) : ponerOfertaV477(t, PQ);
+    if (con !== t) { t = con; cambios.push(`por qué sale en menos («${PQ}»)`); }
   }
   // v478 · La activación de la campaña, si no salió: antes de la oferta de
   // pasar (o de la despedida del final).
@@ -4356,12 +4500,25 @@ const OFERTA_PARECIDA_V477 = /^(?:Y\s+)?(?:Si\b|Dependiendo\b|De\s+acuerdo\b|En\
  * ofrece pasar con otras palabras, entera; la visita pegada a lo que pide, su
  * cola (sinVisitaV477). La oferta tal cual (`oferta`) no se toca.
  */
-export function sinVisitaModeloV477(texto, oferta) {
+export function sinVisitaModeloV477(texto, oferta, { parrafos = false } = {}) {
   const rxVisita = new RegExp(VISITA_V477_SRC, 'i');
-  const partes = String(texto || '').split(/(?<=[.!?])\s+/);
   // (No las dos salidas —«Si ya pagó…», «Si no, …»— ni la que trae un dato o el comprobante: de esas, solo la cola.)
   const parecida = o => OFERTA_PARECIDA_V477.test(o.trim()) && !/[*\d]/.test(o) && !/comprobante/i.test(o) && !/^(?:Y\s+)?si\s+(?:no|todav[ií]a\s+no|a[uú]n\s+no|ya)\b/i.test(o.trim());
-  const quedan = partes.filter(o => !(o !== oferta && !o.includes(oferta || '\u0000') && rxVisita.test(o) && parecida(o)));
+  const va = o => !(o !== oferta && !o.includes(oferta || '\u0000') && rxVisita.test(o) && parecida(o));
+  // v481 · Con `parrafos` (la campaña en su propio mensaje), los saltos de
+  // línea se quedan: unir con un espacio aplanaba el mensaje en un párrafo.
+  if (parrafos) {
+    const partes = String(texto || '').split(/((?<=[.!?])\s+)/);
+    let x = '';
+    for (let i = 0; i < partes.length; i += 2) {
+      const sep = partes[i + 1] || '';
+      if (va(partes[i])) x += partes[i] + sep;
+      else if (/\n/.test(sep)) x = x.replace(/[ \t]+$/, '') + (/\n\s*$/.test(x) ? '' : sep);
+    }
+    return sinVisitaV477(x.trim(), { respetar: [oferta] });
+  }
+  const partes = String(texto || '').split(/(?<=[.!?])\s+/);
+  const quedan = partes.filter(va);
   return sinVisitaV477(quedan.join(' '), { respetar: [oferta] });
 }
 // La visita fuera de la oferta (para la revisión, de forma): «personalmente»
@@ -4473,6 +4630,94 @@ export function elegirCampanaV478({ oferta = '', extension = 'normal', monto = 0
   }
   const palanca = (forma ? [...u.f.filter(x => x !== forma.id), forma.id] : u.f).slice(-4).join('.') + '|' + activa.id;
   return { detallado, activa, forma, comparar, riesgo, alCorriente, palanca };
+}
+
+// ═════════════════════════════════════════════════════════════════
+// v481 · LA CAMPAÑA EN SU PROPIO MENSAJE (CAMPANA_V481)
+// ═════════════════════════════════════════════════════════════════
+// Angel, 18-oct, con el mensaje que le hizo la app a Jorge (Automático, Normal,
+// Visita hoy, Suave) y el folleto del banco («Planes de pago extraordinarios»:
+// en un solo pago no se cobran los moratorios y se perdona el 80 % de los
+// intereses ordinarios no pagados). De la v478 salía un mensaje de cobro con la
+// campaña a la mitad, después de «si ya pagó, su comprobante»: «Es el mismo
+// mensaje». Y del comprobante: «es incoherente ya que si ya hizo su pago y le
+// pido su ticket pues yo ya no puedo aplicar la campaña». Con una campaña (lo
+// que copió dice «campaña» o «regulariza»):
+//   · En cualquier Extensión, sin comprobante ni «quizá ya pagó».
+//   · Normal y Detallado, el mensaje se arma alrededor de ella, en párrafos:
+//     la entrada; por qué le escribes (la campaña, con su cuenta); su atraso en
+//     su propia oración; lo que paga y lo que le cubre, junto a lo que pagaría
+//     normalmente (su sugerido si lo autorizado cubre su próximo pago, o su
+//     atraso), sin restarlas; por qué sale en menos (PORQUE_V481, tal cual, si
+//     lo autorizado no habla de plazos); que queda al corriente; la activación
+//     (ACTIVA_V481, tal cual, más suave que la de la v478: «el pago tiene que
+//     ser conmigo» tampoco le gustó); la oferta de pasar y la despedida.
+//   · Detallado, además: que es en una sola exhibición y, con 30 días o más,
+//     los moratorios (RIESGO_V478).
+// El porqué va en palabras: sin porcentajes («80 %» se lee como 80 % de su
+// deuda, y es de los intereses no pagados) y sin la vigencia (Angel: «no tomes
+// en cuenta la vigencia»). Describe la campaña de ese folleto (Hogar y
+// Conectividad): si el banco saca otra con otras condiciones, cambia aquí.
+// INTERRUPTOR: CAMPANA_V481 en false (o CONVAU_CAMPANA481=apagado) = la v478
+// tal cual. Va sobre la v478: con CONVAU_CAMPANA=apagado también se apaga.
+export const CAMPANA_V481 = true && CAMPANA_V478 && process.env.CONVAU_CAMPANA481 !== 'apagado';
+/** v481 · ¿Va la campaña en su propio mensaje (sin comprobante)? */
+export function esCampanaV481(oferta) {
+  return CAMPANA_V481 && esCampanaV478(oferta);
+}
+// Que se activa a través de un gestor, en suave (Angel: «el pago puede hacerlo
+// conmigo como gestor de cobranza» o similar). Sin «domicilio»: la visita va
+// una sola vez, en la oferta.
+export const ACTIVA_V481 = [
+  { id: 'conmigo', t: 'Esta campaña se activa a través de un gestor: el pago puede hacerlo conmigo como gestor de cobranza.' },
+  { id: 'gestorde', t: 'La campaña se aplica a través de un gestor de cobranza, y el pago lo puede hacer conmigo.' },
+  { id: 'aplique', t: 'Para que se le aplique la campaña, el pago puede hacerlo conmigo como su gestor de cobranza.' },
+];
+// Por qué sale en menos (el folleto, en palabras: ni porcentajes ni cuánto se ahorra).
+export const PORQUE_V481 = [
+  { id: 'exhibicion', t: 'Sale en menos porque, al pagarlo en una sola exhibición, el banco no le cobra los intereses moratorios y le perdona la mayor parte de los intereses que se le juntaron por el atraso.' },
+  { id: 'unpago', t: 'Es menos porque, en un solo pago, el banco le quita los intereses moratorios y la mayor parte de los intereses que se acumularon por el atraso.' },
+  { id: 'bonifica', t: 'Con un solo pago, el banco no le cobra los intereses moratorios y le perdona la mayor parte de los intereses del atraso; por eso sale en menos.' },
+];
+// Lo autorizado que habla de plazos: el porqué (en un solo pago) no va.
+export const PLAZOS_V481_RX = /\bplazos?\b|\bparcialidad|\bmensualidad|\bquincenas?\b|\b\d+\s+(?:pagos|semanas|quincenas|meses)\b|\bpagos\s+(?:semanales|quincenales|mensuales)\b/i;
+// Lo autorizado que dice que cubre su próximo pago: se compara contra su pago sugerido.
+export const CUBRE_PROXIMO_V481_RX = /\b(?:pr[oó]ximo|siguiente)\s+pago\b/i;
+// El comprobante y «quizá ya pagó» (la revisión, de forma; el arreglo quita la
+// oración que no lleva nada que tenga que salir).
+export const COMPROBANTE_V481_SRC = '\\bcomprobante\\b|\\bticket\\b|\\bya\\s+(?:lo\\s+)?(?:pag[oó]|realiz[oó]|hizo|cubri[oó]|deposit[oó])\\b|\\bya\\s+(?:lo\\s+)?(?:haya|hubiera)\\s+(?:pagado|realizado|hecho|cubierto)\\b|\\bse\\s+refle(?:je|ja)\\b';
+/**
+ * v481 · La campaña de este mensaje (Normal y Detallado), o null (no es campaña,
+ * Corto o el interruptor). Como elegirCampanaV478, más el porqué y la
+ * comparación también en Normal. La palanca guarda los porqués (en lugar de
+ * las formas de la v478, que aquí no van) y la última activación.
+ * Devuelve { v481, detallado, activa, porque, comparar, riesgo, alCorriente, forma, palanca }.
+ * comparar: { contra: 'atraso'|'sugerido', cifra, campana, cubreProximo } o null.
+ */
+export function elegirCampanaV481({ oferta = '', extension = 'normal', monto = 0, sugerido = 0, dias = 0,
+                                    conConsecuencia = false, usadas = null, semilla = '', fecha = '' } = {}) {
+  if (!esCampanaV481(oferta) || extension === 'corto') return null;
+  const detallado = extension === 'detallado';
+  const u = usadas && typeof usadas === 'object' ? { f: Array.isArray(usadas.f) ? usadas.f : [], a: usadas.a || '' } : { f: [], a: '' };
+  const llave = (que, id) => fnv(que + id + '|' + semilla + '|' + fecha);
+  const porLlave = (que, lista) => lista.slice().sort((x, y) => (llave(que, x.id) - llave(que, y.id)) || (x.id < y.id ? -1 : 1));
+  const as = porLlave('a481', ACTIVA_V481);
+  const activa = as.find(x => x.id !== u.a) || as[0];
+  const ps = porLlave('p481', PORQUE_V481);
+  const ultimoP = u.f.filter(x => PORQUE_V481.some(p => p.id === x)).pop() || '';
+  const porque = PLAZOS_V481_RX.test(String(oferta)) ? null : (ps.find(x => x.id !== ultimoP) || ps[0]);
+  const campana = Number((cifrasDeOferta(oferta)[0]) || 0);
+  const casi = (a, b) => a > 0 && b > 0 && Math.abs(a - b) <= b * 0.03;
+  const cubreProximo = CUBRE_PROXIMO_V481_RX.test(String(oferta));
+  let comparar = null;
+  if (campana > 0) {
+    if (cubreProximo && sugerido > campana && !casi(campana, sugerido)) comparar = { contra: 'sugerido', cifra: sugerido, campana, cubreProximo: true };
+    else if (monto > campana && !casi(campana, monto)) comparar = { contra: 'atraso', cifra: monto, campana, cubreProximo: false };
+    else if (sugerido > campana && !casi(campana, sugerido)) comparar = { contra: 'sugerido', cifra: sugerido, campana, cubreProximo: false };
+  }
+  const riesgo = detallado && dias >= RIESGO_DIAS_V478 && !conConsecuencia;
+  const palanca = (porque ? [...u.f.filter(x => x !== porque.id), porque.id] : u.f).slice(-4).join('.') + '|' + activa.id;
+  return { v481: true, detallado, activa, porque, comparar, riesgo, alCorriente: true, forma: null, palanca };
 }
 
 /**

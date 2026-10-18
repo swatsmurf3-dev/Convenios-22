@@ -401,6 +401,16 @@ nuevos y su zona: `herramientas/archivos-del-banco.md`.**
   además su atraso (o su sugerido, si la campaña es casi igual al atraso) junto a lo de la campaña,
   sin restarlas, y lo que gana (de 30 días o más, los moratorios tal cual), en una forma que JS rota
   para que no salgan iguales. Nunca cuánto se ahorra, porcentajes ni «la mitad».
+- **La campaña va en su propio mensaje (Angel, v481):** con campaña no se pide comprobante ni se dice
+  «quizá ya pagó» («si ya hizo su pago y le pido su ticket… ya no puedo aplicar la campaña»). La razón
+  de escribir es la campaña; su atraso, como dato; lo que paga junto a lo que pagaría normalmente (su
+  sugerido si lo autorizado cubre su próximo pago); por qué sale en menos, tal cual y en palabras (en
+  un solo pago no se cobran los moratorios y se perdona la mayor parte de los intereses; sin
+  porcentajes ni vigencia); la activación en suave («el pago puede hacerlo conmigo como gestor de
+  cobranza»), sin «tiene que ser conmigo»; en párrafos.
+- **Sin «cómo está» (Angel, v481):** «Eso de saludarlo y saber cómo está o similar no me gusta». Ni
+  «¿Cómo está?» ni «quería saludarlo para saber cómo ha estado». «Cómo está la situación» o «cómo se
+  encuentra su cuenta» son suyos y se quedan.
 - No se le explica la cuenta al cliente (ni desglose ni composición).
 - Diagnóstico en **días de atraso**, no en periodos.
 - Mucho atraso → riesgo de la cuenta + revisar planes/descuento.

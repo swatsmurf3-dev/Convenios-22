@@ -20,6 +20,10 @@
 // Uso: node herramientas/campana-v478.mjs   (sale con 1 si algo falla)
 
 import { fileURLToPath, pathToFileURL } from 'node:url';
+// v481 · Esta prueba es de la v478: con la v481 apagada (y su «cómo está»), que
+// campana-v481.mjs prueba aparte. La matriz de D hereda el entorno.
+process.env.CONVAU_CAMPANA481 = process.env.CONVAU_CAMPANA481 || 'apagado';
+process.env.CONVAU_COMOESTA = process.env.CONVAU_COMOESTA || 'apagado';
 import { dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
