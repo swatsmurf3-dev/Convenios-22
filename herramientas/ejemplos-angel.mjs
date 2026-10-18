@@ -1844,8 +1844,11 @@ console.log('\nK · r3: lo de la fase real 1 (PAX, «Qué buscas», la entrada, 
     // (v478 · «regulariza» es una campaña: con CAMPANA_V478, la campaña explicada —campana-v478.mjs—
     // en lugar de la oración con el marco de la v459; lo demás, igual.)
     const V478 = !!P.CAMPANA_V478 && !!P.esCampanaV478 && P.esCampanaV478(OF);
+    // (v481 · Con CAMPANA_V481, «Qué buscas» es que aproveche la campaña, sin el comprobante.)
+    const V481 = !!P.esCampanaV481 && P.esCampanaV481(OF);
     ok(prP.gestor.forma === 'angel' && !/PAX/.test(sP) && (V478 || /Le tengo autorizada una oferta para su cuenta: «…»/.test(sP)) && /origen="lo autorizado para su cuenta"/.test(sP)
-       && /si no, lo que tienes autorizado para su cuenta/.test(secK(sP, 'Qué buscas'))
+       && (V481 ? /Que aproveche la campaña de regularización que tienes autorizada para su cuenta \(abajo\)/.test(secK(sP, 'Qué buscas')) && !/comprobante/.test(secK(sP, 'Qué buscas'))
+                : /si no, lo que tienes autorizado para su cuenta/.test(secK(sP, 'Qué buscas')))
        && trasEj(sP, V478 ? 'le explicas la campaña de regularización que tienes autorizada para su cuenta (abajo)' : 'le dices lo que tienes autorizado para su cuenta (abajo), en su propia oración'),
       `con oferta: el prompt no dice «PAX» en ningún lado; «lo que tienes autorizado para su cuenta», ${V478 ? 'como campaña explicada (v478)' : 'en su propia oración, con el marco de la v459 de ejemplo'}`, (sP.match(/.{40}PAX.{40}/) || [''])[0]);
     const d19 = 'Buenos días, señorita Ana. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca. Estoy por su sector durante el día y quise escribirle antes de continuar porque su cuenta *#01-01-09308-1774748* todavía me aparece con un atraso de *$760*. Más que nada quería saber cómo va con su pago. Si ya realizó el depósito, envíeme su comprobante para revisarlo; si no, le ofreces lo autorizado en el PAX: hoy regulariza con $1,210 y con eso cubre su atraso al día de hoy y su próximo pago semanal también queda cubierto, y puedo pasar a su domicilio. Que tenga un excelente día.';
@@ -2119,7 +2122,8 @@ console.log('\nK · r3: lo de la fase real 1 (PAX, «Qué buscas», la entrada, 
       const hola = ents.filter(t => /^Hola/.test(t)).length;
       let seguidas = 0;
       for (let i = 2; i < formas.length; i++) if (formas[i].s === formas[i - 1].s && formas[i].s === formas[i - 2].s) seguidas++;
-      ok(ents.every(Boolean) && hola >= 12 && hola <= 28 && new Set(formas.map(f => f.s)).size >= 4 && new Set(formas.map(f => f.p)).size >= 3 && !seguidas,
+      // (v481 · Sin la entrada «¿Cómo está?» —SIN_COMO_ESTA_V481— las de «Hola» pesan más: hasta 31 de 40.)
+      ok(ents.every(Boolean) && hola >= 12 && hola <= (P.SIN_COMO_ESTA_V481 ? 31 : 28) && new Set(formas.map(f => f.s)).size >= 4 && new Set(formas.map(f => f.p)).size >= 3 && !seguidas,
         `40 clientes del día: la entrada con «Hola» en ${hola} (Angel, la mitad), ${new Set(formas.map(f => f.s)).size} formas de saludo y ${new Set(formas.map(f => f.p)).size} de presentación, nunca tres seguidas iguales (en la fase real 1, ninguna con «Hola»)`,
         ents.slice(0, 6).join(' | '));
       const maxV = Math.max(...Object.values(veces));

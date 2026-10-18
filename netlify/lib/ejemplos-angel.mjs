@@ -95,7 +95,7 @@
 
 import { PLANTILLAS, CLIENTES_DE_EJEMPLO, noDisponible, renderPlantilla, cuentaComoAngel, franjaDeHora, generoDeTrato, GENERO,
          decidirTipo, primeraFraseDe, arranqueDe, fnv, nombreDudoso, nombreInseguro } from './banco-angel.mjs';
-import { armarGestorIA, ahoraLocal, nombreParaSaludarIA, enDiaDeNota, TONO_POR_PRESION, EXPLICA_TONO_SRC,
+import { armarGestorIA, ahoraLocal, nombreParaSaludarIA, enDiaDeNota, TONO_POR_PRESION, EXPLICA_TONO_SRC, SIN_COMO_ESTA_V481,
          CIERRE_V477, cierreDelCasoV477, elegirCierreV477, leerPalancaCierreV477, palancaCierreDeV477 } from './prompt-gestor.mjs';
 import { claveHistorialDeIA, turnosDesdeIA, turnosVigentesIA } from '../../www/ia-entrada.js';
 import { FRASES_AJENAS_AL_GESTOR, loQueNoVaAngelIA } from '../../www/ia-guardrail.js';
@@ -189,7 +189,8 @@ export function elegirEntrada({ tipo, franja, tn = '', yo, semilla = '', fecha =
   // En el primero, con nombre si lo hay; en el seguimiento, las formas sin
   // nombre siempre y, si lo hay, también las que lo llevan (con su peso).
   const usa = x => (tipo === 'seguimiento' ? (x.sin || (tn && x.con) ? (x.sin || x.con) : '') : (tn ? x.con : x.sin)) || '';
-  const saludos = orden((tipo === 'seguimiento' ? ENTRADAS_SEGUIMIENTO : ENTRADAS_PRIMER).filter(x => usa(x)), 's');
+  // (v481 · Sin «¿Cómo está?»: SIN_COMO_ESTA_V481.)
+  const saludos = orden((tipo === 'seguimiento' ? ENTRADAS_SEGUIMIENTO : ENTRADAS_PRIMER).filter(x => usa(x) && !(SIN_COMO_ESTA_V481 && x.k === 'e')), 's');
   const s = saludos.find(x => !sRec.includes(x.k)) || saludos.find(x => x.k !== sRec[0]) || saludos[0];
   const textoS = llenar(usa(s));
   if (tipo === 'seguimiento') return { texto: textoS, s: s.k, p: '' };
