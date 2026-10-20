@@ -422,6 +422,37 @@ abstract class HoyCasos(modoSol: Boolean) : Base(modoSol) {
         foto(Montaje.raiz(act))
     }
 
+    /**
+     * v484 · Después de «Ya los gestioné» en «Dónde pararme», de vuelta en las
+     * paradas: los 5 del primer lugar ya no salen y abajo lo dice, junto con
+     * las 2 sin ubicación («5 gestionados · 2 sin ubicación»).
+     */
+    @Test fun galaRutaMapaGestionados() {
+        soloGala()
+        Assume.assumeTrue("Gala.OCULTAR_GESTIONADOS apagado", Gala.OCULTAR_GESTIONADOS)
+        rutaConPuntos()
+        val act = abrir(vistaRuta = "mapa")
+        Montaje.llamar(gala(act), "abrirRuta")
+        val mapa = Montaje.leer(gala(act), "mapaRuta")!!
+        Montaje.llamar(mapa, "alternarDonde")
+        Montaje.llamar(mapa, "yaLosGestione")
+        Montaje.llamar(mapa, "alternarDonde")
+        foto(Montaje.raiz(act))
+    }
+
+    /** v484 · Todas las que tienen punto, gestionadas: el aviso en medio del mapa y la cuenta abajo. */
+    @Test fun galaRutaMapaTodasGestionadas() {
+        soloGala()
+        Assume.assumeTrue("Gala.OCULTAR_GESTIONADOS apagado", Gala.OCULTAR_GESTIONADOS)
+        val ids = rutaConPuntos()
+        mx.controla.convau.PrefsNativas.contexto()?.let {
+            mx.controla.convau.GalaEstado.ponerGestionadosRuta(it, ids.dropLast(2).toSet())
+        }
+        val act = abrir(vistaRuta = "mapa")
+        Montaje.llamar(gala(act), "abrirRuta")
+        foto(Montaje.raiz(act))
+    }
+
     // ── v475 · «Desde aquí» (Gala.DESDE_AQUI) ────────────────────────
 
     /** Un punto a `este` y `norte` metros del centro de las paradas de prueba (el de rutaConPuntos). */

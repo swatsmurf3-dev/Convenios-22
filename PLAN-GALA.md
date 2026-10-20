@@ -1425,7 +1425,7 @@ PAX a dos clientes a 160 m y a 180 m, y en recorrido es más distancia. Lo que d
   estuvo».
 
 **Solo para Angel.** «Lista | Mapa» sale con el gestor `angel` o `angeldos` (`MapaRuta.permitido`). Los
-demás ven la ruta como en la v469. *(v476: también `garcia`; ver §40.)*
+demás ven la ruta como en la v469. *(v476: también `garcia`; ver §41.)*
 
 **El punto de cada cliente: el de su casa** (`domLat`/`domLng`; v471, en la v470 eran dos):
 - A los clientes de la ruta se lo pone la carga desde `Cliente_CreditoCU` (no pisa uno que ya exista);
@@ -1445,7 +1445,8 @@ demás ven la ruta como en la v469. *(v476: también `garcia`; ver §40.)*
   `MAPS_API_KEY` de GitHub al manifest en el CI. Sin llave, en lugar del mapa: «Falta la llave del mapa
   (MAPS_API_KEY en GitHub).»
 - Cada parada es un punto con su número de la ruta. Con marca de hoy (escrito, WhatsApp, vista), tenue;
-  con «Sin deuda», en turquesa, como en la lista.
+  con «Sin deuda», en turquesa, como en la lista. *(v484: los de «Ya los gestioné» ya no salen,
+  §40.)*
 - Al abrir, el encuadre junta todas las paradas con punto.
 - Tu ubicación (el punto azul) y un botón para centrarte. El permiso se pide ahí (CLAUDE.md §7). Negado:
   «Sin permiso de ubicación: el mapa no puede mostrar dónde estás.», y el mapa sigue.
@@ -1684,7 +1685,8 @@ cliente: las mismas que cuenta «Dónde pararme».
 **El mapa.**
 - un círculo de 150 m alrededor del gestor (su punto azul en medio);
 - las paradas dentro, en dorado (como el área de «Dónde pararme»);
-- las demás, tenues; si no hay nadie dentro, la más cercana con su color normal.
+- las demás, tenues; si no hay nadie dentro, la más cercana con su color normal. *(v484: las gestionadas ya no
+  salen, §40.)*
 - Se encuadra al entrar (el círculo y los de dentro) y al tocar «centrarme». Al caminar, el círculo y
   las marcas se mueven con él; el mapa no se mueve solo.
 
@@ -1887,7 +1889,50 @@ siguiente la que alcanza a más, y «Ya los gestioné» marca a todos.
   «Ya los gestioné (8 de 9)»; en normal y en Modo Sol;
 - `compilar-local.py` completo.
 
-## 40. Decisiones y por qué
+## 40. v484 · Los gestionados ya no salen en el mapa (`Gala.OCULTAR_GESTIONADOS`)
+
+Angel (20-oct): «En el mapa de ruta actualmente cuando ponga que ya gestione a un cliente puedes hacer que
+desaparezca solamente del mapa, para no confundirme y organizarme mejor». Hasta la v482, los de «Ya los
+gestioné» salían tenues en «Dónde pararme» y en «Desde aquí», y en las paradas con su color de siempre,
+revueltos con los que faltan.
+
+**Quiénes.** Los que marcaste hoy con «Ya los gestioné»: en «Dónde pararme» (los que tenían «Listo») o en
+«Desde aquí». Los que solo tienen marca de hoy (escrito, WhatsApp, vista) siguen como antes, tenues: abrir
+la ficha o escribirle no es haberlo gestionado. Los que dejaste en «Se queda» siguen pendientes y se ven.
+
+**Dónde desaparecen:** en todo el mapa de la ruta: las paradas, «Dónde pararme» y «Desde aquí». Se van al
+tocar «Ya los gestioné» y regresan con su «Deshacer». Al día siguiente vuelven todos (los gestionados son
+solo del día, §34).
+
+**Solo del mapa.** La lista de la ruta, Hoy, la ficha y Clientes no cambian: ahí siguen todos. «Cerca de
+mí» tampoco (es la cartera a 1 km, no la ruta).
+
+**Lo que se ve:**
+- Los que quedan, con su número de siempre: los números no se recorren, son los de la lista.
+- Abajo, en las paradas, el mismo botón de «2 paradas sin ubicación» dice también cuántos ya no salen:
+  «8 gestionados ya no salen», o «8 gestionados · 2 sin ubicación» si también faltan puntos. Al tocarlo
+  pasa a la lista, donde están todos.
+- Si ya gestionaste a todos los que tienen ubicación, en medio del mapa: «Ya gestionaste todas las paradas
+  con ubicación. Siguen en la lista.»
+- Al abrir, el encuadre junta las paradas que quedan (si no queda ninguna, todas las que tienen punto).
+- En «Dónde pararme» y «Desde aquí» la tarjeta no cambia: el aviso de «Ya los gestioné» («8 gestionados»,
+  con «Deshacer») ya dice cuántos se fueron.
+
+**No hace:** no agrega un botón para volver a verlos ni para desmarcar a uno (eso es «Deshacer», al
+momento); no cambia la cuenta de «Dónde pararme» ni la de «Desde aquí», que ya los dejaban fuera.
+
+**Interruptor:** `Gala.OCULTAR_GESTIONADOS` en false = la v482: tenues en «Dónde pararme» y en «Desde
+aquí», y con su color en las paradas.
+
+**Cómo se comprueba:**
+- `MapaRutaTest`: `enMapa` deja fuera a los gestionados solo con el interruptor, los cuenta una vez cada
+  cliente y cuenta las paradas sin punto como antes; los textos de abajo y el de todas gestionadas, sin
+  textos vacíos;
+- fotos: las paradas con «8 gestionados · 2 sin ubicación» y con todas gestionadas; en normal y en Modo
+  Sol (Paparazzi no dibuja Google Maps: se ven el botón de abajo y el aviso);
+- `compilar-local.py` completo.
+
+## 41. Decisiones y por qué
 
 - **Renglón → ficha.** El diseño lo pide así y la ficha ya tiene todas las
   acciones; el panel en el renglón obligaba a dos toques para lo mismo.
@@ -2091,3 +2136,8 @@ siguiente la que alcanza a más, y «Ya los gestioné» marca a todos.
   cercano). Se recuerdan por el día, como los gestionados; «Deshacer» los regresa.
 - **v482 · El plan no se reordena solo.** Recalcular con cada ubicación movería el número del lugar en la
   moto; solo cambia al marcar (o con «Deshacer»).
+- **v484 · Los gestionados desaparecen del mapa, no se atenúan.** Tenues seguían ocupando el mapa, y en
+  las paradas ni se distinguían de los que faltan. Lo pidió Angel: en el mapa, solo lo que le falta. Siguen
+  en la lista: el mapa es para moverse; la lista, para consultar.
+- **v484 · Sin botón para volver a verlos.** Sería una opción más que nadie encuentra (CLAUDE.md §3): la
+  lista ya los tiene, el botón de abajo dice cuántos son y «Deshacer» corrige el toque de más.

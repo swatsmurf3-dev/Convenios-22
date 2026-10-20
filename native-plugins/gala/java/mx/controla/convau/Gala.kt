@@ -379,6 +379,15 @@ object Gala {
      */
     const val PLAN_PARARME = true
 
+    /**
+     * v484 · Los gestionados del día ya no salen en el mapa de la ruta
+     * (PLAN-GALA §40): ni en las paradas, ni en «Dónde pararme», ni en «Desde
+     * aquí»; abajo dice cuántos son, y siguen en la lista. false = la v482:
+     * tenues en «Dónde pararme» y en «Desde aquí», y con su color en las
+     * paradas.
+     */
+    const val OCULTAR_GESTIONADOS = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */
