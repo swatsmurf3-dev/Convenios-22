@@ -571,7 +571,7 @@ export function elegirEjemplosAngel({ c, entrada, crudo = null, ahora } = {}) {
   // instrucción de la nota que ya decidió exactamente qué decir primero.
   const notaDirige = !!(c.lectura && (c.lectura.fijo || c.lectura.cuenta || c.lectura.busca));
   const usadosEnfoque = enfoquesDePalancaCobranza(palancaEjDe(entrada));
-  const variacion = VARIACION_COBRANZA && !(c.oferta && esCampanaV481(c.oferta)) && !notaDirige
+  const variacion = VARIACION_COBRANZA && !c.oferta && !c.sugerido && c.presion !== 'alta' && c.tipo === 'normal' && !c.acuerdo && !String(c.nota || '').trim() && !notaDirige
     ? elegirEnfoqueCobranza({ tipo, semilla, fecha, ids: nuevos, usados: usadosEnfoque }) : null;
   const rastroEnfoque = variacion ? '.' + [...usadosEnfoque, variacion.id].slice(-3).map(id => 'v' + id).join('.') : '';
   const palanca = PALANCA_ANGEL_EJ + escribirPalancaEj({ ids, sellos: [...m.ej.sellos, ahoraMs].slice(-SELLOS) }) + rastroEnfoque;
