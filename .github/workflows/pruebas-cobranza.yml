@@ -1,0 +1,45 @@
+name: Pruebas integrales de cobranza
+
+on:
+  push:
+    branches:
+      - fix/pruebas-integrales-cobranza-20261019
+  pull_request:
+    branches: [main]
+    paths:
+      - 'netlify/lib/prompt-gestor.mjs'
+      - 'netlify/lib/ejemplos-angel.mjs'
+      - 'netlify/functions/armar-prompt.mjs'
+      - 'www/ia-nucleo.js'
+      - 'www/ia-entrada.js'
+      - 'herramientas/*cobranza*.mjs'
+      - '.github/workflows/pruebas-cobranza.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cobranza:
+    name: Matriz real de cobro
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Planes y enfoques (unitario)
+        run: |
+          node herramientas/argumentos-cobranza.mjs
+          node herramientas/variacion-cobranza.mjs
+      - name: 1080 combinaciones (requerido, sugerido, oculto y chips)
+        run: node herramientas/cobranza-chips-integral.mjs
+      - name: Prueba de presión por chip
+        run: node herramientas/tono-presion.mjs --sin-historia
+      - name: Prueba de importe requerido y parcial autorizado
+        run: node herramientas/requerido-v466.mjs --sin-historia
+      - name: Pruebas de ejemplos de Angel
+        run: node herramientas/ejemplos-angel.mjs --sin-historia
+      - name: Integridad de cifra
+        run: node herramientas/cifra-del-mensaje.mjs .
