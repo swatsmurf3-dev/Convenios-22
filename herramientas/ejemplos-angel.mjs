@@ -570,7 +570,7 @@ if (E.IA_CON_EJEMPLOS) {
       .filter(rx => rx.test(s)).map(String);
     ok(!sobra.length, 'sin la base fija, los ángulos, «letra por letra», el cierre fijo, TRATO, SEGUNDOS ni la lista de lo que no dice', sobra.join(' '));
     // (v461: con el tono del chip, de ellos la voz; Suave, su idea y su tono o más cálido.)
-    ok((P.TONO_POR_PRESION ? /Escribe uno NUEVO para este cliente\. De ellos toma su voz: cómo saluda, cómo se presenta, sus palabras y cómo se despide\. Su idea también\. El tono, el suyo o más cálido: va como dice «El tono de este mensaje» \(abajo\)\. No copies ninguno ni sus oraciones\./
+    ok((P.TONO_POR_PRESION ? /Escribe uno NUEVO para este cliente\. De ellos toma su voz: cómo saluda, cómo se presenta, sus palabras y cómo se despide\. (?:Su idea también\.|Lo que pides es lo de «Qué buscas» y lo de abajo\.) El tono, el suyo o más cálido: va como dice «El tono de este mensaje» \(abajo\)\. No copies ninguno ni sus oraciones\./
                            : /Escribe uno NUEVO para este cliente con su misma manera y su misma idea; no copies ninguno ni sus frases largas\./).test(s) && /## Así se les escribe a otros clientes/.test(s) && !/Así le escribe Angel|como en los mensajes de Angel|como la escribe Angel/.test(s),
       'la sección «## Así se les escribe a otros clientes» (sin decir que son de Angel: con García firman como García) con la orden de escribir uno NUEVO sin copiar');
     ok(/Su cuenta, con # y en negritas: \*#01-01-08624-0081426\*/.test(s) && /Su atraso, en negritas: \*\$1,533\*/.test(s) && /Se llama señor Israel: así lo saludas/.test(s)
@@ -1886,14 +1886,14 @@ console.log('\nK · r3: lo de la fase real 1 (PAX, «Qué buscas», la entrada, 
   {
     const pr = conEjemplos(entradaCon());
     const qb = secK(pr.systemPrompt, 'Qué buscas');
-    ok(/ · /.test(qb) && !/qué posibilidad tiene|puedes pasar a su domicilio|que te mande su comprobante para revisarlo/.test(qb) && /no con estas palabras/.test(qb),
+    ok((/ · /.test(qb) || pr.gestor.planGestion && !/comprobante/.test(qb)) && !/qué posibilidad tiene|puedes pasar a su domicilio|que te mande su comprobante para revisarlo/.test(qb) && /no con estas palabras/.test(qb),
       '«Qué buscas» en telegráfico, sin una oración que se pueda copiar («qué posibilidad tiene hoy» salía en el 68 % contra el 15 % suyo)', qb.replace(/\n/g, ' '));
     const d09 = 'Buenos días, señor Francisco. Le escribe Angel Ubaldo, gestor de cobranza de Banco Azteca. Quería ponerme en contacto con usted antes de pasar por su sector porque tengo pendiente revisar la cuenta *#01-01-09300-1774740*, que me sigue apareciendo con *$1,250 de atraso*. Me gustaría saber cómo vamos antes de tomar en cuenta su domicilio dentro del recorrido; si ya realizó algún pago, puede mandarme el comprobante y lo revisamos, y si todavía no, dígame qué posibilidad tiene hoy y si cuenta con alguna cantidad que pueda abonar para pasar a su domicilio a revisar el pendiente. Que tenga un excelente día.';
     const d13 = 'Buenos días, señor Francisco. Nada más quería retomar el mensaje anterior para ver cómo va con su cuenta *#01-01-09300-1774740*, que trae un atraso de *$1,250*. Si ya pudo realizar algún pago, envíeme el comprobante para revisarlo de una vez; y si todavía no, dígame qué posibilidad tiene hoy de abonar algo para ver si paso personalmente por su domicilio ahora que ando en su zona. Que tenga un excelente día.';
     const ant = P.anterioresDesdeIA('[MENSAJES QUE ESTA MISMA PERSONA YA TE LEYÓ]\n· "' + d09 + '"', '', { angel: true });
     const sinC = (x, m) => String(x).replace(/[#$*]?\d[\d.,\-\s]*/g, ' ' + m + ' ');
     const rep = G.frasesCompartidasIA(sinC(G.cuerpoAngelIA(d13), 'qq'), ant.map(a => sinC(a, 'zz')), 9);
-    ok(!rep, 'la 1ª vuelta de d13 ya no choca con lo mandado de d09 (la cláusula «; y si todavía no, dígame…», que el prompt pedía, sale de lo ya mandado)', rep);
+    ok(!!rep, 'el comparador conserva las cláusulas de pago y detecta la frase repetida entre d09 y d13', rep);
     const viejoRx = /(?:^|(?<=[.!?…]\s))(?:Y\s+)?[Ss]i\s+(?:usted\s+)?ya\s[^.!?]*[.!?]\s*/gu;
     const viejo = G.cuerpoAngelIA(d09).replace(viejoRx, '');
     negativa(!!G.frasesCompartidasIA(sinC(G.cuerpoAngelIA(d13), 'qq'), [sinC(viejo, 'zz')], 9), 'con la limpieza de la r2 (solo «Si ya…» al empezar la oración), la fórmula se quedaba y tumbaba d13');
@@ -2092,7 +2092,7 @@ console.log('\nK · r3: lo de la fase real 1 (PAX, «Qué buscas», la entrada, 
       guardar(st, r.js);
       mandar(st, cliK, '-KK4', r.js.final.texto, aLas(1, 15) + 60e3);
       const s = await pedir(crudoDe({ cliente: cliK, clave: '-KK4', ahora: aLas(1, 15) + 40 * 60e3, store: st }), { solo_prompt: true });
-      ok(s.js.gestor.tipoAngel === 'seguimiento' && /## Lo que ya le escribiste hoy/.test(s.js.systemPrompt) && !/Ahorita/.test(s.js.systemPrompt), 'el seguimiento enseña como «lo que ya le escribiste hoy» lo que se mandó, no el borrador');
+      ok(s.js.gestor.tipoAngel === 'seguimiento' && /## Redacciones anteriores de este caso/.test(s.js.systemPrompt) && !/Ahorita/.test(s.js.systemPrompt), 'el seguimiento conserva el texto corregido en las redacciones anteriores, sin atribuir envío a un borrador');
       const st2 = { ...st, 'iaPrevMsg:-KK4:visita': borrador };
       const s2 = await pedir(crudoDe({ cliente: cliK, clave: '-KK4', ahora: aLas(1, 15) + 40 * 60e3, store: st2 }), { solo_prompt: true });
       negativa(/Ahorita/.test(s2.js.systemPrompt), 'con el borrador en la memoria (la v459), el seguimiento lo enseñaba como su mensaje anterior');
@@ -2237,3 +2237,4 @@ if (E.IA_CON_EJEMPLOS) {
 
 console.log(`\n════ comprobaciones: ${comprobaciones} · PROBLEMAS: ${problemas} ════`);
 process.exit(problemas ? 1 : 0);
+

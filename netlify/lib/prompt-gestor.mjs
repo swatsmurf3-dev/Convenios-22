@@ -3034,7 +3034,9 @@ export const TONOS_ANGEL = {
     nombre: 'Presión media',
     como: d => [
       'Directo y amable, como cuando le escribes a diario. Con su voz, pero más al grano que los ejemplos.',
-      d.noSabe
+      d.desarrolloLibre
+        ? 'Sé concreto y amable. El plan de gestión define el orden y el argumento del cuerpo; conserva la petición de pago y los datos obligatorios.'
+        : d.noSabe
         ? 'Después de lo de su cuenta, primero lo del comprobante (por si ya pagó) y luego lo que pides; no le expliques por qué le escribes antes de pasar.'
         : 'Después de lo de su cuenta, ve a lo que pides: no le expliques por qué le escribes antes de pasar ni le digas que a lo mejor ya pagó.',
       !d.breve && !d.detallado && 'Una o dos oraciones menos que los ejemplos.',
@@ -3043,7 +3045,8 @@ export const TONOS_ANGEL = {
   alta: {
     nombre: 'Presión alta',
     como: d => [
-      'Firme y directo, con respeto. Sin rodeos y sin explicarle por qué le escribes antes de pasar.',
+      d.desarrolloLibre ? 'Firme y directo, con respeto. El plan de gestión define el desarrollo; conserva la firmeza y la petición de pago.'
+        : 'Firme y directo, con respeto. Sin rodeos y sin explicarle por qué le escribes antes de pasar.',
       // (r3) En «No sé si ya pagó», firme sin dar por hecho que no pagó.
       d.noSabe && 'No das por hecho que no ha pagado: le pides que hoy mismo te confirme, con su comprobante si ya pagó o con su abono de hoy si no.',
       // (Al que le molesta o le cuesta pagar, la firmeza no se exige: breve y sin presionar.)
@@ -3211,10 +3214,11 @@ function promptAngel(c, { sel, anteriores = [], evitarArgumento = [], evitarPlan
     usados: evitarPlan, seguimiento: seg,
     cierreOfrece: !!(CI && CI.oferta),
   });
-  const noExigirComprobanteEnCadaVisita = !!gestion && !seg &&
-    c.situacion === 'visita' && !c.oferta && !c.sugerido &&
-    c.solucion === 'auto' && !String(c.nota || '').trim() &&
-    c.presion !== 'alta' && !['verificar', 'respuesta'].includes(gestion.id);
+  const noExigirComprobanteEnCadaVisita = !!gestion && !gestion.pideComprobante;
+  // El tono determina la firmeza, no un segundo orden editorial contrario
+  // al plan. Se conserva el orden particular de notas, acuerdos y ofertas.
+  const desarrolloLibre = !!gestion && !c.oferta && !c.sugerido && !fijo &&
+    !cuando && !c.acuerdo && c.situacion !== 'seguimiento';
 
   // 1 · QUÉ BUSCAS (lo que buscan sus mensajes).
   // r3 · En telegráfico (CLAUDE.md §11), sin una oración que se pueda copiar:
@@ -3244,7 +3248,7 @@ function promptAngel(c, { sel, anteriores = [], evitarArgumento = [], evitarPlan
   // v481 · El orden del mensaje de campaña (Normal y Detallado; el seguimiento, como estaba).
   const T = T0 && campana481 && !seg && !breve
     ? { ...T0, orden: { id: 'campana', txt: 'Después de la entrada: primero por qué le escribes (la campaña de regularización autorizada para su cuenta, con su cuenta); luego su atraso, en su propia oración; luego la campaña (lo que paga, lo que le cubre y por qué sale en menos); al final, la activación y la oferta de pasar.' } }
-    : T0;
+    : T0 && desarrolloLibre ? { ...T0, orden: null } : T0;
   const loQuePide = sugerido ? 'su pago sugerido (abajo)' : c.oferta ? 'lo que tienes autorizado para su cuenta (abajo)' : '';
   // v466 · Lo que pide es su pago, con su monto (PIDE_REQUERIDO): «su pago de *$1,375*».
   const PR = PIDE_REQUERIDO;
@@ -3561,7 +3565,7 @@ function promptAngel(c, { sel, anteriores = [], evitarArgumento = [], evitarPlan
   // v461 · El tono del chip (o el de la nota), después de los ejemplos y de la
   // nota, antes de «Además»: manda sobre los ejemplos. Con el orden de JS.
   const tonoSec = T ? `\n\n## El tono de este mensaje (manda sobre los ejemplos)\n${
-    TONOS_ANGEL[T.tono].como({ noSabe, breve, detallado: c.extension === 'detallado', molesto: c.tipo === 'molesto', noPuede: c.tipo === 'noPuede',
+    TONOS_ANGEL[T.tono].como({ noSabe, breve, desarrolloLibre, detallado: c.extension === 'detallado', molesto: c.tipo === 'molesto', noPuede: c.tipo === 'noPuede',
                                abierta: !otraIdea, diaFijo: !!diaPaso, pregunta: /¿/.test(entradaTxt), firme: T.firme, requerido: PR, ...(SV ? { cierre: true } : {}) }).filter(Boolean)
       .map((x, i) => i ? x : `${T.porNota ? 'Como pide tu nota' : TONOS_ANGEL[T.tono].nombre}: ${minus(x)}`)
       .concat(T.orden ? [T.orden.txt] : [])
@@ -3588,10 +3592,10 @@ function promptAngel(c, { sel, anteriores = [], evitarArgumento = [], evitarPlan
     + (T
       // v461 · De ellos, la voz; el tono y el orden, los de «El tono de este mensaje».
       ? '\n\nEscribe uno NUEVO para este cliente. De ellos toma su voz: cómo saluda, cómo se presenta, sus palabras y cómo se despide.'
-        + (T.tono === 'suave' && !otraIdea ? ' Su idea también.' : ' Lo que pides es lo de «Qué buscas» y lo de abajo.')
+        + (T.tono === 'suave' && !otraIdea && !gestion ? ' Su idea también.' : ' Lo que pides es lo de «Qué buscas» y lo de abajo.')
         + (T.tono === 'suave' ? ' El tono, el suyo o más cálido' : ' El tono NO es el de ellos')
         + ': va como dice «El tono de este mensaje» (abajo). No copies ninguno ni sus oraciones.'
-      : otraIdea
+      : otraIdea || gestion
       ? '\n\nEscribe uno NUEVO para este cliente con su misma manera de escribir. Lo que pides no es lo de ellos: es lo de «Qué buscas» y lo de abajo. No copies ninguno ni sus frases largas.'
       : '\n\nEscribe uno NUEVO para este cliente con su misma manera y su misma idea; no copies ninguno ni sus frases largas.')
     // (r3: con el tono del chip, el largo va en palabras en «El tono de este mensaje».)
@@ -3599,6 +3603,7 @@ function promptAngel(c, { sel, anteriores = [], evitarArgumento = [], evitarPlan
       : `${T ? (T.tono === 'suave' ? ' Más completo que ellos (el largo, abajo).' : ' Más completo que un mensaje normal (el largo, abajo).') : ` Más completo que ellos: de 7 a ${9 + mas} oraciones en total, contando la entrada y la despedida (unas 110 a 130 palabras).`} Además de lo suyo, ${
         // (v481 · Con la campaña, ni el comprobante ni «si ya pagó».)
         campana481 ? 'la campaña completa, como va abajo' :
+        noExigirComprobanteEnCadaVisita ? 'desarrolla el argumento y los apoyos del plan con los datos conocidos, sin añadir una verificación de pago ni otra petición' :
         // (v461: con Media y Alta no se explica por qué escribe antes de pasar.)
         !T || T.tono === 'suave' ? (PR ? 'di por qué le escribes (lo de arriba) y que, si ya pagó, puede que todavía no se refleje' : 'di por qué le escribes antes de pasar y que, si ya pagó, puede que todavía no se refleje')
         : SV ? (T.tono === 'media' ? 'dile que, en cuanto te mande su comprobante, lo revisas' : 'dile que te confirme hoy mismo cómo va su pago')
@@ -3607,8 +3612,8 @@ function promptAngel(c, { sel, anteriores = [], evitarArgumento = [], evitarPlan
     + (breve ? ` Más breve que ellos${T ? ' (el largo, abajo)' : `: de 3 a ${4 + mas} oraciones en total, contando el saludo, la despedida y las que van tal cual (abajo)`}. Quita las explicaciones de por qué ${PR ? 'le escribe' : 'escribe antes de pasar'}; ${[cuenta && 'la cuenta', monto && 'el monto', 'lo que pides'].filter(Boolean).join(', ').replace(/, ([^,]+)$/, ' y $1')} se quedan.` : '');
   // r2 · En el seguimiento, lo que ya le escribiste (sin comillas, para que no
   // lo copie): la revisión le tumba la frase igual a ese mensaje.
-  const anterior = seg && Array.isArray(anteriores) && anteriores.length ? String(anteriores[anteriores.length - 1]) : '';
-  const anteriorSec = anterior ? `\n\n## Lo que ya le escribiste hoy\nEste es otro mensaje: no repitas sus frases.\n${aislarContenidoNoConfiable(anterior, 'tu mensaje anterior a este cliente')}` : '';
+  const anterior = Array.isArray(anteriores) && anteriores.length ? String(anteriores[anteriores.length - 1]) : '';
+  const anteriorSec = anterior ? `\n\n## Redacciones anteriores de este caso\nEstos textos son referencia para evitar repetir sus frases y su desarrollo. Pueden ser borradores: no supongas que fueron enviados ni que hubo respuesta. Conserva el objetivo, las cifras y las condiciones del caso actual.\n${aislarContenidoNoConfiable(anterior, 'redacción anterior de este caso')}` : '';
   // r4 · «Alguna cantidad» solo cuando lo que pides es lo que tenga: con la
   // oferta, el sugerido o Presión Alta, lo que pides es otra cosa (en la fase
   // real 2, d19 dio los $1,210 autorizados y cerró con «dígame si cuenta con
@@ -3786,12 +3791,22 @@ ${campana481 && !seg && !breve ? 'En párrafos cortos, separados por una línea 
       : { src: '\\b(?:saludarla|encontrarla|buscarla|escucharla|verla|localizarla|contactarla|se[ñn]ora|se[ñn]orita)\\b|\\bla\\s+(?:encuentro|busco|puedo\\s+buscar)\\b', flags: 'i', txt: `le escribes al ${sel.trato} del saludo, no a otra persona` });
   }
   if (lect) for (const p of lect.prohibir) prohibir.push(p);
+  // Solo se exentan los fragmentos que ESTE caso obliga a conservar. No se
+  // borra una cláusula completa por empezar con «si ya» o «si no».
+  const anterioresLibres = anteriores.map(t => {
+    let libre = String(t).replace(/\*/g, '');
+    for (const literal of literales) {
+      const fijo = String(literal).replace(/\*/g, '').trim();
+      if (fijo) libre = libre.replace(new RegExp(esc(fijo), 'gi'), ' qqfijo ');
+    }
+    return libre;
+  });
   return {
     angel: true, system, user: diaNota || sinHoyNota || nocheSinNota ? 'Escribe el mensaje para este cliente.' : 'Escribe el mensaje de hoy para este cliente.',
     fijas: [], angulo: 'angel', argumento: argumentoIA ? argumentoIA.id : '', gestion: gestion ? gestion.id : '', clave: null, claveTxt: '', cierre: '', cierreId: '', noDecir: null, cuando,
     // (v477 r2 · Con el largo en palabras —el tono, v461—, sin el conteo de
     // oraciones: contaba la entrada y la oferta, y en Corto avisaba siempre.)
-    revision: { forma: 'angel', preguntas: true, lista: 'angel', exigir, prohibir, literales, libres: CIERRE_V477 && T ? null : libres, anteriores,
+    revision: { forma: 'angel', preguntas: true, lista: 'angel', exigir, prohibir, literales, libres: CIERRE_V477 && T ? null : libres, anteriores: anterioresLibres,
                 nombresCliente: [c.nombre, tn, sel.nombre].filter(Boolean), textosEjemplo: sel.textos.slice(),
                 ...(T ? { tonoAngel: T.tono, ordenAngel: T.orden ? T.orden.id : '', largoAngel: largo, literalFlexible: true } : {}),
                 // v464 · La hora del saludo y la despedida, para repararTextoAngel; y
@@ -5004,11 +5019,6 @@ const BASE_RX = [
   /Mientras (?:siga el atraso|no se ponga al corriente)[^.]*\.\s*/,
 ];
 const CIERRE_RX = /[,.]?\s*(?:quedo (?:al )?pendiente|le agradezco|se lo agradecería|muchas gracias)[^]*$/i;
-// r3 · También la cláusula que va después de «;» o «,» («…; y si todavía no,
-// dígame qué posibilidad tiene hoy…»), con «si ya», «si todavía no», «si aún
-// no» o «si no»: en la fase real 1, d13 se tumbó por repetir la de d09, que el
-// prompt mismo pedía (CLAUDE.md §11: nunca prohibir lo que otra regla manda).
-const COMPROBANTE_ANGEL_RX = /(?:^|(?<=[.!?…;,]\s))(?:[Yy]\s+)?[Ss]i\s+(?:usted\s+)?(?:ya|todav[ií]a\s+no|a[uú]n\s+no|no)(?![\p{L}])[^.!?;]*[.!?;]?\s*/gu;
 // v460 · `angel`: además la base de sus mensajes (cuerpoAngelIA): el saludo
 // («Hola, ¿qué tal? Buenas tardes, señor X.»), la presentación («Soy / Le
 // habla / Le escribe / Mi nombre es X, (soy) gestor de cobranza de Banco
@@ -5022,11 +5032,10 @@ export function anterioresDesdeIA(misMensajes, noRepetir, { angel = false } = {}
   const out = [];
   for (const t of textos) {
     let libre = angel ? cuerpoAngelIA(t) : t;
-    for (const rx of BASE_RX) libre = libre.replace(rx, '');
-    // (r2 · `angel`: la oración del comprobante en todas sus formas —«Si ya
-    // realizó algún pago, envíeme…», «Si ya lo hizo…», «Y si usted ya…»—: el
-    // «Qué buscas» la pide en cada mensaje.)
-    if (angel) libre = libre.replace(COMPROBANTE_ANGEL_RX, '');
+    // En el cobro de Angel las peticiones y las condiciones son el cuerpo
+    // que interesa comparar. Borrarlas dejaba algunos mensajes enteros en [].
+    // La ruta heredada conserva su normalización anterior.
+    if (!angel) for (const rx of BASE_RX) libre = libre.replace(rx, '');
     // (v477 · Y la oferta de pasar con la visita que traiga: la oferta va tal
     // cual y rota, y «Ya se lo dijiste igual» no la puede cambiar.)
     if (angel && CIERRE_V477) libre = sinVisitaV477(sinOfertasV477(libre));   // (r2: también con el día delante de «puedo»)
@@ -5078,7 +5087,7 @@ export function armarGestorIA(entrada, { ahora, ejemplos = null, recado = null, 
       palancas: [sel.palanca, ...(CIERRE_V477 && sel.cierre && sel.cierre.palanca ? [PALANCA_CIERRE_V477 + sel.cierre.palanca] : []),
                  ...(CA8 && CA8.palanca ? [PALANCA_CAMPANA_V478 + CA8.palanca] : []),
                  ...(p.argumento ? [PALANCA_ARGUMENTO_IA + p.argumento] : []),
-                 ...(p.gestion ? [PALANCA_GESTION + p.gestion] : [])],
+                 ...(p.gestion ? [PALANCA_GESTION + [...evitarPlan, p.gestion].slice(-3).join('.')] : [])],
       gestor: { v: 3, forma: 'angel', angulo: 'angel', fijas: [], cierre: '', clave: '', claveFlags: '', claveTxt: '', tipo: c.tipo,
                 tipoAngel: sel.tipo, ejemplos: sel.ids.slice(), nombreSaludo: sel.nombre || '', planGestion: p.gestion || '',
                 ...p.revision, montoEnTexto, cifrasExtra, ...(p.cuando ? { cuando: p.cuando } : {}),
@@ -5117,3 +5126,4 @@ export function armarGestorIA(entrada, { ahora, ejemplos = null, recado = null, 
               ...(c.lectura && c.lectura.cats.length ? { notaLeida: { categorias: c.lectura.cats, cambios: c.lectura.diag, sinLeer: c.lectura.resto } } : {}) },
   };
 }
+

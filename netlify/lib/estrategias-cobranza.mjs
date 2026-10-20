@@ -26,6 +26,7 @@ export const PLANES_GESTION = Object.freeze([
     idea:'El centro es resolver el pendiente de la cuenta: presenta el dato que verdaderamente tienes y solicita una respuesta específica sobre realizar el pago correspondiente. No abras con una larga explicación.',
     diferencia:'La petición clara guía el mensaje; la cuenta y el atraso son el sustento, no una excusa para repetir la misma solicitud tres veces.',
     apoyo:'Aclara brevemente qué respuesta necesitas hoy y qué puedes revisar si la persona ya cuenta con un comprobante, sin inventar procedimientos internos.',
+    apoyoSinComprobante:'Aclara qué confirmación necesitas para concretar la atención del pago solicitado, sin inventar procedimientos internos.',
   },
   {
     id:'verificar',
@@ -60,8 +61,10 @@ export const PLANES_GESTION = Object.freeze([
     id:'practico',
     titulo:'una acción simple y comprobable',
     idea:'El centro del mensaje es simplificar la gestión a una acción verificable: realizar el pago requerido o confirmar que ya está hecho con comprobante. No plantees opciones de pago que el sistema no autorizó.',
+    ideaSinComprobante:'El centro es simplificar la gestión a una sola acción: atender el pago solicitado y confirmar su disponibilidad. No plantees opciones de pago que el sistema no autorizó.',
     diferencia:'La solicitud no se diluye en varias explicaciones. La presentación y el cierre ya cubren quién eres y cómo puedes recibir el pago.',
     apoyo:'Explica de forma concreta cuál información podría compartir para aclarar el estado del pago, sin pedir datos privados nuevos.',
+    apoyoSinComprobante:'Explica qué respuesta concreta permite organizar el siguiente paso del pago solicitado, sin pedir datos privados nuevos.',
   },
   {
     id:'continuidad',
@@ -77,6 +80,7 @@ export const PLANES_GESTION = Object.freeze([
     idea:'El centro es el día de pago registrado, sin presentar un calendario ficticio. Relaciona ese dato con la necesidad de confirmar o concretar el pago.',
     diferencia:'No uses presión añadida ni afirmes un incumplimiento distinto al que acredita el sistema. Menciona el día de pago una sola vez.',
     apoyo:'La confirmación permite saber si corresponde revisar un comprobante o coordinar la recepción cuando proceda.',
+    apoyoSinComprobante:'Relaciona el día de pago conocido con una confirmación concreta para atenderlo o coordinar su recepción cuando proceda.',
   },
 ]);
 
@@ -86,14 +90,20 @@ function hash(s) {
   return h>>>0;
 }
 
-/** Lee solo los IDs del plan; otras palancas no interfieren. */
+/** La última palanca acumula tres planes aunque la app guarde dos vueltas.
+ * Acepta también las palancas antiguas, que solo contenían un ID. */
 export const PALANCA_GESTION='gestor-gestion:';
 export function planesGastados(palancas) {
-  return (Array.isArray(palancas)?palancas:[])
-    .filter(x=>typeof x==='string' && x.startsWith(PALANCA_GESTION))
-    .map(x=>x.slice(PALANCA_GESTION.length))
-    .filter(x=>PLANES_GESTION.some(p=>p.id===x))
-    .slice(-3);
+  let recientes=[];
+  for(const p of (Array.isArray(palancas)?palancas:[])) {
+    if(typeof p!=='string' || !p.startsWith(PALANCA_GESTION))continue;
+    const ids=p.slice(PALANCA_GESTION.length).split('.').filter(id=>PLANES_GESTION.some(p=>p.id===id));
+    // Cada historial acumulado sustituye al anterior; concatenarlos duplicaría
+    // el solapamiento (A + A.B no son tres generaciones A.A.B).
+    if(ids.length>1)recientes=ids;
+    else if(ids.length && recientes[recientes.length-1]!==ids[0])recientes.push(ids[0]);
+  }
+  return recientes.slice(-3);
 }
 
 /**
@@ -103,7 +113,7 @@ export function planesGastados(palancas) {
 export function elegirGestionCobranza(c, { semilla='', fecha='', usados=[], seguimiento=false, cierreOfrece=false }={}) {
   if(!GESTIONES_DIVERSAS || !c || c.forma!=='cobro')return null;
   // Una campaña contiene texto y secuencia legal fija.
-  if(c.oferta && /campaña|campana/i.test(c.oferta))return null;
+  if(c.oferta && /campa[ñn]a|regulari[zc]/i.test(c.oferta))return null;
   const nota=String(c.nota||'').trim();
   const notaNoVisita=!!(c.lectura && (c.lectura.sinPaso || (c.lectura.cats||[]).includes('noVisita')));
   const tieneDia=!!String(c.diaPago||'').trim() && !!(c.hoyEsDiaPago || c.situacion==='seguimiento');
@@ -121,6 +131,10 @@ export function elegirGestionCobranza(c, { semilla='', fecha='', usados=[], segu
   const orden=pool.slice().sort((a,b)=>(hash(llave+'|'+a.id)-hash(llave+'|'+b.id)) || a.id.localeCompare(b.id));
   const recientes=(Array.isArray(usados)?usados:[]).slice(-3);
   const plan=orden.find(x=>!recientes.includes(x.id))||orden[0];
+  // Una sola decisión para el cuerpo, sus apoyos y Detallado. El reporte de
+  // pago y las campañas usan sus propias rutas, fuera de estos planes.
+  const pideComprobante=seguimiento || c.situacion!=='visita' || especiales || !!nota ||
+    (c.presionChip||c.presion)==='alta' || ['verificar','respuesta'].includes(plan.id);
   const corto=c.extension==='corto';
   const detalle=c.extension==='detallado' && !c.frases;
   const largo=corto
@@ -140,14 +154,16 @@ export function elegirGestionCobranza(c, { semilla='', fecha='', usados=[], segu
       ? 'El cierre ya contiene la única oferta de pasar a recibirlo. No la anticipes ni repitas en el cuerpo.'
       : 'No afirmes que pasarás sin tenerlo acordado. Solo plantea una coordinación cuando la nota o el caso lo permiten.';
   return {
-    id:plan.id,titulo:plan.titulo,
+    id:plan.id,titulo:plan.titulo,pideComprobante,
     texto:[
       'OBJETIVO REDACCIONAL DIFERENTE: '+plan.titulo+'.',
-      plan.idea,plan.diferencia,
-      detalle ? plan.apoyo : '',
+      !pideComprobante && plan.ideaSinComprobante ? plan.ideaSinComprobante : plan.idea,plan.diferencia,
+      detalle ? (!pideComprobante && plan.apoyoSinComprobante ? plan.apoyoSinComprobante : plan.apoyo) : '',
+      pideComprobante ? '' : 'En esta versión no solicites comprobante ni desarrolles los dos caminos «si ya pagó / si no». Concentra la petición en el pago solicitado.',
       previa,prioridad,visita,largo,
       'No calques el recorrido habitual de los ejemplos («cuenta → comprobante → pago → visita»). Si otro orden está impuesto por el chip de presión o una campaña, respétalo, pero construye un argumento propio DENTRO de las oraciones libres. El saludo y la despedida pueden ser similares; el CUERPO debe notarse diferente.',
       'No uses amenazas, visitas no consentidas, hechos inventados ni resultados de pago garantizados.',
     ].filter(Boolean).join('\n'),
   };
 }
+
