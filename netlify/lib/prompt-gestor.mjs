@@ -2783,7 +2783,7 @@ Un solo párrafo, sin emojis ni firma. Responde solo con el texto del mensaje.`;
     if (forma === 'cobro' && !c.oferta && !parcialPedidoV466(c, lect)) prohibir.push({ src: PARCIAL_V466_SRC, flags: 'i', txt: 'lo que pides es su pago completo, no una parte ni lo que tenga' });
   }
   return {
-    system, user: diaNota || (lectCobro && lectCobro.sinHoy) ? 'Escribe el mensaje para este cliente.' : 'Escribe el mensaje de hoy para este cliente.', fijas, angulo: angulo.id,
+    system, user: diaNota || (lectCobro && lectCobro.sinHoy) ? 'Escribe el mensaje para este cliente.' : 'Escribe el mensaje de hoy para este cliente.', fijas, angulo: angulo.id, argumento: argumento ? argumento.id : '',
     clave: diaNota && angulo.claveOtroDia ? angulo.claveOtroDia : angulo.clave, claveTxt: angClaveTxt,
     cierre: cierre.texto, cierreId: cierre.id, noDecir: NO_DECIR_GESTOR, cuando,
     revision: { forma, preguntas: forma === 'dialogo', lista: 'chat', exigir, prohibir, libres, anteriores,
@@ -4973,6 +4973,7 @@ export function anterioresDesdeIA(misMensajes, noRepetir, { angel = false } = {}
 
 export const PALANCA_GESTOR_IA = 'gestor:';
 export const PALANCA_CIERRE_IA = 'gestor-cierre:';
+export const PALANCA_ARGUMENTO_IA = 'gestor-argumento:';
 
 /**
  * Los prompts de este camino, con la forma que devuelve armarCobranza, o null
@@ -4986,11 +4987,12 @@ export function armarGestorIA(entrada, { ahora, ejemplos = null, recado = null, 
   const pals = (Array.isArray(mem.palancasGastadas) ? mem.palancasGastadas : []).filter(p => typeof p === 'string');
   const evitar = pals.filter(p => p.startsWith(PALANCA_GESTOR_IA)).map(p => p.slice(PALANCA_GESTOR_IA.length));
   const evitarCierre = pals.filter(p => p.startsWith(PALANCA_CIERRE_IA)).map(p => p.slice(PALANCA_CIERRE_IA.length));
+  const evitarArgumento = pals.filter(p => p.startsWith(PALANCA_ARGUMENTO_IA)).map(p => p.slice(PALANCA_ARGUMENTO_IA.length));
   // v460 · `ejemplos` (de ejemplos-angel.mjs, con su interruptor): la función
   // que escoge los ejemplos de Angel para el cobro. Sin ella, la v459.
   let sel = null;
   const elegir = typeof ejemplos === 'function' ? cc => (sel = ejemplos(cc)) : null;
-  const p = promptGestor(c, { gestor: String(o.nombreGestor || '').trim(), ahora, evitar, evitarCierre,
+  const p = promptGestor(c, { gestor: String(o.nombreGestor || '').trim(), ahora, evitar, evitarCierre, evitarArgumento,
                               anteriores: c.forma === 'documento' || c.forma === 'recado' ? [] : anterioresDesdeIA(mem.misMensajes, mem.noRepetir),
                               ...(elegir ? { ejemplos: elegir, anterioresAngel: anterioresDesdeIA(mem.misMensajes, mem.noRepetir, { angel: true }) } : {}),
                               ...(recado ? { recado } : {}) });
@@ -5038,7 +5040,7 @@ export function armarGestorIA(entrada, { ahora, ejemplos = null, recado = null, 
   const montoEnTexto = c.sugerido > 0 ? c.sugerido : (c.forma !== 'comprobante' && c.forma !== 'recado' && c.monto > 0 ? c.monto : 0);
   return {
     systemPrompt: p.system, userPrompt: p.user,
-    palancas: [PALANCA_GESTOR_IA + p.angulo, ...(p.cierreId ? [PALANCA_CIERRE_IA + p.cierreId] : [])],
+    palancas: [PALANCA_GESTOR_IA + p.angulo, ...(p.cierreId ? [PALANCA_CIERRE_IA + p.cierreId] : []), ...(p.argumento ? [PALANCA_ARGUMENTO_IA + p.argumento] : [])],
     gestor: { v: 2, forma: c.forma, angulo: p.angulo, fijas: p.fijas, cierre: p.cierre,
               clave: p.clave ? p.clave.source : '', claveFlags: p.clave ? p.clave.flags : '', claveTxt: p.claveTxt, tipo: c.tipo,
               ...p.revision, ...(p.firma ? { firma: p.firma } : {}),
