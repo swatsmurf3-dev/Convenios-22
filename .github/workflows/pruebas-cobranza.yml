@@ -10,6 +10,7 @@ on:
     paths:
       - 'netlify/lib/prompt-gestor.mjs'
       - 'netlify/lib/ejemplos-angel.mjs'
+      - 'netlify/lib/estrategias-cobranza.mjs'
       - 'netlify/functions/armar-prompt.mjs'
       - 'www/ia-nucleo.js'
       - 'www/ia-entrada.js'
@@ -34,6 +35,7 @@ jobs:
         run: |
           node herramientas/argumentos-cobranza.mjs
           node herramientas/variacion-cobranza.mjs
+          node herramientas/gestion-cobranza.mjs
       - name: 1080 combinaciones (requerido, sugerido, oculto y chips)
         run: node herramientas/cobranza-chips-integral.mjs
       - name: Prueba de presión por chip
