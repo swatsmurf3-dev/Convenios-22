@@ -2275,6 +2275,85 @@ function noDigas(lista) {
   return lista.filter(f => f.enPrompt !== false).map(f => f.nombre.replace(/ \(.*\)$/, '')).join(' · ');
 }
 
+// ── Variedad de ARGUMENTOS de cobranza, dependiente de chips ─────────
+// Complementa el ángulo; no cambia cifras, ofertas, consecuencias,
+// estructura obligatoria ni reglas de trato. Fuera del recado a terceros.
+// La variante no agrega nuevos hechos: solo organiza hechos disponibles.
+export const ARGUMENTOS_COBRANZA = true && process.env.CONVAU_ARGUMENTOS !== 'apagado';
+export const EJES_COBRANZA = {
+  cobro: [
+    { id: 'estado', foco: 'El dato verificable de la cuenta es el punto de partida; después enlaza ese dato con una petición clara de su pago, sin repetir cifras ni desglosar el adeudo.' },
+    { id: 'concretar', foco: 'Da prioridad al siguiente paso concreto para atender el pago requerido; aporta después el contexto comprobable que justifica el contacto, sin presión innecesaria.' },
+    { id: 'coordinar', foco: 'Haz útil el contacto para coordinar la recepción del pago: pide una confirmación sobre su disponibilidad u horario, sin afirmar que ya hay visita acordada. Si el cierre ya ofrece pasar al domicilio, no vuelvas a ofrecerlo en el cuerpo.' },
+    { id: 'verificar', foco: 'Distingue con claridad la verificación de un pago ya realizado y la necesidad de cubrirlo si sigue pendiente. No atribuyas respuestas, promesas ni pagos que no estén registrados.' },
+    { id: 'facilitar', foco: 'Enfatiza una gestión práctica y respetuosa: qué necesita confirmar el cliente y cómo podrías facilitar la recepción del pago si él lo solicita. No inventes rutas, visitas ni dificultades personales.' },
+    { id: 'siguiente', foco: 'Centra el cuerpo en una única decisión útil: confirmar cuándo podrá atender el pago o cómo desea coordinar su recepción. La petición y el dato del adeudo no deben aparecer varias veces.' },
+  ],
+  dialogo: [
+    { id: 'escuchar', foco: 'Formula una pregunta abierta y respetuosa para entender qué ocurrió con la cuenta; sin pedir pago, monto, horario ni visita.' },
+    { id: 'situacion', foco: 'Pregunta de forma sencilla por la situación actual de la cuenta sin dar por hecho problemas personales o falta de voluntad.' },
+    { id: 'aclarar', foco: 'Explica brevemente que buscas aclarar el estado de la cuenta y deja una sola invitación concreta a explicar qué pasó.' },
+    { id: 'respuesta', foco: 'Prioriza que la persona pueda contestar de forma cómoda y directa qué necesita que revises; no ofrezcas soluciones que todavía no estén autorizadas.' },
+  ],
+  comprobante: [
+    { id: 'verificar', foco: 'Solicita el comprobante del pago que la persona dice haber realizado, explicando que servirá para revisar su registro, sin afirmar que ya se validó.' },
+    { id: 'registro', foco: 'Enfoca el mensaje en contrastar el comprobante con lo que aparece registrado; no vuelvas a pedir dinero ni sugieras pasar a cobrar.' },
+    { id: 'confirmacion', foco: 'Reconoce lo informado por la persona sin contradecirlo ni confirmarlo antes de verificar; pide el comprobante como único siguiente paso.' },
+  ],
+  documento: [
+    { id: 'situacion', foco: 'Dedica el renglón libre a describir con sobriedad la situación de la cuenta, exclusivamente con los datos disponibles; no repitas el importe ya escrito.' },
+    { id: 'atencion', foco: 'En los renglones libres, explica por qué se requiere una respuesta para atender el pendiente, sin amenazas ni afirmaciones jurídicas nuevas.' },
+    { id: 'tramite', foco: 'Si hay renglones libres, enfócalos en el siguiente paso de atención o revisión posible, sin inventar procedimientos, plazos o autorizaciones.' },
+  ],
+};
+
+/** Todos los chips llegan aquí con su valor efectivo; «Líneas exactas»
+ * tiene prioridad sobre la extensión. Devuelve null si el interruptor cae. */
+export function argumentoCobranzaPorChips(c, { semilla = '', fecha = '', recientes = [] } = {}) {
+  if (!ARGUMENTOS_COBRANZA || !c || c.forma === 'recado') return null;
+  const forma = String(c.forma || 'cobro');
+  const pool = EJES_COBRANZA[forma] || EJES_COBRANZA.cobro;
+  const nota = !!String(c.nota || '').trim();
+  const alternativas = c.solucion && c.solucion !== 'auto';
+  const sugerido = Number(c.sugerido) > 0;
+  const oferta = !!String(c.oferta || '').trim();
+  const list = pool.filter(x => {
+    if (forma !== 'cobro') return true;
+    if (x.id === 'coordinar' && (nota || c.cuando || oferta || c.lectura && c.lectura.sinPaso)) return false;
+    if (x.id === 'facilitar' && (nota || oferta || alternativas)) return false;
+    if (x.id === 'verificar' && (oferta || c.presion === 'alta' && c.situacion !== 'seguimiento')) return false;
+    if (x.id === 'siguiente' && (sugerido || oferta || alternativas)) return false;
+    return true;
+  });
+  const candidatos = list.length ? list : pool;
+  const idRecientes = (Array.isArray(recientes) ? recientes : []).slice(-3);
+  const llave = [semilla, fecha, forma, c.situacion, c.presion, c.extension, c.solucion].join('|');
+  const orden = candidatos.slice().sort((a,b)=>fnv(llave + '|' + a.id) - fnv(llave + '|' + b.id) || a.id.localeCompare(b.id));
+  const plan = orden.find(x => !idRecientes.includes(x.id)) || orden[0];
+  const lineas = Number(c.frases) > 0 ? Math.round(Number(c.frases)) : 0;
+  const corto = lineas ? lineas <= 4 : c.extension === 'corto';
+  const detallado = !lineas && c.extension === 'detallado';
+  const detalle = corto
+    ? 'Extensión corta o espacio limitado: una idea central, sin repetirla ni agregar apartados. Si hay líneas exactas, respétalas.'
+    : detallado
+      ? 'Extensión detallada: desarrolla con claridad la idea principal y uno o dos apoyos DISTINTOS entre sí, solo si existen datos para sostenerlos. Los apoyos pueden ser el estado conocido, una respuesta útil y la coordinación de la recepción cuando corresponda; sin relleno ni datos inventados.'
+      : 'Extensión normal: desarrolla la idea central con un apoyo verificable o una explicación práctica breve. Evita decir lo mismo dos veces.';
+  const situacion = c.situacion === 'seguimiento'
+    ? 'Situación «No sé si ya pagó»: no des por hecho que sigue sin pagar; trata la verificación como una posibilidad real y no afirmes que no contestó.'
+    : c.situacion === 'dialogo'
+      ? 'Situación «Saber qué pasó»: escuchar y entender, sin pedir abonos ni ofrecer visita.'
+      : c.situacion === 'notificacion'
+        ? 'Notificación formal: respeta su estructura y los renglones fijos; este enfoque solo guía los renglones libres.'
+        : 'Situación de visita: puedes ofrecer coordinar la recepción si corresponde, sin anunciar visitas no acordadas.';
+  const condicion = oferta ? 'Lo autorizado manda y se reproduce solo con las cifras y condiciones reales; no añadas descuentos o plazos.'
+    : sugerido ? 'El pago sugerido exacto manda: no lo sustituyas por un importe libre.'
+    : alternativas ? 'La alternativa seleccionada manda: solo menciónala según las instrucciones de autorización y el espacio permitido.'
+    : 'Sin alternativa autorizada, no inventes descuentos, planes ni importes.';
+  return { id: plan.id, forma, nombre: plan.id, foco: plan.foco,
+    instrucciones: [plan.foco, situacion, condicion, detalle,
+      'Mantén la presión seleccionada. Los hechos, la nota del gestor, la oferta y la instrucción de la situación tienen prioridad sobre esta variedad. Evita repetir la propuesta de visita: si ya va en el cierre, solo aparece allí.'].join(' ') };
+}
+
 /**
  * Arma el prompt de un caso (el que devuelve casoGestorIA, o uno a mano como
  * los de las rondas). Devuelve el prompt y lo que la revisión necesita.
