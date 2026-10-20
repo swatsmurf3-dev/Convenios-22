@@ -9,6 +9,7 @@ import kotlin.math.cos
 /**
  * PuntosDeGestionTest — «Dónde pararme» (v470): la distancia del banco, la
  * mejor área, el orden al ir marcando, el empate y que el área cumpla.
+ * v482: el plan del día por cercanía, el actual que se queda y los dejados.
  * Casos inventados alrededor de Ciudad Victoria.
  */
 class PuntosDeGestionTest {
@@ -94,6 +95,60 @@ class PuntosDeGestionTest {
         // Dos en el mismo punto (dos créditos en la misma casa): una sola área.
         val misma = PuntosDeGestion.mejor(listOf(cli("a", 0.0, 0.0), cli("b", 0.0, 0.0)))!!
         assertEquals(listOf("a", "b"), misma.ids)
+    }
+
+    /** v482 · Tres grupos en línea: A (3) al oeste, B (2) a 1 km, C (4) a 2 km. */
+    private val tresGrupos = listOf(
+        cli("a1", 0.0, 0.0), cli("a2", 60.0, 30.0), cli("a3", -40.0, 50.0),
+        cli("b1", 1000.0, 0.0), cli("b2", 1080.0, 40.0),
+        cli("c1", 2000.0, 0.0), cli("c2", 2050.0, 60.0), cli("c3", 1960.0, -50.0), cli("c4", 2030.0, -40.0),
+    )
+    private val gA = listOf("a1", "a2", "a3")
+    private val gB = listOf("b1", "b2")
+    private val gC = listOf("c1", "c2", "c3", "c4")
+
+    /** v482 · El plan: las mismas áreas que ir llamando a `mejor`, en orden de cercanía. */
+    @Test fun elPlanPorCercania() {
+        assertTrue(PuntosDeGestion.plan(emptyList()).isEmpty())
+        assertEquals(listOf(listOf("a")), PuntosDeGestion.plan(listOf(cli("a", 0.0, 0.0))).map { it.ids })
+        // Las áreas son las de siempre: ir llamando a mejor() con los que quedan (C, A, B).
+        val seguidas = ArrayList<List<String>>()
+        var resto = tresGrupos
+        while (true) {
+            val a = PuntosDeGestion.mejor(resto) ?: break
+            seguidas.add(a.ids)
+            resto = resto.filter { it.id !in a.ids }
+        }
+        assertEquals(listOf(gC, gA, gB), seguidas)
+        // Sin ubicación: primero el que alcanza a más (C) y luego el más cercano al anterior (B, A).
+        val sinUbicacion = PuntosDeGestion.plan(tresGrupos)
+        assertEquals(listOf(gC, gB, gA), sinUbicacion.map { it.ids })
+        sinUbicacion.forEach { cumple(it) }
+        // Con el gestor junto a A: A, B, C, aunque C alcance a más.
+        val yo = cli("yo", -100.0, 0.0)
+        assertEquals(listOf(gA, gB, gC), PuntosDeGestion.plan(tresGrupos, yo.lat, yo.lng).map { it.ids })
+    }
+
+    /** v482 · El plan no se reordena solo: el lugar que se estaba enseñando se queda primero. */
+    @Test fun elActualSeQueda() {
+        val yoEnC = cli("yo", 1900.0, 0.0)
+        assertEquals(listOf(gA, gB, gC), PuntosDeGestion.plan(tresGrupos, yoEnC.lat, yoEnC.lng, actual = gA).map { it.ids })
+        // Si el actual ya no es un lugar del plan (cambió), manda la cercanía.
+        assertEquals(gC, PuntosDeGestion.plan(tresGrupos, yoEnC.lat, yoEnC.lng, actual = listOf("a1", "a2")).first().ids)
+    }
+
+    /** v482 · Los que se dejaron pendientes: su lugar va al final; uno dejado dentro de un grupo no lo mueve. */
+    @Test fun losDejadosAlFinal() {
+        val yoEnA = cli("yo", 0.0, 10.0)
+        assertEquals(listOf(gB, gC, gA),
+            PuntosDeGestion.plan(tresGrupos, yoEnA.lat, yoEnA.lng, alFinal = gA.toSet()).map { it.ids })
+        assertEquals(gA, PuntosDeGestion.plan(tresGrupos, yoEnA.lat, yoEnA.lng, alFinal = setOf("a2")).first().ids)
+        // Marcó a1 y a3 y dejó a a2: el siguiente es B, no otra vez el mismo lugar.
+        val trasDejar = tresGrupos.filter { it.id != "a1" && it.id != "a3" }
+        assertEquals(listOf(gB, gC, listOf("a2")),
+            PuntosDeGestion.plan(trasDejar, yoEnA.lat, yoEnA.lng, alFinal = setOf("a2")).map { it.ids })
+        // Si solo quedan los dejados, salen (el más cercano primero).
+        assertEquals(listOf(listOf("a2")), PuntosDeGestion.plan(listOf(cli("a2", 60.0, 30.0)), alFinal = setOf("a2")).map { it.ids })
     }
 
     @Test fun ningunLugarAlcanzaAMas() {

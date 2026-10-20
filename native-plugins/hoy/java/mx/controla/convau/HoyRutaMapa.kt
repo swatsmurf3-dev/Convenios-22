@@ -132,7 +132,7 @@ class HoyRutaMapa(
 
     private enum class Modo { PARADAS, PUNTOS, CERCA, AQUI }
     private enum class Estilo { NORMAL, TENUE, SIN_DEUDA, ELEGIDO, CORRIENTE, VENCIDO, BANCO }
-    private enum class Encuadre { NINGUNO, PARADAS, AREA, CERCA, AQUI }
+    private enum class Encuadre { NINGUNO, PARADAS, AREA, PLAN, CERCA, AQUI }
 
     private val ctx: Context = act
     private val raiz = act.findViewById<FrameLayout>(R.id.hygRutaMapa)
@@ -172,6 +172,12 @@ class HoyRutaMapa(
     private var modo = Modo.PARADAS
     private var elegida: String? = null
     private var area: PuntosDeGestion.Area? = null
+    /** v482 · El plan del día (Gala.PLAN_PARARME): todos los lugares en orden; el actual (`area`) es el primero. */
+    private var lugares: List<PuntosDeGestion.Area> = emptyList()
+    /** v482 · Los del lugar actual en «Se queda»: no se marcan con «Ya los gestioné». Vuelven a cero al cambiar de lugar. */
+    private val seQuedan = HashSet<String>()
+    /** v482 · El botón de abajo del lugar: su texto cambia con cada «Se queda». */
+    private var botonGestione: TextView? = null
     private var sinPunto = 0
     private var verNombres = false
     private var rellenoArriba = 0
@@ -196,6 +202,9 @@ class HoyRutaMapa(
     private var circuloAqui: com.google.android.gms.maps.model.Circle? = null
     private var huellaAqui = ""
     private var ultimosGestionados: List<String> = emptyList()
+    /** v482 · Para «Deshacer»: los que se quedaron con el último «Ya los gestioné» y el lugar donde fue. */
+    private var ultimosDejados: List<String> = emptyList()
+    private var ultimoLugar: List<String> = emptyList()
     private var encuadrado = false
     private var pidioPermiso = false
     private var centrarAlLlegar = false
@@ -343,6 +352,8 @@ class HoyRutaMapa(
                 modo = Modo.PARADAS
                 elegida = null
                 area = null
+                lugares = emptyList()
+                seQuedan.clear()
                 verNombres = false
                 elegidoCerca = null
                 buscarAlLlegar = false
@@ -613,6 +624,7 @@ class HoyRutaMapa(
                     Encuadre.NINGUNO -> Unit
                     Encuadre.PARADAS -> encuadrar()
                     Encuadre.AREA -> encuadrarArea()
+                    Encuadre.PLAN -> encuadrarPlan()
                     Encuadre.CERCA -> encuadrarCerca()
                     Encuadre.AQUI -> encuadrarAqui()
                 }
@@ -703,8 +715,42 @@ class HoyRutaMapa(
                     .title(MapaRuta.parateAqui() + " · " + MapaRuta.tituloArea(a.ids.size))
             )
             mk?.tag = TAG_AREA
+            // v482 · Los demás lugares del plan: su área en dorado tenue y «Lugar 2», «Lugar 3»… (tocarlos no hace nada).
+            if (Gala.PLAN_PARARME) for ((i, l) in lugares.withIndex()) {
+                if (i == 0) continue
+                if (l.contorno.size >= 3) {
+                    m.addPolygon(
+                        PolygonOptions()
+                            .addAll(l.contorno.map { LatLng(it.first, it.second) })
+                            .fillColor(0x1FD9C08A)
+                            .strokeColor(0x99B08A3E.toInt())
+                            .strokeWidth(Gala.dpF(ctx, 1.5f))
+                            .zIndex(0.4f)
+                    )
+                }
+                val (etiqueta, ancla) = iconoLugar(i + 1)
+                m.addMarker(
+                    MarkerOptions()
+                        .position(LatLng(l.lat, l.lng))
+                        .icon(etiqueta)
+                        .anchor(0.5f, ancla)
+                        .zIndex(4f)
+                        .title(MapaRuta.etiquetaLugar(i + 1) + " · " + MapaRuta.tituloArea(l.ids.size))
+                )?.tag = TAG_AREA
+            }
         }
         pintarSinUbicacion()
+    }
+
+    /** v482 · La etiqueta tenue de los demás lugares (MarcaParate, tenue) y su ancla. */
+    private val lugaresDibujados = HashMap<Int, Pair<BitmapDescriptor, Float>>()
+
+    private fun iconoLugar(n: Int): Pair<BitmapDescriptor, Float> {
+        lugaresDibujados[n]?.let { return it }
+        val d = MarcaParate.dibujar(ctx, MapaRuta.etiquetaLugar(n), tenue = true)
+        val r = Pair(BitmapDescriptorFactory.fromBitmap(d.bmp), d.anclaY)
+        lugaresDibujados[n] = r
+        return r
     }
 
     /** Dónde va la parada: en su casa, también en «Dónde pararme». */
@@ -941,12 +987,15 @@ class HoyRutaMapa(
         modo = Modo.PUNTOS
         elegida = null
         pintarBotones()
-        calcularArea(moverCamara = true)
+        // v482 · Al abrir se ve el plan entero; después de cada «Ya los gestioné», el lugar actual.
+        calcularArea(moverCamara = true, encuadre = if (Gala.PLAN_PARARME) Encuadre.PLAN else Encuadre.AREA)
     }
 
     private fun salirDePuntos() {
         modo = Modo.PARADAS
         area = null
+        lugares = emptyList()
+        seQuedan.clear()
         elegida = null
         verNombres = false
         tarjeta.visibility = View.GONE
@@ -980,25 +1029,60 @@ class HoyRutaMapa(
         return Pair(pendientes, sin)
     }
 
-    /** La siguiente área con los que faltan (los de hoy sin «Ya los gestioné»). */
-    private fun calcularArea(moverCamara: Boolean) {
+    /**
+     * La siguiente área con los que faltan (los de hoy sin «Ya los gestioné»).
+     * v482 · Con Gala.PLAN_PARARME, el plan del día entero (PuntosDeGestion.plan):
+     * - `trasMarcar`: el lugar que se acaba de terminar; el siguiente es el más
+     *   cercano a donde está el gestor (sin ubicación, a ese lugar);
+     * - `primero`: el lugar que debe ir primero («Deshacer» regresa al anterior);
+     * - si no, el actual se queda primero mientras siga igual (no se reordena solo).
+     */
+    private fun calcularArea(
+        moverCamara: Boolean,
+        trasMarcar: Pair<Double, Double>? = null,
+        primero: List<String>? = null,
+        encuadre: Encuadre = Encuadre.AREA,
+    ) {
         val d = dia ?: return
         val (pendientes, sin) = pendientesConPunto(d)
         sinPunto = sin
         val u = yoActual()
         val antes = area?.ids
-        area = PuntosDeGestion.mejor(pendientes, u?.first, u?.second)
-        if (antes != area?.ids) verNombres = false
+        if (Gala.PLAN_PARARME) {
+            val desde = u ?: trasMarcar
+            val actual = primero ?: if (trasMarcar != null) emptyList() else antes ?: emptyList()
+            lugares = PuntosDeGestion.plan(pendientes, desde?.first, desde?.second, actual, GalaEstado.dejadosRuta(ctx))
+            area = lugares.firstOrNull()
+        } else {
+            area = PuntosDeGestion.mejor(pendientes, u?.first, u?.second)
+            lugares = listOfNotNull(area)
+        }
+        if (antes != area?.ids) {
+            verNombres = false
+            seQuedan.clear()
+        }
         pintarMapa()
         pintarSinUbicacion()
         tarjetaArea(animar = antes != area?.ids || tarjeta.visibility != View.VISIBLE)
-        acomodar(if (moverCamara) Encuadre.AREA else Encuadre.NINGUNO)
+        acomodar(if (moverCamara) encuadre else Encuadre.NINGUNO)
     }
 
     private fun tarjetaArea(animar: Boolean) {
         val d = dia ?: return
         val a = area
         tarjeta.removeAllViews()
+        botonGestione = null
+        // v482 · Arriba, en letras chicas: «LUGAR 1 DE 8» (en el último, «ÚLTIMO LUGAR»).
+        if (Gala.PLAN_PARARME && a != null) tarjeta.addView(TextView(ctx).apply {
+            text = MapaRuta.lugar(1, lugares.size).uppercase()
+            typeface = Gala.mono(ctx)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            letterSpacing = 0.12f
+            setTextColor(cOroBrillo)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = Gala.dp(ctx, 6f)
+            }
+        })
         val cabeza = TextView(ctx).apply {
             typeface = Gala.serif(ctx)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f)
@@ -1013,7 +1097,23 @@ class HoyRutaMapa(
             val porId = d.paradas.associateBy { it.clienteId }
             val enArea = a.ids.mapNotNull { porId[it] }
             tarjeta.addView(renglonParadas(enArea))
-            if (verNombres) {
+            if (verNombres && Gala.PLAN_PARARME) {
+                // v482 · Todos, cada uno con «Listo» / «Se queda»; con más de 4, con su propio scroll.
+                // A la derecha, aire para la barra del scroll: no se come el borde de los botones.
+                val lista = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(0, 0, Gala.dp(ctx, 6f), 0)
+                }
+                for (p in enArea) {
+                    val m = a.metros[p.clienteId] ?: 0.0
+                    lista.addView(renglonMarca(p, MapaRuta.aMetros(m)))
+                }
+                val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                if (enArea.size > 4) {
+                    val tope = maxOf(Gala.dp(ctx, 200f), (raiz.height * 0.4f).toInt())
+                    tarjeta.addView(ScrollTope(ctx, tope).apply { addView(lista) }, lp)
+                } else tarjeta.addView(lista, lp)
+            } else if (verNombres) {
                 val tope = 8
                 for (p in enArea.take(tope)) {
                     val m = a.metros[p.clienteId] ?: 0.0
@@ -1028,8 +1128,9 @@ class HoyRutaMapa(
             botones.addView(boton("Cómo llegar", oro = false, icono = R.drawable.gala_ic_llegar) {
                 comoLlegar(MapaRuta.Punto(a.lat, a.lng))
             }, LinearLayout.LayoutParams(0, Gala.dp(ctx, 48f), 1f).apply { marginEnd = Gala.dp(ctx, 10f) })
-            botones.addView(boton("Ya los gestioné", oro = true) { yaLosGestione() },
-                LinearLayout.LayoutParams(0, Gala.dp(ctx, 48f), 1f))
+            val b = boton(textoBotonGestione(a), oro = true) { yaLosGestione() }
+            botonGestione = b
+            botones.addView(b, LinearLayout.LayoutParams(0, Gala.dp(ctx, 48f), 1f))
         } else {
             botones.addView(boton("Ver paradas", oro = false) { salirDePuntos() },
                 LinearLayout.LayoutParams(0, Gala.dp(ctx, 48f), 1f))
@@ -1143,6 +1244,112 @@ class HoyRutaMapa(
         return renglon
     }
 
+    /** v482 · El botón de abajo: «Ya los gestioné», «Ya los gestioné (8 de 9)» o «Dejar este lugar». */
+    private fun textoBotonGestione(a: PuntosDeGestion.Area): String =
+        if (!Gala.PLAN_PARARME) "Ya los gestioné"
+        else MapaRuta.botonGestione(a.ids.count { it !in seQuedan }, a.ids.size)
+
+    /**
+     * v482 · «5 · María Guadalupe Olvera … a 80 m [Listo]»: el renglón del
+     * nombre con su botón (48 dp). «Listo» entra en «Ya los gestioné»; al
+     * tocarlo, «Se queda» (ámbar): ese cliente no se marca. Otro toque lo regresa.
+     */
+    private fun renglonMarca(p: HoyGala.Parada, distancia: String): View {
+        val renglon = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = Gala.dp(ctx, 48f)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+        renglon.addView(TextView(ctx).apply {
+            text = p.orden
+            typeface = Gala.mono(ctx)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextColor(cOroBrillo)
+            minWidth = Gala.dp(ctx, 28f)
+        })
+        val nombre = TextView(ctx).apply {
+            text = p.nombre
+            typeface = Gala.sansMedia(ctx)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f)
+            setTextColor(cTinta)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        renglon.addView(nombre, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        renglon.addView(TextView(ctx).apply {
+            text = distancia
+            typeface = Gala.mono(ctx)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            setTextColor(cTenue)
+            setPadding(Gala.dp(ctx, 8f), 0, Gala.dp(ctx, 8f), 0)
+        })
+        val marca = AppCompatTextView(ctx).apply {
+            gravity = Gravity.CENTER
+            maxLines = 1
+            typeface = Gala.sansSemi(ctx)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            minHeight = Gala.dp(ctx, 48f)
+            minWidth = Gala.dp(ctx, 48f)
+            setPadding(Gala.dp(ctx, 9f), 0, Gala.dp(ctx, 10f), 0)
+            stateListAnimator = android.animation.AnimatorInflater.loadStateListAnimator(ctx, R.animator.gala_toque)
+            isClickable = true
+            isFocusable = true
+        }
+        fun pintarMarca() {
+            val queda = p.clienteId in seQuedan
+            val c = if (queda) cAmbar else cOroBrillo
+            marca.text = if (queda) MapaRuta.SE_QUEDA else MapaRuta.LISTO
+            marca.setTextColor(c)
+            // La píldora se ve de 36 dp; el toque es de 48 dp (CLAUDE.md §7).
+            val v = Gala.dp(ctx, 6f)
+            marca.background = android.graphics.drawable.InsetDrawable(GalaPiezas.vidrio(ctx, 18f, Gala.tono(ctx, 0x0FFFFFFF), c), 0, v, 0, v)
+            ContextCompat.getDrawable(ctx, if (queda) R.drawable.gala_ic_reloj else R.drawable.gala_ic_palomita)?.mutate()?.let { d ->
+                d.setTint(c)
+                val t = Gala.dp(ctx, 14f)
+                d.setBounds(0, 0, t, t)
+                marca.setCompoundDrawablesRelative(d, null, null, null)
+                marca.compoundDrawablePadding = Gala.dp(ctx, 4f)
+            }
+            nombre.alpha = if (queda) 0.6f else 1f
+            marca.contentDescription = MapaRuta.leerMarca(p.orden, p.nombre, queda)
+        }
+        pintarMarca()
+        marca.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            if (!seQuedan.remove(p.clienteId)) seQuedan.add(p.clienteId)
+            pintarMarca()
+            area?.let { a -> botonGestione?.text = textoBotonGestione(a) }
+        }
+        renglon.addView(marca, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Gala.dp(ctx, 48f)))
+        return renglon
+    }
+
+    /** v482 · Al abrir «Dónde pararme»: todos los lugares del plan (y los clientes de cada uno) a la vista. */
+    private fun encuadrarPlan() {
+        val m = mapa ?: return
+        val mv = mapView ?: return
+        if (lugares.size <= 1) {
+            encuadrarArea()
+            return
+        }
+        if (mv.width == 0 || mv.height == 0) {
+            mv.post { encuadrarPlan() }
+            return
+        }
+        try {
+            val b = LatLngBounds.Builder()
+            for (l in lugares) {
+                for ((la, ln) in l.contorno) b.include(LatLng(la, ln))
+                b.include(LatLng(l.lat, l.lng))
+                for (id in l.ids) MapaRuta.casa(crudos[id])?.let { b.include(LatLng(it.lat, it.lng)) }
+            }
+            m.animateCamera(CameraUpdateFactory.newLatLngBounds(b.build(), margenEncuadre()))
+        } catch (err: Throwable) {
+            Traza.anota("HoyRutaMapa.encuadrarPlan", err)
+        }
+    }
+
     private fun encuadrarArea() {
         val m = mapa ?: return
         val mv = mapView ?: return
@@ -1163,28 +1370,56 @@ class HoyRutaMapa(
         }
     }
 
-    /** Los del área (o, en «Desde aquí», los de dentro del círculo) salen de la cuenta, con «Deshacer». */
+    /**
+     * Los del área (o, en «Desde aquí», los de dentro del círculo) salen de la cuenta, con «Deshacer».
+     * v482 · En «Dónde pararme», los que están en «Se queda» no se marcan: siguen pendientes y su lugar
+     * va al final si no les queda cerca de otros (GalaEstado.dejadosRuta).
+     */
     private fun yaLosGestione() {
-        val ids = if (modo == Modo.AQUI) aqui?.dentro?.map { it.id } ?: return else area?.ids ?: return
-        if (ids.isEmpty()) return
+        val a = area
+        val todos = if (modo == Modo.AQUI) aqui?.dentro?.map { it.id } ?: return else a?.ids ?: return
+        if (todos.isEmpty()) return
+        val plan = modo == Modo.PUNTOS && Gala.PLAN_PARARME
+        val dejados = if (plan) todos.filter { it in seQuedan } else emptyList()
+        val ids = todos.filter { it !in dejados }
         GalaEstado.ponerGestionadosRuta(ctx, gestionados() + ids)
+        if (dejados.isNotEmpty()) GalaEstado.ponerDejadosRuta(ctx, GalaEstado.dejadosRuta(ctx) + dejados)
         ultimosGestionados = ids
-        deshacerTexto.text = MapaRuta.gestionados(ids.size)
-        deshacerBoton.contentDescription = "Deshacer: " + MapaRuta.gestionados(ids.size)
+        ultimosDejados = dejados
+        ultimoLugar = if (plan) todos else emptyList()
+        val texto = MapaRuta.avisoGestione(ids.size, dejados.size)
+        deshacerTexto.text = texto
+        deshacerBoton.contentDescription = "Deshacer: $texto"
         deshacer.visibility = View.VISIBLE
         manos.removeCallbacks(quitarDeshacer)
         if (deshacerMs > 0) manos.postDelayed(quitarDeshacer, deshacerMs)
-        if (modo == Modo.AQUI) calcularAqui(moverCamara = false, forzar = true) else calcularArea(moverCamara = true)
+        when {
+            modo == Modo.AQUI -> calcularAqui(moverCamara = false, forzar = true)
+            plan && a != null -> calcularArea(moverCamara = true, trasMarcar = Pair(a.lat, a.lng))
+            else -> calcularArea(moverCamara = true)
+        }
     }
 
     private fun deshacerUltimo() {
-        if (ultimosGestionados.isEmpty()) return
+        if (ultimosGestionados.isEmpty() && ultimosDejados.isEmpty()) return
         GalaEstado.ponerGestionadosRuta(ctx, gestionados() - ultimosGestionados.toSet())
+        if (ultimosDejados.isNotEmpty()) GalaEstado.ponerDejadosRuta(ctx, GalaEstado.dejadosRuta(ctx) - ultimosDejados.toSet())
+        // v482 · Vuelve al lugar donde fue, con los que se quedaban otra vez en «Se queda».
+        val lugar = ultimoLugar
+        val quedaban = ultimosDejados
         ultimosGestionados = emptyList()
+        ultimosDejados = emptyList()
+        ultimoLugar = emptyList()
         manos.removeCallbacks(quitarDeshacer)
         deshacer.visibility = View.GONE
         when (modo) {
-            Modo.PUNTOS -> calcularArea(moverCamara = true)
+            Modo.PUNTOS -> {
+                calcularArea(moverCamara = true, primero = lugar.ifEmpty { null })
+                if (area?.ids == lugar && quedaban.isNotEmpty()) {
+                    seQuedan.addAll(quedaban)
+                    tarjetaArea(animar = false)
+                }
+            }
             Modo.AQUI -> calcularAqui(moverCamara = false, forzar = true)
             Modo.PARADAS, Modo.CERCA -> pintarMapa()
         }

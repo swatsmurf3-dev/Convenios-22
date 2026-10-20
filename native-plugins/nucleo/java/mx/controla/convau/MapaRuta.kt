@@ -111,6 +111,39 @@ object MapaRuta {
 
     fun gestionados(n: Int): String = if (n == 1) "1 gestionado" else "$n gestionados"
 
+    // ── v482 · El plan del día y marcar uno por uno (PLAN-GALA §39) ──
+
+    /** Arriba de la tarjeta (en mayúsculas en la pantalla): «Lugar 1 de 8»; el último, «Último lugar». */
+    fun lugar(n: Int, de: Int): String = if (n >= de) "Último lugar" else "Lugar $n de $de"
+
+    /** La etiqueta de los demás lugares en el mapa: «Lugar 2». */
+    fun etiquetaLugar(n: Int): String = "Lugar $n"
+
+    /** En cada nombre: así entra en «Ya los gestioné» (corto, para que el nombre se vea)… */
+    const val LISTO = "Listo"
+
+    /** …o se queda pendiente para otro lugar. */
+    const val SE_QUEDA = "Se queda"
+
+    /** El botón de abajo, según cuántos va a marcar de los del lugar. */
+    fun botonGestione(marca: Int, total: Int): String = when {
+        marca >= total -> "Ya los gestioné"
+        marca <= 0 -> "Dejar este lugar"
+        else -> "Ya los gestioné ($marca de $total)"
+    }
+
+    /** El aviso de abajo, con su «Deshacer». */
+    fun avisoGestione(marcados: Int, dejados: Int): String = when {
+        dejados <= 0 -> gestionados(marcados)
+        marcados <= 0 -> "Lo dejaste para el final"
+        else -> gestionados(marcados) + " · " + (if (dejados == 1) "1 se queda" else "$dejados se quedan")
+    }
+
+    /** Lo que lee TalkBack del botón de cada nombre. */
+    fun leerMarca(orden: String, nombre: String, seQueda: Boolean): String =
+        "Parada $orden, $nombre: " + (if (seQueda) "se queda pendiente. Toca para contarlo como gestionado."
+            else "cuenta como gestionado. Toca para dejarlo pendiente.")
+
     fun terminado(): String = "Ya no quedan clientes por alcanzar en la ruta."
 
     fun faltaLlave(): String = "Falta la llave del mapa (MAPS_API_KEY en GitHub)."

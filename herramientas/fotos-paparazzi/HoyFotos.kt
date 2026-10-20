@@ -338,7 +338,10 @@ abstract class HoyCasos(modoSol: Boolean) : Base(modoSol) {
         mx.controla.convau.HoyRutaMapa.yoFijo = null
         mx.controla.convau.HoyRutaMapa.precisionFija = null
         mx.controla.convau.HoyRutaMapa.deshacerMs = 0L
-        mx.controla.convau.PrefsNativas.contexto()?.let { mx.controla.convau.GalaEstado.ponerGestionadosRuta(it, emptySet()) }
+        mx.controla.convau.PrefsNativas.contexto()?.let {
+            mx.controla.convau.GalaEstado.ponerGestionadosRuta(it, emptySet())
+            mx.controla.convau.GalaEstado.ponerDejadosRuta(it, emptySet())
+        }
         return ids
     }
 
@@ -385,6 +388,37 @@ abstract class HoyCasos(modoSol: Boolean) : Base(modoSol) {
         val mapa = Montaje.leer(gala(act), "mapaRuta")!!
         Montaje.llamar(mapa, "alternarDonde")
         Montaje.llamar(mapa, "alternarNombres")
+        foto(Montaje.raiz(act))
+    }
+
+    /** v482 · Marcar uno por uno: la parada 3 en «Se queda» y el botón «Ya los gestioné (4 de 5)». */
+    @Test fun galaRutaDondeSeQueda() {
+        soloGala()
+        Assume.assumeTrue("Gala.PLAN_PARARME apagado", Gala.PLAN_PARARME)
+        val ids = rutaConPuntos()
+        val act = abrir(vistaRuta = "mapa")
+        Montaje.llamar(gala(act), "abrirRuta")
+        val mapa = Montaje.leer(gala(act), "mapaRuta")!!
+        Montaje.llamar(mapa, "alternarDonde")
+        Montaje.llamar(mapa, "alternarNombres")
+        @Suppress("UNCHECKED_CAST")
+        (Montaje.leer(mapa, "seQuedan") as MutableSet<String>).add(ids[2])
+        Montaje.llamar(mapa, "tarjetaArea", false)
+        foto(Montaje.raiz(act))
+    }
+
+    /** v482 · Después de «Ya los gestioné (4 de 5)»: «4 gestionados · 1 se queda» y el lugar que sigue. */
+    @Test fun galaRutaDondeTrasDejar() {
+        soloGala()
+        Assume.assumeTrue("Gala.PLAN_PARARME apagado", Gala.PLAN_PARARME)
+        val ids = rutaConPuntos()
+        val act = abrir(vistaRuta = "mapa")
+        Montaje.llamar(gala(act), "abrirRuta")
+        val mapa = Montaje.leer(gala(act), "mapaRuta")!!
+        Montaje.llamar(mapa, "alternarDonde")
+        @Suppress("UNCHECKED_CAST")
+        (Montaje.leer(mapa, "seQuedan") as MutableSet<String>).add(ids[2])
+        Montaje.llamar(mapa, "yaLosGestione")
         foto(Montaje.raiz(act))
     }
 

@@ -25,23 +25,26 @@ import android.graphics.Shader
  *
  * Los colores son fijos a propósito, como los de las paradas: van sobre el
  * mapa claro de Google, que no cambia con el Modo Sol.
+ *
+ * v482 · `tenue`: la de los demás lugares del plan («Lugar 2»): más chica,
+ * oscura y con borde dorado, para que «Párate aquí» siga mandando.
  */
 object MarcaParate {
 
     /** El dibujo y la altura del punto dentro de él (0 = arriba, 1 = abajo). */
     class Dibujo(val bmp: Bitmap, val anclaY: Float)
 
-    fun dibujar(ctx: Context, texto: String = MapaRuta.parateAqui()): Dibujo {
+    fun dibujar(ctx: Context, texto: String = MapaRuta.parateAqui(), tenue: Boolean = false): Dibujo {
         val sombra = Gala.dpF(ctx, 3f)
-        val alto = Gala.dpF(ctx, 36f)
-        val lado = Gala.dpF(ctx, 15f)
-        val palo = Gala.dpF(ctx, 12f)
-        val punto = Gala.dpF(ctx, 6f)
+        val alto = Gala.dpF(ctx, if (tenue) 28f else 36f)
+        val lado = Gala.dpF(ctx, if (tenue) 11f else 15f)
+        val palo = Gala.dpF(ctx, if (tenue) 8f else 12f)
+        val punto = Gala.dpF(ctx, if (tenue) 4.5f else 6f)
         val letra = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = Gala.sansSemi(ctx)
-            textSize = Gala.sp(ctx, 15f)
+            textSize = Gala.sp(ctx, if (tenue) 12.5f else 15f)
             textAlign = Paint.Align.CENTER
-            color = 0xFF1A1407.toInt()
+            color = if (tenue) 0xFFF1E2B8.toInt() else 0xFF1A1407.toInt()
         }
         val ancho = letra.measureText(texto) + lado * 2
         val w = (ancho + sombra * 2).toInt() + 2
@@ -59,13 +62,18 @@ object MarcaParate {
         // El palito, del borde de la etiqueta al punto.
         p.color = 0xFF1C1A16.toInt()
         c.drawRect(cx - Gala.dpF(ctx, 1.25f), caja.bottom - 1f, cx + Gala.dpF(ctx, 1.25f), puntaY, p)
-        // La etiqueta: el dorado de la parada elegida, con borde oscuro para el mapa claro.
-        p.shader = LinearGradient(0f, caja.top, 0f, caja.bottom, 0xFFF1E2B8.toInt(), 0xFFC7A96C.toInt(), Shader.TileMode.CLAMP)
+        // La etiqueta: el dorado de la parada elegida, con borde oscuro para el mapa claro
+        // (la tenue, al revés: oscura con borde dorado).
+        if (tenue) {
+            p.color = 0xF21C1A16.toInt()
+        } else {
+            p.shader = LinearGradient(0f, caja.top, 0f, caja.bottom, 0xFFF1E2B8.toInt(), 0xFFC7A96C.toInt(), Shader.TileMode.CLAMP)
+        }
         c.drawRoundRect(caja, radio, radio, p)
         p.shader = null
         p.style = Paint.Style.STROKE
         p.strokeWidth = Gala.dpF(ctx, 1.5f)
-        p.color = 0xFF6B5222.toInt()
+        p.color = if (tenue) 0xFFD9C08A.toInt() else 0xFF6B5222.toInt()
         val mitad = p.strokeWidth / 2
         c.drawRoundRect(RectF(caja).apply { inset(mitad, mitad) }, radio - mitad, radio - mitad, p)
         // El punto exacto: oscuro con aro dorado.
