@@ -221,6 +221,8 @@ if (GESTIONES_DIVERSAS) prueba('Suave respeta la acción de cada plan sin añadi
   assert.ok(vistos.has('practico') && vistos.has('organizar') && vistos.has('respuesta'));
 });
 if (GESTIONES_DIVERSAS) prueba('Suave no sustituye pedir el pago por el dato del sugerido o la visita', () => {
+  for(const solucion of ['plan','liquidar','parcial'])
+    assert.ok(!armar({tono:'suave',solucion}).gestor.exigir.some(x=>/Presión suave: la petición de realizar/.test(x.txt)));
   let memoria=null;
   const vistos=new Set();
   for(let i=0;i<9;i++) {
@@ -232,7 +234,7 @@ if (GESTIONES_DIVERSAS) prueba('Suave no sustituye pedir el pago por el dato del
       const sinPeticion='Su cuenta está pendiente. Su pago sugerido es de $740. Si lo necesita, puedo pasar a su domicilio a recibirlo.';
       const falta=t=>validarSalidaIA(prefijo+t,{gestor:g}).criticos.some(r=>/Presión suave: la petición de realizar/.test(r.detalle));
       assert.ok(falta(sinPeticion),'el importe y la oferta solos no piden el pago');
-      for(const peticion of ['¿Le es posible realizar su pago?','Le encargo si puede cubrir esta cantidad.','Por favor, haga su pago.','El pago que le solicito es de $740.','Si puede apoyarme con su pago.'])
+      for(const peticion of ['¿Le es posible realizar su pago?','Le encargo si puede cubrir esta cantidad.','Por favor, haga su pago.','El pago que le solicito es de $740.','Si puede apoyarme con su pago.','Dígame si puede dejar cubierto su pago.'])
         assert.ok(!falta(sinPeticion+' '+peticion),peticion);
     }
     memoria=JSON.stringify(palancasConVueltaIA(memoria,p.palancas));

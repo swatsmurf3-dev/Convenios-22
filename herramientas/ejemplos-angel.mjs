@@ -408,7 +408,8 @@ function obedienteDe(sys, { cual = 0 } = {}) {
   // v461 r3 · Recortada al largo, si lo que queda es casi la oración del ejemplo con
   // la cuenta y el monto, esa con sus palabras (los mismos datos).
   if (calca(r) && /- Largo: de \d+ a \d+ palabras/.test(sys) && (d.cuenta || d.monto)) {
-    const datoNeutro = d.cuenta ? `Para dar seguimiento a *${d.cuenta}*${d.monto ? `, el pago que solicito es de *${d.monto}*` : ', le escribo por el pago pendiente'}.` : `El pago que solicito para atender su cuenta es de *${d.monto}*.`;
+    // La reescritura conserva pedir el pago incluso si la cifra va en su oración de sugerido.
+    const datoNeutro = d.cuenta ? `Para dar seguimiento a *${d.cuenta}*${d.monto ? `, el pago que solicito es de *${d.monto}*` : ', le solicito realizar su pago'}.` : `El pago que solicito para atender su cuenta es de *${d.monto}*.`;
     const sinEj = oracionesDe(r).filter(x => !/\*[#$]/.test(x) || prot0.has(x.trim()));
     sinEj.splice(Math.min(sinEj.length - 1, oracionesDe(entrada).length), 0, datoNeutro);
     r = largoDelPrompt(sys, sinEj.slice(0, -1).join(' '), desp, { protegidas: [entrada, datoNeutro, ...extrasDe(sys, d), ...contraCalco], calca });
