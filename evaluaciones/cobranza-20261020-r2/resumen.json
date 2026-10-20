@@ -1,0 +1,319 @@
+[
+  {
+    "caso": "normal",
+    "sitio": "produccion",
+    "mensajes": 5,
+    "reales": 5,
+    "respaldos": 0,
+    "aprobados": 5,
+    "planes": [],
+    "cuerposDistintos": 5,
+    "jaccardPalabras": 0.44172264617440965,
+    "jaccardCincoGramas": 0.017767130921911466,
+    "promedioPalabras": 76.4
+  },
+  {
+    "caso": "normal",
+    "sitio": "preview",
+    "mensajes": 5,
+    "reales": 5,
+    "respaldos": 0,
+    "aprobados": 5,
+    "planes": [
+      "organizar",
+      "pendiente",
+      "respuesta",
+      "facilitar"
+    ],
+    "cuerposDistintos": 5,
+    "jaccardPalabras": 0.31126189154566586,
+    "jaccardCincoGramas": 0.011873730258499863,
+    "promedioPalabras": 61.8
+  },
+  {
+    "caso": "detallado",
+    "sitio": "produccion",
+    "mensajes": 5,
+    "reales": 5,
+    "respaldos": 0,
+    "aprobados": 5,
+    "planes": [],
+    "cuerposDistintos": 5,
+    "jaccardPalabras": 0.39321512912044326,
+    "jaccardCincoGramas": 0.025857316381393554,
+    "promedioPalabras": 111.2
+  },
+  {
+    "caso": "detallado",
+    "sitio": "preview",
+    "mensajes": 5,
+    "reales": 5,
+    "respaldos": 0,
+    "aprobados": 5,
+    "planes": [
+      "organizar",
+      "pendiente",
+      "verificar",
+      "respuesta"
+    ],
+    "cuerposDistintos": 5,
+    "jaccardPalabras": 0.3840204876302512,
+    "jaccardCincoGramas": 0.011684684684684685,
+    "promedioPalabras": 76.4
+  },
+  {
+    "caso": "sugerido",
+    "sitio": "produccion",
+    "mensajes": 5,
+    "reales": 5,
+    "respaldos": 0,
+    "aprobados": 5,
+    "planes": [],
+    "cuerposDistintos": 5,
+    "jaccardPalabras": 0.4203439055198427,
+    "jaccardCincoGramas": 0.026805101882314997,
+    "promedioPalabras": 101.2
+  },
+  {
+    "caso": "sugerido",
+    "sitio": "preview",
+    "mensajes": 5,
+    "reales": 5,
+    "respaldos": 0,
+    "aprobados": 5,
+    "planes": [
+      "resolver",
+      "verificar",
+      "facilitar",
+      "respuesta"
+    ],
+    "cuerposDistintos": 5,
+    "jaccardPalabras": 0.2896543231615551,
+    "jaccardCincoGramas": 0.04675200424037634,
+    "promedioPalabras": 65.6
+  },
+  {
+    "caso": "suave_otra_clienta",
+    "sitio": "produccion",
+    "mensajes": 5,
+    "reales": 5,
+    "respaldos": 0,
+    "aprobados": 5,
+    "planes": [],
+    "cuerposDistintos": 5,
+    "jaccardPalabras": 0.42350887337795556,
+    "jaccardCincoGramas": 0.04766776675855518,
+    "promedioPalabras": 111.8
+  },
+  {
+    "caso": "suave_otra_clienta",
+    "sitio": "preview",
+    "mensajes": 5,
+    "reales": 5,
+    "respaldos": 0,
+    "aprobados": 5,
+    "planes": [
+      "practico",
+      "organizar",
+      "respuesta",
+      "facilitar"
+    ],
+    "cuerposDistintos": 5,
+    "jaccardPalabras": 0.43204838487553443,
+    "jaccardCincoGramas": 0.04488301845497848,
+    "promedioPalabras": 72.6
+  },
+  {
+    "caso": "alta_otro_cliente",
+    "sitio": "produccion",
+    "mensajes": 5,
+    "reales": 5,
+    "respaldos": 0,
+    "aprobados": 5,
+    "planes": [],
+    "cuerposDistintos": 5,
+    "jaccardPalabras": 0.39967595681648344,
+    "jaccardCincoGramas": 0.04870171634497893,
+    "promedioPalabras": 102.6
+  },
+  {
+    "caso": "alta_otro_cliente",
+    "sitio": "preview",
+    "mensajes": 5,
+    "reales": 5,
+    "respaldos": 0,
+    "aprobados": 5,
+    "planes": [
+      "resolver",
+      "respuesta",
+      "pendiente",
+      "verificar"
+    ],
+    "cuerposDistintos": 5,
+    "jaccardPalabras": 0.5171549961793864,
+    "jaccardCincoGramas": 0.13376946454818928,
+    "promedioPalabras": 78.4
+  },
+  {
+    "caso": "sin_visita_alta",
+    "sitio": "produccion",
+    "mensajes": 1,
+    "reales": 1,
+    "respaldos": 0,
+    "aprobados": 1,
+    "planes": [],
+    "cuerposDistintos": 1,
+    "jaccardPalabras": null,
+    "jaccardCincoGramas": null,
+    "promedioPalabras": 66
+  },
+  {
+    "caso": "sin_visita_alta",
+    "sitio": "preview",
+    "mensajes": 1,
+    "reales": 1,
+    "respaldos": 0,
+    "aprobados": 1,
+    "planes": [
+      "resolver"
+    ],
+    "cuerposDistintos": 1,
+    "jaccardPalabras": null,
+    "jaccardCincoGramas": null,
+    "promedioPalabras": 57
+  },
+  {
+    "caso": "sin_cifras",
+    "sitio": "produccion",
+    "mensajes": 1,
+    "reales": 1,
+    "respaldos": 0,
+    "aprobados": 1,
+    "planes": [],
+    "cuerposDistintos": 1,
+    "jaccardPalabras": null,
+    "jaccardCincoGramas": null,
+    "promedioPalabras": 94
+  },
+  {
+    "caso": "sin_cifras",
+    "sitio": "preview",
+    "mensajes": 1,
+    "reales": 1,
+    "respaldos": 0,
+    "aprobados": 1,
+    "planes": [
+      "organizar"
+    ],
+    "cuerposDistintos": 1,
+    "jaccardPalabras": null,
+    "jaccardCincoGramas": null,
+    "promedioPalabras": 82
+  },
+  {
+    "caso": "pago_reportado",
+    "sitio": "produccion",
+    "mensajes": 1,
+    "reales": 1,
+    "respaldos": 0,
+    "aprobados": 1,
+    "planes": [],
+    "cuerposDistintos": 1,
+    "jaccardPalabras": null,
+    "jaccardCincoGramas": null,
+    "promedioPalabras": 46
+  },
+  {
+    "caso": "pago_reportado",
+    "sitio": "preview",
+    "mensajes": 1,
+    "reales": 1,
+    "respaldos": 0,
+    "aprobados": 1,
+    "planes": [],
+    "cuerposDistintos": 1,
+    "jaccardPalabras": null,
+    "jaccardCincoGramas": null,
+    "promedioPalabras": 46
+  },
+  {
+    "caso": "pago_incierto_alta",
+    "sitio": "produccion",
+    "mensajes": 1,
+    "reales": 1,
+    "respaldos": 0,
+    "aprobados": 1,
+    "planes": [],
+    "cuerposDistintos": 1,
+    "jaccardPalabras": null,
+    "jaccardCincoGramas": null,
+    "promedioPalabras": 84
+  },
+  {
+    "caso": "pago_incierto_alta",
+    "sitio": "preview",
+    "mensajes": 1,
+    "reales": 1,
+    "respaldos": 0,
+    "aprobados": 1,
+    "planes": [
+      "resolver"
+    ],
+    "cuerposDistintos": 1,
+    "jaccardPalabras": null,
+    "jaccardCincoGramas": null,
+    "promedioPalabras": 85
+  },
+  {
+    "caso": "saber_que_paso",
+    "sitio": "produccion",
+    "mensajes": 1,
+    "reales": 1,
+    "respaldos": 0,
+    "aprobados": 1,
+    "planes": [],
+    "cuerposDistintos": 1,
+    "jaccardPalabras": null,
+    "jaccardCincoGramas": null,
+    "promedioPalabras": 48
+  },
+  {
+    "caso": "saber_que_paso",
+    "sitio": "preview",
+    "mensajes": 1,
+    "reales": 1,
+    "respaldos": 0,
+    "aprobados": 1,
+    "planes": [],
+    "cuerposDistintos": 1,
+    "jaccardPalabras": null,
+    "jaccardCincoGramas": null,
+    "promedioPalabras": 48
+  },
+  {
+    "caso": "campana",
+    "sitio": "produccion",
+    "mensajes": 1,
+    "reales": 1,
+    "respaldos": 0,
+    "aprobados": 1,
+    "planes": [],
+    "cuerposDistintos": 1,
+    "jaccardPalabras": null,
+    "jaccardCincoGramas": null,
+    "promedioPalabras": 146
+  },
+  {
+    "caso": "campana",
+    "sitio": "preview",
+    "mensajes": 1,
+    "reales": 1,
+    "respaldos": 0,
+    "aprobados": 1,
+    "planes": [],
+    "cuerposDistintos": 1,
+    "jaccardPalabras": null,
+    "jaccardCincoGramas": null,
+    "promedioPalabras": 155
+  }
+]

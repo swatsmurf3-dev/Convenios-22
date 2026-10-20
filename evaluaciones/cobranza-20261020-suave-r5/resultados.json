@@ -1,0 +1,428 @@
+{
+  "inicio": "2026-10-20T09:07:30.606Z",
+  "actualizado": "2026-10-20T09:07:45.896Z",
+  "datos": "Solo casos ficticios; no se envía WhatsApp ni se escribe Firebase.",
+  "sitios": [
+    {
+      "id": "antes",
+      "url": "https://6ad725c5dbb4503091d3f4ae--magenta-chaja-f4a2b0.netlify.app"
+    },
+    {
+      "id": "preview",
+      "url": "https://6ad72f1a4be758b0bd95c3b2--magenta-chaja-f4a2b0.netlify.app"
+    }
+  ],
+  "casos": [
+    {
+      "id": "suave_sugerido",
+      "n": 5,
+      "hoja": {
+        "tono": "suave",
+        "presion": "suave",
+        "extension": "detallado",
+        "cifra": "sugerido",
+        "pagoSugerido": "740"
+      }
+    }
+  ],
+  "resultados": [
+    {
+      "sitio": "antes",
+      "caso": "suave_sugerido",
+      "vuelta": 1,
+      "modelo": "gemini-3.5-flash-lite",
+      "origen": "gemini",
+      "plan": "pendiente",
+      "palancas": [
+        "angel-ej:p21.p10.p19.p25.@hsbj7",
+        "angel-cierre:digaF|excelente",
+        "gestor-argumento:facilitar",
+        "gestor-gestion:pendiente"
+      ],
+      "forma": "angel",
+      "importeDelContrato": 740,
+      "texto": "Hola, señor Carlos. Buenos días. Le habla Angel Ubaldo, gestor de cobranza de Banco Azteca. Estuve revisando la cuenta *#01-01-00000-0000000*, la cual todavía me aparece con atraso en el sistema. Para darle el seguimiento correspondiente, es necesario atender este pendiente a la brevedad. Su pago sugerido es de *$740*. De acuerdo con lo que me diga, puedo pasar a su domicilio a recibirlo. Que tenga un excelente día.",
+      "primero": "Hola, señor Carlos. Buenos días. Le habla Angel Ubaldo, gestor de cobranza de Banco Azteca. Estuve revisando la cuenta *#01-01-00000-0000000*, la cual todavía me aparece con atraso en el sistema. Para darle el seguimiento correspondiente, es necesario atender este pendiente a la brevedad. Su pago sugerido es de *$740*. De acuerdo con lo que me diga, puedo pasar a su domicilio a recibirlo. Que tenga un excelente día.",
+      "cuerpo": "Estuve revisando la cuenta  qqcifra , la cual todavía me aparece con atraso en el sistema. Para darle el seguimiento correspondiente, es necesario atender este pendiente a la brevedad.",
+      "huellaCuerpo": "1f79b77532760b3d27b65797c6a5be96d11a43ba78f908837241d8f706af7ea9",
+      "revisionOk": true,
+      "revision": "✅ Sin observaciones.",
+      "criticos": [],
+      "avisos": [],
+      "reparo": null,
+      "respaldo": null,
+      "tiempos": {
+        "primeraMs": 984,
+        "segundaMs": 0,
+        "totalMs": 1008
+      },
+      "ms": 4234,
+      "palabras": 68,
+      "dinero": [
+        "$740"
+      ],
+      "huellaPrompt": "d09c3e5f7c70689df769df29e6eb9cacdb5789c7465a1077b1a7d3484cbdd9b5",
+      "comprobanteMencionado": false,
+      "visitaMencionada": true
+    },
+    {
+      "sitio": "preview",
+      "caso": "suave_sugerido",
+      "vuelta": 1,
+      "modelo": "gemini-3.5-flash-lite",
+      "origen": "gemini",
+      "plan": "pendiente",
+      "palancas": [
+        "angel-ej:p21.p10.p19.p25.@hsbj7",
+        "angel-cierre:digaF|excelente",
+        "gestor-argumento:facilitar",
+        "gestor-gestion:pendiente"
+      ],
+      "forma": "angel",
+      "importeDelContrato": 740,
+      "texto": "Hola, señor Carlos. Buenos días. Le habla Angel Ubaldo, gestor de cobranza de Banco Azteca. Estuve revisando la cuenta *#01-01-00000-0000000*, que en este momento me aparece con atraso. Su pago sugerido es de *$740*. Le pido por favor que me apoye realizando este pago para que su cuenta pueda ponerse al corriente. De acuerdo con lo que me diga, puedo pasar a su domicilio a recibirlo. Que tenga un excelente día.",
+      "primero": "Hola, señor Carlos. Buenos días. Le habla Angel Ubaldo, gestor de cobranza de Banco Azteca. Estuve revisando la cuenta *#01-01-00000-0000000*, la cual todavía me aparece con atraso. Su pago sugerido es de *$740*. De acuerdo con lo que me diga, puedo pasar a su domicilio a recibirlo. Que tenga un excelente día.",
+      "cuerpo": "Estuve revisando la cuenta  qqcifra , que en este momento me aparece con atraso. Le pido por favor que me apoye realizando este pago para que su cuenta pueda ponerse al corriente.",
+      "huellaCuerpo": "44b427bd92c1e092e4a7723968a548dcb7d3bb55e37347da874cc8a0ca8198ee",
+      "revisionOk": true,
+      "revision": "✅ Sin observaciones.",
+      "criticos": [],
+      "avisos": [],
+      "reparo": null,
+      "respaldo": null,
+      "tiempos": {
+        "primeraMs": 979,
+        "segundaMs": 817,
+        "totalMs": 3044
+      },
+      "ms": 6213,
+      "palabras": 71,
+      "dinero": [
+        "$740"
+      ],
+      "huellaPrompt": "2dfeaf6835a13a871208ad2e4b01930b570ee7aaebf21a85beb6835c2d8d49f6",
+      "comprobanteMencionado": false,
+      "visitaMencionada": true
+    },
+    {
+      "sitio": "antes",
+      "caso": "suave_sugerido",
+      "vuelta": 2,
+      "modelo": "gemini-3.5-flash-lite",
+      "origen": "gemini",
+      "plan": "organizar",
+      "palancas": [
+        "angel-ej:p21.p10.p19.p25.p15.p07.p04.p01.@hsbj7.@hsbj7",
+        "angel-cierre:digaF.confirmeF|buen",
+        "gestor-argumento:concretar",
+        "gestor-gestion:pendiente.organizar"
+      ],
+      "forma": "angel",
+      "importeDelContrato": 740,
+      "texto": "Hola, señor Carlos. Buenos días. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca. ¿A qué hora le quedaría bien atenderme hoy? Vemos la cuenta *#01-01-00000-0000000*. Su pago sugerido es de *$740*. Tener clara su disponibilidad nos permite coordinarnos mejor para recibirlo. Dependiendo de lo que me confirme, puedo organizarme para pasar a su domicilio a recibirlo. ¡Que tenga buen día!",
+      "primero": "Hola, señor Carlos. Buenos días. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca. ¿A qué hora podría recibirme hoy para atender su pago? Estoy revisando la cuenta *#01-01-00000-0000000* y su pago sugerido es de *$740*. Saber si podrá cubrir este importe nos ayuda a coordinar la recepción directamente con usted. Dependiendo de lo que me confirme, puedo organizarme para pasar a su domicilio a recibirlo. ¡Que tenga buen día!",
+      "cuerpo": "¿A qué hora le quedaría bien atenderme hoy? Vemos la cuenta  qqcifra . Tener clara su disponibilidad nos permite coordinarnos mejor para recibirlo.",
+      "huellaCuerpo": "e8ae0513e0de8a6fbad765ba946eef1bbd5f730add32042e8e664a39abc31d5c",
+      "revisionOk": true,
+      "revision": "✅ Sin observaciones.",
+      "criticos": [],
+      "avisos": [],
+      "reparo": null,
+      "respaldo": null,
+      "tiempos": {
+        "primeraMs": 702,
+        "segundaMs": 841,
+        "totalMs": 1792
+      },
+      "ms": 1974,
+      "palabras": 61,
+      "dinero": [
+        "$740"
+      ],
+      "huellaPrompt": "9e81637a956967af3b7cb40cd4961970a1677cefd639d4b53dd3e5888fb30ef0",
+      "comprobanteMencionado": false,
+      "visitaMencionada": true
+    },
+    {
+      "sitio": "preview",
+      "caso": "suave_sugerido",
+      "vuelta": 2,
+      "modelo": "gemini-3.5-flash-lite",
+      "origen": "gemini",
+      "plan": "organizar",
+      "palancas": [
+        "angel-ej:p21.p10.p19.p25.p15.p07.p04.p01.@hsbj7.@hsbj7",
+        "angel-cierre:digaF.confirmeF|buen",
+        "gestor-argumento:concretar",
+        "gestor-gestion:pendiente.organizar"
+      ],
+      "forma": "angel",
+      "importeDelContrato": 740,
+      "texto": "Hola, señor Carlos. Buenos días. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca. ¿A qué hora me puede atender el día de hoy? Revisando la cuenta *#01-01-00000-0000000*, en este momento me aparece con este pendiente. Su pago sugerido es de *$740*. Dependiendo de lo que me confirme, puedo organizarme para pasar a su domicilio a recibirlo. ¡Que tenga buen día!",
+      "primero": "Hola, señor Carlos. Buenos días. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca. ¿A qué hora me puede recibir para atender su pago? Revisando la cuenta *#01-01-00000-0000000*, vi que su pago sugerido es de *$740*. Dependiendo de lo que me confirme, puedo organizarme para pasar a su domicilio a recibirlo. ¡Que tenga buen día!",
+      "cuerpo": "¿A qué hora me puede atender el día de hoy? Revisando la cuenta  qqcifra , en este momento me aparece con este pendiente.",
+      "huellaCuerpo": "07fbe81f75f858938ad3bb0b5b24bd6fbc975876e5683974dfc1d1fcd4711348",
+      "revisionOk": true,
+      "revision": "✅ Sin observaciones.",
+      "criticos": [],
+      "avisos": [],
+      "reparo": null,
+      "respaldo": null,
+      "tiempos": {
+        "primeraMs": 722,
+        "segundaMs": 635,
+        "totalMs": 1563
+      },
+      "ms": 1829,
+      "palabras": 61,
+      "dinero": [
+        "$740"
+      ],
+      "huellaPrompt": "ee37d30efe8e27c9b2f7c72377c7d7a90438ed6e5e40554919901d9fdbedc3d1",
+      "comprobanteMencionado": false,
+      "visitaMencionada": true
+    },
+    {
+      "sitio": "antes",
+      "caso": "suave_sugerido",
+      "vuelta": 3,
+      "modelo": "gemini-3.5-flash-lite",
+      "origen": "gemini",
+      "plan": "verificar",
+      "palancas": [
+        "angel-ej:p21.p10.p19.p25.p15.p07.p04.p01.p24.p28.p13.p22.@hsbj7.@hsbj7.@hsbj7",
+        "angel-cierre:digaF.confirmeF.necesita|excelente",
+        "gestor-argumento:verificar",
+        "gestor-gestion:pendiente.organizar.verificar"
+      ],
+      "forma": "angel",
+      "importeDelContrato": 740,
+      "texto": "Hola, señor Carlos. Buenos días. Le habla Angel Ubaldo, gestor de cobranza de Banco Azteca. Quise escribirle para verificar si ya realizó su pago y salir de dudas antes de darlo por pendiente; si ya quedó cubierto, envíeme su comprobante para revisarlo. Si todavía está pendiente, revisamos la cuenta *#01-01-00000-0000000*. Su pago sugerido es de *$740*. Si lo necesita, puedo pasar a su domicilio a recibirlo. Que tenga un excelente día.",
+      "primero": "Hola, señor Carlos. Buenos días. Le habla Angel Ubaldo, gestor de cobranza de Banco Azteca. Quise escribirle para verificar si ya realizó el pago de su cuenta *#01-01-00000-0000000*, pues prefiero confirmarlo directamente; si ya quedó cubierto, envíeme su comprobante para revisarlo. Si todavía está pendiente, Su pago sugerido es de *$740*. Si lo necesita, puedo pasar a su domicilio a recibirlo. Que tenga un excelente día.",
+      "cuerpo": "Quise escribirle para verificar si ya realizó su pago y salir de dudas antes de darlo por pendiente; si ya quedó cubierto, envíeme su comprobante para revisarlo. Si todavía está pendiente, revisamos la cuenta  qqcifra .",
+      "huellaCuerpo": "78bb023c0cb4ed3af8001cf2dacac3a77bfcebce9ea2b2585fae9150ad7ccfdf",
+      "revisionOk": true,
+      "revision": "✅ Sin observaciones.",
+      "criticos": [],
+      "avisos": [],
+      "reparo": null,
+      "respaldo": null,
+      "tiempos": {
+        "primeraMs": 844,
+        "segundaMs": 808,
+        "totalMs": 1795
+      },
+      "ms": 2018,
+      "palabras": 71,
+      "dinero": [
+        "$740"
+      ],
+      "huellaPrompt": "2a8110e1bc189cf83c8d59e61931916168592b856371fd1efac07842d72aa135",
+      "comprobanteMencionado": true,
+      "visitaMencionada": true
+    },
+    {
+      "sitio": "preview",
+      "caso": "suave_sugerido",
+      "vuelta": 3,
+      "modelo": "gemini-3.5-flash-lite",
+      "origen": "gemini",
+      "plan": "verificar",
+      "palancas": [
+        "angel-ej:p21.p10.p19.p25.p15.p07.p04.p01.p24.p28.p13.p22.@hsbj7.@hsbj7.@hsbj7",
+        "angel-cierre:digaF.confirmeF.necesita|excelente",
+        "gestor-argumento:verificar",
+        "gestor-gestion:pendiente.organizar.verificar"
+      ],
+      "forma": "angel",
+      "importeDelContrato": 740,
+      "texto": "Hola, señor Carlos. Buenos días. Le habla Angel Ubaldo, gestor de cobranza de Banco Azteca. Quise escribirle para darle seguimiento a la cuenta *#01-01-00000-0000000*. Quisiera saber si ya tuvo oportunidad de realizar su pago o si todavía lo tiene pendiente. Si ya quedó cubierto, le agradecería que me comparta su comprobante. Su pago sugerido es de *$740*. Si lo necesita, puedo pasar a su domicilio a recibirlo. Que tenga un excelente día.",
+      "primero": "Hola, señor Carlos. Buenos días. Le habla Angel Ubaldo, gestor de cobranza de Banco Azteca. Quise escribirle para darle seguimiento a la cuenta *#01-01-00000-0000000*. Quisiera saber si ya tuvo oportunidad de realizar su pago o si todavía lo tiene pendiente. Si ya quedó cubierto, le agradecería que me comparta su comprobante; si aún está pendiente, su pago sugerido es de *$740*. Si lo necesita, puedo pasar a su domicilio a recibirlo. Que tenga un excelente día.",
+      "cuerpo": "Quise escribirle para darle seguimiento a la cuenta  qqcifra . Quisiera saber si ya tuvo oportunidad de realizar su pago o si todavía lo tiene pendiente. Si ya quedó cubierto, le agradecería que me comparta su comprobante.",
+      "huellaCuerpo": "2459dac4971353f973f288e4fc1c113c70103d9c92ddf30f2a2e031c1e0b320e",
+      "revisionOk": true,
+      "revision": "⚠️ La última línea no pide nada concreto.",
+      "criticos": [],
+      "avisos": [
+        {
+          "id": "cierre",
+          "nivel": "aviso",
+          "pasa": false,
+          "detalle": "La última línea no pide nada concreto."
+        }
+      ],
+      "reparo": null,
+      "respaldo": null,
+      "tiempos": {
+        "primeraMs": 762,
+        "segundaMs": 1574,
+        "totalMs": 2425
+      },
+      "ms": 2598,
+      "palabras": 72,
+      "dinero": [
+        "$740"
+      ],
+      "huellaPrompt": "8c7f6748574e7b70cee8df89608a1f80f7f138ec22cf00a384e93cec29e5ec63",
+      "comprobanteMencionado": true,
+      "visitaMencionada": true
+    },
+    {
+      "sitio": "antes",
+      "caso": "suave_sugerido",
+      "vuelta": 4,
+      "modelo": "gemini-3.5-flash-lite",
+      "origen": "gemini",
+      "plan": "resolver",
+      "palancas": [
+        "angel-ej:p21.p10.p19.p25.p15.p07.p04.p01.p24.p28.p13.p22.p30.p16.p27.p06.@hsbj7.@hsbj7.@hsbj7.@hsbj7",
+        "angel-cierre:confirmeF.necesita.digaF|buen",
+        "gestor-argumento:facilitar",
+        "gestor-gestion:organizar.verificar.resolver"
+      ],
+      "forma": "angel",
+      "importeDelContrato": 740,
+      "texto": "Hola, señor Carlos. Buenos días. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca. Le escribo para pedirle que hoy quede cubierto el pendiente de la cuenta *#01-01-00000-0000000*. Su pago sugerido es de *$740*. De acuerdo con lo que me diga, puedo pasar a su domicilio a recibirlo. ¡Que tenga buen día!",
+      "primero": "Hola, señor Carlos. Buenos días. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca. Le escribo para pedirle que hoy quede cubierto el pendiente de la cuenta *#01-01-00000-0000000*. Su pago sugerido es de *$740*. De acuerdo con lo que me diga, puedo pasar a su domicilio a recibirlo. ¡Que tenga buen día!",
+      "cuerpo": "Le escribo para pedirle que hoy quede cubierto el pendiente de la cuenta  qqcifra .",
+      "huellaCuerpo": "b2ff01340206b58ecb83cb67fa0f8d863a4630255fd929f66cdf969b8c7e07f9",
+      "revisionOk": true,
+      "revision": "✅ Sin observaciones.",
+      "criticos": [],
+      "avisos": [],
+      "reparo": null,
+      "respaldo": null,
+      "tiempos": {
+        "primeraMs": 709,
+        "segundaMs": 0,
+        "totalMs": 962
+      },
+      "ms": 1123,
+      "palabras": 52,
+      "dinero": [
+        "$740"
+      ],
+      "huellaPrompt": "7cd163efad3f3543f5b9e4afe70efb35fc4f5058ad53d37516c0c90c82a60c85",
+      "comprobanteMencionado": false,
+      "visitaMencionada": true
+    },
+    {
+      "sitio": "preview",
+      "caso": "suave_sugerido",
+      "vuelta": 4,
+      "modelo": "gemini-3.5-flash-lite",
+      "origen": "gemini",
+      "plan": "resolver",
+      "palancas": [
+        "angel-ej:p21.p10.p19.p25.p15.p07.p04.p01.p24.p28.p13.p22.p30.p16.p27.p06.@hsbj7.@hsbj7.@hsbj7.@hsbj7",
+        "angel-cierre:confirmeF.necesita.digaF|buen",
+        "gestor-argumento:facilitar",
+        "gestor-gestion:organizar.verificar.resolver"
+      ],
+      "forma": "angel",
+      "importeDelContrato": 740,
+      "texto": "Hola, señor Carlos. Buenos días. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca. Estuve revisando la cuenta *#01-01-00000-0000000* para ver si tiene oportunidad de realizar su pago. Su pago sugerido es de *$740*. De acuerdo con lo que me diga, puedo pasar a su domicilio a recibirlo. ¡Que tenga buen día!",
+      "primero": "Hola, señor Carlos. Buenos días. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca. Estuve revisando la cuenta *#01-01-00000-0000000* y todavía me aparece pendiente, por lo que le escribo para pedirle su apoyo con su pago. Su pago sugerido es de *$740*. De acuerdo con lo que me diga, puedo pasar a su domicilio a recibirlo. ¡Que tenga buen día!",
+      "cuerpo": "Estuve revisando la cuenta  qqcifra  para ver si tiene oportunidad de realizar su pago.",
+      "huellaCuerpo": "0a0be7100058799ea8405e3d3c86878ebe2059d7a9a4307f7413ad299f5045e2",
+      "revisionOk": true,
+      "revision": "✅ Sin observaciones.",
+      "criticos": [],
+      "avisos": [],
+      "reparo": null,
+      "respaldo": null,
+      "tiempos": {
+        "primeraMs": 711,
+        "segundaMs": 1441,
+        "totalMs": 2481
+      },
+      "ms": 2668,
+      "palabras": 52,
+      "dinero": [
+        "$740"
+      ],
+      "huellaPrompt": "a94b5d15b5d42b5437fcc17bc51850b41d78041f2df9fd41b727228926a55fa4",
+      "comprobanteMencionado": false,
+      "visitaMencionada": true
+    },
+    {
+      "sitio": "antes",
+      "caso": "suave_sugerido",
+      "vuelta": 5,
+      "modelo": "gemini-3.5-flash-lite",
+      "origen": "gemini",
+      "plan": "facilitar",
+      "palancas": [
+        "angel-ej:p18.p12.p25.p10.@hsbj7.@hsbj7.@hsbj7.@hsbj7.@hsbj7",
+        "angel-cierre:necesita.digaF.confirmeF|excelente",
+        "gestor-argumento:concretar",
+        "gestor-gestion:verificar.resolver.facilitar"
+      ],
+      "forma": "angel",
+      "importeDelContrato": 740,
+      "texto": "Hola, señor Carlos. Buenos días. Le habla Angel Ubaldo, gestor de cobranza de Banco Azteca. Me pongo en contacto para ofrecerle la atención y evitarle un traslado si desea recibir esa ayuda con el seguimiento de la cuenta *#01-01-00000-0000000*. Su pago sugerido es de *$740*. Dependiendo de lo que me confirme, puedo organizarme para pasar a su domicilio a recibirlo. Que tenga un excelente día.",
+      "primero": "Hola, señor Carlos. Buenos días. Le habla Angel Ubaldo, gestor de cobranza de Banco Azteca. Me pongo en contacto para ofrecerle la atención y evitarle un traslado si desea recibir esa ayuda con el seguimiento de la cuenta *#01-01-00000-0000000*. Su pago sugerido es de *$740*. Dependiendo de lo que me confirme, puedo organizarme para pasar a su domicilio a recibirlo. Que tenga un excelente día.",
+      "cuerpo": "Me pongo en contacto para ofrecerle la atención y evitarle un traslado si desea recibir esa ayuda con el seguimiento de la cuenta  qqcifra .",
+      "huellaCuerpo": "ac8319be353bf5cf8dac650b816f9b9736ab15a268dc7f61a2ba7b9923f2cc0f",
+      "revisionOk": true,
+      "revision": "✅ Sin observaciones.",
+      "criticos": [],
+      "avisos": [],
+      "reparo": null,
+      "respaldo": null,
+      "tiempos": {
+        "primeraMs": 707,
+        "segundaMs": 0,
+        "totalMs": 750
+      },
+      "ms": 893,
+      "palabras": 65,
+      "dinero": [
+        "$740"
+      ],
+      "huellaPrompt": "1d39745794179e71b813a7c3a3a8ef52ae33852a0120806f4b3eaf42593a4352",
+      "comprobanteMencionado": false,
+      "visitaMencionada": true
+    },
+    {
+      "sitio": "preview",
+      "caso": "suave_sugerido",
+      "vuelta": 5,
+      "modelo": "gemini-3.5-flash-lite",
+      "origen": "gemini",
+      "plan": "facilitar",
+      "palancas": [
+        "angel-ej:p18.p12.p25.p10.@hsbj7.@hsbj7.@hsbj7.@hsbj7.@hsbj7",
+        "angel-cierre:necesita.digaF.confirmeF|excelente",
+        "gestor-argumento:concretar",
+        "gestor-gestion:verificar.resolver.facilitar"
+      ],
+      "forma": "angel",
+      "importeDelContrato": 740,
+      "texto": "Hola, señor Carlos. Buenos días. Le habla Angel Ubaldo, gestor de cobranza de Banco Azteca. Quería ver si le resulta útil evitar un traslado para atender la cuenta *#01-01-00000-0000000*. En este momento me aparece registrada y mi intención es que pueda realizarlo de forma sencilla. Su pago sugerido es de *$740*. Dependiendo de lo que me confirme, puedo organizarme para pasar a su domicilio a recibirlo. Que tenga un excelente día.",
+      "primero": "Hola, señor Carlos. Buenos días. Le habla Angel Ubaldo, gestor de cobranza de Banco Azteca. Quería ver si le resulta útil evitar un traslado para atender la cuenta *#01-01-00000-0000000*. En este momento me aparece registrada y mi intención es facilitarle el proceso para que pueda realizar su pago sugerido es de *$740*. Dependiendo de lo que me confirme, puedo organizarme para pasar a su domicilio a recibirlo. Que tenga un excelente día.",
+      "cuerpo": "Quería ver si le resulta útil evitar un traslado para atender la cuenta  qqcifra . En este momento me aparece registrada y mi intención es que pueda realizarlo de forma sencilla.",
+      "huellaCuerpo": "132d60ee71c2cc95386d3fc889d09dde252736732c2c5fc4fa04966b019e32b3",
+      "revisionOk": true,
+      "revision": "✅ Sin observaciones.",
+      "criticos": [],
+      "avisos": [],
+      "reparo": null,
+      "respaldo": null,
+      "tiempos": {
+        "primeraMs": 812,
+        "segundaMs": 791,
+        "totalMs": 1624
+      },
+      "ms": 1809,
+      "palabras": 71,
+      "dinero": [
+        "$740"
+      ],
+      "huellaPrompt": "7503ee21bd0364d7d1695e4b5967e6c2f70db86bb58a0e73268f91693f1d8cd1",
+      "comprobanteMencionado": false,
+      "visitaMencionada": true
+    }
+  ],
+  "errores": []
+}
