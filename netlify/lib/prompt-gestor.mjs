@@ -2327,7 +2327,7 @@ export function argumentoCobranzaPorChips(c, { semilla = '', fecha = '', recient
   });
   const candidatos = list.length ? list : pool;
   const idRecientes = (Array.isArray(recientes) ? recientes : []).slice(-3);
-  const llave = [semilla, fecha, forma, c.situacion, c.presion, c.extension, c.solucion].join('|');
+  const llave = [semilla, fecha, forma, c.situacion, c.objetivo, c.presion, c.extension, c.solucion].join('|');
   const orden = candidatos.slice().sort((a,b)=>fnv(llave + '|' + a.id) - fnv(llave + '|' + b.id) || a.id.localeCompare(b.id));
   const plan = orden.find(x => !idRecientes.includes(x.id)) || orden[0];
   const lineas = Number(c.frases) > 0 ? Math.round(Number(c.frases)) : 0;
@@ -2345,12 +2345,15 @@ export function argumentoCobranzaPorChips(c, { semilla = '', fecha = '', recient
       : c.situacion === 'notificacion'
         ? 'Notificación formal: respeta su estructura y los renglones fijos; este enfoque solo guía los renglones libres.'
         : 'Situación de visita: puedes ofrecer coordinar la recepción si corresponde, sin anunciar visitas no acordadas.';
+  const objetivo = c.objetivo === 'salida'
+    ? 'Objetivo «Que acepte una salida»: presenta únicamente las opciones que el motor y los datos permitan; evita exigir una cifra o compromiso distinto del autorizado.'
+    : 'Objetivo «Que pague hoy»: busca una respuesta concreta sobre el pago requerido, salvo que la situación, la nota o los datos indiquen otra cosa.';
   const condicion = oferta ? 'Lo autorizado manda y se reproduce solo con las cifras y condiciones reales; no añadas descuentos o plazos.'
     : sugerido ? 'El pago sugerido exacto manda: no lo sustituyas por un importe libre.'
     : alternativas ? 'La alternativa seleccionada manda: solo menciónala según las instrucciones de autorización y el espacio permitido.'
     : 'Sin alternativa autorizada, no inventes descuentos, planes ni importes.';
   return { id: plan.id, forma, nombre: plan.id, foco: plan.foco,
-    instrucciones: [plan.foco, situacion, condicion, detalle,
+    instrucciones: [plan.foco, situacion, objetivo, condicion, detalle,
       'Mantén la presión seleccionada. Los hechos, la nota del gestor, la oferta y la instrucción de la situación tienen prioridad sobre esta variedad. Evita repetir la propuesta de visita: si ya va en el cierre, solo aparece allí.'].join(' ') };
 }
 
@@ -4890,7 +4893,7 @@ export function casoGestorIA(entrada, { ahora, presionChip = '' } = {}) {
 
   const ac = o.acuerdo;
   const caso = {
-    forma, origen, situacion, presion, extension, frases, tipo, solucion, oferta, cifrasOferta: cifrasDeOferta(oferta), nota: forma === 'recado' ? '' : nota,
+    forma, origen, situacion, objetivo: arb.objetivoEf, presion, extension, frases, tipo, solucion, oferta, cifrasOferta: cifrasDeOferta(oferta), nota: forma === 'recado' ? '' : nota,
     // v461 r3 · El chip tal como lo tocó el gestor: el árbitro encaja «No sé si
     // ya pagó» y «Saber qué pasó» a Media con Alta, y la notificación a Media
     // con Suave, y el chip no hacía nada (Angel: «que cada chip cumpla su
