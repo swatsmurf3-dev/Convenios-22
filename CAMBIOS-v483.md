@@ -87,6 +87,20 @@ código retirado sigue en la historia de git (`ee17d9d`).
   desaparecen en el siguiente mensaje.
 - **Con el modelo real:** la comparación de arriba (20 mensajes, 26 llamadas). Como los prompts son
   los de la v481 byte por byte, lo de la v481 es lo que dará la v483.
+- **Los 37 pasos node del CI dan rc=0.** Con `CONVAU_CIERRE=apagado`, 35: `campana-v478` y
+  `campana-v481` fallan igual en la v481 y en `main` (comparan con el cierre encendido; en el CI
+  corren encendidas).
+- **`compilar-local.py` en verde:** 10,6 min, con las pruebas de Kotlin, los pasos `cierre-v477`,
+  `campana-v478` y `campana-v481`, y el APK. `pasos-del-ci.py` en verde (67 bloques run) y
+  `node --check` en el JS que cambió.
+- **Con la historia de git, comparada con `main`:**
+  - vuelven a pasar `tono-presion`, `cobro-v464`, `requerido-v466`, `no-contesta-v467` y
+    `cierre-v477`, que en `main` fallaban: el PR #60 rompía «apagado = la versión anterior byte por
+    byte» de la v460, la v461, la v465, la v466 y la v467 (en Suave, sobre todo);
+  - `armar-final` en verde;
+  - las seis preexistentes (`banco-angel`, `ejemplos-angel`, `recados-banco`, `nota-del-gestor`,
+    `entrada-cruda` y `neg-libre-servidor`) fallan en los mismos casos que en la v467; en `main`,
+    cuatro fallaban distinto.
 
 ## Límites y lo que no trae
 
