@@ -18,7 +18,7 @@ export const PLANES_GESTION = Object.freeze([
     soloSi:'visita',
     idea:'El centro del mensaje es concretar la logística del pago: qué confirmación necesitas para organizar una recepción acordada, no un recordatorio genérico. No afirmes que ya tienes una cita.',
     diferencia:'Elige UNA pregunta concreta sobre disponibilidad u horario de atención. No pongas también otra pregunta genérica sobre cuánto puede dar.',
-    apoyo:'Explica con naturalidad que confirmar si podrá cubrir el pago permite coordinar la recepción, sin decir que andas por su zona ni que la visita ya está programada.',
+    apoyo:'Explica con naturalidad que confirmar si podrá cubrir el pago permite coordinar la recepción, sin mencionar ubicaciones del gestor ni dar por acordada una visita.',
   },
   {
     id:'resolver',
