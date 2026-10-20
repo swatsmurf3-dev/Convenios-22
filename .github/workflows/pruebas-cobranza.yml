@@ -43,3 +43,8 @@ jobs:
         run: node herramientas/ejemplos-angel.mjs --sin-historia
       - name: Integridad de cifra
         run: node herramientas/cifra-del-mensaje.mjs .
+      - name: Sondeo de Netlify y tres generaciones ficticias (no envía WhatsApp)
+        if: github.event_name == 'push'
+        continue-on-error: true
+        timeout-minutes: 4
+        run: node herramientas/cobranza-netlify-real.mjs --gemini
