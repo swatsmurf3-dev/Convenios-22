@@ -1535,7 +1535,10 @@ const TMP = mkdtempSync(join(tmpdir(), 'nota-del-gestor-'));
 const copia = (nombre, texto) => {
   mkdirSync(join(TMP, 'lib'), { recursive: true });
   const f = join(TMP, 'lib', nombre);
-  writeFileSync(f, texto.replace(/'\.\.\/\.\.\/www\//g, `'${pathToFileURL(join(RAIZ, 'www')).href}/`));
+  // Lo de www/ y, desde que prompt-gestor importa sus hermanos de netlify/lib (estrategias-cobranza.mjs,
+  // PR #60), también esos: la copia vive en otra carpeta y el «./» ya no los encontraba.
+  writeFileSync(f, texto.replace(/'\.\.\/\.\.\/www\//g, `'${pathToFileURL(join(RAIZ, 'www')).href}/`)
+    .replace(/from '\.\//g, `from '${pathToFileURL(join(RAIZ, 'netlify/lib')).href}/`));
   return import(pathToFileURL(f).href);
 };
 try {
