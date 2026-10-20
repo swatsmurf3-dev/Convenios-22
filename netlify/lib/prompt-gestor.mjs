@@ -3543,7 +3543,7 @@ function promptAngel(c, { sel, anteriores = [], evitarArgumento = [] }) {
     TONOS_ANGEL[T.tono].como({ noSabe, breve, detallado: c.extension === 'detallado', molesto: c.tipo === 'molesto', noPuede: c.tipo === 'noPuede',
                                abierta: !otraIdea, diaFijo: !!diaPaso, pregunta: /¿/.test(entradaTxt), firme: T.firme, requerido: PR, ...(SV ? { cierre: true } : {}) }).filter(Boolean)
       .map((x, i) => i ? x : `${T.porNota ? 'Como pide tu nota' : TONOS_ANGEL[T.tono].nombre}: ${minus(x)}`)
-      .concat(T.orden && (!argumentoIA || ordenObligatorio) ? [T.orden.txt] : [])
+      .concat(T.orden ? [T.orden.txt] : [])
       .concat([`Largo: de ${largo[0]} a ${largo[1]} palabras en total, contando la entrada y la despedida.`]).map(x => '- ' + x).join('\n')}` : '';
 
   // Cuántas oraciones: las suyas, de 5 a 7 en el primer mensaje y de 3 a 6 en
