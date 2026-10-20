@@ -96,7 +96,7 @@
 import { PLANTILLAS, CLIENTES_DE_EJEMPLO, noDisponible, renderPlantilla, cuentaComoAngel, franjaDeHora, generoDeTrato, GENERO,
          decidirTipo, primeraFraseDe, arranqueDe, fnv, nombreDudoso, nombreInseguro } from './banco-angel.mjs';
 import { armarGestorIA, ahoraLocal, nombreParaSaludarIA, enDiaDeNota, TONO_POR_PRESION, EXPLICA_TONO_SRC, SIN_COMO_ESTA_V481,
-         CIERRE_V477, cierreDelCasoV477, elegirCierreV477, leerPalancaCierreV477, palancaCierreDeV477 } from './prompt-gestor.mjs';
+         CIERRE_V477, cierreDelCasoV477, elegirCierreV477, leerPalancaCierreV477, palancaCierreDeV477, esCampanaV481 } from './prompt-gestor.mjs';
 import { claveHistorialDeIA, turnosDesdeIA, turnosVigentesIA } from '../../www/ia-entrada.js';
 import { FRASES_AJENAS_AL_GESTOR, loQueNoVaAngelIA } from '../../www/ia-guardrail.js';
 
@@ -160,6 +160,55 @@ export const PRESENTACIONES = [
   { k: 'escribe', peso: 1, t: 'Le escribe {yo}, gestor de cobranza de Banco Azteca.' },    // p22
   { k: 'nombre', peso: 1, t: 'Mi nombre es {yo}, soy gestor de cobranza de Banco Azteca.' }, // p12
 ];
+// ── Variedad estructural del COBRO (no negociación, recados ni legal) ──
+// Los ejemplos cambian las palabras; estos planes cambian el orden del CUERPO.
+// Nunca reemplazan el saludo, el pago, una nota del gestor ni un veto legal.
+// Apagarlo devuelve exactamente la selección y el prompt previos.
+export const VARIACION_COBRANZA = true && process.env.CONVAU_VARIACION_COBRANZA !== 'apagado';
+export const ENFOQUES_COBRANZA = [
+  {
+    id: 'a', nombre: 'estado primero',
+    primer: 'Primero explica qué aparece pendiente en la cuenta; después pide el pago correspondiente de forma concreta; si ya pagó, indica cómo revisar su comprobante.',
+    seguimiento: 'Primero retoma brevemente el pendiente real, sin volver a presentarte ni repetir datos innecesarios; después pide una confirmación concreta sobre el pago.',
+  },
+  {
+    id: 'b', nombre: 'petición primero',
+    primer: 'Después de presentarte, plantea pronto la solicitud concreta de pago; a continuación explica el dato de la cuenta que la motiva; deja la comprobación de un pago realizado al final del cuerpo.',
+    seguimiento: 'Después del saludo, empieza por lo que necesitas que quede resuelto; luego enlázalo con el pendiente conocido, sin repetir la presentación ni inventar respuestas.',
+  },
+  {
+    id: 'c', nombre: 'verificación primero',
+    primer: 'Empieza el cuerpo con qué hacer si el pago ya se realizó; después menciona lo que aún refleja la cuenta y solicita el pago si sigue pendiente. No des por hecho que pagó.',
+    seguimiento: 'Primero plantea la verificación del pago desde el contacto anterior; después pide que se atienda el pendiente si no se ha cubierto. No afirmes que contestó.',
+  },
+  {
+    id: 'd', nombre: 'motivo primero',
+    primer: 'Explica primero el motivo comprobable de tu contacto, vinculado a la cuenta; presenta después el dato pendiente y termina el cuerpo con una petición clara para resolverlo.',
+    seguimiento: 'Primero da continuidad al contacto realmente registrado, sin reprochar la falta de respuesta; después recuerda lo necesario y concreta la petición.',
+  },
+  {
+    id: 'e', nombre: 'pregunta concreta',
+    primer: 'Tras la presentación, enfoca el cuerpo en una pregunta concreta sobre realizar el pago; da luego el contexto verificable de la cuenta y cómo revisar el comprobante si ya pagó.',
+    seguimiento: 'Tras el saludo, realiza una sola pregunta fácil de responder sobre el pago pendiente; explica después brevemente por qué necesitas esa confirmación.',
+  },
+];
+
+/** La palanca angel-ej conserva las últimas tres estructuras como v[a-e].
+ * leerPalancaEj ignora esas marcas: los ids de ejemplos y sellos no cambian. */
+export function enfoquesDePalancaCobranza(valor) {
+  return [...String(valor || '').matchAll(/(?:^|\.)v([a-e])(?=\.|$)/g)].map(m => m[1]).slice(-3);
+}
+
+/** Rotación determinista: «Otra versión» evita los últimos tres enfoques. */
+export function elegirEnfoqueCobranza({ tipo = 'primer', semilla = '', fecha = '', ids = [], usados = [] } = {}) {
+  const llave = String(semilla) + '|' + String(fecha) + '|' + tipo + '|' + ids.join('.');
+  const orden = ENFOQUES_COBRANZA.slice().sort((a, b) =>
+    (fnv(llave + '|' + a.id) - fnv(llave + '|' + b.id)) || a.id.localeCompare(b.id));
+  const recientes = usados.filter(id => ENFOQUES_COBRANZA.some(e => e.id === id)).slice(-3);
+  const elegido = orden.find(e => !recientes.includes(e.id)) || orden[0];
+  return { id: elegido.id, nombre: elegido.nombre, orden: tipo === 'seguimiento' ? elegido.seguimiento : elegido.primer };
+}
+
 /** La forma de una apertura guardada (o de un texto): { s: saludo, p: presentación }. */
 export function formaDeApertura(a) {
   const t = String(a || '').trim();
@@ -518,7 +567,14 @@ export function elegirEjemplosAngel({ c, entrada, crudo = null, ahora } = {}) {
 
   const nuevos = elegidos.map(p => p.id);
   const ids = [...m.ej.ids.filter(id => !delTipo(id)), ...(reinicio ? nuevos : [...vistos, ...nuevos])];
-  const palanca = PALANCA_ANGEL_EJ + escribirPalancaEj({ ids, sellos: [...m.ej.sellos, ahoraMs].slice(-SELLOS) });
+  // No imponemos un plan distinto al orden propio de una campaña, ni a una
+  // instrucción de la nota que ya decidió exactamente qué decir primero.
+  const notaDirige = !!(c.lectura && (c.lectura.fijo || c.lectura.cuenta || c.lectura.busca));
+  const usadosEnfoque = enfoquesDePalancaCobranza(palancaEjDe(entrada));
+  const variacion = VARIACION_COBRANZA && !(c.oferta && esCampanaV481(c.oferta)) && !notaDirige
+    ? elegirEnfoqueCobranza({ tipo, semilla, fecha, ids: nuevos, usados: usadosEnfoque }) : null;
+  const rastroEnfoque = variacion ? '.' + [...usadosEnfoque, variacion.id].slice(-3).map(id => 'v' + id).join('.') : '';
+  const palanca = PALANCA_ANGEL_EJ + escribirPalancaEj({ ids, sellos: [...m.ej.sellos, ahoraMs].slice(-SELLOS) }) + rastroEnfoque;
   const ejemplosTodos = Object.values(CLIENTES_DE_EJEMPLO);
   // r3 · La entrada (el saludo y, en el primero, la presentación), tal cual.
   const tn = nombre ? (trato ? `${trato} ${nombre}` : nombre) : '';
@@ -532,10 +588,10 @@ export function elegirEjemplosAngel({ c, entrada, crudo = null, ahora } = {}) {
   let cierre = CIERRE_V477 ? deCierre(!cc.aplica) : null;
   if (cierre && cierre.oferta && prohibeNota.length && loQueNoVaAngelIA(cierre.oferta, { prohibir: prohibeNota }).prohibidas.length) cierre = deCierre(true);
   return {
-    tipo, ids: nuevos, textos: elegidos.map(texto), palanca, entrada: entradaEj, ...(CIERRE_V477 ? { cierre } : {}),
+    tipo, ids: nuevos, textos: elegidos.map(texto), palanca, entrada: entradaEj, ...(variacion ? { variacion } : {}), ...(CIERRE_V477 ? { cierre } : {}),
     yo, yoPila, nombre, trato, cuenta, franja, minutos: dt.minutos, porque: dt.porque, diaEj,
     deEjemplo: { nombres: ejemplosTodos.map(x => x.nombre).filter(Boolean), cuentas: ejemplosTodos.map(x => x.cuenta), montos: ejemplosTodos.map(x => x.monto) },
-    diag: { disponibles: pool.length, fuera, reinicio, vistos: vistos.length, conHistorial: m.conHistorial, nombreInseguro: inseguro || '',
+    diag: { disponibles: pool.length, fuera, reinicio, vistos: vistos.length, conHistorial: m.conHistorial, nombreInseguro: inseguro || '', ...(variacion ? { enfoque: variacion.nombre } : {}),
             ...(CIERRE_V477 ? { cierre: cierre && cierre.o ? cierre.o + '/' + cierre.d : `sin oferta (${cc.porque || 'lo prohíbe la nota'})/${cierre ? cierre.d : ''}` } : {}) },
   };
 }
