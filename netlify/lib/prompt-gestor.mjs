@@ -2317,12 +2317,17 @@ export function argumentoCobranzaPorChips(c, { semilla = '', fecha = '', recient
   const alternativas = c.solucion && c.solucion !== 'auto';
   const sugerido = Number(c.sugerido) > 0;
   const oferta = !!String(c.oferta || '').trim();
+  const presionReal = c.presionChip || c.presion;
+  const noVisita = !!(c.lectura && (
+    c.lectura.sinPaso ||
+    Array.isArray(c.lectura.cats) && c.lectura.cats.includes('noVisita')
+  ));
   const list = pool.filter(x => {
     if (forma !== 'cobro') return true;
-    if (x.id === 'coordinar' && (nota || c.cuando || oferta || c.lectura && c.lectura.sinPaso)) return false;
-    if (x.id === 'facilitar' && (nota || oferta || alternativas)) return false;
-    if (x.id === 'verificar' && (oferta || c.presion === 'alta' && c.situacion !== 'seguimiento')) return false;
-    if (x.id === 'siguiente' && (sugerido || oferta || alternativas)) return false;
+    if (x.id === 'coordinar' && (nota || c.cuando || oferta || noVisita)) return false;
+    if (x.id === 'facilitar' && (nota || oferta || alternativas || noVisita)) return false;
+    if (x.id === 'verificar' && (oferta || presionReal === 'alta' && c.situacion !== 'seguimiento')) return false;
+    if (x.id === 'siguiente' && (sugerido || oferta || alternativas || noVisita)) return false;
     return true;
   });
   const candidatos = list.length ? list : pool;
