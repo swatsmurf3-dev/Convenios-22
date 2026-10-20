@@ -2373,9 +2373,14 @@ export function argumentoCobranzaPorChips(c, { semilla = '', fecha = '', recient
     : sugerido ? 'El pago sugerido exacto manda: no lo sustituyas por un importe libre.'
     : alternativas ? (corto ? 'Extensión corta: no fuerces a explicar una alternativa que este formato no permite; conserva solo lo que el motor admite.' : 'La alternativa seleccionada manda: menciónala según las instrucciones de autorización, sin inventar términos.')
     : 'Sin alternativa autorizada, no inventes descuentos, planes ni importes.';
+  const cierre = forma === 'cobro'
+    ? 'Conserva el tono y la información autorizada. Si el cierre ya ofrece pasar al domicilio, no dupliques la oferta. Nunca anuncies visitas sin acordarlas.'
+    : forma === 'documento'
+      ? 'Conserva la estructura formal obligatoria, el registro respetuoso y los hechos comprobados. No introduzcas visitas ni condiciones nuevas.'
+      : 'Conserva exclusivamente la petición que corresponde a esta forma, sin presiones ni cobros adicionales. No ofrezcas visitas.';
   return { id: plan.id, forma, nombre: plan.id, foco: plan.foco,
     instrucciones: [plan.foco, situacion, objetivo, condicion, detalle,
-      'Mantén la presión seleccionada. Los hechos, la nota del gestor, la oferta y la instrucción de la situación tienen prioridad sobre esta variedad. Evita repetir la propuesta de visita: si ya va en el cierre, solo aparece allí.'].join(' ') };
+      'La situación, el tono, la nota del gestor y toda restricción autorizada tienen prioridad sobre esta guía.', cierre].join(' ') };
 }
 
 /**
