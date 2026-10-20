@@ -3041,7 +3041,7 @@ export const TONOS_ANGEL = {
       // (v481 · Sin «cómo está»: después de la entrada, lo tuyo.)
       SIN_COMO_ESTA_V481 ? 'No le preguntes cómo está, cómo ha estado ni cómo le ha ido, ni le digas que quieres saber de él: después de la entrada, lo tuyo.'
         : !d.molesto && !d.breve && !d.pregunta && 'Pregúntale cómo se encuentra o cómo le ha ido, en una oración tuya.',
-      'Cercano, sencillo y de usted. Formula la petición como una invitación que pueda responder con comodidad. El monto y el estado de la cuenta se dicen con claridad, sin reproche ni urgencia añadida.',
+      'Cercano, sencillo y de usted. Formula una pregunta cordial o un pedido amable según la acción del plan. El pago se pide con claridad, sin convertirlo en una invitación comercial ni sustituirlo por que revise su cuenta. El monto y el estado de la cuenta se dicen sin reproche ni urgencia añadida.',
       d.planGestion && 'Conserva la acción del plan: horario, pago, aviso o comprobante. Una sola petición principal; si el plan ya pregunta o invita, no añadas otra pregunta genérica de disponibilidad.',
       'El día de pago se menciona una vez como contexto. Evita repetir hoy en la misma oración o justificar otra vez por qué quieres que conteste.',
       'Habla del pago y de la atención que puedes ofrecer. Termina cuando quede claro: sin explicaciones de estatus, expedientes o seguimiento adecuado, ni frases para llenar Detallado.',
@@ -3793,7 +3793,12 @@ ${campana481 && !seg && !breve ? 'En párrafos cortos, separados por una línea 
       txt: 'Presión suave: menciona hoy una sola vez en la misma oración; conserva el día de pago sin repetirlo como presión', ...FM },
     { src: '\\b(?:registrar|actualizar|coordinar)\\b[^.!?\\n]{0,35}\\b(?:estatus|expediente|avance)\\b|\\bseguimiento\\s+adecuado\\b', flags: 'i', estiloSuave: true,
       txt: 'Presión suave: pide con naturalidad el pago o la respuesta del plan, sin explicaciones de estatus o seguimiento adecuado', ...FM },
+    { src: '\\binvit(?:ar(?:le|la|lo|les|los|las)?|o|amos)\\b', flags: 'i', estiloSuave: true,
+      txt: 'Presión suave: pide con naturalidad el pago, sin fórmulas de invitación comercial; mantén una pregunta cordial o un pedido amable', ...FM },
   );
+  if (T && T.tono === 'suave' && gestion && ['respuesta','resolver','pendiente','dia'].includes(gestion.id) && !fijo && !comoPidio && !c.oferta)
+    prohibir.push({ src: '\\b(?:si|que)\\s+(?:ya\\s+)?(?:pudo|puede|podr[ií]a)\\s+revisar\\s+(?:lo\\s+de\\s+)?(?:su|la)\\s+cuenta\\b', flags: 'i',
+      txt: 'Presión suave: la petición es realizar su pago, no que revise su cuenta; conserva esa acción con cortesía' });
   if (T && T.tono === 'media') prohibir.push({ src: (noSabe ? '' : '(?<![\\p{L}])quiz[aá]s?(?![\\p{L}])|\\bpuede\\s+(?:ser\\s+)?que\\s+ya\\b|\\ba\\s+lo\\s+mejor\\s+ya\\b|') + EXPLICA_SRC, flags: 'iu',
                                                 txt: `Presión media: al grano, sin explicarle por qué le escribes antes de pasar${noSabe ? '' : ' ni decirle que a lo mejor ya pagó'}`, ...FM });
   // v461 r3 · El largo (Extensión): fuera del rango, la corrección lo dice.

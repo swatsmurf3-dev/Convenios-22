@@ -94,7 +94,7 @@ export const PLANES_GESTION = Object.freeze([
   },
 ]);
 
-// Suave mantiene la acción de cada plan y la expresa como una invitación.
+// Suave mantiene la acción de cada plan y la expresa como una petición cordial.
 // Son indicaciones de desarrollo, no frases fijas para pegar al cliente.
 const MATICES_SUAVES = Object.freeze({
   organizar: {
@@ -102,27 +102,27 @@ const MATICES_SUAVES = Object.freeze({
     idea:'Deja que proponga un horario cómodo, sin dar una cita por acordada ni pedirle que confirme dos cosas. La recepción en domicilio ya se ofrece en el cierre.',
   },
   resolver: {
-    orden:'Después de la presentación, invita con sencillez a realizar el pago solicitado. Identifica la cuenta y el importe dentro de esa petición o enseguida. Termina sin añadir otra pregunta de disponibilidad.',
+    orden:'Después de la presentación, formula un pedido cordial de realizar el pago solicitado. Identifica la cuenta y el importe dentro de esa petición o enseguida. Termina sin añadir otra pregunta de disponibilidad.',
     idea:'Una petición amable, directa y fácil de entender. Conserva el pago completo solicitado, sin órdenes ni frases sobre lo que necesitas registrar.',
   },
   verificar: {
-    orden:'Después de la presentación, pregunta con naturalidad si ya realizó el pago. Si lo hizo, puede compartir el comprobante; si está pendiente, invítalo a realizarlo con el importe correcto. Identifica la cuenta sin volver a explicar los dos caminos.',
+    orden:'Después de la presentación, pregunta con naturalidad si ya realizó el pago. Si lo hizo, puede compartir el comprobante; si está pendiente, pídele con amabilidad realizarlo con el importe correcto. Identifica la cuenta sin volver a explicar los dos caminos.',
     idea:'Los dos caminos pertenecen a una sola gestión. Trata el estado del pago sin reproche; no añadas una segunda confirmación ni expliques procesos de registro.',
   },
   facilitar: {
     orden:'Después de la presentación, entra por la posibilidad de ahorrarle un traslado si le resulta útil. Identifica el pago y la cuenta. La oferta concreta de recibirlo en domicilio va únicamente en el cierre.',
-    idea:'Que se note la ayuda práctica que puedes ofrecer, dejando que él decida si le viene bien. No supongas que le cuesta trasladarse ni agregues una pregunta de pago cuando el ofrecimiento ya permite responder.',
+    idea:'Que se note la ayuda práctica que puedes ofrecer, dejando que él decida si le viene bien. Enlaza esa ayuda con una petición cordial de realizar el pago solicitado, sin añadir otra pregunta de disponibilidad ni suponer que le cuesta trasladarse.',
   },
   respuesta: {
-    orden:'Después de la presentación, haz una sola pregunta amable sobre si le es posible realizar el pago solicitado. Identifica la cuenta y el importe. La pregunta queda completa ahí; no expliques que necesitas conocer su disponibilidad.',
+    orden:'Después de la presentación, haz una sola pregunta amable sobre si le es posible realizar el pago solicitado. Identifica la cuenta y el importe. Pregunta por realizar el pago, no por revisar la cuenta. La pregunta queda completa ahí; no expliques que necesitas conocer su disponibilidad.',
     idea:'Una confirmación sencilla que pueda contestar sin sentirse interrogado. La cuenta y la cifra dan el contexto; no repitas la pregunta con otras palabras.',
   },
   pendiente: {
-    orden:'Después de la presentación, menciona con calma el pendiente real de la cuenta y su importe o días de atraso. Enlaza una invitación amable a atender ese pago, sin reproche ni una segunda petición.',
+    orden:'Después de la presentación, menciona con calma el pendiente real de la cuenta y su importe o días de atraso. Enlaza una petición amable de atender ese pago, sin reproche ni una segunda petición.',
     idea:'El dato es claro y la petición es cordial. No conviertas el pendiente en una explicación de sistemas ni repitas que falta una respuesta.',
   },
   practico: {
-    orden:'Después de la presentación, invita a que te avise al realizar su pago para poder revisarlo. Identifica la cuenta y el importe. No añadas otra pregunta sobre si puede pagar ni hables de revisar algo que todavía no ocurrió.',
+    orden:'Después de la presentación, plantea con amabilidad que te avise al realizar su pago para poder revisarlo. Identifica la cuenta y el importe. No añadas otra pregunta sobre si puede pagar ni hables de revisar algo que todavía no ocurrió.',
     idea:'Un aviso sencillo al realizar el pago, expresado con cortesía. No des el pago por hecho ni prometas que quedará aplicado de inmediato.',
   },
   continuidad: {
@@ -130,7 +130,7 @@ const MATICES_SUAVES = Object.freeze({
     idea:'Que parezca una continuación cordial del mismo asunto, sin reprochar silencios ni explicar que necesitas actualizar un expediente.',
   },
   dia: {
-    orden:'Después de la presentación, usa el día de pago como contexto de la cuenta y enlaza una invitación amable a realizar su pago. Menciona el día una vez; no lo repitas como argumento de urgencia.',
+    orden:'Después de la presentación, usa el día de pago como contexto de la cuenta y enlaza una petición cordial de realizar su pago. Menciona el día una vez; no lo repitas como argumento de urgencia.',
     idea:'El calendario explica por qué escribes. No es un compromiso del cliente ni un plazo para resolver la cuenta.',
   },
 });

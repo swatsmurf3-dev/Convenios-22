@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Comparación controlada de producción y preview. Solo datos ficticios.
 // Uso: node herramientas/evaluacion-real-cobranza.mjs --gemini
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile, rename, readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { cuerpoParaCalcoIA } from '../www/ia-guardrail.js';
 
@@ -62,8 +62,10 @@ const grupos = (x,n=5) => { const p=normalizar(x).split(' ').filter(Boolean),s=n
   for(let i=0;i+n<=p.length;i++)s.add(p.slice(i,i+n).join(' ')); return s; };
 const jaccard = (a,b) => { const k=[...a].filter(x=>b.has(x)).length;return k/Math.max(1,a.size+b.size-k); };
 async function guardar() {
-  await writeFile(salida+'/resultados.json',JSON.stringify({inicio,actualizado:new Date().toISOString(),
+  const destino=salida+'/resultados.json';
+  await writeFile(destino+'.tmp',JSON.stringify({inicio,actualizado:new Date().toISOString(),
     datos:'Solo casos ficticios; no se envía WhatsApp ni se escribe Firebase.',sitios,casos,resultados,errores},null,2)+'\n');
+  await rename(destino+'.tmp',destino);
 }
 async function pedir(sitio, payload) {
   const t=Date.now();
@@ -127,4 +129,8 @@ for(const caso of casos)for(const sitio of sitios) {
     promedioPalabras:filas.length?filas.reduce((s,x)=>s+x.palabras,0)/filas.length:null});
 }
 await writeFile(salida+'/resumen.json',JSON.stringify(resumen,null,2)+'\n');
+await guardar();
+const guardado=JSON.parse(await readFile(salida+'/resultados.json','utf8'));
+if(guardado.resultados.length!==resultados.length || guardado.errores.length!==errores.length)
+  throw new Error('La evidencia guardada no coincide con el conteo de la evaluación');
 console.log('FIN · '+resultados.length+' respuestas y '+errores.length+' errores. Resultados: '+salida);

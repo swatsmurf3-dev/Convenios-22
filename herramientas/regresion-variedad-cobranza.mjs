@@ -6,7 +6,7 @@ import { anterioresDesdeIA, relajarGestorAngel, repararAngelIA, repararTextoAnge
 import { GESTIONES_DIVERSAS, planesGastados } from '../netlify/lib/estrategias-cobranza.mjs';
 import { bloqueNoRepetirDesdeIA, palancasDesdeIA, palancasConVueltaIA } from '../www/ia-entrada.js';
 import { cuerpoAngelIA, frasesCompartidasIA, validarSalidaIA } from '../www/ia-guardrail.js';
-import { VARIEDAD_CORRECCION_RX, SUGERIDO_CORRECCION_RX } from '../netlify/functions/armar-prompt.mjs';
+import { VARIEDAD_CORRECCION_RX, SUGERIDO_CORRECCION_RX, SUAVE_CORRECCION_RX } from '../netlify/functions/armar-prompt.mjs';
 
 const ahora = new Date('2026-10-19T17:00:00Z');
 const cliente = { nombre:'CARLOS HERNANDEZ LOPEZ', numCliente:'TEST-COBRO-0',
@@ -193,6 +193,11 @@ prueba('Suave detecta la justificación administrativa observada', () => {
 prueba('los controles nuevos de Suave no se aplican a Media o Alta', () => {
   for(const tono of ['media','alta']) assert.ok(!armar({tono}).gestor.prohibir.some(x=>x.estiloSuave));
 });
+prueba('Suave distingue un pedido cordial de la invitación comercial', () => {
+  const g=armar({tono:'suave'}).gestor;
+  const gr=validarSalidaIA('Buenos días, señor Carlos. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca. Quería invitarlo a realizar su pago.',{gestor:g});
+  assert.ok(gr.criticos.some(r=>SUAVE_CORRECCION_RX.test(r.detalle)));
+});
 if (GESTIONES_DIVERSAS) prueba('Suave respeta la acción de cada plan sin añadir la pregunta genérica', () => {
   let memoria=null;
   const vistos=new Set();
@@ -204,7 +209,12 @@ if (GESTIONES_DIVERSAS) prueba('Suave respeta la acción de cada plan sin añadi
     assert.match(tono,/Una sola petición principal/);
     if(p.gestor.planGestion==='practico') {
       assert.doesNotMatch(p.userPrompt,/para revisar lo ocurrido/);
-      assert.match(p.userPrompt,/invita a que te avise/);
+      assert.match(p.userPrompt,/plantea con amabilidad que te avise/);
+    }
+    if(p.gestor.planGestion==='respuesta') {
+      const gr=validarSalidaIA('Buenos días, señor Carlos. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca. Le escribo para ver si ya pudo revisar lo de la cuenta.',{gestor:p.gestor});
+      assert.ok(gr.criticos.some(r=>/la petición es realizar su pago/.test(r.detalle)));
+      assert.ok(relajarGestorAngel(p.gestor).prohibir.some(x=>/la petición es realizar su pago/.test(x.txt)),'la acción no se rebaja a una preferencia cosmética');
     }
     memoria=JSON.stringify(palancasConVueltaIA(memoria,p.palancas));
   }

@@ -62,10 +62,12 @@ La comparación completa posterior tuvo 62 respuestas y cinco planes distintos p
 
 Suave añadía una pregunta genérica sobre pagar hoy a planes que ya pedían un horario, un aviso o una confirmación. En Detallado, algunos apoyos empujaban a justificar la respuesta con frases administrativas.
 
-- El matiz de Suave adapta la petición de cada plan a una invitación cordial, conservando su acción y el importe completo.
+- El matiz de Suave adapta cada plan a una petición cordial, conservando su acción y el importe completo.
 - Se evita añadir otra pregunta de disponibilidad cuando el plan ya tiene una petición. Detallado no obliga a explicar para qué sirve la respuesta.
 - Se revisa la duplicación de «hoy» dentro de una misma oración y las justificaciones de estatus o seguimiento adecuado. Los literales obligatorios conservan sus exenciones.
 - El día, la nota, el acuerdo, el sugerido y el veto de visita mantienen sus restricciones. No se agregan plazos, parcialidades ni saludos personales que el gestor descartó.
-- Pasaron 33 regresiones con planes y 16 sin ellos. Las nuevas reproducciones fallan en `07299d4` y pasan con el pulido. La comparación de 66 casos encontró 24 cambios, todos en tono efectivo Suave; los otros 42 quedaron idénticos. Con `CONVAU_TONO=apagado`, los 66 quedaron idénticos.
+- Pasaron 34 regresiones con planes y 17 sin ellos. Las nuevas reproducciones fallan en `07299d4` y pasan con el pulido. La comparación de 66 casos encontró 24 cambios, todos en tono efectivo Suave; los otros 42 quedaron idénticos. Con `CONVAU_TONO=apagado`, los 66 quedaron idénticos.
+
+La primera prueba real mostró una petición diluida («revisar la cuenta» en lugar de pedir el pago), fórmulas como «invitarla a realizar» y una repetición de «hoy» que persistió tras reparar. Se conservaron sus textos y se ajustaron el desarrollo y la corrección específica de Suave. La acción de pago no se rebaja a un aviso de estilo; las preferencias de redacción mantienen la política vigente de reparación. El recolector guarda el archivo de forma atómica y comprueba el conteo final.
 
 La evaluación real de este pulido se compara con el despliegue fijo de `07299d4`, conserva textos completos y usa únicamente clientes ficticios. No se fusiona el PR ni se publica en producción.
