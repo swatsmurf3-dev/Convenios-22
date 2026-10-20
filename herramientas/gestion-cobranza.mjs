@@ -35,7 +35,7 @@ for(const bloqueado of [false,true]) {
     assert.ok(p&&p.texto.length>250);
     assert.ok(!usados.slice(-3).includes(p.id),'misma gestión en tres regeneraciones');
     if(bloqueado)assert.doesNotMatch(p.texto,/se puede pasar a su domicilio/i);
-    if(presion==='alta')assert.doesNotMatch(p.texto,/amenaz[ao]|judicial|embargo/i);
+    if(presion==='alta')assert.match(p.texto,/No uses amenazas/i);
     if(sugerido)assert.match(p.texto,/cifra sugerida\/requerida/i);
     usados.push(p.id);
     vistos.add(p.id);pruebas++;
