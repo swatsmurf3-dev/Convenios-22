@@ -1,0 +1,68 @@
+{
+  "cobranza-20261020-r2": {
+    "inicio": "2026-10-20T08:11:08.345Z",
+    "fin": "2026-10-20T08:12:19.143Z",
+    "respuestas": 62,
+    "errores": 0,
+    "sitios": {
+      "produccion": {
+        "respuestas": 31,
+        "aprobados": 31,
+        "respaldos": 0,
+        "conAvisos": 7,
+        "relajados": 4
+      },
+      "preview": {
+        "respuestas": 31,
+        "aprobados": 31,
+        "respaldos": 0,
+        "conAvisos": 4,
+        "relajados": 1
+      }
+    }
+  },
+  "cobranza-20261020-r3": {
+    "inicio": "2026-10-20T08:18:30.388Z",
+    "fin": "2026-10-20T08:19:39.863Z",
+    "respuestas": 62,
+    "errores": 0,
+    "sitios": {
+      "produccion": {
+        "respuestas": 31,
+        "aprobados": 31,
+        "respaldos": 0,
+        "conAvisos": 3,
+        "relajados": 3
+      },
+      "preview": {
+        "respuestas": 31,
+        "aprobados": 30,
+        "respaldos": 0,
+        "conAvisos": 3,
+        "relajados": 1
+      }
+    }
+  },
+  "cobranza-20261020-r4-sugerido": {
+    "inicio": "2026-10-20T08:23:05.831Z",
+    "fin": "2026-10-20T08:23:25.685Z",
+    "respuestas": 10,
+    "errores": 0,
+    "sitios": {
+      "produccion": {
+        "respuestas": 5,
+        "aprobados": 5,
+        "respaldos": 0,
+        "conAvisos": 1,
+        "relajados": 1
+      },
+      "preview": {
+        "respuestas": 5,
+        "aprobados": 5,
+        "respaldos": 0,
+        "conAvisos": 1,
+        "relajados": 0
+      }
+    }
+  }
+}

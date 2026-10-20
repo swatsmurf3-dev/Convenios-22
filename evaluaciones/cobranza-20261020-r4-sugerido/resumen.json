@@ -1,0 +1,34 @@
+[
+  {
+    "caso": "sugerido",
+    "sitio": "produccion",
+    "mensajes": 5,
+    "reales": 5,
+    "respaldos": 0,
+    "aprobados": 5,
+    "planes": [],
+    "cuerposDistintos": 5,
+    "jaccardPalabras": 0.38348399335473093,
+    "jaccardCincoGramas": 0.022497317139563024,
+    "promedioPalabras": 106.4
+  },
+  {
+    "caso": "sugerido",
+    "sitio": "preview",
+    "mensajes": 5,
+    "reales": 5,
+    "respaldos": 0,
+    "aprobados": 5,
+    "planes": [
+      "resolver",
+      "verificar",
+      "facilitar",
+      "respuesta",
+      "practico"
+    ],
+    "cuerposDistintos": 5,
+    "jaccardPalabras": 0.20588819019255838,
+    "jaccardCincoGramas": 0.007378129117259552,
+    "promedioPalabras": 70.8
+  }
+]
