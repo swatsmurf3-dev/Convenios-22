@@ -3925,7 +3925,7 @@ const INI_ORACION = '(^|[.!?…]\\s+|[¿¡])';
 export const ARREGLOS_ANGEL = [
   // En una petición, «que realicé su pago» lleva subjuntivo. No toca «el pago
   // que realicé» ni relata un pago nuevo: solo corrige el acento de esa frase.
-  { id: 'que realicé su pago', palabra: /\bque realice su pago\b/, rx: /\b(que\s+)realicé(?=\s+su\s+pago\b)/giu, a: (m, pre) => pre + 'realice' },
+  { id: 'que realicé su pago', palabra: /\bque realice su pago\b/, rx: /\b((?:pido|pedirle|necesito|solicito)\s+que\s+)realicé(?=\s+su\s+pago\b)/giu, a: (m, pre) => pre + 'realice' },
   // «checar», «checando», «checarlo» → «revisar», «revisando», «revisarlo».
   { id: 'checar', palabra: /\bchec[ao]/, rx: /\b([Cc])hec([ao][a-záéíóúñ]*)/g, a: (m, c, resto) => (c === 'C' ? 'R' : 'r') + 'evis' + resto },
   { id: 'indíqueme', palabra: /\bindiqueme\b/, rx: /\b([Ii])nd[ií]queme\b/g, a: (m, i) => (i === 'I' ? 'Dígame' : 'dígame') },

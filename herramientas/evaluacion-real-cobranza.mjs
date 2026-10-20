@@ -14,7 +14,7 @@ const sitios = [
   {id:'produccion',url:process.env.CONVAU_PRODUCCION_URL || 'https://magenta-chaja-f4a2b0.netlify.app'},
   {id:'preview',url:process.env.CONVAU_PREVIEW_URL || 'https://deploy-preview-60--magenta-chaja-f4a2b0.netlify.app'},
 ];
-const casos = [
+const todosCasos = [
   {id:'normal',n:5,hoja:{}},
   {id:'detallado',n:5,hoja:{extension:'detallado'}},
   {id:'sugerido',n:5,hoja:{extension:'detallado',cifra:'sugerido',pagoSugerido:'740'}},
@@ -29,6 +29,9 @@ const casos = [
   {id:'saber_que_paso',n:1,hoja:{etapa:'dialogo',extension:'normal'}},
   {id:'campana',n:1,hoja:{extension:'detallado',oferta:'Campaña autorizada: regulariza con $900 y cubre su atraso'}},
 ];
+const seleccion = (process.env.CONVAU_EVAL_CASOS || '').split(',').filter(Boolean);
+const casos = seleccion.length ? todosCasos.filter(c=>seleccion.includes(c.id)) : todosCasos;
+if (!casos.length || seleccion.some(id=>!todosCasos.some(c=>c.id===id))) throw new Error('Caso de evaluación desconocido: '+seleccion.join(','));
 const ahora = Date.now();
 const cliente = {nombre:'CARLOS HERNANDEZ LOPEZ',numCliente:'01-01-00000-0000000',telefono:'0000000000',
   tipo:'convenio',diaPago:'Lunes',cuotaSemanal:420,numeroPagos:52,pagosRealizados:12};

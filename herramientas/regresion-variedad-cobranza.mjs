@@ -6,7 +6,7 @@ import { anterioresDesdeIA, relajarGestorAngel, repararAngelIA, repararTextoAnge
 import { GESTIONES_DIVERSAS, planesGastados } from '../netlify/lib/estrategias-cobranza.mjs';
 import { bloqueNoRepetirDesdeIA, palancasDesdeIA, palancasConVueltaIA } from '../www/ia-entrada.js';
 import { cuerpoAngelIA, frasesCompartidasIA, validarSalidaIA } from '../www/ia-guardrail.js';
-import { VARIEDAD_CORRECCION_RX } from '../netlify/functions/armar-prompt.mjs';
+import { VARIEDAD_CORRECCION_RX, SUGERIDO_CORRECCION_RX } from '../netlify/functions/armar-prompt.mjs';
 
 const ahora = new Date('2026-10-19T17:00:00Z');
 const cliente = { nombre:'CARLOS HERNANDEZ LOPEZ', numCliente:'TEST-COBRO-0',
@@ -159,7 +159,7 @@ prueba('el día semanal y un acuerdo acreditado no son hechos inventados', () =>
 prueba('el sugerido conserva su oración independiente incluso al relajar', () => {
   const g = armar({montoPropuesto:740}).gestor;
   const rev = texto => validarSalidaIA('Buenas tardes, señor Carlos. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca. '+texto, {gestor:relajarGestorAngel(g)});
-  assert.ok(rev('En su cuenta me aparece el pago pendiente, así que Su pago sugerido es de $740.').criticos.some(r=>/sugerido como oración independiente/.test(r.detalle)));
+  assert.ok(rev('En su cuenta me aparece el pago pendiente, así que Su pago sugerido es de $740.').criticos.some(r=>SUGERIDO_CORRECCION_RX.test(r.detalle)));
   assert.ok(!rev('Le escribo por el pago pendiente de su cuenta. Su pago sugerido es de $740.').criticos.some(r=>/sugerido como oración independiente/.test(r.detalle)));
 });
 if (GESTIONES_DIVERSAS) prueba('el requerido no se presenta como el saldo de la cuenta', () => {
@@ -172,6 +172,8 @@ prueba('la corrección del acento conserva petición y hechos', () => {
   assert.equal(repararTextoAngel('Le escribo para pedirle que realicé su pago. Que tenga un excelente día.',g).texto.startsWith('Le escribo para pedirle que realice su pago.'), true);
   const relato='El pago que realicé ya fue revisado.';
   assert.ok(repararTextoAngel(relato,g).texto.includes(relato));
+  const confirmacion='Me confirmó que realicé su pago.';
+  assert.ok(repararTextoAngel(confirmacion,g).texto.includes(confirmacion));
 });
 
 for (const [nombre, o, forma, monto] of [

@@ -1246,9 +1246,14 @@ async function revisarComoElTelefono({ receta, opciones, textoCrudo, cortado, sy
     if (!conIntento) return bloque;
     const calco = CALCO_CORRECCION_RX.test(String(bloque));
     const variedad = VARIEDAD_CORRECCION_RX.test(String(bloque));
+    const sugeridoPegado = SUGERIDO_CORRECCION_RX.test(String(bloque));
     const nuevoCuerpo = calco || variedad;
     const llano = 'Con palabras sencillas de todos los días, como en un mensaje de WhatsApp, no de oficina.';
     const desarrollo = variedad ? 'Reconstruye el CUERPO completo con otra apertura y otra transición según el plan. No basta sustituir palabras de la frase marcada. Conserva los hechos, el importe y los literales obligatorios; no inventes razones para alargarlo.' : '';
+    // La instrucción «solo cambia lo marcado» dejaba la misma condicional
+    // incompleta en tres intentos. Hay que mover la oración, no solo la coma.
+    const separarSugerido = sugeridoPegado ? 'Reordena ese tramo: identifica la cuenta en una oración completa; escribe DESPUÉS la oración literal del pago sugerido, sola, desde «Su» hasta su punto final; coloca DESPUÉS las condiciones de si ya pagó o no, en oraciones completas. Nunca pongas «Si…», «así que» ni una coma delante de «Su pago sugerido». No dejes fragmentos como «Revisando la cuenta…». Conserva el mismo importe y el resto de los hechos.' : '';
+    if (sugeridoPegado) return String(bloque) + '\n' + separarSugerido + (!extra ? '\nEl tramo se toma de este intento:\n«' + String(textoCrudo || '').slice(0, 1200) + '»' : '') + '\n' + llano;
     if (extra) return nuevoCuerpo ? String(bloque) + '\n' + desarrollo + '\n' + llano
       : String(bloque).replace(INTENTO_TERCERA_RX, 'Tu intento anterior volvió a fallar. Este fue:')
         + '\nCambia SOLO lo que se marcó arriba; no lo reemplaces por uno de los ejemplos.';
@@ -1468,6 +1473,7 @@ export const INTENTO_TERCERA_RX = /Tu intento anterior volvió a fallar\. Escrí
 // como llega a la corrección. (La herramienta comprueba que casa.)
 export const CALCO_CORRECCION_RX = /\bEs casi el Ejemplo \d+\b/;
 export const VARIEDAD_CORRECCION_RX = /Otra versión: no repitas|Ya se lo dijiste igual en otro mensaje/;
+export const SUGERIDO_CORRECCION_RX = /sugerido como oración independiente/;
 // v460 · La línea del diagnóstico con los ejemplos que vio el modelo.
 // (v461: con el tono del chip, el tono y el orden que escogió JS.)
 function lineaEjemplos(g) {
