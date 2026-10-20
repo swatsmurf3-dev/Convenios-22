@@ -98,6 +98,12 @@ import com.google.android.gms.maps.model.PolygonOptions
  * si no cambió quién queda dentro solo se mueve el círculo (las paradas no
  * parpadean). El mapa no lo sigue: se encuadra al entrar y al centrarse.
  *
+ * LOS GESTIONADOS (v484, Gala.OCULTAR_GESTIONADOS): los de «Ya los
+ * gestioné» de hoy ya no salen en el mapa, en ningún modo de la ruta
+ * (MapaRuta.enMapa decide quién sale); abajo, en las paradas, cuántos son.
+ * Solo del mapa: la lista, Hoy y la ficha no cambian. «Cerca de mí» no los
+ * toca (es la cartera, no la ruta).
+ *
  * LA UBICACIÓN: el permiso se pide aquí, la primera vez que se abre el mapa
  * (CLAUDE.md §7). El punto azul lo pone el SDK; la posición para el empate
  * de «Dónde pararme» y para «centrarme» sale de LocationManager (sin otra
@@ -672,13 +678,14 @@ class HoyRutaMapa(
         }
         val d = dia ?: return
         m.clear()
-        val gest = if (modo == Modo.PUNTOS) gestionados() else emptySet()
+        // v484 · Los gestionados de hoy ya no salen (Gala.OCULTAR_GESTIONADOS); en la v482, tenues y solo aquí.
+        val gest = gestionados()
         val enArea = area?.ids?.toSet() ?: emptySet()
-        for (p in d.paradas) {
+        for (p in MapaRuta.enMapa(d.paradas, crudos, gest, Gala.OCULTAR_GESTIONADOS).paradas) {
             val punto = puntoEnMapa(p) ?: continue
             val estilo = when {
                 p.clienteId == elegida || p.clienteId in enArea -> Estilo.ELEGIDO
-                p.clienteId in gest || marcada(p) -> Estilo.TENUE
+                (modo == Modo.PUNTOS && p.clienteId in gest) || marcada(p) -> Estilo.TENUE
                 p.sinDeuda.isNotEmpty() -> Estilo.SIN_DEUDA
                 else -> Estilo.NORMAL
             }
@@ -764,19 +771,23 @@ class HoyRutaMapa(
             return
         }
         val paradas = dia?.paradas ?: return
-        val n = paradas.count { puntoEnMapa(it) == null }
+        val en = MapaRuta.enMapa(paradas, crudos, gestionados(), Gala.OCULTAR_GESTIONADOS)
+        val n = en.sinUbicacion
         // En «Dónde pararme» lo dice la tarjeta («N clientes sin ubicación…»): el botón solo quitaría mapa (v472).
-        val t = if (modo == Modo.PUNTOS || modo == Modo.AQUI) null else MapaRuta.sinUbicacion(n)
+        // v484 · En las paradas dice también cuántos gestionados ya no salen.
+        val t = if (modo == Modo.PUNTOS || modo == Modo.AQUI) null else MapaRuta.noSalen(en.gestionados, n)
         if (t == null) {
             sinUbicacion.visibility = View.GONE
         } else {
             sinUbicacion.text = t
-            sinUbicacion.contentDescription = "$t. Toca para verlas en la lista."
+            sinUbicacion.contentDescription = MapaRuta.leerNoSalen(en.gestionados, n)
             sinUbicacion.visibility = View.VISIBLE
         }
         // Sin mapa (sin llave o sin servicios) el aviso de por qué se queda.
         if (mapView == null && !sinMapa) return
         if (paradas.isNotEmpty() && n >= paradas.size) ponerAviso(MapaRuta.ninguna(paradas.size))
+        // v484 · Las que tienen punto, todas gestionadas: el mapa de las paradas se quedaría vacío sin decir por qué.
+        else if (modo == Modo.PARADAS && en.paradas.isEmpty() && en.gestionados > 0) ponerAviso(MapaRuta.todasGestionadas())
         else aviso.visibility = View.GONE
     }
 
@@ -801,7 +812,9 @@ class HoyRutaMapa(
             mv.post { encuadrar() }
             return
         }
-        val puntos = d.paradas.mapNotNull { MapaRuta.casa(crudos[it.clienteId]) }
+        // v484 · Las que siguen en el mapa; si ya no queda ninguna (todas gestionadas), todas las que tienen punto.
+        val salen = MapaRuta.enMapa(d.paradas, crudos, gestionados(), Gala.OCULTAR_GESTIONADOS).paradas
+        val puntos = salen.ifEmpty { d.paradas }.mapNotNull { MapaRuta.casa(crudos[it.clienteId]) }
         encuadrado = true
         try {
             when (puntos.size) {
@@ -1537,7 +1550,8 @@ class HoyRutaMapa(
         val r = aqui
         val dentro = r?.dentro?.mapTo(HashSet()) { it.id } ?: emptySet()
         val cercano = if (dentro.isEmpty()) r?.masCercano?.id else null
-        for (p in d.paradas) {
+        // v484 · Los gestionados ya no salen (en la v482, tenues como las de fuera).
+        for (p in MapaRuta.enMapa(d.paradas, crudos, gestionados(), Gala.OCULTAR_GESTIONADOS).paradas) {
             val punto = puntoEnMapa(p) ?: continue
             val estilo = when {
                 p.clienteId in dentro -> Estilo.ELEGIDO

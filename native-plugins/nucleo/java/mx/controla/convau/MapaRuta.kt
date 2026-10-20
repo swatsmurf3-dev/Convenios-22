@@ -144,6 +144,63 @@ object MapaRuta {
         "Parada $orden, $nombre: " + (if (seQueda) "se queda pendiente. Toca para contarlo como gestionado."
             else "cuenta como gestionado. Toca para dejarlo pendiente.")
 
+    // ── v484 · Los gestionados ya no salen en el mapa (PLAN-GALA §40) ──
+
+    /**
+     * Lo que dibuja el mapa de la ruta (`paradas`), cuántos clientes no salen
+     * por gestionados (una vez cada uno, de los que tienen punto) y cuántas
+     * paradas no salen por no tener punto.
+     */
+    class EnMapa(val paradas: List<HoyGala.Parada>, val gestionados: Int, val sinUbicacion: Int)
+
+    /**
+     * Las paradas con punto (`casa`) y, con `ocultar` (Gala.OCULTAR_GESTIONADOS),
+     * sin las de los clientes gestionados hoy. Sin `ocultar`, como la v482:
+     * salen todas las que tienen punto.
+     */
+    fun enMapa(
+        paradas: List<HoyGala.Parada>,
+        crudos: Map<String, Map<String, Any?>>,
+        gestionados: Set<String>,
+        ocultar: Boolean,
+    ): EnMapa {
+        val salen = ArrayList<HoyGala.Parada>()
+        val fuera = HashSet<String>()
+        var sin = 0
+        for (p in paradas) {
+            if (casa(crudos[p.clienteId]) == null) {
+                sin++
+                continue
+            }
+            if (ocultar && p.clienteId in gestionados) {
+                fuera.add(p.clienteId)
+                continue
+            }
+            salen.add(p)
+        }
+        return EnMapa(salen, fuera.size, sin)
+    }
+
+    /**
+     * Debajo del mapa, en las paradas: lo que no sale y por qué; null si sale
+     * todo. Al tocarlo pasa a la lista, donde están todas.
+     */
+    fun noSalen(gestionados: Int, sinUbicacion: Int): String? = when {
+        gestionados <= 0 -> sinUbicacion(sinUbicacion)
+        sinUbicacion <= 0 -> if (gestionados == 1) "1 gestionado ya no sale" else "$gestionados gestionados ya no salen"
+        else -> gestionados(gestionados) + " · $sinUbicacion sin ubicación"
+    }
+
+    /** Lo que lee TalkBack de ese botón. */
+    fun leerNoSalen(gestionados: Int, sinUbicacion: Int): String {
+        if (gestionados <= 0) return (sinUbicacion(sinUbicacion) ?: "Todas las paradas salen en el mapa") + ". Toca para verlas en la lista."
+        val g = if (gestionados == 1) "1 gestionado ya no sale en el mapa" else "$gestionados gestionados ya no salen en el mapa"
+        return g + (sinUbicacion(sinUbicacion)?.let { "; $it" } ?: "") + ". Toca para ver la lista."
+    }
+
+    /** En medio del mapa de las paradas, si ya no queda ninguna por dibujar: las que tienen punto, todas gestionadas. */
+    fun todasGestionadas(): String = "Ya gestionaste todas las paradas con ubicación. Siguen en la lista."
+
     fun terminado(): String = "Ya no quedan clientes por alcanzar en la ruta."
 
     fun faltaLlave(): String = "Falta la llave del mapa (MAPS_API_KEY en GitHub)."

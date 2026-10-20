@@ -105,4 +105,46 @@ class MapaRutaTest {
             MapaRuta.SE_QUEDA, MapaRuta.botonGestione(0, 1), MapaRuta.avisoGestione(0, 0), MapaRuta.avisoGestione(0, 1))
         for (t in textos) assertTrue("vacío: «$t»", t.isNotBlank())
     }
+
+    /** v484 · Los gestionados ya no salen en el mapa; solo del mapa (PLAN-GALA §40). */
+    @Test fun losGestionadosNoSalen() {
+        fun parada(id: String, orden: Int) =
+            HoyGala.Parada(id, orden.toString(), "Parada $id", "01-01-$id", "Centro · 40 días", "$500", true, "pago requerido")
+        val casa = mapOf<String, Any?>("domLat" to 23.733, "domLng" to -99.164)
+        // a, b y c con punto; d sin punto; b trae dos paradas (un solo cliente).
+        val paradas = listOf(parada("a", 1), parada("b", 2), parada("c", 3), parada("d", 4), parada("b", 5))
+        val crudos = mapOf("a" to casa, "b" to casa, "c" to casa, "d" to mapOf<String, Any?>("domLat" to 0.0))
+        val gest = setOf("b", "d", "x")
+        val con = MapaRuta.enMapa(paradas, crudos, gest, ocultar = true)
+        assertEquals(listOf("1", "3"), con.paradas.map { it.orden })
+        assertEquals(1, con.gestionados)      // b una vez, con sus dos paradas; d no tiene punto y x no es de hoy
+        assertEquals(1, con.sinUbicacion)     // d, como antes
+        // Con el interruptor apagado, la v482: salen todas las que tienen punto.
+        val sin = MapaRuta.enMapa(paradas, crudos, gest, ocultar = false)
+        assertEquals(listOf("1", "2", "3", "5"), sin.paradas.map { it.orden })
+        assertEquals(0, sin.gestionados)
+        assertEquals(1, sin.sinUbicacion)
+        // Todas las que tienen punto, gestionadas: no queda ninguna por dibujar.
+        val todas = MapaRuta.enMapa(paradas, crudos, setOf("a", "b", "c"), ocultar = true)
+        assertTrue(todas.paradas.isEmpty())
+        assertEquals(3, todas.gestionados)
+        assertEquals(1, todas.sinUbicacion)
+        // Sin gestionados, no cambia nada.
+        assertEquals(4, MapaRuta.enMapa(paradas, crudos, emptySet(), ocultar = true).paradas.size)
+    }
+
+    @Test fun losTextosDeLosQueNoSalen() {
+        assertNull(MapaRuta.noSalen(0, 0))
+        assertEquals("2 paradas sin ubicación", MapaRuta.noSalen(0, 2))
+        assertEquals("1 gestionado ya no sale", MapaRuta.noSalen(1, 0))
+        assertEquals("8 gestionados ya no salen", MapaRuta.noSalen(8, 0))
+        assertEquals("8 gestionados · 2 sin ubicación", MapaRuta.noSalen(8, 2))
+        assertEquals("1 gestionado · 1 sin ubicación", MapaRuta.noSalen(1, 1))
+        assertEquals("2 paradas sin ubicación. Toca para verlas en la lista.", MapaRuta.leerNoSalen(0, 2))
+        assertEquals("8 gestionados ya no salen en el mapa; 2 paradas sin ubicación. Toca para ver la lista.",
+            MapaRuta.leerNoSalen(8, 2))
+        assertEquals("1 gestionado ya no sale en el mapa. Toca para ver la lista.", MapaRuta.leerNoSalen(1, 0))
+        val textos = listOf(MapaRuta.leerNoSalen(0, 0), MapaRuta.todasGestionadas(), MapaRuta.noSalen(3, 0)!!, MapaRuta.noSalen(3, 4)!!)
+        for (t in textos) assertTrue("vacío: «$t»", t.isNotBlank())
+    }
 }
