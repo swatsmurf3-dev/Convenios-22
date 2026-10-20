@@ -220,6 +220,25 @@ if (GESTIONES_DIVERSAS) prueba('Suave respeta la acción de cada plan sin añadi
   }
   assert.ok(vistos.has('practico') && vistos.has('organizar') && vistos.has('respuesta'));
 });
+if (GESTIONES_DIVERSAS) prueba('Suave no sustituye pedir el pago por el dato del sugerido o la visita', () => {
+  let memoria=null;
+  const vistos=new Set();
+  for(let i=0;i<9;i++) {
+    const p=armar({tono:'suave',montoPropuesto:740},{palancasGastadas:palancasDesdeIA(memoria)});
+    if(['pendiente','facilitar'].includes(p.gestor.planGestion)) {
+      vistos.add(p.gestor.planGestion);
+      const g=relajarGestorAngel(p.gestor);
+      const prefijo='Buenos días, señor Carlos. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca. ';
+      const sinPeticion='Su cuenta está pendiente. Su pago sugerido es de $740. Si lo necesita, puedo pasar a su domicilio a recibirlo.';
+      const falta=t=>validarSalidaIA(prefijo+t,{gestor:g}).criticos.some(r=>/Presión suave: la petición de realizar/.test(r.detalle));
+      assert.ok(falta(sinPeticion),'el importe y la oferta solos no piden el pago');
+      for(const peticion of ['¿Le es posible realizar su pago?','Le encargo si puede cubrir esta cantidad.','Por favor, haga su pago.','El pago que le solicito es de $740.','Si puede apoyarme con su pago.'])
+        assert.ok(!falta(sinPeticion+' '+peticion),peticion);
+    }
+    memoria=JSON.stringify(palancasConVueltaIA(memoria,p.palancas));
+  }
+  assert.deepEqual([...vistos].sort(),['facilitar','pendiente']);
+});
 
 for (const [nombre, o, forma, monto] of [
   ['requerido',{},'angel',1250],

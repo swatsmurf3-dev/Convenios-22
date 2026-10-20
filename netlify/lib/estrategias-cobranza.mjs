@@ -98,11 +98,11 @@ export const PLANES_GESTION = Object.freeze([
 // Son indicaciones de desarrollo, no frases fijas para pegar al cliente.
 const MATICES_SUAVES = Object.freeze({
   organizar: {
-    orden:'Después de la presentación, pregunta con amabilidad qué horario le queda bien para atender su pago. Luego identifica la cuenta y el importe. Esa es la única pregunta: no añadas otra para confirmar si podrá pagar.',
+    orden:'Después de la presentación, pregunta con amabilidad a qué hora puede atender su pago. No uses «le queda bien», «atendernos» ni «momento previsto». Luego identifica la cuenta y el importe. Esa es la única pregunta: no añadas otra para confirmar si podrá pagar.',
     idea:'Deja que proponga un horario cómodo, sin dar una cita por acordada ni pedirle que confirme dos cosas. La recepción en domicilio ya se ofrece en el cierre.',
   },
   resolver: {
-    orden:'Después de la presentación, formula un pedido cordial de realizar el pago solicitado. Identifica la cuenta y el importe dentro de esa petición o enseguida. Termina sin añadir otra pregunta de disponibilidad.',
+    orden:'Después de la presentación, formula un pedido cordial de realizar su pago. Identifica la cuenta y el importe dentro de esa petición o enseguida. Termina sin añadir otra pregunta de disponibilidad.',
     idea:'Una petición amable, directa y fácil de entender. Conserva el pago completo solicitado, sin órdenes ni frases sobre lo que necesitas registrar.',
   },
   verificar: {
@@ -111,10 +111,10 @@ const MATICES_SUAVES = Object.freeze({
   },
   facilitar: {
     orden:'Después de la presentación, entra por la posibilidad de ahorrarle un traslado si le resulta útil. Identifica el pago y la cuenta. La oferta concreta de recibirlo en domicilio va únicamente en el cierre.',
-    idea:'Que se note la ayuda práctica que puedes ofrecer, dejando que él decida si le viene bien. Enlaza esa ayuda con una petición cordial de realizar el pago solicitado, sin añadir otra pregunta de disponibilidad ni suponer que le cuesta trasladarse.',
+    idea:'Que se note la ayuda práctica que puedes ofrecer, dejando que él decida si le viene bien. Enlaza esa ayuda con una petición cordial de realizar su pago, sin añadir otra pregunta de disponibilidad ni suponer que le cuesta trasladarse.',
   },
   respuesta: {
-    orden:'Después de la presentación, haz una sola pregunta amable sobre si le es posible realizar el pago solicitado. Identifica la cuenta y el importe. Pregunta por realizar el pago, no por revisar la cuenta. La pregunta queda completa ahí; no expliques que necesitas conocer su disponibilidad.',
+    orden:'Después de la presentación, haz una sola pregunta amable sobre si le es posible realizar su pago. Identifica la cuenta y el importe. Pregunta por realizar el pago, no por revisar la cuenta. La pregunta queda completa ahí; no expliques que necesitas conocer su disponibilidad.',
     idea:'Una confirmación sencilla que pueda contestar sin sentirse interrogado. La cuenta y la cifra dan el contexto; no repitas la pregunta con otras palabras.',
   },
   pendiente: {
