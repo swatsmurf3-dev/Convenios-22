@@ -2332,7 +2332,7 @@ export function argumentoCobranzaPorChips(c, { semilla = '', fecha = '', recient
   });
   const candidatos = list.length ? list : pool;
   const idRecientes = (Array.isArray(recientes) ? recientes : []).slice(-3);
-  const llave = [semilla, fecha, forma, c.situacion, c.objetivo, c.presion, c.extension, c.solucion].join('|');
+  const llave = [semilla, fecha, forma, c.situacion, c.objetivo, presionReal, c.extension, c.solucion].join('|');
   const orden = candidatos.slice().sort((a,b)=>fnv(llave + '|' + a.id) - fnv(llave + '|' + b.id) || a.id.localeCompare(b.id));
   const plan = orden.find(x => !idRecientes.includes(x.id)) || orden[0];
   const lineas = Number(c.frases) > 0 ? Math.round(Number(c.frases)) : 0;
@@ -2341,15 +2341,25 @@ export function argumentoCobranzaPorChips(c, { semilla = '', fecha = '', recient
   const detalle = corto
     ? 'Extensión corta o espacio limitado: una idea central, sin repetirla ni agregar apartados. Si hay líneas exactas, respétalas.'
     : detallado
-      ? 'Extensión detallada: desarrolla con claridad la idea principal y uno o dos apoyos DISTINTOS entre sí, solo si existen datos para sostenerlos. Los apoyos pueden ser el estado conocido, una respuesta útil y la coordinación de la recepción cuando corresponda; sin relleno ni datos inventados.'
+      ? forma === 'cobro'
+        ? 'Extensión detallada: desarrolla la idea principal y uno o dos apoyos DIFERENTES si hay datos verificables: estado de la cuenta, acción solicitada y coordinación de recepción cuando proceda. Evita relleno, desgloses y hechos inventados.'
+        : forma === 'documento'
+          ? 'Extensión detallada: desarrolla únicamente los renglones libres permitidos con argumentos distintos y verificables; no cambies títulos, fórmulas ni cláusulas.'
+          : 'Extensión detallada: formula la pregunta o solicitud de comprobante con claridad y explica brevemente para qué necesitas la respuesta, sin añadir cobros ni visitas.'
       : 'Extensión normal: desarrolla la idea central con un apoyo verificable o una explicación práctica breve. Evita decir lo mismo dos veces.';
-  const situacion = c.situacion === 'seguimiento'
-    ? 'Situación «No sé si ya pagó»: no des por hecho que sigue sin pagar; trata la verificación como una posibilidad real y no afirmes que no contestó.'
-    : c.situacion === 'dialogo'
-      ? 'Situación «Saber qué pasó»: escuchar y entender, sin pedir abonos ni ofrecer visita.'
-      : c.situacion === 'notificacion'
-        ? 'Notificación formal: respeta su estructura y los renglones fijos; este enfoque solo guía los renglones libres.'
-        : 'Situación de visita: puedes ofrecer coordinar la recepción si corresponde, sin anunciar visitas no acordadas.';
+  // La FORMA efectiva manda sobre la situación visible en chips:
+  // «ya pagó», «saber qué pasó» y documento jamás reciben una oferta de visita.
+  const situacion = forma === 'comprobante'
+    ? 'Comprobante: verifica lo que el cliente reporta como pagado; no vuelvas a cobrar ni ofrezcas pasar a su domicilio.'
+    : forma === 'dialogo'
+      ? 'Saber qué pasó: escucha y comprende la situación, sin pedir abonos ni visitas.'
+      : forma === 'documento'
+        ? 'Notificación formal: conserva su estructura y los renglones fijos; solo guía los renglones libres con información acreditada.'
+        : noVisita
+          ? 'La nota impide una visita: no ofrezcas pasar al domicilio ni pidas hora para acudir.'
+          : c.situacion === 'seguimiento'
+            ? 'No sé si ya pagó: no des por hecho que sigue sin pagar; ofrece verificar comprobante si procede y no afirmes que no contestó.'
+            : 'Visita hoy: puedes ofrecer coordinar la recepción solo si corresponde, sin anunciar una visita no acordada.';
   const objetivo = forma === 'dialogo'
     ? 'El objetivo exclusivo es escuchar qué pasó: no propongas soluciones, importes ni acuerdos antes de conocer su respuesta.'
     : forma === 'comprobante'
