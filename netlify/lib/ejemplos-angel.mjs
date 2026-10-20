@@ -168,28 +168,28 @@ export const VARIACION_COBRANZA = true && process.env.CONVAU_VARIACION_COBRANZA 
 export const ENFOQUES_COBRANZA = [
   {
     id: 'a', nombre: 'estado primero',
-    primer: 'Primero explica qué aparece pendiente en la cuenta; después pide el pago correspondiente de forma concreta; si ya pagó, indica cómo revisar su comprobante.',
-    seguimiento: 'Primero retoma brevemente el pendiente real, sin volver a presentarte ni repetir datos innecesarios; después pide una confirmación concreta sobre el pago.',
+    primer: 'Apóyate en el estado verificable de la cuenta y desarrolla una petición concreta para resolver el pago. Si ya se realizó, solicita el comprobante para revisarlo. La oferta de recibirlo en domicilio ya va en el cierre: no la repitas en el cuerpo.',
+    seguimiento: 'Retoma el dato conocido del pendiente, sin asumir que no pagó; después pide una confirmación que sirva para decidir si revisar un comprobante o coordinar la recepción. No vuelvas a presentarte.',
   },
   {
     id: 'b', nombre: 'petición primero',
-    primer: 'Después de presentarte, plantea pronto la solicitud concreta de pago; a continuación explica el dato de la cuenta que la motiva; deja la comprobación de un pago realizado al final del cuerpo.',
-    seguimiento: 'Después del saludo, empieza por lo que necesitas que quede resuelto; luego enlázalo con el pendiente conocido, sin repetir la presentación ni inventar respuestas.',
+    primer: 'Después de presentarte, plantea una solicitud de pago clara y explica con qué dato registrado se relaciona. Ofrece de forma natural coordinar la recepción, sin inventar una visita ya acordada; el domicilio se menciona únicamente en el cierre.',
+    seguimiento: 'Entra con el siguiente paso que necesitas confirmar sobre el pago; explica después el pendiente del registro, sin insistir en que no ha contestado ni inventar acuerdos. La oferta domiciliaria se conserva solo en el cierre.',
   },
   {
     id: 'c', nombre: 'verificación primero',
-    primer: 'Empieza el cuerpo con qué hacer si el pago ya se realizó; después menciona lo que aún refleja la cuenta y solicita el pago si sigue pendiente. No des por hecho que pagó.',
-    seguimiento: 'Primero plantea la verificación del pago desde el contacto anterior; después pide que se atienda el pendiente si no se ha cubierto. No afirmes que contestó.',
+    primer: 'Separa con claridad dos posibilidades: comprobante para revisar un pago ya hecho o solicitud de pago si aún no se realizó. No afirmes que haya pagado o dejado de pagar; evita repetir la oferta de visita del cierre.',
+    seguimiento: 'Centra el seguimiento en saber si ya se realizó el pago o si todavía se requiere atenderlo. Plantea una confirmación concreta, sin volver a describir el mismo saldo ni dar por hecho que no contestó.',
   },
   {
     id: 'd', nombre: 'motivo primero',
-    primer: 'Explica primero el motivo comprobable de tu contacto, vinculado a la cuenta; presenta después el dato pendiente y termina el cuerpo con una petición clara para resolverlo.',
-    seguimiento: 'Primero da continuidad al contacto realmente registrado, sin reprochar la falta de respuesta; después recuerda lo necesario y concreta la petición.',
+    primer: 'Explica brevemente el motivo comprobable del contacto, conecta ese motivo con el pago pendiente y pide una acción específica. Deja la logística de una posible recepción en domicilio a la oferta final.',
+    seguimiento: 'Da continuidad al contacto que consta, sin reprochar ni atribuir respuestas. Haz una sola petición concreta sobre el pago o su comprobante y conserva la oferta domiciliaria solamente en el cierre.',
   },
   {
     id: 'e', nombre: 'pregunta concreta',
-    primer: 'Tras la presentación, enfoca el cuerpo en una pregunta concreta sobre realizar el pago; da luego el contexto verificable de la cuenta y cómo revisar el comprobante si ya pagó.',
-    seguimiento: 'Tras el saludo, realiza una sola pregunta fácil de responder sobre el pago pendiente; explica después brevemente por qué necesitas esa confirmación.',
+    primer: 'Tras la presentación, utiliza una pregunta concreta y fácil de responder sobre realizar el pago o confirmar su disponibilidad. Incluye un detalle comprobable de la cuenta sin extenderte en explicaciones genéricas; la visita, si procede, solo se ofrece al final.',
+    seguimiento: 'Tras el saludo, pide una respuesta específica que permita avanzar con el pago o verificar su comprobante. Explica en una frase útil por qué necesitas esa respuesta, sin introducir una segunda petición ni visitas no acordadas.',
   },
 ];
 
