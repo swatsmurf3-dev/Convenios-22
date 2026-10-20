@@ -1245,26 +1245,14 @@ async function revisarComoElTelefono({ receta, opciones, textoCrudo, cortado, sy
   const conSuIntento = (bloque, extra) => {
     if (!conIntento) return bloque;
     const calco = CALCO_CORRECCION_RX.test(String(bloque));
-    const variedad = VARIEDAD_CORRECCION_RX.test(String(bloque));
-    const sugeridoPegado = SUGERIDO_CORRECCION_RX.test(String(bloque));
-    const suave = opciones?.gestor?.tonoAngel === 'suave' && SUAVE_CORRECCION_RX.test(String(bloque));
-    const nuevoCuerpo = calco || variedad;
     const llano = 'Con palabras sencillas de todos los días, como en un mensaje de WhatsApp, no de oficina.';
-    const desarrollo = variedad ? 'Reconstruye el CUERPO completo con otra apertura y otra transición según el plan. No basta sustituir palabras de la frase marcada. Conserva los hechos, el importe y los literales obligatorios; no inventes razones para alargarlo.' : '';
-    // La instrucción «solo cambia lo marcado» dejaba la misma condicional
-    // incompleta en tres intentos. Hay que mover la oración, no solo la coma.
-    const separarSugerido = sugeridoPegado ? 'Reordena ese tramo: identifica la cuenta en una oración completa; escribe DESPUÉS la oración literal del pago sugerido, sola, desde «Su» hasta su punto final; coloca DESPUÉS las condiciones de si ya pagó o no, en oraciones completas. Nunca pongas «Si…», «así que» ni una coma delante de «Su pago sugerido». No dejes fragmentos como «Revisando la cuenta…». Conserva el mismo importe y el resto de los hechos.' : '';
-    if (sugeridoPegado) return String(bloque) + '\n' + separarSugerido + (!extra ? '\nEl tramo se toma de este intento:\n«' + String(textoCrudo || '').slice(0, 1200) + '»' : '') + '\n' + llano;
-    if (suave) return String(bloque)
-      + (!extra ? '\nTu intento fue este:\n«' + String(textoCrudo || '').slice(0,1200) + '»' : '')
-      + '\nReformula el tramo completo con una sola petición cordial de la acción del plan. Conserva pedir el pago cuando esa sea la acción: no lo cambies por que el cliente revise su cuenta. El recordatorio del día de pago puede ir en una oración separada; en la pregunta no vuelvas a repetir hoy. Elimina las fórmulas comerciales de invitación y las explicaciones de estatus o registros. Conserva todas las cifras, los hechos y los literales obligatorios, incluido el día de la nota. No añadas otra pregunta ni otro plazo.\n' + llano;
-    if (extra) return nuevoCuerpo ? String(bloque) + '\n' + desarrollo + '\n' + llano
+    if (extra) return calco ? String(bloque) + '\n' + llano
       : String(bloque).replace(INTENTO_TERCERA_RX, 'Tu intento anterior volvió a fallar. Este fue:')
         + '\nCambia SOLO lo que se marcó arriba; no lo reemplaces por uno de los ejemplos.';
     const intento = String(textoCrudo || '').replace(/\s+/g, ' ').trim().slice(0, 900);
     if (!intento) return bloque;
-    return bloque + `\nTu intento fue este:\n«${intento}»\n` + (nuevoCuerpo
-      ? `${variedad ? desarrollo : 'Es casi un ejemplo: escríbelo de nuevo, completo, con tu manera y otras frases.'} Lo que pide se queda (la entrada tal cual, los datos del cliente y lo que va abajo); ${llano.charAt(0).toLowerCase() + llano.slice(1)}`
+    return bloque + `\nTu intento fue este:\n«${intento}»\n` + (calco
+      ? `Es casi un ejemplo: escríbelo de nuevo, completo, con tu manera y otras frases. Lo que pide se queda (la entrada tal cual, los datos del cliente y lo que va abajo); ${llano.charAt(0).toLowerCase() + llano.slice(1)}`
       : 'Cambia SOLO lo que se marcó arriba y deja lo demás con tus palabras; no lo reemplaces por uno de los ejemplos.');
   };
   const regenerar = async (bloque0, { extra = false } = {}) => {
@@ -1476,9 +1464,6 @@ export const INTENTO_TERCERA_RX = /Tu intento anterior volvió a fallar\. Escrí
 // r4 · El crítico del calco de un ejemplo (calcoCritico en ia-guardrail.js),
 // como llega a la corrección. (La herramienta comprueba que casa.)
 export const CALCO_CORRECCION_RX = /\bEs casi el Ejemplo \d+\b/;
-export const VARIEDAD_CORRECCION_RX = /Otra versión: no repitas|Ya se lo dijiste igual en otro mensaje/;
-export const SUGERIDO_CORRECCION_RX = /sugerido como oración independiente/;
-export const SUAVE_CORRECCION_RX = /Presión suave: (?:menciona hoy|pide con naturalidad|sin prisa|la petición)/;
 // v460 · La línea del diagnóstico con los ejemplos que vio el modelo.
 // (v461: con el tono del chip, el tono y el orden que escogió JS.)
 function lineaEjemplos(g) {
@@ -1945,4 +1930,3 @@ export const handler = async (event) => {
   if (delCrudo) return responder(200, { ...prompts, modelo, gemini: json, ...salidaDelCrudo(delCrudo, prompts, json, null, modelo).extras });
   return responder(200, { ...prompts, modelo, gemini: json });
 };
-

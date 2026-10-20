@@ -24,10 +24,6 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 // campana-v481.mjs prueba aparte. La matriz de D hereda el entorno.
 process.env.CONVAU_CAMPANA481 = process.env.CONVAU_CAMPANA481 || 'apagado';
 process.env.CONVAU_COMOESTA = process.env.CONVAU_COMOESTA || 'apagado';
-// La comparación histórica de v478 aísla también los planificadores que
-// llegaron después. Sus regresiones e integración se prueban por separado.
-process.env.CONVAU_ARGUMENTOS = process.env.CONVAU_ARGUMENTOS || 'apagado';
-process.env.CONVAU_GESTIONES = process.env.CONVAU_GESTIONES || 'apagado';
 import { dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
@@ -243,4 +239,3 @@ else {
 
 console.log(`\n${comprobaciones} comprobaciones · ${problemas} problemas`);
 process.exit(problemas ? 1 : 0);
-
