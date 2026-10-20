@@ -96,7 +96,7 @@
 import { PLANTILLAS, CLIENTES_DE_EJEMPLO, noDisponible, renderPlantilla, cuentaComoAngel, franjaDeHora, generoDeTrato, GENERO,
          decidirTipo, primeraFraseDe, arranqueDe, fnv, nombreDudoso, nombreInseguro } from './banco-angel.mjs';
 import { armarGestorIA, ahoraLocal, nombreParaSaludarIA, enDiaDeNota, TONO_POR_PRESION, EXPLICA_TONO_SRC, SIN_COMO_ESTA_V481,
-         CIERRE_V477, cierreDelCasoV477, elegirCierreV477, leerPalancaCierreV477, palancaCierreDeV477, esCampanaV481 } from './prompt-gestor.mjs';
+         CIERRE_V477, cierreDelCasoV477, elegirCierreV477, leerPalancaCierreV477, palancaCierreDeV477 } from './prompt-gestor.mjs';
 import { claveHistorialDeIA, turnosDesdeIA, turnosVigentesIA } from '../../www/ia-entrada.js';
 import { FRASES_AJENAS_AL_GESTOR, loQueNoVaAngelIA } from '../../www/ia-guardrail.js';
 
