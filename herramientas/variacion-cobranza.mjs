@@ -6,7 +6,7 @@ import {
   enfoquesDePalancaCobranza, leerPalancaEj,
 } from '../netlify/lib/ejemplos-angel.mjs';
 
-assert.equal(VARIACION_COBRANZA, process.env.CONVAU_VARIACION_COBRANZA !== 'apagado');
+assert.equal(VARIACION_COBRANZA, process.env.CONVAU_VARIACION_COBRANZA !== 'apagado' && process.env.CONVAU_ARGUMENTOS !== 'apagado');
 assert.equal(ENFOQUES_COBRANZA.length, 5);
 assert.equal(new Set(ENFOQUES_COBRANZA.map(e => e.id)).size, 5);
 
