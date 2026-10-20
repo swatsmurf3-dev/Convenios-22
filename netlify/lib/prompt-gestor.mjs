@@ -2275,11 +2275,119 @@ function noDigas(lista) {
   return lista.filter(f => f.enPrompt !== false).map(f => f.nombre.replace(/ \(.*\)$/, '')).join(' · ');
 }
 
+// ── Variedad de ARGUMENTOS de cobranza, dependiente de chips ─────────
+// Complementa el ángulo; no cambia cifras, ofertas, consecuencias,
+// estructura obligatoria ni reglas de trato. Fuera del recado a terceros.
+// La variante no agrega nuevos hechos: solo organiza hechos disponibles.
+export const ARGUMENTOS_COBRANZA = true && process.env.CONVAU_ARGUMENTOS !== 'apagado';
+export const EJES_COBRANZA = {
+  cobro: [
+    { id: 'estado', foco: 'El dato verificable de la cuenta es el punto de partida; después enlaza ese dato con una petición clara de su pago, sin repetir cifras ni desglosar el adeudo.' },
+    { id: 'concretar', foco: 'Da prioridad al siguiente paso concreto para atender el pago requerido; aporta después el contexto comprobable que justifica el contacto, sin presión innecesaria.' },
+    { id: 'coordinar', foco: 'Haz útil el contacto para coordinar la recepción del pago: pide una confirmación sobre su disponibilidad u horario, sin afirmar que ya hay visita acordada. Si el cierre ya ofrece pasar al domicilio, no vuelvas a ofrecerlo en el cuerpo.' },
+    { id: 'verificar', foco: 'Distingue con claridad la verificación de un pago ya realizado y la necesidad de cubrirlo si sigue pendiente. No atribuyas respuestas, promesas ni pagos que no estén registrados.' },
+    { id: 'facilitar', foco: 'Enfatiza una gestión práctica y respetuosa: qué necesita confirmar el cliente y cómo podrías facilitar la recepción del pago si él lo solicita. No inventes rutas, visitas ni dificultades personales.' },
+    { id: 'siguiente', foco: 'Centra el cuerpo en una única decisión útil: confirmar cuándo podrá atender el pago o cómo desea coordinar su recepción. La petición y el dato del adeudo no deben aparecer varias veces.' },
+  ],
+  dialogo: [
+    { id: 'escuchar', foco: 'Formula una pregunta abierta y respetuosa para entender qué ocurrió con la cuenta; sin pedir pago, monto, horario ni visita.' },
+    { id: 'situacion', foco: 'Pregunta de forma sencilla por la situación actual de la cuenta sin dar por hecho problemas personales o falta de voluntad.' },
+    { id: 'aclarar', foco: 'Explica brevemente que buscas aclarar el estado de la cuenta y deja una sola invitación concreta a explicar qué pasó.' },
+    { id: 'respuesta', foco: 'Prioriza que la persona pueda contestar de forma cómoda y directa qué necesita que revises; no ofrezcas soluciones que todavía no estén autorizadas.' },
+  ],
+  comprobante: [
+    { id: 'verificar', foco: 'Solicita el comprobante del pago que la persona dice haber realizado, explicando que servirá para revisar su registro, sin afirmar que ya se validó.' },
+    { id: 'registro', foco: 'Enfoca el mensaje en contrastar el comprobante con lo que aparece registrado; no vuelvas a pedir dinero ni sugieras pasar a cobrar.' },
+    { id: 'confirmacion', foco: 'Reconoce lo informado por la persona sin contradecirlo ni confirmarlo antes de verificar; pide el comprobante como único siguiente paso.' },
+  ],
+  documento: [
+    { id: 'situacion', foco: 'Dedica el renglón libre a describir con sobriedad la situación de la cuenta, exclusivamente con los datos disponibles; no repitas el importe ya escrito.' },
+    { id: 'atencion', foco: 'En los renglones libres, explica por qué se requiere una respuesta para atender el pendiente, sin amenazas ni afirmaciones jurídicas nuevas.' },
+    { id: 'tramite', foco: 'Si hay renglones libres, enfócalos en el siguiente paso de atención o revisión posible, sin inventar procedimientos, plazos o autorizaciones.' },
+  ],
+};
+
+/** Todos los chips llegan aquí con su valor efectivo; «Líneas exactas»
+ * tiene prioridad sobre la extensión. Devuelve null si el interruptor cae. */
+export function argumentoCobranzaPorChips(c, { semilla = '', fecha = '', recientes = [] } = {}) {
+  if (!ARGUMENTOS_COBRANZA || !c || c.forma === 'recado') return null;
+  const forma = String(c.forma || 'cobro');
+  const pool = EJES_COBRANZA[forma] || EJES_COBRANZA.cobro;
+  const nota = !!String(c.nota || '').trim();
+  const alternativas = c.solucion && c.solucion !== 'auto';
+  const sugerido = Number(c.sugerido) > 0;
+  const oferta = !!String(c.oferta || '').trim();
+  const presionReal = c.presionChip || c.presion;
+  const noVisita = !!(c.lectura && (
+    c.lectura.sinPaso ||
+    Array.isArray(c.lectura.cats) && c.lectura.cats.includes('noVisita')
+  ));
+  const list = pool.filter(x => {
+    if (forma !== 'cobro') return true;
+    if (x.id === 'coordinar' && (nota || c.cuando || oferta || noVisita)) return false;
+    if (x.id === 'facilitar' && (nota || oferta || alternativas || noVisita)) return false;
+    if (x.id === 'verificar' && (oferta || presionReal === 'alta' && c.situacion !== 'seguimiento')) return false;
+    if (x.id === 'siguiente' && (sugerido || oferta || alternativas || noVisita)) return false;
+    return true;
+  });
+  const candidatos = list.length ? list : pool;
+  const idRecientes = (Array.isArray(recientes) ? recientes : []).slice(-3);
+  const llave = [semilla, fecha, forma, c.situacion, c.objetivo, presionReal, c.extension, c.solucion].join('|');
+  const orden = candidatos.slice().sort((a,b)=>fnv(llave + '|' + a.id) - fnv(llave + '|' + b.id) || a.id.localeCompare(b.id));
+  const plan = orden.find(x => !idRecientes.includes(x.id)) || orden[0];
+  const lineas = Number(c.frases) > 0 ? Math.round(Number(c.frases)) : 0;
+  const corto = lineas ? lineas <= 4 : c.extension === 'corto';
+  const detallado = !lineas && c.extension === 'detallado';
+  const detalle = corto
+    ? 'Extensión corta o espacio limitado: una idea central, sin repetirla ni agregar apartados. Si hay líneas exactas, respétalas.'
+    : detallado
+      ? forma === 'cobro'
+        ? 'Extensión detallada: desarrolla la idea principal y uno o dos apoyos DIFERENTES si hay datos verificables: estado de la cuenta, acción solicitada y coordinación de recepción cuando proceda. Evita relleno, desgloses y hechos inventados.'
+        : forma === 'documento'
+          ? 'Extensión detallada: desarrolla únicamente los renglones libres permitidos con argumentos distintos y verificables; no cambies títulos, fórmulas ni cláusulas.'
+          : 'Extensión detallada: formula la pregunta o solicitud de comprobante con claridad y explica brevemente para qué necesitas la respuesta, sin añadir cobros ni visitas.'
+      : 'Extensión normal: desarrolla la idea central con un apoyo verificable o una explicación práctica breve. Evita decir lo mismo dos veces.';
+  // La FORMA efectiva manda sobre la situación visible en chips:
+  // «ya pagó», «saber qué pasó» y documento jamás reciben una oferta de visita.
+  const situacion = forma === 'comprobante'
+    ? 'Comprobante: verifica lo que el cliente reporta como pagado; no vuelvas a cobrar ni ofrezcas pasar a su domicilio.'
+    : forma === 'dialogo'
+      ? 'Saber qué pasó: escucha y comprende la situación, sin pedir abonos ni visitas.'
+      : forma === 'documento'
+        ? 'Notificación formal: conserva su estructura y los renglones fijos; solo guía los renglones libres con información acreditada.'
+        : noVisita
+          ? 'La nota impide una visita: no ofrezcas pasar al domicilio ni pidas hora para acudir.'
+          : c.situacion === 'seguimiento'
+            ? 'No sé si ya pagó: no des por hecho que sigue sin pagar; ofrece verificar comprobante si procede y no afirmes que no contestó.'
+            : 'Visita hoy: puedes ofrecer coordinar la recepción solo si corresponde, sin anunciar una visita no acordada.';
+  const objetivo = forma === 'dialogo'
+    ? 'El objetivo exclusivo es escuchar qué pasó: no propongas soluciones, importes ni acuerdos antes de conocer su respuesta.'
+    : forma === 'comprobante'
+      ? 'El objetivo exclusivo es comprobar el pago que la persona reportó: no solicites un pago adicional.'
+      : forma === 'documento'
+        ? 'El objetivo es informar formalmente y solicitar la respuesta permitida por el documento, sin cambiar sus cláusulas ni sus renglones fijos.'
+        : c.objetivo === 'salida'
+          ? 'Objetivo «Que acepte una salida»: describe solo caminos que el motor y los datos permitan; evita pedir una cifra distinta de la autorizada.'
+          : 'Objetivo «Que pague hoy»: pide una respuesta concreta sobre el pago requerido, salvo que la situación, la nota o los datos indiquen otra cosa.';
+  const condicion = oferta ? 'Lo autorizado manda y se reproduce solo con las cifras y condiciones reales; no añadas descuentos o plazos.'
+    : sugerido ? 'El pago sugerido exacto manda: no lo sustituyas por un importe libre.'
+    : alternativas ? (corto ? 'Extensión corta: no fuerces a explicar una alternativa que este formato no permite; conserva solo lo que el motor admite.' : 'La alternativa seleccionada manda: menciónala según las instrucciones de autorización, sin inventar términos.')
+    : 'Sin alternativa autorizada, no inventes descuentos, planes ni importes.';
+  const cierre = forma === 'cobro'
+    ? 'Conserva el tono y la información autorizada. Si el cierre ya ofrece pasar al domicilio, no dupliques la oferta. Nunca anuncies visitas sin acordarlas.'
+    : forma === 'documento'
+      ? 'Conserva la estructura formal obligatoria, el registro respetuoso y los hechos comprobados. No introduzcas visitas ni condiciones nuevas.'
+      : 'Conserva exclusivamente la petición que corresponde a esta forma, sin presiones ni cobros adicionales. No ofrezcas visitas.';
+  return { id: plan.id, forma, nombre: plan.id, foco: plan.foco,
+    instrucciones: [plan.foco, situacion, objetivo, condicion, detalle,
+      'La situación, el tono, la nota del gestor y toda restricción autorizada tienen prioridad sobre esta guía.', cierre].join(' ') };
+}
+
 /**
  * Arma el prompt de un caso (el que devuelve casoGestorIA, o uno a mano como
  * los de las rondas). Devuelve el prompt y lo que la revisión necesita.
  */
-export function promptGestor(c0, { gestor, ahora, fecha: fechaFija, evitar, evitarCierre, anteriores = [], ejemplos = null, anterioresAngel = [], recado = null } = {}) {
+export function promptGestor(c0, { gestor, ahora, fecha: fechaFija, evitar, evitarCierre, evitarArgumento = [], anteriores = [], ejemplos = null, anterioresAngel = [], recado = null } = {}) {
   const c = { forma: 'cobro', situacion: 'visita', extension: 'normal', presion: 'media', tipo: 'normal', ...c0 };
   const { hora, fecha: hoy, dia } = ahoraLocal(ahora);
   const fecha = fechaFija || hoy;
@@ -2297,7 +2405,7 @@ export function promptGestor(c0, { gestor, ahora, fecha: fechaFija, evitar, evit
   // Va aquí, con el día y la lectura de la nota ya puestos.
   if (typeof ejemplos === 'function' && c.forma === 'cobro') {
     const sel = ejemplos(c);
-    if (sel && Array.isArray(sel.textos) && sel.textos.length) return promptAngel(CAMPANA_V478 ? { ...c, fechaHoy: fecha } : c, { sel, anteriores: anterioresAngel });
+    if (sel && Array.isArray(sel.textos) && sel.textos.length) return promptAngel(CAMPANA_V478 ? { ...c, fechaHoy: fecha } : c, { sel, anteriores: anterioresAngel, evitarArgumento });
   }
   // v460 · El recado con los ejemplos de Angel (el plan de recados-banco.mjs,
   // que llega por armarGestorIA; sin él, promptRecado de siempre).
@@ -2313,13 +2421,14 @@ export function promptGestor(c0, { gestor, ahora, fecha: fechaFija, evitar, evit
   // Presión Alta («su respuesta el día de hoy») se quedan: la respuesta sí es hoy.
   const cierre = c.cuando && c.cuando.dia && cierre0.id === 'c6' ? { ...cierre0, texto: enDiaDeNota(cierre0.texto, c.cuando.dia) } : cierre0;
 
-  if (c.forma === 'documento') return promptDocumento(c, { yo, angulo, giro, ej });
+  const argumento = argumentoCobranzaPorChips(c, { semilla: c.semilla || c.numCliente || c.nombre || '', fecha, recientes: evitarArgumento });
+  if (c.forma === 'documento') return promptDocumento(c, { yo, angulo, giro, ej, argumento });
   if (c.forma === 'recado') return promptRecado(c, { yo, saludo, angulo, cierre, giro, ej });
-  return promptChat(c, { yo, saludo, Saludo, la, angulo, cierre, giro, ej, anteriores, hora, solo });
+  return promptChat(c, { yo, saludo, Saludo, la, angulo, cierre, giro, ej, anteriores, hora, solo, argumento });
 }
 
 // ── EL CHAT: cobro, «Saber qué pasó» y comprobante ───────────────────
-function promptChat(c, { yo, saludo, Saludo, la, angulo, cierre, giro, ej, anteriores, solo }) {
+function promptChat(c, { yo, saludo, Saludo, la, angulo, cierre, giro, ej, anteriores, solo, argumento }) {
   const forma = c.forma;
   const seguimiento = c.situacion === 'seguimiento';
   const sit = seguimiento ? 'seguimiento' : 'visita';
@@ -2617,7 +2726,7 @@ ${busca}
 ${notaSec}## El mensaje, en este orden
 ${orden}
 
-${angSec}
+${argumento ? '## Variedad del argumento (solo lo que cabe en esta situación)\n' + argumento.instrucciones + '\n\n' : ''}${angSec}
 ${extra.length ? '\n' + extra.join('\n\n') + '\n' : ''}
 ## No digas
 ${noDigasLista.map(x => '- ' + x).join('\n')}
@@ -2703,7 +2812,7 @@ Un solo párrafo, sin emojis ni firma. Responde solo con el texto del mensaje.`;
     if (forma === 'cobro' && !c.oferta && !parcialPedidoV466(c, lect)) prohibir.push({ src: PARCIAL_V466_SRC, flags: 'i', txt: 'lo que pides es su pago completo, no una parte ni lo que tenga' });
   }
   return {
-    system, user: diaNota || (lectCobro && lectCobro.sinHoy) ? 'Escribe el mensaje para este cliente.' : 'Escribe el mensaje de hoy para este cliente.', fijas, angulo: angulo.id,
+    system, user: diaNota || (lectCobro && lectCobro.sinHoy) ? 'Escribe el mensaje para este cliente.' : 'Escribe el mensaje de hoy para este cliente.', fijas, angulo: angulo.id, argumento: argumento ? argumento.id : '',
     clave: diaNota && angulo.claveOtroDia ? angulo.claveOtroDia : angulo.clave, claveTxt: angClaveTxt,
     cierre: cierre.texto, cierreId: cierre.id, noDecir: NO_DECIR_GESTOR, cuando,
     revision: { forma, preguntas: forma === 'dialogo', lista: 'chat', exigir, prohibir, libres, anteriores,
@@ -3034,7 +3143,7 @@ export function tonoDelMensaje(c, { lect = null, seg = false, comoPidio = '', do
 
 //   sel  lo que escogió elegirEjemplosAngel: { tipo, ids, textos, yo, yoPila,
 //        nombre, trato, cuenta, franja, minutos, diaEj }
-function promptAngel(c, { sel, anteriores = [] }) {
+function promptAngel(c, { sel, anteriores = [], evitarArgumento = [] }) {
   const yo = sel.yo, yoPila = sel.yoPila || sel.yo;
   const franja = sel.franja;
   const saludo = franja === 'manana' ? 'buenos días' : franja === 'tarde' ? 'buenas tardes' : 'buenas noches';
@@ -3413,13 +3522,28 @@ function promptAngel(c, { sel, anteriores = [] }) {
          // atraso, las cifras juntas, el porqué y la activación), no el de sus ejemplos.
          // El de Jorge que aprobó Angel tiene 143 palabras (Suave, Normal): 123–163.
          + (CAMP && CAMP.v481 ? (T.tono === 'suave' ? -35 : -10) + (CAMP.detallado ? 10 : 0) : 0) }) : null;
+  // Variar lo que el texto ARGUMENTA, no solo el saludo. Si el caso ya trae
+  // una oferta, una cifra sugerida, una nota con día o un mandato de Alta,
+  // esas instrucciones siempre mandan; el eje es solo una guía de desarrollo.
+  const argumentoIA = campana481 ? null : (sel.variacion
+    ? { id: sel.variacion.id, instrucciones: sel.variacion.orden }
+    : argumentoCobranzaPorChips(c, {
+        semilla: (Array.isArray(sel.ids) ? sel.ids.join('.') : '') + '|' + String(c.semilla || ''),
+        fecha: c.fechaHoy || '',
+        recientes: evitarArgumento,
+      }));
+  const ordenObligatorio = !!(c.oferta || c.sugerido || fijo || diaNota || acFecha || alta);
+  const argumentoSec = argumentoIA
+    ? '\n\n## Desarrollo particular de esta versión (subordinado al caso)\n' + argumentoIA.instrucciones
+      + (ordenObligatorio ? ' No cambies el orden que las cifras, la nota, el tono o la oferta ya requieren.' : ' No copies la estructura de los ejemplos: desarrolla un cuerpo propio.')
+    : '';
   // v461 · El tono del chip (o el de la nota), después de los ejemplos y de la
   // nota, antes de «Además»: manda sobre los ejemplos. Con el orden de JS.
   const tonoSec = T ? `\n\n## El tono de este mensaje (manda sobre los ejemplos)\n${
     TONOS_ANGEL[T.tono].como({ noSabe, breve, detallado: c.extension === 'detallado', molesto: c.tipo === 'molesto', noPuede: c.tipo === 'noPuede',
                                abierta: !otraIdea, diaFijo: !!diaPaso, pregunta: /¿/.test(entradaTxt), firme: T.firme, requerido: PR, ...(SV ? { cierre: true } : {}) }).filter(Boolean)
       .map((x, i) => i ? x : `${T.porNota ? 'Como pide tu nota' : TONOS_ANGEL[T.tono].nombre}: ${minus(x)}`)
-      .concat(T.orden ? [T.orden.txt] : [])
+      .concat(T.orden && (!argumentoIA || ordenObligatorio) ? [T.orden.txt] : [])
       .concat([`Largo: de ${largo[0]} a ${largo[1]} palabras en total, contando la entrada y la despedida.`]).map(x => '- ' + x).join('\n')}` : '';
 
   // Cuántas oraciones: las suyas, de 5 a 7 en el primer mensaje y de 3 a 6 en
@@ -3483,7 +3607,7 @@ ${busca}
 ## El cliente
 ${datos.map(x => '- ' + x).join('\n')}
 
-${ejemplosSec}${anteriorSec}${notaSec ? '\n\n' + notaSec.trimEnd() : ''}${tonoSec}${ademasSec}
+${ejemplosSec}${anteriorSec}${notaSec ? '\n\n' + notaSec.trimEnd() : ''}${tonoSec}${argumentoSec}${ademasSec}
 
 ## Formato
 ${campana481 && !seg && !breve ? 'En párrafos cortos, separados por una línea en blanco: la entrada; por qué le escribes; su atraso y la campaña; por qué sale en menos y lo que gana; la activación y la oferta de pasar; y la despedida, sola al final. Sin emojis ni firma. Negritas de WhatsApp (*…*) solo en la cuenta y las cifras.' : 'Un solo párrafo (o los que usan los ejemplos), sin emojis ni firma. Negritas de WhatsApp (*…*) solo en la cuenta y el monto, como en los ejemplos.'} ${CI ? `${entradaTxt ? `Entra con la entrada de arriba${seg ? '' : ' (el saludo y tu presentación)'}` : `Entra con ${seg ? 'el saludo de la hora' : 'el saludo de la hora y tu presentación'}`} y sale con la oferta de pasar a su domicilio (arriba, tal cual) y, al final, la despedida en su propia oración y sin nada después: «${CI.despedida}»` : DV ? `${entradaTxt ? `Entra con la entrada de arriba${seg ? '' : ' (el saludo y tu presentación)'}` : `Entra con ${seg ? 'el saludo de la hora' : 'el saludo de la hora y tu presentación'}`} y sale con la despedida en su propia oración y sin nada después: «${DV}»` : `${entradaTxt ? `Entra con la entrada de arriba${seg ? '' : ' (el saludo y tu presentación)'} y sale como ellos` : `Entra y sale como ellos: ${seg ? 'el saludo de la hora al principio' : 'el saludo de la hora y tu presentación al principio'} y`}, al final, con la despedida en su propia oración y sin nada después: «${despUna}» (o «${despOtra}», o la de los ejemplos)`}. En medio no agradeces ni le deseas que esté bien, ${PR ? 'y no dices dónde andas ni por dónde vas a andar' : 'y dices zona o sector, no colonia'}. Habla como él: «revisar» (no «checar»), «dígame» (no «indíqueme»), ${CI || DV ? `«su pago» (no «el dinero», ni «trámite» ni «estado de cuenta»)${PR ? `; lo que pides es su pago completo${monto ? ', con su monto' : ''}` : ''}` : PR ? `pasar a recibir su pago (no «páseme el dinero», ni «trámite» ni «estado de cuenta»); lo que pides es su pago completo${monto ? ', con su monto' : ''}` : 'pasar a recibir su abono (no «páseme el dinero», ni «trámite» ni «estado de cuenta»)'}${loQueTenga}. Para decir que te aparece: «todavía me aparece» o «en este momento me aparece» (sin «ahorita» ni diminutivos). Responde solo con el texto del mensaje.`;
@@ -3643,7 +3767,7 @@ ${campana481 && !seg && !breve ? 'En párrafos cortos, separados por una línea 
   if (lect) for (const p of lect.prohibir) prohibir.push(p);
   return {
     angel: true, system, user: diaNota || sinHoyNota || nocheSinNota ? 'Escribe el mensaje para este cliente.' : 'Escribe el mensaje de hoy para este cliente.',
-    fijas: [], angulo: 'angel', clave: null, claveTxt: '', cierre: '', cierreId: '', noDecir: null, cuando,
+    fijas: [], angulo: 'angel', argumento: argumentoIA ? argumentoIA.id : '', clave: null, claveTxt: '', cierre: '', cierreId: '', noDecir: null, cuando,
     // (v477 r2 · Con el largo en palabras —el tono, v461—, sin el conteo de
     // oraciones: contaba la entrada y la oferta, y en Corto avisaba siempre.)
     revision: { forma: 'angel', preguntas: true, lista: 'angel', exigir, prohibir, literales, libres: CIERRE_V477 && T ? null : libres, anteriores,
@@ -3949,7 +4073,7 @@ export function arregloPrimeroAngel(textoCrudo, opciones) {
 }
 
 // ── LA NOTIFICACIÓN FORMAL ───────────────────────────────────────────
-function promptDocumento(c, { yo, angulo, giro, ej }) {
+function promptDocumento(c, { yo, angulo, giro, ej, argumento }) {
   const num = String(c.numCliente || '').trim();
   const monto = Number(c.monto) > 0 ? dinero(c.monto) : '';
   const dias = Number(c.dias) > 0 ? Math.round(Number(c.dias)) : 0;
@@ -4055,7 +4179,7 @@ ${orden}
 Lo que va entre comillas se copia tal cual, letra por letra. Lo demás lo escribes tú.
 
 ## Ángulo de los renglones tuyos: ${angulo.nombre}
-${angsUnicos.length > 1 ? angsUnicos.map((a, i) => `Renglón ${i + 1}, ${a.nombre}: ${a.claveTxt}. Por ejemplo: «${rotar(a.ej, ej, 1)[0]}»`).join('\n') + '\nEscríbelos como los ejemplos; uno no repite lo del otro.' : `Lo que no puede faltar: ${angulo.claveTxt}.\nAsí lo escribe un gestor de aquí. Escríbelo como el ejemplo:\n- ${rotar(angulo.ej, ej, 1)[0]}`}
+${argumento && libres > 0 ? 'Variedad de los renglones libres: ' + argumento.instrucciones + '\n' : ''}${angsUnicos.length > 1 ? angsUnicos.map((a, i) => `Renglón ${i + 1}, ${a.nombre}: ${a.claveTxt}. Por ejemplo: «${rotar(a.ej, ej, 1)[0]}»`).join('\n') + '\nEscríbelos como los ejemplos; uno no repite lo del otro.' : `Lo que no puede faltar: ${angulo.claveTxt}.\nAsí lo escribe un gestor de aquí. Escríbelo como el ejemplo:\n- ${rotar(angulo.ej, ej, 1)[0]}`}
 ${alt ? `\n## La alternativa: ${alt.nombre}\n${alt.idea}\nPor ejemplo: «${alt.ejDoc}»\n` : ''}${c.oferta ? `\n## Lo autorizado en el PAX\nLo copió el gestor tal como lo leyó: de ahí salen las cifras, la redacción es tuya. Las cifras se copian tal cual: no las sumes, no las restes, no calcules descuentos ni porcentajes y no agregues condiciones ni plazos. No pegues la nota.\n${aislarContenidoNoConfiable(c.oferta, 'lo autorizado en el PAX')}\n` : ''}
 ## No escribas
 - Lenguaje de autoridad o de juicio: «apercibimiento», «se le requiere», «término improrrogable», «se procederá», artículos, códigos, juzgados, despachos, demanda, embargo, abogados.
@@ -4072,7 +4196,7 @@ Un renglón por línea, como arriba. Responde solo con el documento.`;
   const prohibir = (!alt && !c.oferta) ? [{ src: '\\bdescuento|\\bplan\\s+de\\s+pagos?\\b|\\breestructur', flags: 'i', txt: 'sin oferta del PAX ni alternativa elegida no se ofrecen planes ni descuentos' }] : [];
   const fijas = [titulo, `C. ${nombre}`, 'Presente.', primera, ...(acuerdo ? [acuerdo] : []), ...(consec ? [consec] : []), ...(vigencia ? [vigencia] : []), peticion, ...firma];
   return {
-    system, user: 'Escribe la notificación para este cliente.', fijas, angulo: angulo.id,
+    system, user: 'Escribe la notificación para este cliente.', fijas, angulo: angulo.id, argumento: argumento && libres > 0 ? argumento.id : '',
     // Sin clave de ángulo: en registro formal el modelo siempre lo parafrasea
     // («no se refleja ningún abono»), y la prueba real marcaba documentos buenos.
     // Lo que no puede decir lo revisa NO_DECIR_DOC_IA.
@@ -4796,7 +4920,7 @@ export function casoGestorIA(entrada, { ahora, presionChip = '' } = {}) {
 
   const ac = o.acuerdo;
   const caso = {
-    forma, origen, situacion, presion, extension, frases, tipo, solucion, oferta, cifrasOferta: cifrasDeOferta(oferta), nota: forma === 'recado' ? '' : nota,
+    forma, origen, situacion, objetivo: arb.objetivoEf, presion, extension, frases, tipo, solucion, oferta, cifrasOferta: cifrasDeOferta(oferta), nota: forma === 'recado' ? '' : nota,
     // v461 r3 · El chip tal como lo tocó el gestor: el árbitro encaja «No sé si
     // ya pagó» y «Saber qué pasó» a Media con Alta, y la notificación a Media
     // con Suave, y el chip no hacía nada (Angel: «que cada chip cumpla su
@@ -4893,6 +5017,7 @@ export function anterioresDesdeIA(misMensajes, noRepetir, { angel = false } = {}
 
 export const PALANCA_GESTOR_IA = 'gestor:';
 export const PALANCA_CIERRE_IA = 'gestor-cierre:';
+export const PALANCA_ARGUMENTO_IA = 'gestor-argumento:';
 
 /**
  * Los prompts de este camino, con la forma que devuelve armarCobranza, o null
@@ -4906,11 +5031,12 @@ export function armarGestorIA(entrada, { ahora, ejemplos = null, recado = null, 
   const pals = (Array.isArray(mem.palancasGastadas) ? mem.palancasGastadas : []).filter(p => typeof p === 'string');
   const evitar = pals.filter(p => p.startsWith(PALANCA_GESTOR_IA)).map(p => p.slice(PALANCA_GESTOR_IA.length));
   const evitarCierre = pals.filter(p => p.startsWith(PALANCA_CIERRE_IA)).map(p => p.slice(PALANCA_CIERRE_IA.length));
+  const evitarArgumento = pals.filter(p => p.startsWith(PALANCA_ARGUMENTO_IA)).map(p => p.slice(PALANCA_ARGUMENTO_IA.length));
   // v460 · `ejemplos` (de ejemplos-angel.mjs, con su interruptor): la función
   // que escoge los ejemplos de Angel para el cobro. Sin ella, la v459.
   let sel = null;
   const elegir = typeof ejemplos === 'function' ? cc => (sel = ejemplos(cc)) : null;
-  const p = promptGestor(c, { gestor: String(o.nombreGestor || '').trim(), ahora, evitar, evitarCierre,
+  const p = promptGestor(c, { gestor: String(o.nombreGestor || '').trim(), ahora, evitar, evitarCierre, evitarArgumento,
                               anteriores: c.forma === 'documento' || c.forma === 'recado' ? [] : anterioresDesdeIA(mem.misMensajes, mem.noRepetir),
                               ...(elegir ? { ejemplos: elegir, anterioresAngel: anterioresDesdeIA(mem.misMensajes, mem.noRepetir, { angel: true }) } : {}),
                               ...(recado ? { recado } : {}) });
@@ -4928,7 +5054,8 @@ export function armarGestorIA(entrada, { ahora, ejemplos = null, recado = null, 
     return {
       systemPrompt: p.system, userPrompt: p.user,
       palancas: [sel.palanca, ...(CIERRE_V477 && sel.cierre && sel.cierre.palanca ? [PALANCA_CIERRE_V477 + sel.cierre.palanca] : []),
-                 ...(CA8 && CA8.palanca ? [PALANCA_CAMPANA_V478 + CA8.palanca] : [])],
+                 ...(CA8 && CA8.palanca ? [PALANCA_CAMPANA_V478 + CA8.palanca] : []),
+                 ...(p.argumento ? [PALANCA_ARGUMENTO_IA + p.argumento] : [])],
       gestor: { v: 3, forma: 'angel', angulo: 'angel', fijas: [], cierre: '', clave: '', claveFlags: '', claveTxt: '', tipo: c.tipo,
                 tipoAngel: sel.tipo, ejemplos: sel.ids.slice(), nombreSaludo: sel.nombre || '',
                 ...p.revision, montoEnTexto, cifrasExtra, ...(p.cuando ? { cuando: p.cuando } : {}),
@@ -4958,7 +5085,7 @@ export function armarGestorIA(entrada, { ahora, ejemplos = null, recado = null, 
   const montoEnTexto = c.sugerido > 0 ? c.sugerido : (c.forma !== 'comprobante' && c.forma !== 'recado' && c.monto > 0 ? c.monto : 0);
   return {
     systemPrompt: p.system, userPrompt: p.user,
-    palancas: [PALANCA_GESTOR_IA + p.angulo, ...(p.cierreId ? [PALANCA_CIERRE_IA + p.cierreId] : [])],
+    palancas: [PALANCA_GESTOR_IA + p.angulo, ...(p.cierreId ? [PALANCA_CIERRE_IA + p.cierreId] : []), ...(p.argumento ? [PALANCA_ARGUMENTO_IA + p.argumento] : [])],
     gestor: { v: 2, forma: c.forma, angulo: p.angulo, fijas: p.fijas, cierre: p.cierre,
               clave: p.clave ? p.clave.source : '', claveFlags: p.clave ? p.clave.flags : '', claveTxt: p.claveTxt, tipo: c.tipo,
               ...p.revision, ...(p.firma ? { firma: p.firma } : {}),
