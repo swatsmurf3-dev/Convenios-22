@@ -252,7 +252,7 @@ if (P.REPARAR_ANGEL) {
   const conForma = r => [...(gBase.prohibir || []), ...(gBase.exigir || [])].filter(x => x.forma === true).map(x => String(x.txt));
   const formas = conForma();
   // (v477 · y la visita fuera de la oferta: el código la quita.)
-  ok(formas.length >= 4 && formas.every(t => /^palabras que él no usa|quedo pendiente|^Presión (suave|media|alta)|^Largo: pasa de|^el largo: de|día de pago|^la visita va una sola vez|^no le preguntes cómo está/.test(t)),
+  ok(formas.length >= 4 && formas.every(t => /^palabras que él no usa|^habla del pago y de la respuesta|quedo pendiente|^Presión (suave|media|alta)|^Largo: pasa de|^el largo: de|día de pago|^la visita va una sola vez|^no le preguntes cómo está/.test(t)),
     `en la revisión (Media), «forma» solo en sus palabras, «quedo pendiente», el tono, el largo y su día de pago${P.CIERRE_V477 ? ' (y la visita fuera de la oferta)' : ''} (${formas.length})`, formas.join(' / '));
   const alta = await soloPrompt(AP, crudoDe({ hoja: { tono: 'alta' } }));
   const formasAlta = [...(alta.gestor.prohibir || []), ...(alta.gestor.exigir || [])].filter(x => x.forma).map(x => x.txt);
@@ -445,3 +445,4 @@ const APAGADOS = { CONVAU_REPARAR: 'apagado', CONVAU_DIAPAGO: 'apagado', CONVAU_
 
 console.log(`\n${comprobaciones} comprobaciones · ${problemas} problemas`);
 process.exit(problemas ? 1 : 0);
+

@@ -9,7 +9,7 @@ if (!process.argv.includes('--gemini')) {
   console.error('La evaluación consume generaciones reales. Ejecute con --gemini. No envía WhatsApp ni escribe Firebase.');
   process.exit(2);
 }
-const salida = process.env.CONVAU_EVAL_SALIDA || 'evaluaciones/cobranza-20261020';
+const salida = process.env.CONVAU_EVAL_SALIDA || 'evaluaciones/cobranza-20261020-r2';
 const sitios = [
   {id:'produccion',url:process.env.CONVAU_PRODUCCION_URL || 'https://magenta-chaja-f4a2b0.netlify.app'},
   {id:'preview',url:process.env.CONVAU_PREVIEW_URL || 'https://deploy-preview-60--magenta-chaja-f4a2b0.netlify.app'},
@@ -18,6 +18,10 @@ const casos = [
   {id:'normal',n:5,hoja:{}},
   {id:'detallado',n:5,hoja:{extension:'detallado'}},
   {id:'sugerido',n:5,hoja:{extension:'detallado',cifra:'sugerido',pagoSugerido:'740'}},
+  {id:'suave_otra_clienta',n:5,cliente:{nombre:'MARIA ELENA SOTO RUIZ',numCliente:'01-01-00000-0000001',diaPago:'Martes'},
+    hoja:{tono:'suave',presion:'suave',montoManual:'820',atraso:'6'}},
+  {id:'alta_otro_cliente',n:5,cliente:{nombre:'RAUL NAVARRO GARCIA',numCliente:'01-01-00000-0000002',diaPago:'Viernes'},
+    hoja:{tono:'alta',presion:'alta',extension:'detallado',montoManual:'2300',atraso:'38'}},
   {id:'sin_visita_alta',n:1,hoja:{tono:'alta',presion:'alta',contexto:'No quiere que pase al domicilio'}},
   {id:'sin_cifras',n:1,hoja:{extension:'detallado',monto:false,pagoSugerido:'740'}},
   {id:'pago_reportado',n:1,hoja:{contexto:'Ya pagó ayer'}},
@@ -25,7 +29,7 @@ const casos = [
   {id:'saber_que_paso',n:1,hoja:{etapa:'dialogo',extension:'normal'}},
   {id:'campana',n:1,hoja:{extension:'detallado',oferta:'Campaña autorizada: regulariza con $900 y cubre su atraso'}},
 ];
-const ahora = Date.parse('2026-10-19T17:00:00Z');
+const ahora = Date.now();
 const cliente = {nombre:'CARLOS HERNANDEZ LOPEZ',numCliente:'01-01-00000-0000000',telefono:'0000000000',
   tipo:'convenio',diaPago:'Lunes',cuotaSemanal:420,numeroPagos:52,pagosRealizados:12};
 const hoja = {etapa:'visita',objetivo:'hoy',tono:'media',presion:'media',solucion:'auto',extension:'normal',
@@ -64,7 +68,7 @@ for(const caso of casos) {
   const memorias=Object.fromEntries(sitios.map(s=>[s.id,{}]));
   for(let vuelta=1;vuelta<=caso.n;vuelta++) {
     const pares=await Promise.allSettled(sitios.map(async sitio=>{
-      const crudo={v:1,tipo:'cobranza',cliente:{...cliente},clave:'TEST-EVAL-COBRANZA',hoja:{...hoja,...caso.hoja},
+      const crudo={v:1,tipo:'cobranza',cliente:{...cliente,...caso.cliente},clave:'TEST-EVAL-COBRANZA-'+caso.id,hoja:{...hoja,...caso.hoja},
         gestor:{nombre:'Angel Ubaldo',zona:'America/Monterrey',ahora},memoria:memorias[sitio.id],compromisos:{},build:'evaluacion-real-ficticia'};
       const {json:j,ms}=await pedir(sitio,{crudo,final:true});
       const f=j.final||{},g=j.gestor||{},texto=String(f.texto||''),primero=String(f.textoPrimero||'');

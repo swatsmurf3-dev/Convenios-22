@@ -2,10 +2,11 @@
 // Regresiones observadas con el ensamblador y la memoria reales, sin red.
 import assert from 'node:assert/strict';
 import { armarGestorConEjemplos } from '../netlify/lib/ejemplos-angel.mjs';
-import { anterioresDesdeIA } from '../netlify/lib/prompt-gestor.mjs';
+import { anterioresDesdeIA, relajarGestorAngel, repararAngelIA } from '../netlify/lib/prompt-gestor.mjs';
 import { GESTIONES_DIVERSAS, planesGastados } from '../netlify/lib/estrategias-cobranza.mjs';
 import { bloqueNoRepetirDesdeIA, palancasDesdeIA, palancasConVueltaIA } from '../www/ia-entrada.js';
-import { cuerpoAngelIA, frasesCompartidasIA } from '../www/ia-guardrail.js';
+import { cuerpoAngelIA, frasesCompartidasIA, validarSalidaIA } from '../www/ia-guardrail.js';
+import { VARIEDAD_CORRECCION_RX } from '../netlify/functions/armar-prompt.mjs';
 
 const ahora = new Date('2026-10-19T17:00:00Z');
 const cliente = { nombre:'CARLOS HERNANDEZ LOPEZ', numCliente:'TEST-COBRO-0',
@@ -72,8 +73,9 @@ if (GESTIONES_DIVERSAS) {
       if (tono === 'alta') assert.match(p.systemPrompt, /Que se note que tiene que quedar/);
     }
     const sugerido = armar({montoPropuesto:740});
-    assert.ok(sugerido.gestor.ordenAngel, 'el orden específico del sugerido se conserva');
+    assert.equal(sugerido.gestor.ordenAngel, '', 'el sugerido conserva su oración, no fuerza todo el cuerpo al mismo orden');
     assert.match(seccion(sugerido, 'Qué buscas'), /Su pago sugerido, en su propia oración/);
+    assert.ok(sugerido.gestor.literales.includes('Su pago sugerido es de *$740*.'));
   });
   prueba('Detallado no reintroduce una solicitud de comprobante omitida', () => {
     const p = armar({extension:'detallado'});
@@ -91,6 +93,32 @@ if (GESTIONES_DIVERSAS) {
     assert.ok(p.systemPrompt.includes(previo));
     assert.doesNotMatch(p.systemPrompt, /Este texto ya fue enviado/);
   });
+  prueba('la reparación no aprueba una repetición detectada en otra versión', () => {
+    const cuerpo = 'Si mañana le es posible realizar el pago correspondiente, dígame para poder atender su solicitud.';
+    const p = armar({}, {noRepetir:bloqueNoRepetirDesdeIA(cuerpo)});
+    const texto = 'Buenas tardes, señor Carlos. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca. Su cuenta es TEST-COBRO-0 y su pago de $1,250. '+cuerpo+' '+p.gestor.literales.join(' ')+' '+p.gestor.cierreAngel.despedida;
+    const opciones = {gestor:p.gestor};
+    const gr = validarSalidaIA(texto, opciones);
+    assert.ok(gr.criticos.some(r=>VARIEDAD_CORRECCION_RX.test(r.detalle)));
+    const rel = validarSalidaIA(texto, {gestor:relajarGestorAngel(p.gestor)});
+    assert.equal(rel.ok, false, 'la repetición no es una observación cosmética');
+    assert.ok(rel.criticos.some(r=>/Otra versión: no repitas/.test(r.detalle)));
+    const reparado = repararAngelIA(texto, opciones, gr);
+    assert.ok(!reparado?.gr.ok, 'no debe aparecer como generación diversa aprobada');
+  });
+  prueba('los acentos y la puntuación no esconden una repetición', () => {
+    const previo = 'Si ya realizo su deposito le pido que me mande el comprobante para revisarlo';
+    const p = armar({}, {noRepetir:bloqueNoRepetirDesdeIA(previo)});
+    const gr = validarSalidaIA('Si ya realizó su depósito, le pido que me mande el comprobante para revisarlo.', {gestor:relajarGestorAngel(p.gestor)});
+    assert.ok(gr.criticos.some(r=>/Otra versión: no repitas/.test(r.detalle)));
+  });
+  prueba('Detallado no exige superar el mínimo de Normal', () => {
+    const normal = armar(), detalle = armar({extension:'detallado'});
+    const libre = p=>p.gestor.largoAngel[0]-p.gestor.literales.reduce((n,t)=>n+t.split(/\s+/).length,0);
+    assert.equal(libre(normal), libre(detalle));
+    assert.match(detalle.systemPrompt, /Si queda completo en menos palabras, termina ahí/);
+    assert.doesNotMatch(detalle.systemPrompt, /Más completo que ellos|incluye DOS apoyos/);
+  });
   prueba('la regularización autorizada conserva su secuencia de campaña', () => {
     const p = armar({oferta:'Hoy regulariza con $900 y cubre su atraso',extension:'detallado'});
     assert.equal(p.gestor.planGestion, '');
@@ -98,6 +126,26 @@ if (GESTIONES_DIVERSAS) {
     assert.doesNotMatch(seccion(p,'Qué buscas'), /comprobante/);
   });
 }
+
+for (const inventado of [
+  'Corresponde al día que tenemos acreditado para resolver esta situación pendiente en el sistema.',
+  'Corresponde al plazo que tenemos registrado para solucionar el adeudo actual.',
+  'Usted se comprometió a pagar mañana.',
+]) prueba('no se relaja el hecho inventado: '+inventado, () => {
+  const p = armar({extension:'detallado'});
+  const gr = validarSalidaIA('Buenas tardes, señor Carlos. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca. '+inventado, {gestor:relajarGestorAngel(p.gestor)});
+  assert.ok(gr.criticos.some(r=>/no hay un plazo de solución|no consta una promesa/.test(r.detalle)));
+});
+prueba('el día semanal y un acuerdo acreditado no son hechos inventados', () => {
+  for (const [o,texto] of [
+    [{},'Su día de pago registrado es el lunes.'],
+    [{acuerdo:{fechaTxt:'lunes',montoTxt:'$1,250'}},'El lunes quedamos en un abono de $1,250.'],
+  ]) {
+    const g = armar(o).gestor;
+    const gr = validarSalidaIA('Buenas tardes, señor Carlos. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca. '+texto, {gestor:relajarGestorAngel(g)});
+    assert.ok(!gr.criticos.some(r=>/no hay un plazo de solución|no consta una promesa/.test(r.detalle)));
+  }
+});
 
 for (const [nombre, o, forma, monto] of [
   ['requerido',{},'angel',1250],

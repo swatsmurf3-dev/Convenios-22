@@ -32,8 +32,26 @@ Pasaron localmente las matrices de 1,080 combinaciones de chips, 1,575 combinaci
 
 No se modificó `www/` ni Kotlin. Este ajuste de servidor no constituye una nueva versión del APK. El interruptor `CONVAU_GESTIONES=apagado` desactiva los planes; las correcciones del comparador de mensajes anteriores permanecen.
 
-## Evaluación real pendiente antes de integrar
+## Primera evaluación real y segunda corrección
 
-Ejecutar el workflow manual contra el Deploy Preview del PR. El sondeo exige cinco respuestas de Gemini, sin respaldo del banco ni cuerpos normalizados idénticos. La similitud se informa sin imponer un umbral arbitrario. Estas comprobaciones no sustituyen la revisión humana de los argumentos y la naturalidad, ni demuestran por sí solas una mejora frente a producción.
+La primera comparación produjo 42 respuestas reales y mostró una mejora parcial. Los textos y los bloqueos están en `evaluaciones/cobranza-20261020/EVALUACION_REAL.md`; no se sustituye esa evidencia.
 
-La actualización se mantiene en el PR; no fusiona ni publica en producción.
+La segunda corrección responde a esos hallazgos:
+
+- Las secuencias de nueve palabras del cuerpo anterior se conservan como restricciones que la reparación no rebaja a avisos. Se exentan los datos y literales obligatorios. La corrección pide reconstruir el cuerpo completo y conserva el presupuesto máximo de tres intentos y 8.5 segundos.
+- Se impide atribuir plazos registrados o promesas que no están documentados. El día semanal de pago se distingue de un acuerdo. Los acuerdos literales y las ofertas con vigencia explícita mantienen su tratamiento.
+- Cada plan indica una apertura y una secuencia concreta. La oración literal del sugerido permanece, pero su posición no fuerza al resto del cuerpo. El plan de continuidad se reserva para seguimientos.
+- El comprobante deja de ser automático por seleccionar un monto sugerido. Se mantiene cuando lo exige el caso, la nota, Alta o el plan de verificación.
+- Detallado permite más desarrollo sin elevar el mínimo de Normal. El largo toma en cuenta las oraciones obligatorias y el día de pago; no exige dos apoyos cuando no hay información para ellos.
+- Las regresiones nuevas fallan sobre el código anterior y pasan con la corrección. Las pruebas históricas se actualizan para comprobar las cifras y condiciones sin exigir el orden y el relleno retirados; el simulador usa una redacción propia al corregir un calco.
+
+| Archivo de esta segunda corrección | Finalidad |
+|---|---|
+| `netlify/lib/estrategias-cobranza.mjs` | Apertura y desarrollo por plan, selección compatible y comprobante. |
+| `netlify/lib/prompt-gestor.mjs` | Restricciones de variedad y fidelidad, longitud según material, prioridad del plan. |
+| `netlify/functions/armar-prompt.mjs` | Reconstrucción del cuerpo cuando la corrección detecta repetición. |
+| `herramientas/regresion-variedad-cobranza.mjs` | Casos observados de repetición relajada y plazos inventados, además de controles válidos. |
+| `herramientas/tono-presion.mjs`, `herramientas/ejemplos-angel.mjs`, `herramientas/cobro-v464.mjs` | Verificación de tono, datos, reparación y extensión con las reglas actuales. |
+| `herramientas/evaluacion-real-cobranza.mjs` | Comparación reproducible de tres clientes ficticios, cinco series y seis casos dirigidos. |
+
+Falta repetir la comparación contra el preview corregido y revisar los cuerpos completos. Un `revisionOk` o un ID de plan diferente no bastan para afirmar que mejoró la variedad. La actualización se mantiene en el PR; no fusiona ni publica en producción.

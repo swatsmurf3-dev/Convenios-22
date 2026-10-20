@@ -14,23 +14,26 @@ export const GESTIONES_DIVERSAS = process.env.CONVAU_GESTIONES !== 'apagado';
 export const PLANES_GESTION = Object.freeze([
   {
     id:'organizar',
-    titulo:'coordinar la recepción',
+    titulo:'acordar una hora de atención',
     soloSi:'visita',
-    idea:'El centro del mensaje es concretar la logística del pago: qué confirmación necesitas para organizar una recepción acordada, no un recordatorio genérico. No afirmes que ya tienes una cita.',
+    orden:'Después de la presentación, abre con UNA pregunta de horario o disponibilidad para atender su pago. Después identifica la cuenta y el importe. No abras con el estado de la cuenta.',
+    idea:'Necesitas saber a qué hora podría atenderte para recibir su pago, si desea esa atención. Todavía no hay cita: la pregunta busca acordarla.',
     diferencia:'Elige UNA pregunta concreta sobre disponibilidad u horario de atención. No pongas también otra pregunta genérica sobre cuánto puede dar.',
     apoyo:'Explica con naturalidad que confirmar si podrá cubrir el pago permite coordinar la recepción, sin mencionar ubicaciones del gestor ni dar por acordada una visita.',
   },
   {
     id:'resolver',
-    titulo:'dar un siguiente paso concreto',
-    idea:'El centro es resolver el pendiente de la cuenta: presenta el dato que verdaderamente tienes y solicita una respuesta específica sobre realizar el pago correspondiente. No abras con una larga explicación.',
+    titulo:'pedir directamente su pago',
+    orden:'Después de la presentación, empieza por la petición de realizar su pago; la cuenta y el importe identifican esa petición después. No antepongas una explicación de registros o sistemas.',
+    idea:'Una petición directa de su pago, con el tono elegido. El desarrollo termina cuando la solicitud y el dato quedan claros: no hace falta pedir además una confirmación genérica.',
     diferencia:'La petición clara guía el mensaje; la cuenta y el atraso son el sustento, no una excusa para repetir la misma solicitud tres veces.',
     apoyo:'Aclara brevemente qué respuesta necesitas hoy y qué puedes revisar si la persona ya cuenta con un comprobante, sin inventar procedimientos internos.',
-    apoyoSinComprobante:'Aclara qué confirmación necesitas para concretar la atención del pago solicitado, sin inventar procedimientos internos.',
+    apoyoSinComprobante:'Conecta la petición con el pendiente real de la cuenta. Si no hay otro dato útil, termina: no añadas procedimientos internos.',
   },
   {
     id:'verificar',
     titulo:'separar pago realizado de pendiente',
+    orden:'Después de la presentación, empieza por la verificación de si ya realizó el pago. El comprobante es el primer camino y el pago pendiente el segundo; identifica la cuenta entre ambos o al final del segundo.',
     idea:'El centro es confirmar el estado real del pago sin prejuzgar al cliente. Si ya pagó, puede enviar comprobante para revisión; si sigue pendiente, solicita atender el pago requerido.',
     diferencia:'Construye DOS caminos breves según lo que realmente haya ocurrido. No escribas que viste o validaste un pago que no consta.',
     apoyo:'Da utilidad a la respuesta: permitirá distinguir si corresponde revisar el comprobante o coordinar cómo recibir el pago. No presentes dos veces el mismo importe.',
@@ -39,29 +42,33 @@ export const PLANES_GESTION = Object.freeze([
     id:'facilitar',
     titulo:'facilitar el pago sin traslado',
     soloSi:'visita',
+    orden:'Después de la presentación, empieza por la utilidad de la atención: evitarle un traslado si desea recibir esa ayuda. Luego identifica el pago y la cuenta; la oferta concreta de domicilio se queda exclusivamente en el cierre.',
     idea:'El centro es facilitar una gestión práctica de campo: solicita su pago y organiza, si le resulta útil, recibirlo en domicilio sin que tenga que trasladarse. La visita debe ser ofrecida condicionalmente.',
     diferencia:'No empieces con una frase de «todavía me aparece» idéntica a los ejemplos: enfoca la parte flexible en facilitar la atención. No inventes dificultades para salir de casa.',
     apoyo:'Conecta la información pendiente con el ofrecimiento de atención. No garantices que quedará aplicado inmediatamente ni que es la única forma de pagar.',
   },
   {
     id:'respuesta',
-    titulo:'obtener una respuesta útil',
-    idea:'El centro es pedir UNA confirmación precisa, fácil de responder, que realmente permita avanzar: si podrá realizar su pago, si ya lo hizo o si necesita coordinar su recepción.',
+    titulo:'confirmar si puede cubrir el pago',
+    orden:'Después de la presentación, abre con UNA pregunta que pueda contestar sí o no: si puede realizar el pago solicitado. Luego da la cuenta y el importe. No agregues otra pregunta de horario.',
+    idea:'La respuesta que necesitas es si cuenta con la disponibilidad para cubrir ese pago, no cuánto dinero tiene ni qué cantidad propone. No atribuyas dificultades que no conoces.',
     diferencia:'No escribas el patrón de plantilla «su cuenta me aparece... si ya pagó... si no... puedo pasar» como lista mecánica. Convierte el cuerpo en una gestión conversacional concreta.',
     apoyo:'Explica por qué la confirmación resulta útil para dar seguimiento a la cuenta, sin reprochar silencios ni atribuir promesas.',
   },
   {
     id:'pendiente',
     titulo:'explicar el pendiente sin reproche',
+    orden:'Después de la presentación, empieza por el dato objetivo de la cuenta y su importe o sus días de atraso. A continuación pide atender ese pago. Usa el dato como contexto, sin hablar de expedientes.',
     idea:'El centro es el dato objetivo que aún aparece pendiente y su relevancia para darle seguimiento. Luego pide concretar el pago sin hacer juicios sobre la voluntad del cliente.',
     diferencia:'Evita tanto la misma pregunta repetida como enumerar consecuencias no documentadas. Usa una transición natural entre el dato pendiente y el siguiente paso.',
     apoyo:'Relaciona el registro de la cuenta con la confirmación que necesitas para avanzar, sin suponer que el pago no se hizo.',
   },
   {
     id:'practico',
-    titulo:'una acción simple y comprobable',
+    titulo:'pedir aviso al realizar el pago',
+    orden:'Después de la presentación, centra la petición en que avise cuando realice el pago para revisar lo ocurrido. Después identifica a qué cuenta y pago te refieres. No pidas también confirmar si podrá pagar.',
     idea:'El centro del mensaje es simplificar la gestión a una acción verificable: realizar el pago requerido o confirmar que ya está hecho con comprobante. No plantees opciones de pago que el sistema no autorizó.',
-    ideaSinComprobante:'El centro es simplificar la gestión a una sola acción: atender el pago solicitado y confirmar su disponibilidad. No plantees opciones de pago que el sistema no autorizó.',
+    ideaSinComprobante:'Solicita su pago y un aviso cuando lo haya realizado, sin darlo por hecho. Ese aviso permite revisar el pago; no prometas aplicación inmediata ni resultados bancarios.',
     diferencia:'La solicitud no se diluye en varias explicaciones. La presentación y el cierre ya cubren quién eres y cómo puedes recibir el pago.',
     apoyo:'Explica de forma concreta cuál información podría compartir para aclarar el estado del pago, sin pedir datos privados nuevos.',
     apoyoSinComprobante:'Explica qué respuesta concreta permite organizar el siguiente paso del pago solicitado, sin pedir datos privados nuevos.',
@@ -69,14 +76,17 @@ export const PLANES_GESTION = Object.freeze([
   {
     id:'continuidad',
     titulo:'continuidad breve de gestión',
+    soloSeguimiento:true,
+    orden:'Empieza por retomar brevemente la petición documentada y concreta qué respuesta falta para avanzar. No repitas presentación, cuenta e importe si ya se informaron; tampoco supongas que leyó o respondió.',
     idea:'El centro es dar continuidad a la gestión realmente documentada, sin inventar conversaciones ni compromisos. Si se trata del primer mensaje, usa exclusivamente el estado conocido de la cuenta.',
     diferencia:'El seguimiento debe sonar a continuación y no a un primer contacto duplicado. No atribuyas falta de respuesta salvo que el historial la confirme.',
     apoyo:'Evita repetir la cuenta y el importe si ya se informaron; pide una respuesta que cambie la siguiente acción del gestor.',
   },
   {
     id:'dia',
-    titulo:'atender el día de pago acreditado',
+    titulo:'recordar el día de pago',
     necesitaDia:true,
+    orden:'Después de la presentación, empieza por el día de pago conocido como un dato de calendario; luego identifica la cuenta y pide su pago. Ese día no es una fecha límite acordada ni una promesa.',
     idea:'El centro es el día de pago registrado, sin presentar un calendario ficticio. Relaciona ese dato con la necesidad de confirmar o concretar el pago.',
     diferencia:'No uses presión añadida ni afirmes un incumplimiento distinto al que acredita el sistema. Menciona el día de pago una sola vez.',
     apoyo:'La confirmación permite saber si corresponde revisar un comprobante o coordinar la recepción cuando proceda.',
@@ -118,9 +128,10 @@ export function elegirGestionCobranza(c, { semilla='', fecha='', usados=[], segu
   const notaNoVisita=!!(c.lectura && (c.lectura.sinPaso || (c.lectura.cats||[]).includes('noVisita')));
   const tieneDia=!!String(c.diaPago||'').trim() && !!(c.hoyEsDiaPago || c.situacion==='seguimiento');
   const especiales=!!(c.oferta || c.sugerido || (c.solucion && c.solucion!=='auto'));
-  const controlEstricto=!!(c.lectura?.fijo || c.acuerdo || c.cuando || especiales);
+  const controlEstricto=!!(c.lectura?.fijo || c.acuerdo || c.cuando || c.oferta || (c.solucion && c.solucion!=='auto'));
   const pool=PLANES_GESTION.filter(p=>
     (!p.necesitaDia || tieneDia) &&
+    (!p.soloSeguimiento || seguimiento) &&
     (!p.soloSi || (!seguimiento && !notaNoVisita && !controlEstricto)) &&
     (!controlEstricto || ['resolver','verificar','respuesta','pendiente','practico','continuidad','dia'].includes(p.id)) &&
     (!notaNoVisita || p.id!=='facilitar' && p.id!=='organizar') &&
@@ -133,14 +144,14 @@ export function elegirGestionCobranza(c, { semilla='', fecha='', usados=[], segu
   const plan=orden.find(x=>!recientes.includes(x.id))||orden[0];
   // Una sola decisión para el cuerpo, sus apoyos y Detallado. El reporte de
   // pago y las campañas usan sus propias rutas, fuera de estos planes.
-  const pideComprobante=seguimiento || c.situacion!=='visita' || especiales || !!nota ||
-    (c.presionChip||c.presion)==='alta' || ['verificar','respuesta'].includes(plan.id);
+  const pideComprobante=seguimiento || c.situacion!=='visita' || !!c.oferta || !!nota ||
+    !!(c.solucion && c.solucion!=='auto') || (c.presionChip||c.presion)==='alta' || plan.id==='verificar';
   const corto=c.extension==='corto';
   const detalle=c.extension==='detallado' && !c.frases;
   const largo=corto
     ? 'En Corto, desarrolla solo este argumento central; sin párrafos de relleno.'
     : detalle
-      ? 'En Detallado, incluye DOS apoyos distintos con hechos conocidos: la cuenta/pago y un paso práctico de la gestión. No repitas tres veces la cifra ni inventes condiciones.'
+      ? 'En Detallado, explica el dato y la utilidad de la petición con el material disponible. Un apoyo solo se añade si aporta información distinta. Si no hay más hechos útiles, termina aunque sea breve; no rellenes con registros, compromisos ni plazos.'
       : 'En Normal, usa un apoyo útil y una sola petición concreta. Evita volver a contar lo mismo con sinónimos.';
   const previa=seguimiento
     ? 'Es seguimiento: NO vuelvas a presentarte, no repitas cuenta y atraso si ya se informaron. No afirmes que hubo respuesta o compromiso.'
@@ -154,14 +165,15 @@ export function elegirGestionCobranza(c, { semilla='', fecha='', usados=[], segu
       ? 'El cierre ya contiene la única oferta de pasar a recibirlo. No la anticipes ni repitas en el cuerpo.'
       : 'No afirmes que pasarás sin tenerlo acordado. Solo plantea una coordinación cuando la nota o el caso lo permiten.';
   return {
-    id:plan.id,titulo:plan.titulo,pideComprobante,
+    id:plan.id,titulo:plan.titulo,pideComprobante,orden:plan.orden,
     texto:[
       'OBJETIVO REDACCIONAL DIFERENTE: '+plan.titulo+'.',
+      plan.orden,
       !pideComprobante && plan.ideaSinComprobante ? plan.ideaSinComprobante : plan.idea,plan.diferencia,
       detalle ? (!pideComprobante && plan.apoyoSinComprobante ? plan.apoyoSinComprobante : plan.apoyo) : '',
       pideComprobante ? '' : 'En esta versión no solicites comprobante ni desarrolles los dos caminos «si ya pagó / si no». Concentra la petición en el pago solicitado.',
       previa,prioridad,visita,largo,
-      'No calques el recorrido habitual de los ejemplos («cuenta → comprobante → pago → visita»). Si otro orden está impuesto por el chip de presión o una campaña, respétalo, pero construye un argumento propio DENTRO de las oraciones libres. El saludo y la despedida pueden ser similares; el CUERPO debe notarse diferente.',
+      'Construye el cuerpo en el orden de este plan. El pago sugerido conserva su oración literal, pero puede colocarse donde el plan identifica el importe. Las notas, acuerdos y ofertas explícitos mandan sobre este orden; el tono solo cambia la firmeza. El saludo y la despedida pueden ser similares; el CUERPO debe notarse diferente.',
       'No uses amenazas, visitas no consentidas, hechos inventados ni resultados de pago garantizados.',
     ].filter(Boolean).join('\n'),
   };

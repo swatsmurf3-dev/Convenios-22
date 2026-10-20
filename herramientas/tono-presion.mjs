@@ -359,7 +359,7 @@ if (P.TONO_POR_PRESION) {
   const dm = armar(M, { id: 'dm', o: { extension: 'detallado' } }, 'media').pr.systemPrompt;
   // (v477 · Con la oferta de pasar al final, sin «a qué hora le encuentras»: la visita va en la oferta.)
   ok(!/puede que todavía no se refleje|antes de pasar le confirmas/.test(dm) &&
-    (/desarrolla el argumento y los apoyos del plan/.test(dm) || (P.CIERRE_V477 ? /dile que, en cuanto te mande su comprobante, lo revisas/ : /dile que te diga a qué hora le encuentras/).test(dm)),
+    (/desarrolla únicamente lo que el plan y los datos permiten/.test(dm) || (P.CIERRE_V477 ? /dile que, en cuanto te mande su comprobante, lo revisas/ : /dile que te diga a qué hora le encuentras/).test(dm)),
     'Detallado con Media desarrolla el plan o la verificación pertinente, sin instrucciones contradictorias');
   // 5-6 · Al que le molesta o le cuesta pagar, Alta no pide ni exige la firmeza.
   const sinFirme = ['le molesta que le escriban seguido', ''].map((ctx, i) => armar(M, { id: 'sf', o: i ? { perfil: 'batallozo' } : { contexto: ctx } }, 'alta').pr);
@@ -399,8 +399,8 @@ if (P.TONO_POR_PRESION) {
   ok(grS.ok, '«No necesito que…» pasa con Suave (no es urgencia)', criticos(grS));
   negativa(!grA.ok && grA.criticos.some(r => /Presión alta: que se note/.test(r.detalle)), '«No necesito que…» no cuenta como la firmeza de Alta', criticos(grA));
   // El primer mensaje con orden no dice «después le das…, como en los ejemplos» (el orden va abajo).
-  const conOrden = todos({ id: 'co', o: {montoPropuesto:600} }, 'media').filter(p => p.gestor.ordenAngel);
-  ok(conOrden.length && conOrden.every(p => /le das su cuenta \(en el orden de abajo\)/.test(p.systemPrompt) && !/después le das su cuenta/.test(p.systemPrompt)), 'con el sugerido y su orden específico, «El cliente» no fija otro («después le das…»)');
+  const conOrden = todos({ id: 'co', o: {montoPropuesto:600} }, 'media').filter(p => p.gestor.ordenAngel || p.gestor.planGestion);
+  ok(conOrden.length && conOrden.every(p => /le das su cuenta \(en el orden de abajo\)/.test(p.systemPrompt) && !/después le das su cuenta/.test(p.systemPrompt)), 'con el sugerido, «El cliente» respeta el orden del plan o del caso');
 }
 
 // ── G · LA PRUEBA REAL (r3): EL LARGO, «SABER QUÉ PASÓ», LA NOTIFICACIÓN Y EL CHIP CRUDO ──
@@ -414,18 +414,21 @@ if (P.TONO_POR_PRESION) {
   // El largo: Corto < Normal < Detallado con cada chip, en el prompt y en la revisión.
   const escalones = [];
   for (const tono of TONOS) {
-    const L = ['corto', 'normal', 'detallado'].map(x => largoDe(armar(M, { id: 'l', o: { extension: x } }, tono).pr));
+    const prs = ['corto', 'normal', 'detallado'].map(x => armar(M, { id: 'l', o: { extension: x } }, tono).pr);
+    const L = prs.map(largoDe);
+    const minimos = prs.every(p => p.gestor.planGestion) ? L[1][0] === L[2][0] : L[0][0] < L[1][0] && L[1][0] < L[2][0];
     // (Los rangos se tocan —el modelo no escribe al número—, pero cada escalón empieza y acaba más arriba que el anterior.)
-    if (!(L.every(l => l.length === 2) && L[0][0] < L[1][0] && L[1][0] < L[2][0] && L[0][1] < L[1][1] && L[1][1] < L[2][1])) escalones.push(tono + ' ' + JSON.stringify(L));
+    if (!(L.every(l => l.length === 2) && minimos && L[0][1] < L[1][1] && L[1][1] < L[2][1])) escalones.push(tono + ' ' + JSON.stringify(L));
   }
-  ok(!escalones.length, 'el largo en palabras sube de Corto a Normal a Detallado con cada chip (y Suave más largo que Media y Alta)', escalones.join(' | '));
+  ok(!escalones.length, 'cada extensión permite más desarrollo; con plan, Detallado no fuerza un mínimo mayor que Normal', escalones.join(' | '));
   const prL = armar(M, { id: 'l', o: { extension: 'corto' } }, 'media');
   const [mn, mx] = largoDe(prL.pr);
   const largoMal = G.validarSalidaIA(mensaje(prL.pr, RELLENO.join(' ') + ' ' + RELLENO.join(' ')), opcionesDe(prL.e, prL.pr.gestor));
   negativa(!largoMal.ok && largoMal.criticos.some(r => /Largo: pasa de \d+ palabras/.test(r.detalle)), `Corto con Media (${mn}–${mx} palabras): un mensaje de Normal largo cae por el largo`, criticos(largoMal));
   const prN = armar(M, { id: 'l' }, 'suave');
   const cortoMal = G.validarSalidaIA(mensaje(prN.pr, '', { sinRelleno: true }), opcionesDe(prN.e, prN.pr.gestor));
-  negativa(!cortoMal.ok && cortoMal.criticos.some(r => /el largo: de \d+ a \d+ palabras \(quedó más corto\)/.test(r.detalle)), 'Normal con Suave: un mensaje de Corto cae por quedar corto', criticos(cortoMal));
+  if (prN.pr.gestor.planGestion) ok(!cortoMal.criticos.some(r => /el largo:/.test(r.detalle)), 'Normal completo puede ser breve cuando el caso no aporta más hechos', criticos(cortoMal));
+  else negativa(!cortoMal.ok && cortoMal.criticos.some(r => /el largo: de \d+ a \d+ palabras \(quedó más corto\)/.test(r.detalle)), 'Normal con Suave: se conserva el mínimo heredado sin planes', criticos(cortoMal));
   // «Saber qué pasó»: el ángulo y el cierre de la presión elegida.
   const dlg = Object.fromEntries(TONOS.map(t => [t, armar(M, { id: 'dlg', o: { etapa: 'dialogo' } }, t).pr]));
   ok(TONOS.every(t => P.ANGULOS_DIALOGO_POR_PRESION[t].some(a => a.id === dlg[t].gestor.angulo)) && /te conteste hoy/.test(dlg.alta.systemPrompt) && /el día de hoy|respuesta hoy/.test(dlg.alta.gestor.cierre || ''),

@@ -66,6 +66,24 @@ const sinAcentos = t => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').toLow
 const mayus = t => t ? t[0].toUpperCase() + t.slice(1) : t;
 const minus = t => t ? t[0].toLowerCase() + t.slice(1) : t;
 
+/** Restricciones serializables: usan el mismo contrato de revisión del APK.
+ * No atraviesan datos ni literales obligatorios, y toleran acentos y signos.
+ * Se construyen solo con el cuerpo de los mensajes anteriores, nunca con
+ * el saludo, la presentación o la oferta fija de pasar. */
+export function reglasRepeticionGestion(anteriores) {
+  const ventanas = new Set();
+  for (const t of (Array.isArray(anteriores) ? anteriores : [])) {
+    const palabras = sinAcentos(String(t).slice(0, 2400)).match(/[\p{L}\p{N}]+/gu) || [];
+    for (let i = 0; i + 9 <= palabras.length; i++) {
+      const grupo = palabras.slice(i, i + 9);
+      if (grupo.some(p => /\d/.test(p) || /^qqfijo$/.test(p))) continue;
+      ventanas.add(grupo.map(nombreRxIA).join('[^\\p{L}\\p{N}]+'));
+    }
+  }
+  return ventanas.size ? [{ src: '(?<![\\p{L}\\p{N}])(?:' + [...ventanas].join('|') + ')(?![\\p{L}\\p{N}])', flags: 'iu',
+    txt: 'Otra versión: no repitas secuencias del cuerpo anterior; cambia el desarrollo completo de la petición manteniendo los hechos y los literales', variedad: true }] : [];
+}
+
 // ═════════════════════════════════════════════════════════════════
 // LOS ÁNGULOS DEL COBRO (Visita hoy y No sé si ya pagó)
 // ═════════════════════════════════════════════════════════════════
@@ -3217,7 +3235,7 @@ function promptAngel(c, { sel, anteriores = [], evitarArgumento = [], evitarPlan
   const noExigirComprobanteEnCadaVisita = !!gestion && !gestion.pideComprobante;
   // El tono determina la firmeza, no un segundo orden editorial contrario
   // al plan. Se conserva el orden particular de notas, acuerdos y ofertas.
-  const desarrolloLibre = !!gestion && !c.oferta && !c.sugerido && !fijo &&
+  const desarrolloLibre = !!gestion && !c.oferta && !fijo &&
     !cuando && !c.acuerdo && c.situacion !== 'seguimiento';
 
   // 1 · QUÉ BUSCAS (lo que buscan sus mensajes).
@@ -3283,6 +3301,7 @@ function promptAngel(c, { sel, anteriores = [], evitarArgumento = [], evitarPlan
   // ofertas y las gestiones centradas en verificar sí lo conservan.
   const buscaFlexible = noExigirComprobanteEnCadaVisita
     ? busca0.replace(/[Ss]i ya pagó, su comprobante · si no, /, '')
+      .replace(/ · si ya pagó, su comprobante/, '')
     : busca0;
   // Lo que busca la nota manda (como en promptChat): «que te mande su comprobante cuando deposite».
   // (v466 · Con PIDE_REQUERIDO, su pago con su monto; el parcial, solo si el gestor lo pidió.)
@@ -3365,7 +3384,7 @@ function promptAngel(c, { sel, anteriores = [], evitarArgumento = [], evitarPlan
     monto ? `Su atraso, en negritas: *${monto}*.` : sugerido ? `De su atraso no le das cantidad: la que va es su pago sugerido, *${sugerido}* (abajo).` : dias ? `Su atraso: ${diasTxt} (dilo así, en días y con ese número, sin cantidades).` : 'Este mensaje va sin cantidades: no escribas ningún monto.',
     `Tú: ${yo}, gestor de cobranza de Banco Azteca${yoPila !== yo ? ` (de pila, ${yoPila})` : ''}.`,
     seg ? `Ya le escribiste hoy${cuenta ? ' con esta cuenta' : ''}${Number.isFinite(sel.minutos) ? ` (el último mensaje, hace ${Math.round(sel.minutos)} min)` : ''} y no ha contestado: este es tu seguimiento, como los de los ejemplos. No te presentes otra vez.${das.length ? ` No repitas ${das.join(' ni ')}: ya van en tu mensaje${minTxt} (sus seguimientos no los repiten).` : ''} No te ha contestado: lo tuyo fue un mensaje, no una plática.`
-        : `Es tu primer mensaje de hoy${cuenta ? ' con esta cuenta' : ''}: ${entradaTxt ? `la entrada ya trae tu presentación${das.length ? (T && T.orden ? '; le das ' : '; después le das ') + das.join(' y ') : ''}` : `te presentas${das.length ? ' y le das ' + das.join(' y ') : ''}`}${T && T.orden && entradaTxt && das.length ? ' (en el orden de abajo)' : ', como en los ejemplos'}.${sugerido ? ' La única cantidad del mensaje es su pago sugerido (abajo): no la presentes como su atraso.' : ''}`,
+        : `Es tu primer mensaje de hoy${cuenta ? ' con esta cuenta' : ''}: ${entradaTxt ? `la entrada ya trae tu presentación${das.length ? (T && T.orden || gestion ? '; le das ' : '; después le das ') + das.join(' y ') : ''}` : `te presentas${das.length ? ' y le das ' + das.join(' y ') : ''}`}${(T && T.orden || gestion) && entradaTxt && das.length ? ' (en el orden de abajo)' : ', como en los ejemplos'}.${sugerido ? ' La única cantidad del mensaje es su pago sugerido (abajo): no la presentes como su atraso.' : ''}`,
     sitTxtV481, DP === 'hoy' && !noSabe ? `Hoy es su día de pago (${diaPagoTxt}).` : '', tipoTxt, tonoTxt,
   ].filter(Boolean);
 
@@ -3534,7 +3553,7 @@ function promptAngel(c, { sel, anteriores = [], evitarArgumento = [], evitarPlan
   const ademasSec = ademas.length ? `\n\n## Además, en este mensaje\n${ademas.map(x => '- ' + x).join('\n')}` : '';
   // v461 r3 · El largo en palabras (LARGOS_ANGEL), con lo que el caso obliga.
   const palabrasDe = x => String(x || '').split(/\s+/).filter(Boolean).length;
-  const largo = T ? largoDelMensaje({ tipo: seg ? 'seguimiento' : 'primer', tono: T.tono, extension: breve ? 'corto' : c.extension === 'detallado' ? 'detallado' : 'normal',
+  let largo = T ? largoDelMensaje({ tipo: seg ? 'seguimiento' : 'primer', tono: T.tono, extension: breve ? 'corto' : c.extension === 'detallado' ? 'detallado' : 'normal',
     extra: literales.reduce((n, l) => n + palabrasDe(l), 0) + 15 * ((alt ? 1 : 0) + (fijo ? 1 : 0) + (c.oferta ? 1 : 0))
          + 10 * ((comoPidio ? 1 : 0) + (lect && lect.trato ? 1 : 0) + ademas.filter(x => /un parcial también está bien/.test(x)).length)
          + (DP ? 8 : 0)
@@ -3546,6 +3565,14 @@ function promptAngel(c, { sel, anteriores = [], evitarArgumento = [], evitarPlan
          // atraso, las cifras juntas, el porqué y la activación), no el de sus ejemplos.
          // El de Jorge que aprobó Angel tiene 143 palabras (Suave, Normal): 123–163.
          + (CAMP && CAMP.v481 ? (T.tono === 'suave' ? -35 : -10) + (CAMP.detallado ? 10 : 0) : 0) }) : null;
+  // El largo de un plan depende del material, no de superar a los ejemplos.
+  // Detallado permite explicar más, pero conserva el mínimo de Normal: pedir
+  // 110 palabras sin hechos nuevos produjo «plazos registrados» inventados.
+  if (largo && gestion && !c.frases) {
+    const obligatorias = literales.reduce((n, l) => n + palabrasDe(l), 0);
+    const base = (seg ? 15 : 25) + (DP ? 8 : 0);
+    largo = [base + obligatorias, base + obligatorias + (breve ? 25 : c.extension === 'detallado' ? 65 : 40)];
+  }
   // Variar lo que el texto ARGUMENTA, no solo el saludo. Si el caso ya trae
   // una oferta, una cifra sugerida, una nota con día o un mandato de Alta,
   // esas instrucciones siempre mandan; el eje es solo una guía de desarrollo.
@@ -3599,7 +3626,7 @@ function promptAngel(c, { sel, anteriores = [], evitarArgumento = [], evitarPlan
       ? '\n\nEscribe uno NUEVO para este cliente con su misma manera de escribir. Lo que pides no es lo de ellos: es lo de «Qué buscas» y lo de abajo. No copies ninguno ni sus frases largas.'
       : '\n\nEscribe uno NUEVO para este cliente con su misma manera y su misma idea; no copies ninguno ni sus frases largas.')
     // (r3: con el tono del chip, el largo va en palabras en «El tono de este mensaje».)
-    + (detallado ? (seg ? (T ? ' Un poco más completo que un seguimiento normal (el largo, abajo).' : ` Un poco más completo que ellos: de 4 a ${7 + mas} oraciones en total, contando el saludo y la despedida.`)
+    + (detallado && gestion ? ' En Detallado, desarrolla únicamente lo que el plan y los datos permiten explicar: qué pago es y para qué sirve la respuesta solicitada. Si queda completo en menos palabras, termina ahí. No alargues con trámites, plazos o un compromiso que nadie acordó.' : detallado ? (seg ? (T ? ' Un poco más completo que un seguimiento normal (el largo, abajo).' : ` Un poco más completo que ellos: de 4 a ${7 + mas} oraciones en total, contando el saludo y la despedida.`)
       : `${T ? (T.tono === 'suave' ? ' Más completo que ellos (el largo, abajo).' : ' Más completo que un mensaje normal (el largo, abajo).') : ` Más completo que ellos: de 7 a ${9 + mas} oraciones en total, contando la entrada y la despedida (unas 110 a 130 palabras).`} Además de lo suyo, ${
         // (v481 · Con la campaña, ni el comprobante ni «si ya pagó».)
         campana481 ? 'la campaña completa, como va abajo' :
@@ -3614,6 +3641,7 @@ function promptAngel(c, { sel, anteriores = [], evitarArgumento = [], evitarPlan
   // lo copie): la revisión le tumba la frase igual a ese mensaje.
   const anterior = Array.isArray(anteriores) && anteriores.length ? String(anteriores[anteriores.length - 1]) : '';
   const anteriorSec = anterior ? `\n\n## Redacciones anteriores de este caso\nEstos textos son referencia para evitar repetir sus frases y su desarrollo. Pueden ser borradores: no supongas que fueron enviados ni que hubo respuesta. Conserva el objetivo, las cifras y las condiciones del caso actual.\n${aislarContenidoNoConfiable(anterior, 'redacción anterior de este caso')}` : '';
+  const hechosSec = '\n\n## Qué puedes afirmar\nLos datos de la cuenta, el importe autorizado y las instrucciones explícitas del gestor son las fuentes de hechos. El día semanal de pago es solo un dato de calendario: no prueba un plazo para resolver, una promesa ni una fecha límite acordada. Una petición para hoy o mañana tampoco es un acuerdo del cliente. Solo puedes atribuir una conversación o compromiso cuando aparece expresamente en la nota o en el acuerdo. Explica lo que necesitas del cliente y lo que puedes revisar; no inventes procedimientos, registros pendientes de actualizar ni beneficios del pago.';
   // r4 · «Alguna cantidad» solo cuando lo que pides es lo que tenga: con la
   // oferta, el sugerido o Presión Alta, lo que pides es otra cosa (en la fase
   // real 2, d19 dio los $1,210 autorizados y cerró con «dígame si cuenta con
@@ -3633,7 +3661,7 @@ ${busca}
 ## El cliente
 ${datos.map(x => '- ' + x).join('\n')}
 
-${ejemplosSec}${anteriorSec}${notaSec ? '\n\n' + notaSec.trimEnd() : ''}${tonoSec}${argumentoSec}${ademasSec}${gestionSec}
+${ejemplosSec}${anteriorSec}${notaSec ? '\n\n' + notaSec.trimEnd() : ''}${tonoSec}${argumentoSec}${ademasSec}${gestionSec}${hechosSec}
 
 ## Formato
 ${campana481 && !seg && !breve ? 'En párrafos cortos, separados por una línea en blanco: la entrada; por qué le escribes; su atraso y la campaña; por qué sale en menos y lo que gana; la activación y la oferta de pasar; y la despedida, sola al final. Sin emojis ni firma. Negritas de WhatsApp (*…*) solo en la cuenta y las cifras.' : 'Un solo párrafo (o los que usan los ejemplos), sin emojis ni firma. Negritas de WhatsApp (*…*) solo en la cuenta y el monto, como en los ejemplos.'} ${CI ? `${entradaTxt ? `Entra con la entrada de arriba${seg ? '' : ' (el saludo y tu presentación)'}` : `Entra con ${seg ? 'el saludo de la hora' : 'el saludo de la hora y tu presentación'}`} y sale con la oferta de pasar a su domicilio (arriba, tal cual) y, al final, la despedida en su propia oración y sin nada después: «${CI.despedida}»` : DV ? `${entradaTxt ? `Entra con la entrada de arriba${seg ? '' : ' (el saludo y tu presentación)'}` : `Entra con ${seg ? 'el saludo de la hora' : 'el saludo de la hora y tu presentación'}`} y sale con la despedida en su propia oración y sin nada después: «${DV}»` : `${entradaTxt ? `Entra con la entrada de arriba${seg ? '' : ' (el saludo y tu presentación)'} y sale como ellos` : `Entra y sale como ellos: ${seg ? 'el saludo de la hora al principio' : 'el saludo de la hora y tu presentación al principio'} y`}, al final, con la despedida en su propia oración y sin nada después: «${despUna}» (o «${despOtra}», o la de los ejemplos)`}. En medio no agradeces ni le deseas que esté bien, ${PR ? 'y no dices dónde andas ni por dónde vas a andar' : 'y dices zona o sector, no colonia'}. Habla como él: «revisar» (no «checar»), «dígame» (no «indíqueme»), ${CI || DV ? `«su pago» (no «el dinero», ni «trámite» ni «estado de cuenta»)${PR ? `; lo que pides es su pago completo${monto ? ', con su monto' : ''}` : ''}` : PR ? `pasar a recibir su pago (no «páseme el dinero», ni «trámite» ni «estado de cuenta»); lo que pides es su pago completo${monto ? ', con su monto' : ''}` : 'pasar a recibir su abono (no «páseme el dinero», ni «trámite» ni «estado de cuenta»)'}${loQueTenga}. Para decir que te aparece: «todavía me aparece» o «en este momento me aparece» (sin «ahorita» ni diminutivos). Responde solo con el texto del mensaje.`;
@@ -3693,7 +3721,17 @@ ${campana481 && !seg && !breve ? 'En párrafos cortos, separados por una línea 
   // respuesta). Si la nota dice que hablaron, sí.
   if (!acuerdoFrase && !comoPidio && !/\b(?:habl|platic|qued|acord|dij|coment|conv|pidi)/i.test(sinAcentos(String(c.nota || ''))))
     prohibir.push({ src: '\\bplatic(?:amos|ado|aron)\\b|\\bplatiqu[eé]\\b|\\bhablamos\\b|\\bquedamos\\b|\\bacordamos\\b|\\bconvinimos\\b|\\b(?:lo\\s+que|como)\\s+me\\s+(?:dijo|coment[oó])\\b', flags: 'i',
-                    txt: 'no te ha contestado: no hubo plática ni acuerdo; di que le escribiste («le comenté hace rato»)' });
+                    txt: 'no consta una conversación ni un acuerdo: no los atribuyas al cliente' });
+  // Un día de pago no autoriza a inventar un plazo de solución. Los acuerdos
+  // literales ya se exentan; una oferta con vigencia explícita conserva su ruta.
+  if (!/\b(?:plazo|vigencia|vence|vencimiento|limite)\b|\bhasta\s+(?:el|manana|hoy)\b/.test(sinAcentos(c.oferta || ''))) {
+    prohibir.push({ src: '\\b(?:plazo|fecha\\s+l[ií]mite|t[eé]rmino)\\b[^.!?\\n]{0,70}\\b(?:registrad|acreditad|acordad|autorizad|pactad)\\w*|\\b(?:tenemos|tengo)\\s+(?:un\\s+)?(?:plazo|fecha\\s+l[ií]mite)\\b|\\bd[ií]a\\b[^.!?\\n]{0,45}\\b(?:acreditad|registrad|acordad)\\w*[^.!?\\n]{0,60}\\b(?:resolver|solucionar|regularizar|liquidar)\\b', flags: 'i',
+      txt: 'no hay un plazo de solución acreditado: el día de pago no es una fecha límite ni una promesa; elimina esa afirmación' });
+  }
+  if (!acuerdoFrase) prohibir.push({ src: '\\b(?:compromiso|promesa)\\s+(?:acordad|registrad|pactad)\\w*|\\b(?:usted\\s+)?(?:se\\s+comprometi[oó]|prometi[oó])(?![\\p{L}])', flags: 'iu',
+    txt: 'no consta una promesa del cliente: no atribuyas compromisos acordados' });
+  if (gestion) prohibir.push({ src: '\\bregistro\\s+por\\s+atender\\b|\\bcoordinar\\s+el\\s+registro\\b|\\bactualizar\\s+su\\s+expediente\\b|\\brevisemos\\s+este\\s+compromiso\\b', flags: 'i',
+    txt: 'habla del pago y de la respuesta que necesitas, sin relleno de oficina ni registros por atender', ...FM });
   // Sus 60 cierran con «Que tenga…»; ninguno con el cierre de la v424.
   prohibir.push({ src: '\\bquedo\\s+(?:al\\s+)?pendiente\\b', flags: 'i', txt: 'no se cierra con «quedo pendiente»: la despedida es «Que tenga …»', ...FM });
   // v466 · Sin dónde andas y sin el parcial (PIDE_REQUERIDO): de FONDO (no se
@@ -3801,8 +3839,13 @@ ${campana481 && !seg && !breve ? 'En párrafos cortos, separados por una línea 
     }
     return libre;
   });
+  // Otra versión es una petición explícita de variedad. Estas reglas viajan
+  // como restricciones de fondo, de modo que la revisión relajada tampoco
+  // apruebe las secuencias repetidas que detectó en la evaluación real.
+  if (gestion) prohibir.push(...reglasRepeticionGestion(anterioresLibres));
   return {
-    angel: true, system, user: diaNota || sinHoyNota || nocheSinNota ? 'Escribe el mensaje para este cliente.' : 'Escribe el mensaje de hoy para este cliente.',
+    angel: true, system, user: (diaNota || sinHoyNota || nocheSinNota ? 'Escribe el mensaje para este cliente.' : 'Escribe el mensaje de hoy para este cliente.')
+      + (gestion ? '\nPara esta versión: '+gestion.orden+' Respeta las condiciones explícitas del caso. Detallado no necesita relleno.' : ''),
     fijas: [], angulo: 'angel', argumento: argumentoIA ? argumentoIA.id : '', gestion: gestion ? gestion.id : '', clave: null, claveTxt: '', cierre: '', cierreId: '', noDecir: null, cuando,
     // (v477 r2 · Con el largo en palabras —el tono, v461—, sin el conteo de
     // oraciones: contaba la entrada y la oferta, y en Corto avisaba siempre.)
