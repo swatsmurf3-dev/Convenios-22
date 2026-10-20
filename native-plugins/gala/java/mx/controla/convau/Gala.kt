@@ -388,6 +388,13 @@ object Gala {
      */
     const val OCULTAR_GESTIONADOS = true
 
+    /**
+     * v485 · «Ya lo gestioné» en la tarjeta de la parada del mapa de la ruta
+     * (PLAN-GALA §41): marca a ese cliente solo, con «Deshacer». false = la
+     * tarjeta de la v484: «Cómo llegar» en dorado y «Ficha».
+     */
+    const val GESTIONAR_UNO = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */

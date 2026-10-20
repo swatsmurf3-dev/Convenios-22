@@ -1425,7 +1425,7 @@ PAX a dos clientes a 160 m y a 180 m, y en recorrido es más distancia. Lo que d
   estuvo».
 
 **Solo para Angel.** «Lista | Mapa» sale con el gestor `angel` o `angeldos` (`MapaRuta.permitido`). Los
-demás ven la ruta como en la v469. *(v476: también `garcia`; ver §41.)*
+demás ven la ruta como en la v469. *(v476: también `garcia`; ver §42.)*
 
 **El punto de cada cliente: el de su casa** (`domLat`/`domLng`; v471, en la v470 eran dos):
 - A los clientes de la ruta se lo pone la carga desde `Cliente_CreditoCU` (no pisa uno que ya exista);
@@ -1932,7 +1932,39 @@ aquí», y con su color en las paradas.
   Sol (Paparazzi no dibuja Google Maps: se ven el botón de abajo y el aviso);
 - `compilar-local.py` completo.
 
-## 41. Decisiones y por qué
+## 41. v485 · «Ya lo gestioné» de uno en uno (`Gala.GESTIONAR_UNO`)
+
+Angel, con la v484 (20-oct): «Funciona, al seleccionar de uno en uno también quisiera poder marcarlos que
+ya los gestioné». En el mapa de la ruta, al tocar una parada sale su tarjeta (el renglón, «Cómo llegar» y
+«Ficha»), pero para marcarla había que ir a «Dónde pararme» o a «Desde aquí».
+
+**El botón.** En la tarjeta de la parada, abajo y a todo lo ancho: «Ya lo gestioné» (palomita, dorado),
+48 dp, donde cae el pulgar. «Cómo llegar» y «Ficha» siguen arriba, del mismo ancho; el dorado pasa a «Ya lo
+gestioné», como en la tarjeta de «Dónde pararme» («Cómo llegar» en vidrio y «Ya los gestioné» en dorado).
+
+**Al tocarlo:**
+- ese cliente cuenta como gestionado hoy (el mismo de «Dónde pararme» y «Desde aquí»: sale de sus
+  cuentas);
+- la tarjeta se cierra y su punto se va del mapa (§40); el botón de abajo suma uno («6 gestionados · 2 sin
+  ubicación»);
+- el aviso de abajo: «Parada 7 · gestionado», con «Deshacer», que lo regresa al mapa con su tarjeta
+  abierta.
+
+**No hace:** no es un intento de contacto (no cambia Hoy, la ficha ni la regla de los 3 días); no agrega
+nada a «Desde aquí» ni a «Cerca de mí»; no quita «Ficha» (también se abre tocando el renglón, como en la
+lista).
+
+**Interruptor:** `Gala.GESTIONAR_UNO` en false = la tarjeta de la v484 («Cómo llegar» en dorado y
+«Ficha»).
+
+**Cómo se comprueba:**
+- `MapaRutaTest`: el botón, lo que lee TalkBack (con y sin los gestionados fuera del mapa) y el aviso, sin
+  textos vacíos;
+- fotos: la tarjeta de la parada con «Ya lo gestioné»; después de tocarlo, la tarjeta cerrada, «Parada 3 ·
+  gestionado» con «Deshacer» y «1 gestionado · 2 sin ubicación»; en normal y en Modo Sol;
+- `compilar-local.py` completo.
+
+## 42. Decisiones y por qué
 
 - **Renglón → ficha.** El diseño lo pide así y la ficha ya tiene todas las
   acciones; el panel en el renglón obligaba a dos toques para lo mismo.
@@ -2141,3 +2173,6 @@ aquí», y con su color en las paradas.
   en la lista: el mapa es para moverse; la lista, para consultar.
 - **v484 · Sin botón para volver a verlos.** Sería una opción más que nadie encuentra (CLAUDE.md §3): la
   lista ya los tiene, el botón de abajo dice cuántos son y «Deshacer» corrige el toque de más.
+- **v485 · «Ya lo gestioné» abajo, a todo lo ancho, sin quitar nada.** Con tres botones en un renglón, en
+  un teléfono de 360 dp se cortaban las palabras; quitar «Ficha» habría movido algo que no se pidió. Abajo
+  queda donde cae el pulgar. El dorado es suyo porque es lo que cambia algo, como en «Dónde pararme».

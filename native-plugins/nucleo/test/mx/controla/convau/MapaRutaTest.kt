@@ -147,4 +147,16 @@ class MapaRutaTest {
         val textos = listOf(MapaRuta.leerNoSalen(0, 0), MapaRuta.todasGestionadas(), MapaRuta.noSalen(3, 0)!!, MapaRuta.noSalen(3, 4)!!)
         for (t in textos) assertTrue("vacío: «$t»", t.isNotBlank())
     }
+
+    /** v485 · «Ya lo gestioné» en la tarjeta de la parada (PLAN-GALA §41). */
+    @Test fun losTextosDeUnoEnUno() {
+        assertEquals("Ya lo gestioné", MapaRuta.YA_LO_GESTIONE)
+        assertEquals("Ya lo gestioné: parada 7, Ana Ruiz. Deja de salir en el mapa.",
+            MapaRuta.leerYaLoGestione("7", "Ana Ruiz", ocultar = true))
+        assertEquals("Ya lo gestioné: parada 7, Ana Ruiz. Sale de la cuenta de «Dónde pararme».",
+            MapaRuta.leerYaLoGestione("7", "Ana Ruiz", ocultar = false))
+        assertEquals("Parada 7 · gestionado", MapaRuta.avisoUno("7"))
+        val textos = listOf(MapaRuta.YA_LO_GESTIONE, MapaRuta.leerYaLoGestione("", "", true), MapaRuta.avisoUno(""))
+        for (t in textos) assertTrue("vacío: «$t»", t.isNotBlank())
+    }
 }
