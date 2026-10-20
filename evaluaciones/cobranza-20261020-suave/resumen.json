@@ -1,0 +1,329 @@
+[
+  {
+    "caso": "suave_normal",
+    "sitio": "antes",
+    "mensajes": 5,
+    "reales": 5,
+    "respaldos": 0,
+    "aprobados": 5,
+    "planes": [
+      "practico",
+      "organizar",
+      "respuesta",
+      "facilitar",
+      "resolver"
+    ],
+    "cuerposDistintos": 5,
+    "jaccardPalabras": 0.4577545972897016,
+    "jaccardCincoGramas": 0.052207422455811746,
+    "promedioPalabras": 69
+  },
+  {
+    "caso": "suave_normal",
+    "sitio": "preview",
+    "mensajes": 5,
+    "reales": 5,
+    "respaldos": 0,
+    "aprobados": 5,
+    "planes": [
+      "practico",
+      "organizar",
+      "respuesta",
+      "facilitar",
+      "resolver"
+    ],
+    "cuerposDistintos": 5,
+    "jaccardPalabras": 0.42316358214840183,
+    "jaccardCincoGramas": 0.07775874348082305,
+    "promedioPalabras": 62.6
+  },
+  {
+    "caso": "suave_corto",
+    "sitio": "antes",
+    "mensajes": 5,
+    "reales": 5,
+    "respaldos": 0,
+    "aprobados": 5,
+    "planes": [
+      "dia",
+      "respuesta",
+      "resolver",
+      "organizar",
+      "pendiente"
+    ],
+    "cuerposDistintos": 5,
+    "jaccardPalabras": 0.5165954070659954,
+    "jaccardCincoGramas": 0.05319863190834713,
+    "promedioPalabras": 67.4
+  },
+  {
+    "caso": "suave_corto",
+    "sitio": "preview",
+    "mensajes": 5,
+    "reales": 5,
+    "respaldos": 0,
+    "aprobados": 5,
+    "planes": [
+      "dia",
+      "respuesta",
+      "resolver",
+      "organizar",
+      "pendiente"
+    ],
+    "cuerposDistintos": 5,
+    "jaccardPalabras": 0.40633805650502824,
+    "jaccardCincoGramas": 0.043383387349636225,
+    "promedioPalabras": 64.4
+  },
+  {
+    "caso": "suave_detallado",
+    "sitio": "antes",
+    "mensajes": 5,
+    "reales": 4,
+    "respaldos": 1,
+    "aprobados": 5,
+    "planes": [
+      "resolver",
+      "dia",
+      "pendiente",
+      "facilitar"
+    ],
+    "cuerposDistintos": 4,
+    "jaccardPalabras": 0.4032913480281901,
+    "jaccardCincoGramas": 0.06952670802251515,
+    "promedioPalabras": 80.2
+  },
+  {
+    "caso": "suave_detallado",
+    "sitio": "preview",
+    "mensajes": 5,
+    "reales": 5,
+    "respaldos": 0,
+    "aprobados": 5,
+    "planes": [
+      "resolver",
+      "dia",
+      "pendiente",
+      "facilitar",
+      "organizar"
+    ],
+    "cuerposDistintos": 5,
+    "jaccardPalabras": 0.5022820733501848,
+    "jaccardCincoGramas": 0.04371367024969525,
+    "promedioPalabras": 69.8
+  },
+  {
+    "caso": "suave_sugerido",
+    "sitio": "antes",
+    "mensajes": 5,
+    "reales": 5,
+    "respaldos": 0,
+    "aprobados": 5,
+    "planes": [
+      "pendiente",
+      "organizar",
+      "verificar",
+      "resolver",
+      "facilitar"
+    ],
+    "cuerposDistintos": 5,
+    "jaccardPalabras": 0.1949103693594045,
+    "jaccardCincoGramas": 0.0015873015873015873,
+    "promedioPalabras": 68.8
+  },
+  {
+    "caso": "suave_sugerido",
+    "sitio": "preview",
+    "mensajes": 5,
+    "reales": 5,
+    "respaldos": 0,
+    "aprobados": 5,
+    "planes": [
+      "pendiente",
+      "organizar",
+      "verificar",
+      "resolver",
+      "facilitar"
+    ],
+    "cuerposDistintos": 5,
+    "jaccardPalabras": 0.16613615415086003,
+    "jaccardCincoGramas": 0.005555555555555555,
+    "promedioPalabras": 61.2
+  },
+  {
+    "caso": "suave_sin_visita",
+    "sitio": "antes",
+    "mensajes": 1,
+    "reales": 1,
+    "respaldos": 0,
+    "aprobados": 1,
+    "planes": [
+      "verificar"
+    ],
+    "cuerposDistintos": 1,
+    "jaccardPalabras": null,
+    "jaccardCincoGramas": null,
+    "promedioPalabras": 67
+  },
+  {
+    "caso": "suave_sin_visita",
+    "sitio": "preview",
+    "mensajes": 1,
+    "reales": 1,
+    "respaldos": 0,
+    "aprobados": 1,
+    "planes": [
+      "verificar"
+    ],
+    "cuerposDistintos": 1,
+    "jaccardPalabras": null,
+    "jaccardCincoGramas": null,
+    "promedioPalabras": 64
+  },
+  {
+    "caso": "suave_oculto",
+    "sitio": "antes",
+    "mensajes": 1,
+    "reales": 1,
+    "respaldos": 0,
+    "aprobados": 1,
+    "planes": [
+      "resolver"
+    ],
+    "cuerposDistintos": 1,
+    "jaccardPalabras": null,
+    "jaccardCincoGramas": null,
+    "promedioPalabras": 60
+  },
+  {
+    "caso": "suave_oculto",
+    "sitio": "preview",
+    "mensajes": 1,
+    "reales": 1,
+    "respaldos": 0,
+    "aprobados": 1,
+    "planes": [
+      "resolver"
+    ],
+    "cuerposDistintos": 1,
+    "jaccardPalabras": null,
+    "jaccardCincoGramas": null,
+    "promedioPalabras": 67
+  },
+  {
+    "caso": "suave_pago_incierto",
+    "sitio": "antes",
+    "mensajes": 1,
+    "reales": 1,
+    "respaldos": 0,
+    "aprobados": 1,
+    "planes": [
+      "practico"
+    ],
+    "cuerposDistintos": 1,
+    "jaccardPalabras": null,
+    "jaccardCincoGramas": null,
+    "promedioPalabras": 95
+  },
+  {
+    "caso": "suave_pago_incierto",
+    "sitio": "preview",
+    "mensajes": 1,
+    "reales": 1,
+    "respaldos": 0,
+    "aprobados": 1,
+    "planes": [
+      "practico"
+    ],
+    "cuerposDistintos": 1,
+    "jaccardPalabras": null,
+    "jaccardCincoGramas": null,
+    "promedioPalabras": 79
+  },
+  {
+    "caso": "suave_dia_fijo",
+    "sitio": "antes",
+    "mensajes": 1,
+    "reales": 1,
+    "respaldos": 0,
+    "aprobados": 1,
+    "planes": [
+      "resolver"
+    ],
+    "cuerposDistintos": 1,
+    "jaccardPalabras": null,
+    "jaccardCincoGramas": null,
+    "promedioPalabras": 69
+  },
+  {
+    "caso": "suave_dia_fijo",
+    "sitio": "preview",
+    "mensajes": 1,
+    "reales": 1,
+    "respaldos": 0,
+    "aprobados": 1,
+    "planes": [
+      "resolver"
+    ],
+    "cuerposDistintos": 1,
+    "jaccardPalabras": null,
+    "jaccardCincoGramas": null,
+    "promedioPalabras": 63
+  },
+  {
+    "caso": "suave_acuerdo",
+    "sitio": "antes",
+    "mensajes": 1,
+    "reales": 1,
+    "respaldos": 0,
+    "aprobados": 1,
+    "planes": [
+      "resolver"
+    ],
+    "cuerposDistintos": 1,
+    "jaccardPalabras": null,
+    "jaccardCincoGramas": null,
+    "promedioPalabras": 87
+  },
+  {
+    "caso": "suave_acuerdo",
+    "sitio": "preview",
+    "mensajes": 1,
+    "reales": 1,
+    "respaldos": 0,
+    "aprobados": 1,
+    "planes": [
+      "resolver"
+    ],
+    "cuerposDistintos": 1,
+    "jaccardPalabras": null,
+    "jaccardCincoGramas": null,
+    "promedioPalabras": 80
+  },
+  {
+    "caso": "suave_pago_reportado",
+    "sitio": "antes",
+    "mensajes": 1,
+    "reales": 1,
+    "respaldos": 0,
+    "aprobados": 1,
+    "planes": [],
+    "cuerposDistintos": 1,
+    "jaccardPalabras": null,
+    "jaccardCincoGramas": null,
+    "promedioPalabras": 46
+  },
+  {
+    "caso": "suave_pago_reportado",
+    "sitio": "preview",
+    "mensajes": 1,
+    "reales": 1,
+    "respaldos": 0,
+    "aprobados": 1,
+    "planes": [],
+    "cuerposDistintos": 1,
+    "jaccardPalabras": null,
+    "jaccardCincoGramas": null,
+    "promedioPalabras": 46
+  }
+]

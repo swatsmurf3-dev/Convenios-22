@@ -1,0 +1,40 @@
+[
+  {
+    "caso": "suave_sugerido",
+    "sitio": "antes",
+    "mensajes": 5,
+    "reales": 5,
+    "respaldos": 0,
+    "aprobados": 5,
+    "planes": [
+      "pendiente",
+      "organizar",
+      "verificar",
+      "resolver",
+      "facilitar"
+    ],
+    "cuerposDistintos": 5,
+    "jaccardPalabras": 0.16619852993564949,
+    "jaccardCincoGramas": 0,
+    "promedioPalabras": 63.4
+  },
+  {
+    "caso": "suave_sugerido",
+    "sitio": "preview",
+    "mensajes": 5,
+    "reales": 5,
+    "respaldos": 0,
+    "aprobados": 5,
+    "planes": [
+      "pendiente",
+      "organizar",
+      "verificar",
+      "resolver",
+      "facilitar"
+    ],
+    "cuerposDistintos": 5,
+    "jaccardPalabras": 0.23302559376032744,
+    "jaccardCincoGramas": 0.02179104188179628,
+    "promedioPalabras": 65.4
+  }
+]

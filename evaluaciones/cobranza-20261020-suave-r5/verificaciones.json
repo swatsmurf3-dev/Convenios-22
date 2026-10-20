@@ -1,0 +1,55 @@
+{
+  "codigo": "acbba1d0804fd57ff550322517cecdec66a5c117",
+  "base": "07299d43f9276293c83c7648d9065287a3b42e95",
+  "sin_red": {
+    "regresiones_con_planes": 36,
+    "regresiones_sin_planes": 18,
+    "tono": 56,
+    "ejemplos": 273,
+    "reparacion": 54,
+    "requerido": 39,
+    "cierre": 86,
+    "campanas": [
+      47,
+      40
+    ],
+    "matriz_chips": 1080,
+    "matriz_argumentos": 1575,
+    "matriz_planes": 1440,
+    "integridad_cifras": "0 problemas",
+    "sintaxis": "correcta"
+  },
+  "aislamiento": {
+    "casos": 66,
+    "cambios": 24,
+    "ids_con_cambios": [
+      "normal/suave",
+      "corto/suave",
+      "detallado/suave",
+      "nosabe/suave",
+      "nosabe-det/suave",
+      "noche/suave",
+      "manana/suave",
+      "sugerido/suave",
+      "oferta/suave",
+      "parcial/suave",
+      "batallozo/suave",
+      "molesto/suave",
+      "delicado/suave",
+      "delicado/media",
+      "buena/suave",
+      "buena/media",
+      "otrodia/suave",
+      "nobusco/suave",
+      "deposita/suave",
+      "sinmonto/suave",
+      "sinnombre/suave",
+      "senora/suave",
+      "garcia/suave",
+      "telefono/suave"
+    ],
+    "otros_casos_identicos": 42,
+    "tono_apagado_66_identicos": true
+  },
+  "nota": "Los casos delicado/media y buena/media reciben Suave efectivo por su nota. Las pruebas históricas se ejecutan con --sin-historia en esta copia parcial; el aislamiento compara contra la copia exacta de la base del PR. El último ajuste de regularización y gerundios afecta únicamente al caso sugerido/suave frente a la matriz de 28fe01e."
+}
