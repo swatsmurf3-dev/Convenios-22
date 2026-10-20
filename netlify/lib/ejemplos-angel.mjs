@@ -164,7 +164,7 @@ export const PRESENTACIONES = [
 // Los ejemplos cambian las palabras; estos planes cambian el orden del CUERPO.
 // Nunca reemplazan el saludo, el pago, una nota del gestor ni un veto legal.
 // Apagarlo devuelve exactamente la selección y el prompt previos.
-export const VARIACION_COBRANZA = true && process.env.CONVAU_VARIACION_COBRANZA !== 'apagado';
+export const VARIACION_COBRANZA = process.env.CONVAU_VARIACION_COBRANZA !== 'apagado' && process.env.CONVAU_ARGUMENTOS !== 'apagado';
 export const ENFOQUES_COBRANZA = [
   {
     id: 'a', nombre: 'estado primero',
