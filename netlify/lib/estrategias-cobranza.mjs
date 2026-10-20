@@ -94,6 +94,47 @@ export const PLANES_GESTION = Object.freeze([
   },
 ]);
 
+// Suave mantiene la acción de cada plan y la expresa como una invitación.
+// Son indicaciones de desarrollo, no frases fijas para pegar al cliente.
+const MATICES_SUAVES = Object.freeze({
+  organizar: {
+    orden:'Después de la presentación, pregunta con amabilidad qué horario le queda bien para atender su pago. Luego identifica la cuenta y el importe. Esa es la única pregunta: no añadas otra para confirmar si podrá pagar.',
+    idea:'Deja que proponga un horario cómodo, sin dar una cita por acordada ni pedirle que confirme dos cosas. La recepción en domicilio ya se ofrece en el cierre.',
+  },
+  resolver: {
+    orden:'Después de la presentación, invita con sencillez a realizar el pago solicitado. Identifica la cuenta y el importe dentro de esa petición o enseguida. Termina sin añadir otra pregunta de disponibilidad.',
+    idea:'Una petición amable, directa y fácil de entender. Conserva el pago completo solicitado, sin órdenes ni frases sobre lo que necesitas registrar.',
+  },
+  verificar: {
+    orden:'Después de la presentación, pregunta con naturalidad si ya realizó el pago. Si lo hizo, puede compartir el comprobante; si está pendiente, invítalo a realizarlo con el importe correcto. Identifica la cuenta sin volver a explicar los dos caminos.',
+    idea:'Los dos caminos pertenecen a una sola gestión. Trata el estado del pago sin reproche; no añadas una segunda confirmación ni expliques procesos de registro.',
+  },
+  facilitar: {
+    orden:'Después de la presentación, entra por la posibilidad de ahorrarle un traslado si le resulta útil. Identifica el pago y la cuenta. La oferta concreta de recibirlo en domicilio va únicamente en el cierre.',
+    idea:'Que se note la ayuda práctica que puedes ofrecer, dejando que él decida si le viene bien. No supongas que le cuesta trasladarse ni agregues una pregunta de pago cuando el ofrecimiento ya permite responder.',
+  },
+  respuesta: {
+    orden:'Después de la presentación, haz una sola pregunta amable sobre si le es posible realizar el pago solicitado. Identifica la cuenta y el importe. La pregunta queda completa ahí; no expliques que necesitas conocer su disponibilidad.',
+    idea:'Una confirmación sencilla que pueda contestar sin sentirse interrogado. La cuenta y la cifra dan el contexto; no repitas la pregunta con otras palabras.',
+  },
+  pendiente: {
+    orden:'Después de la presentación, menciona con calma el pendiente real de la cuenta y su importe o días de atraso. Enlaza una invitación amable a atender ese pago, sin reproche ni una segunda petición.',
+    idea:'El dato es claro y la petición es cordial. No conviertas el pendiente en una explicación de sistemas ni repitas que falta una respuesta.',
+  },
+  practico: {
+    orden:'Después de la presentación, invita a que te avise al realizar su pago para poder revisarlo. Identifica la cuenta y el importe. No añadas otra pregunta sobre si puede pagar ni hables de revisar algo que todavía no ocurrió.',
+    idea:'Un aviso sencillo al realizar el pago, expresado con cortesía. No des el pago por hecho ni prometas que quedará aplicado de inmediato.',
+  },
+  continuidad: {
+    orden:'Retoma brevemente la gestión documentada y formula con amabilidad la petición que sigue pendiente. Sin repetir presentación ni datos ya informados, y sin atribuir lectura, respuesta o promesa.',
+    idea:'Que parezca una continuación cordial del mismo asunto, sin reprochar silencios ni explicar que necesitas actualizar un expediente.',
+  },
+  dia: {
+    orden:'Después de la presentación, usa el día de pago como contexto de la cuenta y enlaza una invitación amable a realizar su pago. Menciona el día una vez; no lo repitas como argumento de urgencia.',
+    idea:'El calendario explica por qué escribes. No es un compromiso del cliente ni un plazo para resolver la cuenta.',
+  },
+});
+
 function hash(s) {
   let h=0x811c9dc5;
   for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0;}
@@ -120,7 +161,7 @@ export function planesGastados(palancas) {
  * La presión cambia el tono, no los hechos. Con notas, ofertas y sugeridos,
  * el plan SOLO orienta el argumento libre: la cifra y el orden legal mandan.
  */
-export function elegirGestionCobranza(c, { semilla='', fecha='', usados=[], seguimiento=false, cierreOfrece=false }={}) {
+export function elegirGestionCobranza(c, { semilla='', fecha='', usados=[], seguimiento=false, cierreOfrece=false, tono='' }={}) {
   if(!GESTIONES_DIVERSAS || !c || c.forma!=='cobro')return null;
   // Una campaña contiene texto y secuencia legal fija.
   if(c.oferta && /campa[ñn]a|regulari[zc]/i.test(c.oferta))return null;
@@ -147,6 +188,8 @@ export function elegirGestionCobranza(c, { semilla='', fecha='', usados=[], segu
   const ultimo=orden.findIndex(x=>x.id===recientes[recientes.length-1]);
   const ciclo=orden.slice(ultimo+1).concat(orden.slice(0,ultimo+1));
   const plan=ciclo.find(x=>!recientes.includes(x.id))||ciclo[0];
+  const matiz=tono==='suave' ? MATICES_SUAVES[plan.id] : null;
+  const ordenRedaccion=matiz ? matiz.orden : plan.orden;
   // Una sola decisión para el cuerpo, sus apoyos y Detallado. El reporte de
   // pago y las campañas usan sus propias rutas, fuera de estos planes.
   const pideComprobante=seguimiento || c.situacion!=='visita' || !!c.oferta || !!nota ||
@@ -170,12 +213,12 @@ export function elegirGestionCobranza(c, { semilla='', fecha='', usados=[], segu
       ? 'El cierre ya contiene la única oferta de pasar a recibirlo. No la anticipes ni repitas en el cuerpo.'
       : 'No afirmes que pasarás sin tenerlo acordado. Solo plantea una coordinación cuando la nota o el caso lo permiten.';
   return {
-    id:plan.id,titulo:plan.titulo,pideComprobante,orden:plan.orden,
+    id:plan.id,titulo:plan.titulo,pideComprobante,orden:ordenRedaccion,
     texto:[
       'OBJETIVO REDACCIONAL DIFERENTE: '+plan.titulo+'.',
-      plan.orden,
-      !pideComprobante && plan.ideaSinComprobante ? plan.ideaSinComprobante : plan.idea,plan.diferencia,
-      detalle ? (!pideComprobante && plan.apoyoSinComprobante ? plan.apoyoSinComprobante : plan.apoyo) : '',
+      ordenRedaccion,
+      matiz ? matiz.idea : !pideComprobante && plan.ideaSinComprobante ? plan.ideaSinComprobante : plan.idea,plan.diferencia,
+      detalle ? (matiz ? 'Añade solo un dato conocido que ayude al cliente. Si la petición, la cifra y la atención ofrecida ya están claras, termina sin justificar para qué sirve su respuesta.' : !pideComprobante && plan.apoyoSinComprobante ? plan.apoyoSinComprobante : plan.apoyo) : '',
       pideComprobante ? '' : 'En esta versión no solicites comprobante ni desarrolles los dos caminos «si ya pagó / si no». Concentra la petición en el pago solicitado.',
       previa,prioridad,visita,largo,
       'Construye el cuerpo en el orden de este plan. El pago sugerido conserva su oración literal, pero puede colocarse donde el plan identifica el importe. Las notas, acuerdos y ofertas explícitos mandan sobre este orden; el tono solo cambia la firmeza. El saludo y la despedida pueden ser similares; el CUERPO debe notarse diferente.',

@@ -176,6 +176,41 @@ prueba('la corrección del acento conserva petición y hechos', () => {
   assert.ok(repararTextoAngel(confirmacion,g).texto.includes(confirmacion));
 });
 
+prueba('Suave detecta el hoy duplicado dentro de una pregunta', () => {
+  const g=armar({tono:'suave'}).gestor;
+  const revisar=t=>validarSalidaIA('Buenos días, señor Carlos. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca. '+t,{gestor:g});
+  const mala='¿Le sería posible realizar hoy su pago, ya que hoy es su día de pago?';
+  assert.ok(revisar(mala).criticos.some(r=>/Presión suave: menciona hoy/.test(r.detalle)));
+  assert.ok(!revisar('Hoy es su día de pago. ¿Le es posible realizarlo?').criticos.some(r=>/Presión suave: menciona hoy/.test(r.detalle)));
+});
+prueba('Suave detecta la justificación administrativa observada', () => {
+  const g=armar({tono:'suave',extension:'detallado'}).gestor;
+  for(const t of ['Esto me ayuda a registrar su estatus correctamente.','Esta confirmación permite darle un seguimiento adecuado.']) {
+    const gr=validarSalidaIA('Buenos días, señor Carlos. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca. '+t,{gestor:g});
+    assert.ok(gr.criticos.some(r=>/Presión suave: pide con naturalidad/.test(r.detalle)));
+  }
+});
+prueba('los controles nuevos de Suave no se aplican a Media o Alta', () => {
+  for(const tono of ['media','alta']) assert.ok(!armar({tono}).gestor.prohibir.some(x=>x.estiloSuave));
+});
+if (GESTIONES_DIVERSAS) prueba('Suave respeta la acción de cada plan sin añadir la pregunta genérica', () => {
+  let memoria=null;
+  const vistos=new Set();
+  for(let i=0;i<9;i++) {
+    const p=armar({tono:'suave',extension:'detallado'},{palancasGastadas:palancasDesdeIA(memoria)});
+    vistos.add(p.gestor.planGestion);
+    const tono=seccion(p,'El tono de este mensaje (manda sobre los ejemplos)');
+    assert.doesNotMatch(tono,/Lo que pides va como una pregunta amable:/);
+    assert.match(tono,/Una sola petición principal/);
+    if(p.gestor.planGestion==='practico') {
+      assert.doesNotMatch(p.userPrompt,/para revisar lo ocurrido/);
+      assert.match(p.userPrompt,/invita a que te avise/);
+    }
+    memoria=JSON.stringify(palancasConVueltaIA(memoria,p.palancas));
+  }
+  assert.ok(vistos.has('practico') && vistos.has('organizar') && vistos.has('respuesta'));
+});
+
 for (const [nombre, o, forma, monto] of [
   ['requerido',{},'angel',1250],
   ['sugerido',{montoPropuesto:740},'angel',740],

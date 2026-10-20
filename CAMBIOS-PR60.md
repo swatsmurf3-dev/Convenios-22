@@ -57,3 +57,15 @@ La segunda corrección responde a esos hallazgos:
 La comparación intermedia (`52f6dd0`) produjo 62 respuestas reales sin respaldo. Mostró aperturas diferentes y ningún plazo inventado de los detectados antes, pero permitió una oración de sugerido mal pegada, una etiqueta de saldo ambigua y errores de redacción. La corrección adicional exige la oración independiente del sugerido, distingue el pago requerido del saldo total y aclara quién realiza o recibe el pago. La corrección del acento de «que realicé su pago» conserva el sentido de la petición.
 
 La comparación completa posterior tuvo 62 respuestas y cinco planes distintos por serie. Detectó un sugerido mal separado; se precisó su corrección y se obtuvieron otras diez respuestas reales, con 5/5 versiones del preview aprobadas y la oración separada. El seguimiento suma 134 respuestas reales. Evidencia y límites: [EVALUACION_SEGUIMIENTO.md](evaluaciones/cobranza-20261020-r3/EVALUACION_SEGUIMIENTO.md). Un `revisionOk` o un ID de plan diferente no bastan para afirmar que mejoró la variedad. La actualización se mantiene en el PR; no fusiona ni publica en producción.
+
+## Pulido del tono Suave
+
+Suave añadía una pregunta genérica sobre pagar hoy a planes que ya pedían un horario, un aviso o una confirmación. En Detallado, algunos apoyos empujaban a justificar la respuesta con frases administrativas.
+
+- El matiz de Suave adapta la petición de cada plan a una invitación cordial, conservando su acción y el importe completo.
+- Se evita añadir otra pregunta de disponibilidad cuando el plan ya tiene una petición. Detallado no obliga a explicar para qué sirve la respuesta.
+- Se revisa la duplicación de «hoy» dentro de una misma oración y las justificaciones de estatus o seguimiento adecuado. Los literales obligatorios conservan sus exenciones.
+- El día, la nota, el acuerdo, el sugerido y el veto de visita mantienen sus restricciones. No se agregan plazos, parcialidades ni saludos personales que el gestor descartó.
+- Pasaron 33 regresiones con planes y 16 sin ellos. Las nuevas reproducciones fallan en `07299d4` y pasan con el pulido. La comparación de 66 casos encontró 24 cambios, todos en tono efectivo Suave; los otros 42 quedaron idénticos. Con `CONVAU_TONO=apagado`, los 66 quedaron idénticos.
+
+La evaluación real de este pulido se compara con el despliegue fijo de `07299d4`, conserva textos completos y usa únicamente clientes ficticios. No se fusiona el PR ni se publica en producción.

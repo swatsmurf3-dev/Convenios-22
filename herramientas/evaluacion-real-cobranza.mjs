@@ -9,12 +9,24 @@ if (!process.argv.includes('--gemini')) {
   console.error('La evaluación consume generaciones reales. Ejecute con --gemini. No envía WhatsApp ni escribe Firebase.');
   process.exit(2);
 }
-const salida = process.env.CONVAU_EVAL_SALIDA || 'evaluaciones/cobranza-20261020-r3';
+const salida = process.env.CONVAU_EVAL_SALIDA || 'evaluaciones/cobranza-20261020-suave';
 const sitios = [
-  {id:'produccion',url:process.env.CONVAU_PRODUCCION_URL || 'https://magenta-chaja-f4a2b0.netlify.app'},
+  {id:process.env.CONVAU_EVAL_BASE_ID || 'produccion',url:process.env.CONVAU_PRODUCCION_URL || 'https://magenta-chaja-f4a2b0.netlify.app'},
   {id:'preview',url:process.env.CONVAU_PREVIEW_URL || 'https://deploy-preview-60--magenta-chaja-f4a2b0.netlify.app'},
 ];
-const todosCasos = [
+const clientaSuave={nombre:'MARIA ELENA SOTO RUIZ',numCliente:'01-01-00000-0000001',diaPago:'Martes'};
+const tonoSuave={tono:'suave',presion:'suave'};
+const todosCasos = process.env.CONVAU_EVAL_PERFIL==='suave' ? [
+  ...['normal','corto','detallado'].map(extension=>({id:'suave_'+extension,n:5,cliente:clientaSuave,
+    hoja:{...tonoSuave,extension,montoManual:'820',atraso:'6'}})),
+  {id:'suave_sugerido',n:5,hoja:{...tonoSuave,extension:'detallado',cifra:'sugerido',pagoSugerido:'740'}},
+  {id:'suave_sin_visita',n:1,hoja:{...tonoSuave,contexto:'No quiere que pase al domicilio'}},
+  {id:'suave_oculto',n:1,hoja:{...tonoSuave,extension:'detallado',monto:false,pagoSugerido:'740'}},
+  {id:'suave_pago_incierto',n:1,hoja:{...tonoSuave,etapa:'seguimiento'}},
+  {id:'suave_dia_fijo',n:1,hoja:{...tonoSuave,contexto:'No puede hoy, paso el viernes por la tarde'}},
+  {id:'suave_acuerdo',n:1,hoja:{...tonoSuave,contexto:'El lunes quedó en pagar y todavía no ha pagado'}},
+  {id:'suave_pago_reportado',n:1,hoja:{...tonoSuave,contexto:'Ya pagó ayer'}},
+] : [
   {id:'normal',n:5,hoja:{}},
   {id:'detallado',n:5,hoja:{extension:'detallado'}},
   {id:'sugerido',n:5,hoja:{extension:'detallado',cifra:'sugerido',pagoSugerido:'740'}},

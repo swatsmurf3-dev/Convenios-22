@@ -3041,9 +3041,13 @@ export const TONOS_ANGEL = {
       // (v481 · Sin «cómo está»: después de la entrada, lo tuyo.)
       SIN_COMO_ESTA_V481 ? 'No le preguntes cómo está, cómo ha estado ni cómo le ha ido, ni le digas que quieres saber de él: después de la entrada, lo tuyo.'
         : !d.molesto && !d.breve && !d.pregunta && 'Pregúntale cómo se encuentra o cómo le ha ido, en una oración tuya.',
+      'Cercano, sencillo y de usted. Formula la petición como una invitación que pueda responder con comodidad. El monto y el estado de la cuenta se dicen con claridad, sin reproche ni urgencia añadida.',
+      d.planGestion && 'Conserva la acción del plan: horario, pago, aviso o comprobante. Una sola petición principal; si el plan ya pregunta o invita, no añadas otra pregunta genérica de disponibilidad.',
+      'El día de pago se menciona una vez como contexto. Evita repetir hoy en la misma oración o justificar otra vez por qué quieres que conteste.',
+      'Habla del pago y de la atención que puedes ofrecer. Termina cuando quede claro: sin explicaciones de estatus, expedientes o seguimiento adecuado, ni frases para llenar Detallado.',
       // (Sin sus palabras: con «qué posibilidad tiene hoy» escrito, el modelo lo
       // copiaba en el 68 % de los mensajes; él, en el 15 %.)
-      d.abierta && (d.requerido
+      d.abierta && !d.planGestion && (d.requerido
         ? `Lo que pides va como una pregunta amable: si${d.diaFijo ? ' ese día' : ' hoy'} puede realizar su pago (el de arriba)${d.cierre ? '' : ', y tú pasas a recibirlo'}.`
         : `Lo que pides va como una pregunta abierta: que él te diga qué puede${d.diaFijo ? '' : ' y cuándo'}, y tú te acomodas.`),
     ],
@@ -3226,18 +3230,6 @@ function promptAngel(c, { sel, anteriores = [], evitarArgumento = [], evitarPlan
   // El plan no altera cifras, datos ni las oraciones fijas; determina el
   // argumento de las partes libres. Lo registramos entre generaciones para
   // que «Otra versión» cambie de objetivo comunicativo y no de sinónimos.
-  const gestion = elegirGestionCobranza(c, {
-    semilla: String(c.semilla || sel.cuenta || c.nombre || ''),
-    fecha: String(c.fechaHoy || ''),
-    usados: evitarPlan, seguimiento: seg,
-    cierreOfrece: !!(CI && CI.oferta),
-  });
-  const noExigirComprobanteEnCadaVisita = !!gestion && !gestion.pideComprobante;
-  // El tono determina la firmeza, no un segundo orden editorial contrario
-  // al plan. Se conserva el orden particular de notas, acuerdos y ofertas.
-  const desarrolloLibre = !!gestion && !c.oferta && !fijo &&
-    !cuando && !c.acuerdo && c.situacion !== 'seguimiento';
-
   // 1 · QUÉ BUSCAS (lo que buscan sus mensajes).
   // r3 · En telegráfico (CLAUDE.md §11), sin una oración que se pueda copiar:
   // la de la r2 («si ya pagó, que te mande su comprobante…; si no, que te diga
@@ -3263,6 +3255,17 @@ function promptAngel(c, { sel, anteriores = [], evitarArgumento = [], evitarPlan
     pregunta: /¿/.test(String((sel.entrada && sel.entrada.texto) || '')),
     ...(SV ? { sinPaso: true } : {}),
   });
+  const gestion = elegirGestionCobranza(c, {
+    semilla: String(c.semilla || sel.cuenta || c.nombre || ''),
+    fecha: String(c.fechaHoy || ''),
+    usados: evitarPlan, seguimiento: seg,
+    cierreOfrece: !!(CI && CI.oferta), tono: T0 ? T0.tono : '',
+  });
+  const noExigirComprobanteEnCadaVisita = !!gestion && !gestion.pideComprobante;
+  // El tono determina la firmeza, no un segundo orden editorial contrario
+  // al plan. Se conserva el orden particular de notas, acuerdos y ofertas.
+  const desarrolloLibre = !!gestion && !c.oferta && !fijo &&
+    !cuando && !c.acuerdo && c.situacion !== 'seguimiento';
   // v481 · El orden del mensaje de campaña (Normal y Detallado; el seguimiento, como estaba).
   const T = T0 && campana481 && !seg && !breve
     ? { ...T0, orden: { id: 'campana', txt: 'Después de la entrada: primero por qué le escribes (la campaña de regularización autorizada para su cuenta, con su cuenta); luego su atraso, en su propia oración; luego la campaña (lo que paga, lo que le cubre y por qué sale en menos); al final, la activación y la oferta de pasar.' } }
@@ -3594,7 +3597,7 @@ function promptAngel(c, { sel, anteriores = [], evitarArgumento = [], evitarPlan
   // v461 · El tono del chip (o el de la nota), después de los ejemplos y de la
   // nota, antes de «Además»: manda sobre los ejemplos. Con el orden de JS.
   const tonoSec = T ? `\n\n## El tono de este mensaje (manda sobre los ejemplos)\n${
-    TONOS_ANGEL[T.tono].como({ noSabe, breve, desarrolloLibre, detallado: c.extension === 'detallado', molesto: c.tipo === 'molesto', noPuede: c.tipo === 'noPuede',
+    TONOS_ANGEL[T.tono].como({ noSabe, breve, desarrolloLibre, planGestion: !!gestion, detallado: c.extension === 'detallado', molesto: c.tipo === 'molesto', noPuede: c.tipo === 'noPuede',
                                abierta: !otraIdea, diaFijo: !!diaPaso, pregunta: /¿/.test(entradaTxt), firme: T.firme, requerido: PR, ...(SV ? { cierre: true } : {}) }).filter(Boolean)
       .map((x, i) => i ? x : `${T.porNota ? 'Como pide tu nota' : TONOS_ANGEL[T.tono].nombre}: ${minus(x)}`)
       .concat(T.orden ? [T.orden.txt] : [])
@@ -3628,7 +3631,7 @@ function promptAngel(c, { sel, anteriores = [], evitarArgumento = [], evitarPlan
       ? '\n\nEscribe uno NUEVO para este cliente con su misma manera de escribir. Lo que pides no es lo de ellos: es lo de «Qué buscas» y lo de abajo. No copies ninguno ni sus frases largas.'
       : '\n\nEscribe uno NUEVO para este cliente con su misma manera y su misma idea; no copies ninguno ni sus frases largas.')
     // (r3: con el tono del chip, el largo va en palabras en «El tono de este mensaje».)
-    + (detallado && gestion ? ' En Detallado, desarrolla únicamente lo que el plan y los datos permiten explicar: qué pago es y para qué sirve la respuesta solicitada. Si queda completo en menos palabras, termina ahí. No alargues con trámites, plazos o un compromiso que nadie acordó.' : detallado ? (seg ? (T ? ' Un poco más completo que un seguimiento normal (el largo, abajo).' : ` Un poco más completo que ellos: de 4 a ${7 + mas} oraciones en total, contando el saludo y la despedida.`)
+    + (detallado && gestion ? (T && T.tono === 'suave' ? ' En Detallado, desarrolla únicamente lo que el plan y los datos permiten explicar: el pago y la atención que puedes ofrecer. Si queda completo en menos palabras, termina ahí. No alargues justificando para qué sirve su respuesta.' : ' En Detallado, desarrolla únicamente lo que el plan y los datos permiten explicar: qué pago es y para qué sirve la respuesta solicitada. Si queda completo en menos palabras, termina ahí. No alargues con trámites, plazos o un compromiso que nadie acordó.') : detallado ? (seg ? (T ? ' Un poco más completo que un seguimiento normal (el largo, abajo).' : ` Un poco más completo que ellos: de 4 a ${7 + mas} oraciones en total, contando el saludo y la despedida.`)
       : `${T ? (T.tono === 'suave' ? ' Más completo que ellos (el largo, abajo).' : ' Más completo que un mensaje normal (el largo, abajo).') : ` Más completo que ellos: de 7 a ${9 + mas} oraciones en total, contando la entrada y la despedida (unas 110 a 130 palabras).`} Además de lo suyo, ${
         // (v481 · Con la campaña, ni el comprobante ni «si ya pagó».)
         campana481 ? 'la campaña completa, como va abajo' :
@@ -3785,6 +3788,12 @@ ${campana481 && !seg && !breve ? 'En párrafos cortos, separados por una línea 
   const NO_NEG = '(?<!\\bno\\s)';
   if (T && T.tono === 'suave') prohibir.push({ src: '\\bes\\s+importante\\s+que\\b|' + NO_NEG + '\\bnecesito\\s+que\\b|' + NO_NEG + '\\ble\\s+pido\\s+que\\b|\\bsin\\s+falta\\b|\\bhoy\\s+mismo\\s+(?:quede|deje|d[eé]|haga|pague|realice|cubra)\\b', flags: 'i',
                                                 txt: 'Presión suave: sin prisa («es importante que», «necesito que», «le pido que» y «sin falta» no van); pídelo sin urgencia', ...FM });
+  if (T && T.tono === 'suave') prohibir.push(
+    { src: '\\bhoy\\b[^.!?\\n]*\\bhoy\\b', flags: 'i', estiloSuave: true,
+      txt: 'Presión suave: menciona hoy una sola vez en la misma oración; conserva el día de pago sin repetirlo como presión', ...FM },
+    { src: '\\b(?:registrar|actualizar|coordinar)\\b[^.!?\\n]{0,35}\\b(?:estatus|expediente|avance)\\b|\\bseguimiento\\s+adecuado\\b', flags: 'i', estiloSuave: true,
+      txt: 'Presión suave: pide con naturalidad el pago o la respuesta del plan, sin explicaciones de estatus o seguimiento adecuado', ...FM },
+  );
   if (T && T.tono === 'media') prohibir.push({ src: (noSabe ? '' : '(?<![\\p{L}])quiz[aá]s?(?![\\p{L}])|\\bpuede\\s+(?:ser\\s+)?que\\s+ya\\b|\\ba\\s+lo\\s+mejor\\s+ya\\b|') + EXPLICA_SRC, flags: 'iu',
                                                 txt: `Presión media: al grano, sin explicarle por qué le escribes antes de pasar${noSabe ? '' : ' ni decirle que a lo mejor ya pagó'}`, ...FM });
   // v461 r3 · El largo (Extensión): fuera del rango, la corrección lo dice.
