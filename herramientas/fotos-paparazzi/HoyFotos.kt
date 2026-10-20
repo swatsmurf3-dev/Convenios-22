@@ -453,6 +453,25 @@ abstract class HoyCasos(modoSol: Boolean) : Base(modoSol) {
         foto(Montaje.raiz(act))
     }
 
+    /**
+     * v485 · «Ya lo gestioné» en la tarjeta de la parada 3: la tarjeta se
+     * cierra, abajo «Parada 3 · gestionado» con «Deshacer» y el botón de abajo
+     * «1 gestionado · 2 sin ubicación». La tarjeta con el botón es la de
+     * galaRutaMapa.
+     */
+    @Test fun galaRutaMapaTrasGestionarUno() {
+        soloGala()
+        Assume.assumeTrue("Gala.GESTIONAR_UNO apagado", Gala.GESTIONAR_UNO)
+        val ids = rutaConPuntos()
+        val act = abrir(vistaRuta = "mapa")
+        Montaje.llamar(gala(act), "abrirRuta")
+        val mapa = Montaje.leer(gala(act), "mapaRuta")!!
+        Montaje.llamar(mapa, "elegir", ids[2])
+        val dia = Montaje.leer(mapa, "dia") as mx.controla.convau.HoyGala.Dia
+        Montaje.llamar(mapa, "yaLoGestione", dia.paradas.first { it.clienteId == ids[2] })
+        foto(Montaje.raiz(act))
+    }
+
     // ── v475 · «Desde aquí» (Gala.DESDE_AQUI) ────────────────────────
 
     /** Un punto a `este` y `norte` metros del centro de las paradas de prueba (el de rutaConPuntos). */

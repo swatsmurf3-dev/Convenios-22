@@ -201,6 +201,19 @@ object MapaRuta {
     /** En medio del mapa de las paradas, si ya no queda ninguna por dibujar: las que tienen punto, todas gestionadas. */
     fun todasGestionadas(): String = "Ya gestionaste todas las paradas con ubicación. Siguen en la lista."
 
+    // ── v485 · «Ya lo gestioné» de uno en uno (PLAN-GALA §41) ──
+
+    /** El botón de la tarjeta de la parada. */
+    const val YA_LO_GESTIONE = "Ya lo gestioné"
+
+    /** Lo que lee TalkBack de ese botón; `ocultar` = Gala.OCULTAR_GESTIONADOS. */
+    fun leerYaLoGestione(orden: String, nombre: String, ocultar: Boolean): String =
+        "Ya lo gestioné: parada $orden, $nombre. " +
+            (if (ocultar) "Deja de salir en el mapa." else "Sale de la cuenta de «Dónde pararme».")
+
+    /** El aviso de abajo, con su «Deshacer». */
+    fun avisoUno(orden: String): String = "Parada $orden · gestionado"
+
     fun terminado(): String = "Ya no quedan clientes por alcanzar en la ruta."
 
     fun faltaLlave(): String = "Falta la llave del mapa (MAPS_API_KEY en GitHub)."

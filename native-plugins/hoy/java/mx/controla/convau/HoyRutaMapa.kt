@@ -102,7 +102,8 @@ import com.google.android.gms.maps.model.PolygonOptions
  * gestioné» de hoy ya no salen en el mapa, en ningún modo de la ruta
  * (MapaRuta.enMapa decide quién sale); abajo, en las paradas, cuántos son.
  * Solo del mapa: la lista, Hoy y la ficha no cambian. «Cerca de mí» no los
- * toca (es la cartera, no la ruta).
+ * toca (es la cartera, no la ruta). Desde la v485 (Gala.GESTIONAR_UNO), la
+ * tarjeta de la parada trae «Ya lo gestioné» para marcar a uno solo.
  *
  * LA UBICACIÓN: el permiso se pide aquí, la primera vez que se abre el mapa
  * (CLAUDE.md §7). El punto azul lo pone el SDK; la posición para el empate
@@ -925,14 +926,23 @@ class HoyRutaMapa(
     private fun tarjetaParada(p: HoyGala.Parada, animar: Boolean) {
         tarjeta.removeAllViews()
         tarjeta.addView(fila(p), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        // v485 · «Ya lo gestioné» abajo, a todo lo ancho; el dorado pasa a él, como en «Dónde pararme» (PLAN-GALA §41).
+        val uno = Gala.GESTIONAR_UNO && p.clienteId !in gestionados()
         val botones = filaDeBotones()
         val casa = MapaRuta.casa(crudos[p.clienteId])
-        if (casa != null) botones.addView(boton("Cómo llegar", oro = true, icono = R.drawable.gala_ic_llegar) {
+        if (casa != null) botones.addView(boton("Cómo llegar", oro = !uno, icono = R.drawable.gala_ic_llegar) {
             comoLlegar(casa)
         }, LinearLayout.LayoutParams(0, Gala.dp(ctx, 48f), 1f).apply { marginEnd = Gala.dp(ctx, 10f) })
         botones.addView(boton("Ficha", oro = false) { act.fichaGala(p.clienteId) },
             LinearLayout.LayoutParams(0, Gala.dp(ctx, 48f), 1f))
         tarjeta.addView(botones)
+        if (uno) {
+            val gestion = filaDeBotones()
+            val b = boton(MapaRuta.YA_LO_GESTIONE, oro = true, icono = R.drawable.gala_ic_palomita) { yaLoGestione(p) }
+            b.contentDescription = MapaRuta.leerYaLoGestione(p.orden, p.nombre, Gala.OCULTAR_GESTIONADOS)
+            gestion.addView(b, LinearLayout.LayoutParams(0, Gala.dp(ctx, 48f), 1f))
+            tarjeta.addView(gestion)
+        }
         tarjeta.visibility = View.VISIBLE
         if (animar) GalaMov.subir(tarjeta, 0L, 14f, 380L)
     }
@@ -1413,6 +1423,27 @@ class HoyRutaMapa(
         }
     }
 
+    /**
+     * v485 · «Ya lo gestioné» en la tarjeta de la parada: solo ese cliente sale de la cuenta (y del mapa),
+     * con «Deshacer» (PLAN-GALA §41).
+     */
+    private fun yaLoGestione(p: HoyGala.Parada) {
+        GalaEstado.ponerGestionadosRuta(ctx, gestionados() + p.clienteId)
+        ultimosGestionados = listOf(p.clienteId)
+        ultimosDejados = emptyList()
+        ultimoLugar = emptyList()
+        val texto = MapaRuta.avisoUno(p.orden)
+        deshacerTexto.text = texto
+        deshacerBoton.contentDescription = "Deshacer: $texto"
+        deshacer.visibility = View.VISIBLE
+        manos.removeCallbacks(quitarDeshacer)
+        if (deshacerMs > 0) manos.postDelayed(quitarDeshacer, deshacerMs)
+        elegida = null
+        tarjeta.visibility = View.GONE
+        pintarMapa()
+        pintarSinUbicacion()
+    }
+
     private fun deshacerUltimo() {
         if (ultimosGestionados.isEmpty() && ultimosDejados.isEmpty()) return
         GalaEstado.ponerGestionadosRuta(ctx, gestionados() - ultimosGestionados.toSet())
@@ -1420,6 +1451,7 @@ class HoyRutaMapa(
         // v482 · Vuelve al lugar donde fue, con los que se quedaban otra vez en «Se queda».
         val lugar = ultimoLugar
         val quedaban = ultimosDejados
+        val devueltos = ultimosGestionados
         ultimosGestionados = emptyList()
         ultimosDejados = emptyList()
         ultimoLugar = emptyList()
@@ -1434,7 +1466,13 @@ class HoyRutaMapa(
                 }
             }
             Modo.AQUI -> calcularAqui(moverCamara = false, forzar = true)
-            Modo.PARADAS, Modo.CERCA -> pintarMapa()
+            Modo.PARADAS -> {
+                // v485 · El de «Ya lo gestioné» vuelve al mapa con su tarjeta abierta.
+                val uno = devueltos.singleOrNull()
+                if (uno != null && dia?.paradas?.any { it.clienteId == uno } == true) elegir(uno) else pintarMapa()
+                pintarSinUbicacion()
+            }
+            Modo.CERCA -> pintarMapa()
         }
     }
 
