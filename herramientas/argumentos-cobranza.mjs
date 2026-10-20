@@ -42,10 +42,15 @@ if (!ARGUMENTOS_COBRANZA) {
             }, { semilla: 'cliente-de-prueba', fecha: '2026-10-19' });
             assert.ok(plan && plan.id && plan.instrucciones.length > 120);
             assert.equal(plan.forma, forma);
-            if (forma === 'dialogo') assert.match(plan.instrucciones, /sin pedir abonos ni ofrecer visita/i);
+            if (forma === 'dialogo') { assert.match(plan.instrucciones, /sin pedir abonos ni visitas/i); assert.doesNotMatch(plan.instrucciones, /puedes ofrecer coordinar la recepción/i); }
             if (forma === 'documento') assert.match(plan.instrucciones, /renglones fijos/i);
             if (condicion.frases === 2) assert.match(plan.instrucciones, /espacio limitado/i);
-            if (extension === 'detallado' && !condicion.frases) assert.match(plan.instrucciones, /uno o dos apoyos distintos/i);
+            if (extension === 'detallado' && !condicion.frases && forma === 'cobro') assert.match(plan.instrucciones, /uno o dos apoyos DIFERENTES/i);
+            if (forma === 'comprobante') {
+              assert.match(plan.instrucciones, /no vuelvas a cobrar/i);
+              assert.doesNotMatch(plan.instrucciones, /puedes ofrecer coordinar la recepción/i);
+            }
+            if (condicion.lectura?.sinPaso && forma === 'cobro') assert.match(plan.instrucciones, /no ofrezcas pasar al domicilio/i);
             casos++;
           }
 
