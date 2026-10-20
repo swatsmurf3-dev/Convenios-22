@@ -73,3 +73,5 @@ La primera prueba real mostró una petición diluida («revisar la cuenta» en l
 La evaluación real de este pulido se compara con el despliegue fijo de `07299d4`, conserva textos completos y usa únicamente clientes ficticios. No se fusiona el PR ni se publica en producción.
 
 El control completo posterior conservó 52 respuestas reales. Una versión de sugerido prometió dejar la cuenta al corriente: se agregó una restricción de fondo contra esa regularización no autorizada y se repite la serie de sugerido. Los avisos de forma restantes se documentan; no se presentan como corregidos por tener revisión aprobada.
+
+La primera repetición de sugerido tuvo 4/5 versiones del preview aprobadas y ninguna promesa de dejar al corriente. La salida restante sí pidió el pago mediante «realizando», pero la comprobación de acción no reconocía ese gerundio. Se amplían las formas válidas con una reproducción de esa salida, sin rebajar el importe ni aceptar que la visita sustituya pedir el pago.

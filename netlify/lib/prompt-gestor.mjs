@@ -3798,7 +3798,7 @@ ${campana481 && !seg && !breve ? 'En párrafos cortos, separados por una línea 
   );
   // El dato del sugerido y la oferta domiciliaria no sustituyen la acción de pago.
   if (T && T.tono === 'suave' && Number(c.sugerido) > 0 && gestion && ['respuesta','resolver','pendiente','dia','facilitar'].includes(gestion.id) && !fijo && !comoPidio && !c.oferta && (!c.solucion || c.solucion === 'auto'))
-    exigir.push({ src: '\\b(?:realizar(?:lo)?|realice(?:n)?|cubrir(?:lo)?|cubra(?:n)?|efectuar(?:lo)?|efect[uú]e(?:n)?|pagar(?:lo)?|pague(?:n)?)\\b|\\b(?:hacer|haga|atender|atienda|dar|d[ée])\\s+(?:(?:su|el|este|ese)\\s+)?pago\\b|\\bdejar\\s+cubierto\\s+(?:su|el)\\s+pago\\b|\\bpago\\s+que\\s+(?:le\\s+)?(?:solicito|pido)\\b|\\bapoy(?:ar(?:me)?|e(?:me)?)\\s+con\\s+(?:su|el)\\s+pago\\b', flags: 'i',
+    exigir.push({ src: '\\b(?:realizar(?:lo)?|realizando(?:lo)?|realice(?:n)?|cubrir(?:lo)?|cubriendo(?:lo)?|cubra(?:n)?|efectuar(?:lo)?|efectuando(?:lo)?|efect[uú]e(?:n)?|pagar(?:lo)?|pagando(?:lo)?|pague(?:n)?)\\b|\\b(?:hacer|haga|atender|atienda|dar|d[ée])\\s+(?:(?:su|el|este|ese)\\s+)?pago\\b|\\bdejar\\s+cubierto\\s+(?:su|el)\\s+pago\\b|\\bpago\\s+que\\s+(?:le\\s+)?(?:solicito|pido)\\b|\\bapoy(?:ar(?:me)?|e(?:me)?)\\s+con\\s+(?:su|el)\\s+pago\\b', flags: 'i',
       txt: 'Presión suave: la petición de realizar su pago, además de informar el importe o de ofrecer una visita' });
   if (T && T.tono === 'suave' && Number(c.sugerido) > 0 && !c.oferta && (!c.solucion || c.solucion === 'auto'))
     prohibir.push({ src: '\\bpara\\s+(?:dejar(?:l[oa])?|poner(?:l[oa])?|mantener(?:l[oa])?)\\b[^.!?\\n]{0,45}\\bal\\s+corriente\\b', flags: 'i',
