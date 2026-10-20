@@ -157,10 +157,8 @@ if (!P.CAMPANA_V481 || !P.SIN_COMO_ESTA_V481) {
   ok(/quede su pago de la campaña, \*\$368\*/.test(corto.systemPrompt) && !/Si ya pagó, que te mande el comprobante/.test(corto.systemPrompt) && /Sin comprobante/.test(corto.systemPrompt),
      'Corto con Alta: pide lo de la campaña y sin comprobante');
   const sinOf = await soloPrompt(crudoDe({ hoja: { oferta: '' }, ahora: aLas(SAB, 16) }));
-  const comprobanteDelCaso = /si ya pagó, su comprobante/.test(sec(sinOf.systemPrompt, 'Qué buscas')) ||
-    sinOf.gestor.planGestion && /En esta versión no solicites comprobante/.test(sinOf.systemPrompt);
-  ok(comprobanteDelCaso && !/Sin comprobante/.test(sinOf.systemPrompt) && /^Un solo párrafo/.test(sec(sinOf.systemPrompt, 'Formato')),
-     'sin oferta se conserva el párrafo de cobro y la decisión de comprobante del caso, sin aplicar la secuencia de campaña');
+  ok(/si ya pagó, su comprobante/.test(sec(sinOf.systemPrompt, 'Qué buscas')) && !/Sin comprobante/.test(sinOf.systemPrompt) && /^Un solo párrafo/.test(sec(sinOf.systemPrompt, 'Formato')),
+     'sin oferta, como estaba: con su comprobante y en un párrafo');
   ok(!/cómo está ·/.test(sec(sinOf.systemPrompt, 'Qué buscas')) && !/Pregúntale cómo se encuentra/.test(sinOf.systemPrompt), 'sin oferta, Suave tampoco pide «cómo está»');
   // Ninguna entrada «¿Cómo está?» en 60 clientes (primer mensaje y seguimiento).
   let conComo = 0;
@@ -263,4 +261,3 @@ else {
 
 console.log(`\n${comprobaciones} comprobaciones · ${problemas} problemas`);
 process.exit(problemas ? 1 : 0);
-

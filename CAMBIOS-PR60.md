@@ -1,5 +1,8 @@
 # PR #60 · Correcciones de variedad en cobranza
 
+> **Se retiró en la v483.** Angel (20-oct): «Revisa los mensajes, los modifiqué y creo los empeoré».
+> El motor de mensajes volvió a la v481; este archivo queda como registro. Ver `CAMBIOS-v483.md`.
+
 El generador podía eliminar las peticiones del mensaje anterior antes de compararlas, imponer dos órdenes contradictorios al cuerpo y volver a pedir comprobante desde las instrucciones de Detallado. Además, el selector evitaba tres planes anteriores mientras la memoria de la aplicación solo conservaba dos vueltas.
 
 ## Comportamiento corregido

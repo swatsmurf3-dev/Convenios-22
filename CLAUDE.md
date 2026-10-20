@@ -395,6 +395,13 @@ nuevos y su zona: `herramientas/archivos-del-banco.md`.**
   «mañana»); si dice que no quiere que pases (también como orden: «no lo visites») o trae su oración
   sobre tu paso, manda la nota y no hay oferta. Que no quiere que pases manda con cualquier chip
   (Angel, r3: también Alta, «Abono parcial» o lo autorizado; del chip se queda lo demás).
+- **Su estructura es su voz, no una plantilla (Angel, v483):** las dos salidas (comprobante si ya
+  pagó; su pago con su monto si no), lo de su cuenta antes de lo que pide y la oferta de pasar al
+  final no se quitan ni se reordenan para «variar el cuerpo». La variedad va en las palabras, la
+  entrada, la razón, la oferta y la despedida, que ya rotan. Los «planes de gestión» y los
+  «argumentos» del PR #60 hacían eso y se retiraron: inventaban razones («para evitarle un traslado
+  innecesario»), daban por hecha la visita («¿a qué hora me puede atender?») y dejaban de pedir su
+  pago con su monto.
 - **La campaña se explica, por Extensión (Angel, v478):** solo cuando lo que copió del PAX dice
   «campaña» o «regulariza». Corto, una oración como antes; Normal, lo que paga, qué le cubre (solo lo
   que dice lo autorizado) y que se activa a través de un gestor (tal cual, JS la rota); Detallado,

@@ -160,55 +160,6 @@ export const PRESENTACIONES = [
   { k: 'escribe', peso: 1, t: 'Le escribe {yo}, gestor de cobranza de Banco Azteca.' },    // p22
   { k: 'nombre', peso: 1, t: 'Mi nombre es {yo}, soy gestor de cobranza de Banco Azteca.' }, // p12
 ];
-// ── Variedad estructural del COBRO (no negociación, recados ni legal) ──
-// Los ejemplos cambian las palabras; estos planes cambian el orden del CUERPO.
-// Nunca reemplazan el saludo, el pago, una nota del gestor ni un veto legal.
-// Apagarlo devuelve exactamente la selección y el prompt previos.
-export const VARIACION_COBRANZA = process.env.CONVAU_VARIACION_COBRANZA !== 'apagado' && process.env.CONVAU_ARGUMENTOS !== 'apagado';
-export const ENFOQUES_COBRANZA = [
-  {
-    id: 'a', nombre: 'estado primero',
-    primer: 'Apóyate en el estado verificable de la cuenta y desarrolla una petición concreta para resolver el pago. Si ya se realizó, solicita el comprobante para revisarlo. La oferta de recibirlo en domicilio ya va en el cierre: no la repitas en el cuerpo.',
-    seguimiento: 'Retoma el dato conocido del pendiente, sin asumir que no pagó; después pide una confirmación que sirva para decidir si revisar un comprobante o coordinar la recepción. No vuelvas a presentarte.',
-  },
-  {
-    id: 'b', nombre: 'petición primero',
-    primer: 'Después de presentarte, plantea una solicitud de pago clara y explica con qué dato registrado se relaciona. Ofrece de forma natural coordinar la recepción, sin inventar una visita ya acordada; el domicilio se menciona únicamente en el cierre.',
-    seguimiento: 'Entra con el siguiente paso que necesitas confirmar sobre el pago; explica después el pendiente del registro, sin insistir en que no ha contestado ni inventar acuerdos. La oferta domiciliaria se conserva solo en el cierre.',
-  },
-  {
-    id: 'c', nombre: 'verificación primero',
-    primer: 'Separa con claridad dos posibilidades: comprobante para revisar un pago ya hecho o solicitud de pago si aún no se realizó. No afirmes que haya pagado o dejado de pagar; evita repetir la oferta de visita del cierre.',
-    seguimiento: 'Centra el seguimiento en saber si ya se realizó el pago o si todavía se requiere atenderlo. Plantea una confirmación concreta, sin volver a describir el mismo saldo ni dar por hecho que no contestó.',
-  },
-  {
-    id: 'd', nombre: 'motivo primero',
-    primer: 'Explica brevemente el motivo comprobable del contacto, conecta ese motivo con el pago pendiente y pide una acción específica. Deja la logística de una posible recepción en domicilio a la oferta final.',
-    seguimiento: 'Da continuidad al contacto que consta, sin reprochar ni atribuir respuestas. Haz una sola petición concreta sobre el pago o su comprobante y conserva la oferta domiciliaria solamente en el cierre.',
-  },
-  {
-    id: 'e', nombre: 'pregunta concreta',
-    primer: 'Tras la presentación, utiliza una pregunta concreta y fácil de responder sobre realizar el pago o confirmar su disponibilidad. Incluye un detalle comprobable de la cuenta sin extenderte en explicaciones genéricas; la visita, si procede, solo se ofrece al final.',
-    seguimiento: 'Tras el saludo, pide una respuesta específica que permita avanzar con el pago o verificar su comprobante. Explica en una frase útil por qué necesitas esa respuesta, sin introducir una segunda petición ni visitas no acordadas.',
-  },
-];
-
-/** La palanca angel-ej conserva las últimas tres estructuras como v[a-e].
- * leerPalancaEj ignora esas marcas: los ids de ejemplos y sellos no cambian. */
-export function enfoquesDePalancaCobranza(valor) {
-  return [...String(valor || '').matchAll(/(?:^|\.)v([a-e])(?=\.|$)/g)].map(m => m[1]).slice(-3);
-}
-
-/** Rotación determinista: «Otra versión» evita los últimos tres enfoques. */
-export function elegirEnfoqueCobranza({ tipo = 'primer', semilla = '', fecha = '', ids = [], usados = [] } = {}) {
-  const llave = String(semilla) + '|' + String(fecha) + '|' + tipo + '|' + ids.join('.');
-  const orden = ENFOQUES_COBRANZA.slice().sort((a, b) =>
-    (fnv(llave + '|' + a.id) - fnv(llave + '|' + b.id)) || a.id.localeCompare(b.id));
-  const recientes = usados.filter(id => ENFOQUES_COBRANZA.some(e => e.id === id)).slice(-3);
-  const elegido = orden.find(e => !recientes.includes(e.id)) || orden[0];
-  return { id: elegido.id, nombre: elegido.nombre, orden: tipo === 'seguimiento' ? elegido.seguimiento : elegido.primer };
-}
-
 /** La forma de una apertura guardada (o de un texto): { s: saludo, p: presentación }. */
 export function formaDeApertura(a) {
   const t = String(a || '').trim();
@@ -567,14 +518,7 @@ export function elegirEjemplosAngel({ c, entrada, crudo = null, ahora } = {}) {
 
   const nuevos = elegidos.map(p => p.id);
   const ids = [...m.ej.ids.filter(id => !delTipo(id)), ...(reinicio ? nuevos : [...vistos, ...nuevos])];
-  // No imponemos un plan distinto al orden propio de una campaña, ni a una
-  // instrucción de la nota que ya decidió exactamente qué decir primero.
-  const notaDirige = !!(c.lectura && (c.lectura.fijo || c.lectura.cuenta || c.lectura.busca));
-  const usadosEnfoque = enfoquesDePalancaCobranza(palancaEjDe(entrada));
-  const variacion = VARIACION_COBRANZA && c.objetivo !== 'salida' && c.solucion === 'auto' && !c.oferta && !c.sugerido && c.presion !== 'alta' && c.presionChip !== 'alta' && c.tipo === 'normal' && !c.acuerdo && !String(c.nota || '').trim() && !notaDirige
-    ? elegirEnfoqueCobranza({ tipo, semilla, fecha, ids: nuevos, usados: usadosEnfoque }) : null;
-  const rastroEnfoque = variacion ? '.' + [...usadosEnfoque, variacion.id].slice(-3).map(id => 'v' + id).join('.') : '';
-  const palanca = PALANCA_ANGEL_EJ + escribirPalancaEj({ ids, sellos: [...m.ej.sellos, ahoraMs].slice(-SELLOS) }) + rastroEnfoque;
+  const palanca = PALANCA_ANGEL_EJ + escribirPalancaEj({ ids, sellos: [...m.ej.sellos, ahoraMs].slice(-SELLOS) });
   const ejemplosTodos = Object.values(CLIENTES_DE_EJEMPLO);
   // r3 · La entrada (el saludo y, en el primero, la presentación), tal cual.
   const tn = nombre ? (trato ? `${trato} ${nombre}` : nombre) : '';
@@ -588,10 +532,10 @@ export function elegirEjemplosAngel({ c, entrada, crudo = null, ahora } = {}) {
   let cierre = CIERRE_V477 ? deCierre(!cc.aplica) : null;
   if (cierre && cierre.oferta && prohibeNota.length && loQueNoVaAngelIA(cierre.oferta, { prohibir: prohibeNota }).prohibidas.length) cierre = deCierre(true);
   return {
-    tipo, ids: nuevos, textos: elegidos.map(texto), palanca, entrada: entradaEj, ...(variacion ? { variacion } : {}), ...(CIERRE_V477 ? { cierre } : {}),
+    tipo, ids: nuevos, textos: elegidos.map(texto), palanca, entrada: entradaEj, ...(CIERRE_V477 ? { cierre } : {}),
     yo, yoPila, nombre, trato, cuenta, franja, minutos: dt.minutos, porque: dt.porque, diaEj,
     deEjemplo: { nombres: ejemplosTodos.map(x => x.nombre).filter(Boolean), cuentas: ejemplosTodos.map(x => x.cuenta), montos: ejemplosTodos.map(x => x.monto) },
-    diag: { disponibles: pool.length, fuera, reinicio, vistos: vistos.length, conHistorial: m.conHistorial, nombreInseguro: inseguro || '', ...(variacion ? { enfoque: variacion.nombre } : {}),
+    diag: { disponibles: pool.length, fuera, reinicio, vistos: vistos.length, conHistorial: m.conHistorial, nombreInseguro: inseguro || '',
             ...(CIERRE_V477 ? { cierre: cierre && cierre.o ? cierre.o + '/' + cierre.d : `sin oferta (${cc.porque || 'lo prohíbe la nota'})/${cierre ? cierre.d : ''}` } : {}) },
   };
 }

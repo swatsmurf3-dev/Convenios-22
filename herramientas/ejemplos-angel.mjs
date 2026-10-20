@@ -408,8 +408,7 @@ function obedienteDe(sys, { cual = 0 } = {}) {
   // v461 r3 · Recortada al largo, si lo que queda es casi la oración del ejemplo con
   // la cuenta y el monto, esa con sus palabras (los mismos datos).
   if (calca(r) && /- Largo: de \d+ a \d+ palabras/.test(sys) && (d.cuenta || d.monto)) {
-    // La reescritura conserva pedir el pago incluso si la cifra va en su oración de sugerido.
-    const datoNeutro = d.cuenta ? `Para dar seguimiento a *${d.cuenta}*${d.monto ? `, el pago que solicito es de *${d.monto}*` : ', le solicito realizar su pago'}.` : `El pago que solicito para atender su cuenta es de *${d.monto}*.`;
+    const datoNeutro = d.cuenta ? `Su cuenta *${d.cuenta}* todavía me aparece${d.monto ? ` con *${d.monto}* de atraso` : ''}.` : `Todavía me aparece un atraso de *${d.monto}*.`;
     const sinEj = oracionesDe(r).filter(x => !/\*[#$]/.test(x) || prot0.has(x.trim()));
     sinEj.splice(Math.min(sinEj.length - 1, oracionesDe(entrada).length), 0, datoNeutro);
     r = largoDelPrompt(sys, sinEj.slice(0, -1).join(' '), desp, { protegidas: [entrada, datoNeutro, ...extrasDe(sys, d), ...contraCalco], calca });
@@ -571,7 +570,7 @@ if (E.IA_CON_EJEMPLOS) {
       .filter(rx => rx.test(s)).map(String);
     ok(!sobra.length, 'sin la base fija, los ángulos, «letra por letra», el cierre fijo, TRATO, SEGUNDOS ni la lista de lo que no dice', sobra.join(' '));
     // (v461: con el tono del chip, de ellos la voz; Suave, su idea y su tono o más cálido.)
-    ok((P.TONO_POR_PRESION ? /Escribe uno NUEVO para este cliente\. De ellos toma su voz: cómo saluda, cómo se presenta, sus palabras y cómo se despide\. (?:Su idea también\.|Lo que pides es lo de «Qué buscas» y lo de abajo\.) El tono, el suyo o más cálido: va como dice «El tono de este mensaje» \(abajo\)\. No copies ninguno ni sus oraciones\./
+    ok((P.TONO_POR_PRESION ? /Escribe uno NUEVO para este cliente\. De ellos toma su voz: cómo saluda, cómo se presenta, sus palabras y cómo se despide\. Su idea también\. El tono, el suyo o más cálido: va como dice «El tono de este mensaje» \(abajo\)\. No copies ninguno ni sus oraciones\./
                            : /Escribe uno NUEVO para este cliente con su misma manera y su misma idea; no copies ninguno ni sus frases largas\./).test(s) && /## Así se les escribe a otros clientes/.test(s) && !/Así le escribe Angel|como en los mensajes de Angel|como la escribe Angel/.test(s),
       'la sección «## Así se les escribe a otros clientes» (sin decir que son de Angel: con García firman como García) con la orden de escribir uno NUEVO sin copiar');
     ok(/Su cuenta, con # y en negritas: \*#01-01-08624-0081426\*/.test(s) && /Su atraso, en negritas: \*\$1,533\*/.test(s) && /Se llama señor Israel: así lo saludas/.test(s)
@@ -590,7 +589,7 @@ if (E.IA_CON_EJEMPLOS) {
       'con pago sugerido y el paso mañana: ningún ejemplo que no supone la cantidad, que dice «hoy» o que anda por la zona ahora', ids.join(' '));
     // (v477 r2 · La nota que dice cuándo pasas también lleva la oferta de pasar, tal cual: una más.)
     const conOfJ = !!(js.gestor.cierreAngel && js.gestor.cierreAngel.oferta);
-    ok(js.gestor.literales.length === 3 + (conOfJ ? 1 : 0) && js.userPrompt.startsWith('Escribe el mensaje para este cliente.'),
+    ok(js.gestor.literales.length === 3 + (conOfJ ? 1 : 0) && js.userPrompt === 'Escribe el mensaje para este cliente.',
       `las ${conOfJ ? 'cuatro' : 'tres'} oraciones tal cual van en la revisión (literales${conOfJ ? ', con la oferta de pasar' : ''}) y el pedido no dice «de hoy»`);
   }
   {
@@ -712,7 +711,7 @@ if (E.IA_CON_EJEMPLOS) {
     const AB = P.PIDE_REQUERIDO ? 'su pago de \\*\\$[\\d,]+\\*' : 'su abono';
     ok((P.TONO_POR_PRESION ? new RegExp(AB + ' mañana').test(buscaM) && !/\bhoy\b/.test(buscaM) : /con qué abono puede mañana/.test(buscaN)) && !/\bhoy\b/.test(buscaN)
        && new RegExp('Que mañana quede ' + AB).test(buscaA) && new RegExp('[Ll]o que pides es que mañana quede ' + AB).test(ja.systemPrompt)
-       && jn.gestor.prohibir.some(x => /ya es de noche/.test(x.txt)) && jn.userPrompt.startsWith('Escribe el mensaje para este cliente.'),
+       && jn.gestor.prohibir.some(x => /ya es de noche/.test(x.txt)) && jn.userPrompt === 'Escribe el mensaje para este cliente.',
       'de noche: «Qué buscas» y la viñeta de Presión Alta dicen «mañana» (no «hoy»), y la revisión lo cuida', buscaN.slice(0, 160) + ' | ' + buscaA.slice(0, 100));
     // La viñeta del primer mensaje según lo que hay; el sugerido no es su atraso.
     const jsin = await promptDe(crudoDe({ cliente: CLI, clave: '-KAp', hoja: { monto: false }, ahora: aLas(1, 15) }));
@@ -1020,7 +1019,7 @@ const criticos = gr => gr.criticos.map(r => r.id + ': ' + r.detalle.slice(0, 160
   const repetida = 'Le escribo porque quiero saber cómo va con su pago de esta semana antes de pasar por su domicilio.';
   const A2 = A1.replace('Dígame cómo va con eso.', repetida), B2 = B1.replace('Antes de pasar le escribo', repetida + ' Le escribo');
   const eC2 = entradaCon({}, {}, { misMensajes: '[MENSAJES QUE ESTA MISMA PERSONA YA TE LEYÓ]\n· "' + A2 + '"' });
-  negativa(revisar(B2, eC2, conEjemplos(eC2).gestor).criticos.some(r => /Ya se lo dijiste igual|Otra versión: no repitas/.test(r.detalle)), 'la misma oración sin cifras, repetida → fallo de variedad');
+  negativa(/Ya se lo dijiste igual/.test(pasa(B2, eC2, conEjemplos(eC2).gestor)), 'la misma oración sin cifras, repetida → «Ya se lo dijiste igual»');
   // De noche: tu paso es mañana.
   const NOCHE = new Date('2026-10-02T02:00:00Z');
   const gN = conEjemplos(e0, NOCHE).gestor;
@@ -1887,14 +1886,14 @@ console.log('\nK · r3: lo de la fase real 1 (PAX, «Qué buscas», la entrada, 
   {
     const pr = conEjemplos(entradaCon());
     const qb = secK(pr.systemPrompt, 'Qué buscas');
-    ok((/ · /.test(qb) || pr.gestor.planGestion && !/comprobante/.test(qb)) && !/qué posibilidad tiene|puedes pasar a su domicilio|que te mande su comprobante para revisarlo/.test(qb) && /no con estas palabras/.test(qb),
+    ok(/ · /.test(qb) && !/qué posibilidad tiene|puedes pasar a su domicilio|que te mande su comprobante para revisarlo/.test(qb) && /no con estas palabras/.test(qb),
       '«Qué buscas» en telegráfico, sin una oración que se pueda copiar («qué posibilidad tiene hoy» salía en el 68 % contra el 15 % suyo)', qb.replace(/\n/g, ' '));
     const d09 = 'Buenos días, señor Francisco. Le escribe Angel Ubaldo, gestor de cobranza de Banco Azteca. Quería ponerme en contacto con usted antes de pasar por su sector porque tengo pendiente revisar la cuenta *#01-01-09300-1774740*, que me sigue apareciendo con *$1,250 de atraso*. Me gustaría saber cómo vamos antes de tomar en cuenta su domicilio dentro del recorrido; si ya realizó algún pago, puede mandarme el comprobante y lo revisamos, y si todavía no, dígame qué posibilidad tiene hoy y si cuenta con alguna cantidad que pueda abonar para pasar a su domicilio a revisar el pendiente. Que tenga un excelente día.';
     const d13 = 'Buenos días, señor Francisco. Nada más quería retomar el mensaje anterior para ver cómo va con su cuenta *#01-01-09300-1774740*, que trae un atraso de *$1,250*. Si ya pudo realizar algún pago, envíeme el comprobante para revisarlo de una vez; y si todavía no, dígame qué posibilidad tiene hoy de abonar algo para ver si paso personalmente por su domicilio ahora que ando en su zona. Que tenga un excelente día.';
     const ant = P.anterioresDesdeIA('[MENSAJES QUE ESTA MISMA PERSONA YA TE LEYÓ]\n· "' + d09 + '"', '', { angel: true });
     const sinC = (x, m) => String(x).replace(/[#$*]?\d[\d.,\-\s]*/g, ' ' + m + ' ');
     const rep = G.frasesCompartidasIA(sinC(G.cuerpoAngelIA(d13), 'qq'), ant.map(a => sinC(a, 'zz')), 9);
-    ok(!!rep, 'el comparador conserva las cláusulas de pago y detecta la frase repetida entre d09 y d13', rep);
+    ok(!rep, 'la 1ª vuelta de d13 ya no choca con lo mandado de d09 (la cláusula «; y si todavía no, dígame…», que el prompt pedía, sale de lo ya mandado)', rep);
     const viejoRx = /(?:^|(?<=[.!?…]\s))(?:Y\s+)?[Ss]i\s+(?:usted\s+)?ya\s[^.!?]*[.!?]\s*/gu;
     const viejo = G.cuerpoAngelIA(d09).replace(viejoRx, '');
     negativa(!!G.frasesCompartidasIA(sinC(G.cuerpoAngelIA(d13), 'qq'), [sinC(viejo, 'zz')], 9), 'con la limpieza de la r2 (solo «Si ya…» al empezar la oración), la fórmula se quedaba y tumbaba d13');
@@ -1925,14 +1924,10 @@ console.log('\nK · r3: lo de la fase real 1 (PAX, «Qué buscas», la entrada, 
     const prD = conEjemplos(eD), prN = conEjemplos(entradaCon());
     // (v477 r2 · con el largo en palabras, la revisión ya no cuenta oraciones.)
     const sinLibres = P.CIERRE_V477 && P.TONO_POR_PRESION;
-    if (prD.gestor.planGestion) {
-      const minLibre = p => p.gestor.largoAngel[0] - p.gestor.literales.reduce((n,t)=>n+t.split(/\s+/).length,0);
-      ok(trasEj(prD.systemPrompt, 'En Detallado, desarrolla únicamente') && minLibre(prD) === minLibre(prN) && prD.gestor.largoAngel[1] > prN.gestor.largoAngel[1],
-        'Detallado permite más desarrollo, sin forzar relleno para superar a Normal');
-    } else ok(trasEj(prD.systemPrompt, P.TONO_POR_PRESION ? 'Más completo que ellos (el largo, abajo)' : 'Más completo que ellos: de 7 a') && (sinLibres ? prD.gestor.libres === null && prN.gestor.libres === null : prD.gestor.libres[0] === 7 && prN.gestor.libres[0] === 5),
+    ok(trasEj(prD.systemPrompt, P.TONO_POR_PRESION ? 'Más completo que ellos (el largo, abajo)' : 'Más completo que ellos: de 7 a') && (sinLibres ? prD.gestor.libres === null && prN.gestor.libres === null : prD.gestor.libres[0] === 7 && prN.gestor.libres[0] === 5),
       'Detallado: «Más completo que ellos: de 7 a 9 oraciones», después de los ejemplos, y la revisión de largo empieza en 7 (Normal, 5)', JSON.stringify([prD.gestor.libres, prN.gestor.libres]));
     const tD = obedienteDe(prD.systemPrompt), tN = obedienteDe(prN.systemPrompt);
-    ok(revisar(tD, eD, prD.gestor).ok && (prD.gestor.planGestion || tD.split(/\s+/).length > tN.split(/\s+/).length), `el obediente Detallado pasa sin imponer más palabras de las necesarias (${tD.split(/\s+/).length} contra ${tN.split(/\s+/).length} palabras)`, todo(revisar(tD, eD, prD.gestor)));
+    ok(revisar(tD, eD, prD.gestor).ok && tD.split(/\s+/).length > tN.split(/\s+/).length, `el obediente Detallado pasa y sale más largo que el Normal (${tD.split(/\s+/).length} contra ${tN.split(/\s+/).length} palabras)`, todo(revisar(tD, eD, prD.gestor)));
     negativa(!/Más completo que ellos/.test(prN.systemPrompt), 'Normal no lo pide');
   }
 
@@ -2097,12 +2092,12 @@ console.log('\nK · r3: lo de la fase real 1 (PAX, «Qué buscas», la entrada, 
       guardar(st, r.js);
       mandar(st, cliK, '-KK4', r.js.final.texto, aLas(1, 15) + 60e3);
       const s = await pedir(crudoDe({ cliente: cliK, clave: '-KK4', ahora: aLas(1, 15) + 40 * 60e3, store: st }), { solo_prompt: true });
-      ok(s.js.gestor.tipoAngel === 'seguimiento' && /## Redacciones anteriores de este caso/.test(s.js.systemPrompt) && !/Ahorita/.test(s.js.systemPrompt), 'el seguimiento conserva el texto corregido en las redacciones anteriores, sin atribuir envío a un borrador');
+      ok(s.js.gestor.tipoAngel === 'seguimiento' && /## Lo que ya le escribiste hoy/.test(s.js.systemPrompt) && !/Ahorita/.test(s.js.systemPrompt), 'el seguimiento enseña como «lo que ya le escribiste hoy» lo que se mandó, no el borrador');
       const st2 = { ...st, 'iaPrevMsg:-KK4:visita': borrador };
       const s2 = await pedir(crudoDe({ cliente: cliK, clave: '-KK4', ahora: aLas(1, 15) + 40 * 60e3, store: st2 }), { solo_prompt: true });
       negativa(/Ahorita/.test(s2.js.systemPrompt), 'con el borrador en la memoria (la v459), el seguimiento lo enseñaba como su mensaje anterior');
       // El seguimiento: sin repetir cuenta ni monto, sin plática.
-      ok(/No repitas su cuenta ni su atraso: ya van en tu mensaje de hace \d+ min/.test(s.js.systemPrompt) && /lo tuyo fue un mensaje, no una plática/.test(s.js.systemPrompt) && s.js.gestor.prohibir.some(x => /no consta una conversación ni un acuerdo/.test(x.txt)),
+      ok(/No repitas su cuenta ni su atraso: ya van en tu mensaje de hace \d+ min/.test(s.js.systemPrompt) && /lo tuyo fue un mensaje, no una plática/.test(s.js.systemPrompt) && s.js.gestor.prohibir.some(x => /no hubo plática/.test(x.txt)),
         'el seguimiento: «No repitas su cuenta ni su atraso» (de sus 30, ninguno trae la cuenta) y «lo tuyo fue un mensaje, no una plática», con la regla en la revisión');
     }
     // K12 · El motivo del respaldo dice qué la tumbó.
@@ -2242,4 +2237,3 @@ if (E.IA_CON_EJEMPLOS) {
 
 console.log(`\n════ comprobaciones: ${comprobaciones} · PROBLEMAS: ${problemas} ════`);
 process.exit(problemas ? 1 : 0);
-
