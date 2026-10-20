@@ -28,6 +28,8 @@ if (!ARGUMENTOS_COBRANZA) {
     { oferta: 'Oferta autorizada de prueba', frases: 6 },
     { sugerido: 1250, objetivo: 'salida' },
     { cuando: { dia: 'mañana' }, tipo: 'noPuede' },
+    { nota: 'No quiere visitas', lectura: { sinPaso: true, cats: ['noVisita'] } },
+    { presionChip: 'alta', objetivo: 'salida' },
   ];
 
   for (const [forma, situacion] of formas)
