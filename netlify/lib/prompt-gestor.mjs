@@ -3493,13 +3493,27 @@ function promptAngel(c, { sel, anteriores = [] }) {
          // atraso, las cifras juntas, el porqué y la activación), no el de sus ejemplos.
          // El de Jorge que aprobó Angel tiene 143 palabras (Suave, Normal): 123–163.
          + (CAMP && CAMP.v481 ? (T.tono === 'suave' ? -35 : -10) + (CAMP.detallado ? 10 : 0) : 0) }) : null;
+  // Variar lo que el texto ARGUMENTA, no solo el saludo. Si el caso ya trae
+  // una oferta, una cifra sugerida, una nota con día o un mandato de Alta,
+  // esas instrucciones siempre mandan; el eje es solo una guía de desarrollo.
+  const argumentoIA = campana481 ? null : (sel.variacion
+    ? { id: sel.variacion.id, instrucciones: sel.variacion.orden }
+    : argumentoCobranzaPorChips(c, {
+        semilla: (Array.isArray(sel.ids) ? sel.ids.join('.') : '') + '|' + String(c.semilla || ''),
+        fecha: c.fechaHoy || '',
+      }));
+  const ordenObligatorio = !!(c.oferta || c.sugerido || fijo || diaNota || acFecha || alta);
+  const argumentoSec = argumentoIA
+    ? '\n\n## Desarrollo particular de esta versión (subordinado al caso)\n' + argumentoIA.instrucciones
+      + (ordenObligatorio ? ' No cambies el orden que las cifras, la nota, el tono o la oferta ya requieren.' : ' No copies la estructura de los ejemplos: desarrolla un cuerpo propio.')
+    : '';
   // v461 · El tono del chip (o el de la nota), después de los ejemplos y de la
   // nota, antes de «Además»: manda sobre los ejemplos. Con el orden de JS.
   const tonoSec = T ? `\n\n## El tono de este mensaje (manda sobre los ejemplos)\n${
     TONOS_ANGEL[T.tono].como({ noSabe, breve, detallado: c.extension === 'detallado', molesto: c.tipo === 'molesto', noPuede: c.tipo === 'noPuede',
                                abierta: !otraIdea, diaFijo: !!diaPaso, pregunta: /¿/.test(entradaTxt), firme: T.firme, requerido: PR, ...(SV ? { cierre: true } : {}) }).filter(Boolean)
       .map((x, i) => i ? x : `${T.porNota ? 'Como pide tu nota' : TONOS_ANGEL[T.tono].nombre}: ${minus(x)}`)
-      .concat(sel.variacion ? [`Orden del cuerpo para esta versión (${sel.variacion.nombre}): ${sel.variacion.orden} Mantén primero las obligaciones del caso, el tono elegido y los datos comprobables; no cambies la entrada, la oferta literal ni la despedida.`] : T.orden ? [T.orden.txt] : [])
+      .concat(T.orden && (!argumentoIA || ordenObligatorio) ? [T.orden.txt] : [])
       .concat([`Largo: de ${largo[0]} a ${largo[1]} palabras en total, contando la entrada y la despedida.`]).map(x => '- ' + x).join('\n')}` : '';
 
   // Cuántas oraciones: las suyas, de 5 a 7 en el primer mensaje y de 3 a 6 en
@@ -3563,7 +3577,7 @@ ${busca}
 ## El cliente
 ${datos.map(x => '- ' + x).join('\n')}
 
-${ejemplosSec}${anteriorSec}${notaSec ? '\n\n' + notaSec.trimEnd() : ''}${tonoSec}${ademasSec}
+${ejemplosSec}${anteriorSec}${notaSec ? '\n\n' + notaSec.trimEnd() : ''}${tonoSec}${argumentoSec}${ademasSec}
 
 ## Formato
 ${campana481 && !seg && !breve ? 'En párrafos cortos, separados por una línea en blanco: la entrada; por qué le escribes; su atraso y la campaña; por qué sale en menos y lo que gana; la activación y la oferta de pasar; y la despedida, sola al final. Sin emojis ni firma. Negritas de WhatsApp (*…*) solo en la cuenta y las cifras.' : 'Un solo párrafo (o los que usan los ejemplos), sin emojis ni firma. Negritas de WhatsApp (*…*) solo en la cuenta y el monto, como en los ejemplos.'} ${CI ? `${entradaTxt ? `Entra con la entrada de arriba${seg ? '' : ' (el saludo y tu presentación)'}` : `Entra con ${seg ? 'el saludo de la hora' : 'el saludo de la hora y tu presentación'}`} y sale con la oferta de pasar a su domicilio (arriba, tal cual) y, al final, la despedida en su propia oración y sin nada después: «${CI.despedida}»` : DV ? `${entradaTxt ? `Entra con la entrada de arriba${seg ? '' : ' (el saludo y tu presentación)'}` : `Entra con ${seg ? 'el saludo de la hora' : 'el saludo de la hora y tu presentación'}`} y sale con la despedida en su propia oración y sin nada después: «${DV}»` : `${entradaTxt ? `Entra con la entrada de arriba${seg ? '' : ' (el saludo y tu presentación)'} y sale como ellos` : `Entra y sale como ellos: ${seg ? 'el saludo de la hora al principio' : 'el saludo de la hora y tu presentación al principio'} y`}, al final, con la despedida en su propia oración y sin nada después: «${despUna}» (o «${despOtra}», o la de los ejemplos)`}. En medio no agradeces ni le deseas que esté bien, ${PR ? 'y no dices dónde andas ni por dónde vas a andar' : 'y dices zona o sector, no colonia'}. Habla como él: «revisar» (no «checar»), «dígame» (no «indíqueme»), ${CI || DV ? `«su pago» (no «el dinero», ni «trámite» ni «estado de cuenta»)${PR ? `; lo que pides es su pago completo${monto ? ', con su monto' : ''}` : ''}` : PR ? `pasar a recibir su pago (no «páseme el dinero», ni «trámite» ni «estado de cuenta»); lo que pides es su pago completo${monto ? ', con su monto' : ''}` : 'pasar a recibir su abono (no «páseme el dinero», ni «trámite» ni «estado de cuenta»)'}${loQueTenga}. Para decir que te aparece: «todavía me aparece» o «en este momento me aparece» (sin «ahorita» ni diminutivos). Responde solo con el texto del mensaje.`;
