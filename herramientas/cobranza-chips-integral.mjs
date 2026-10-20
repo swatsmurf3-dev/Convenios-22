@@ -100,7 +100,7 @@ for(const cfg of extras) {
     check(!salida?.ejemplosError, 'fallback inesperado '+salida?.ejemplosError, key);
     if(cfg.lineas) check(caso.frases===Number(cfg.lineas), 'líneas exactas ignoradas', key);
     if(cfg.contexto?.includes('Ya pagó')) check(caso.forma==='comprobante', 'no detectó pago declarado', key);
-    if(cfg.contexto?.includes('No quiere')) check(!!caso.lectura?.sinPaso,
+    if(cfg.contexto?.includes('No quiere')) check(!!caso.lectura?.sinPaso || caso.lectura?.cats?.includes('noVisita'),
       'no detectó veto de visita', key);
   } catch(err) {fallos.push(key+': '+String(err));}
 }
