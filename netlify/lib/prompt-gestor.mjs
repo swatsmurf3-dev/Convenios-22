@@ -2345,9 +2345,15 @@ export function argumentoCobranzaPorChips(c, { semilla = '', fecha = '', recient
       : c.situacion === 'notificacion'
         ? 'Notificación formal: respeta su estructura y los renglones fijos; este enfoque solo guía los renglones libres.'
         : 'Situación de visita: puedes ofrecer coordinar la recepción si corresponde, sin anunciar visitas no acordadas.';
-  const objetivo = c.objetivo === 'salida'
-    ? 'Objetivo «Que acepte una salida»: presenta únicamente las opciones que el motor y los datos permitan; evita exigir una cifra o compromiso distinto del autorizado.'
-    : 'Objetivo «Que pague hoy»: busca una respuesta concreta sobre el pago requerido, salvo que la situación, la nota o los datos indiquen otra cosa.';
+  const objetivo = forma === 'dialogo'
+    ? 'El objetivo exclusivo es escuchar qué pasó: no propongas soluciones, importes ni acuerdos antes de conocer su respuesta.'
+    : forma === 'comprobante'
+      ? 'El objetivo exclusivo es comprobar el pago que la persona reportó: no solicites un pago adicional.'
+      : forma === 'documento'
+        ? 'El objetivo es informar formalmente y solicitar la respuesta permitida por el documento, sin cambiar sus cláusulas ni sus renglones fijos.'
+        : c.objetivo === 'salida'
+          ? 'Objetivo «Que acepte una salida»: describe solo caminos que el motor y los datos permitan; evita pedir una cifra distinta de la autorizada.'
+          : 'Objetivo «Que pague hoy»: pide una respuesta concreta sobre el pago requerido, salvo que la situación, la nota o los datos indiquen otra cosa.';
   const condicion = oferta ? 'Lo autorizado manda y se reproduce solo con las cifras y condiciones reales; no añadas descuentos o plazos.'
     : sugerido ? 'El pago sugerido exacto manda: no lo sustituyas por un importe libre.'
     : alternativas ? 'La alternativa seleccionada manda: solo menciónala según las instrucciones de autorización y el espacio permitido.'
