@@ -2385,7 +2385,7 @@ export function promptGestor(c0, { gestor, ahora, fecha: fechaFija, evitar, evit
   // Va aquí, con el día y la lectura de la nota ya puestos.
   if (typeof ejemplos === 'function' && c.forma === 'cobro') {
     const sel = ejemplos(c);
-    if (sel && Array.isArray(sel.textos) && sel.textos.length) return promptAngel(CAMPANA_V478 ? { ...c, fechaHoy: fecha } : c, { sel, anteriores: anterioresAngel });
+    if (sel && Array.isArray(sel.textos) && sel.textos.length) return promptAngel(CAMPANA_V478 ? { ...c, fechaHoy: fecha } : c, { sel, anteriores: anterioresAngel, evitarArgumento });
   }
   // v460 · El recado con los ejemplos de Angel (el plan de recados-banco.mjs,
   // que llega por armarGestorIA; sin él, promptRecado de siempre).
@@ -3123,7 +3123,7 @@ export function tonoDelMensaje(c, { lect = null, seg = false, comoPidio = '', do
 
 //   sel  lo que escogió elegirEjemplosAngel: { tipo, ids, textos, yo, yoPila,
 //        nombre, trato, cuenta, franja, minutos, diaEj }
-function promptAngel(c, { sel, anteriores = [] }) {
+function promptAngel(c, { sel, anteriores = [], evitarArgumento = [] }) {
   const yo = sel.yo, yoPila = sel.yoPila || sel.yo;
   const franja = sel.franja;
   const saludo = franja === 'manana' ? 'buenos días' : franja === 'tarde' ? 'buenas tardes' : 'buenas noches';
@@ -3510,6 +3510,7 @@ function promptAngel(c, { sel, anteriores = [] }) {
     : argumentoCobranzaPorChips(c, {
         semilla: (Array.isArray(sel.ids) ? sel.ids.join('.') : '') + '|' + String(c.semilla || ''),
         fecha: c.fechaHoy || '',
+        recientes: evitarArgumento,
       }));
   const ordenObligatorio = !!(c.oferta || c.sugerido || fijo || diaNota || acFecha || alta);
   const argumentoSec = argumentoIA
@@ -3746,7 +3747,7 @@ ${campana481 && !seg && !breve ? 'En párrafos cortos, separados por una línea 
   if (lect) for (const p of lect.prohibir) prohibir.push(p);
   return {
     angel: true, system, user: diaNota || sinHoyNota || nocheSinNota ? 'Escribe el mensaje para este cliente.' : 'Escribe el mensaje de hoy para este cliente.',
-    fijas: [], angulo: 'angel', clave: null, claveTxt: '', cierre: '', cierreId: '', noDecir: null, cuando,
+    fijas: [], angulo: 'angel', argumento: argumentoIA ? argumentoIA.id : '', clave: null, claveTxt: '', cierre: '', cierreId: '', noDecir: null, cuando,
     // (v477 r2 · Con el largo en palabras —el tono, v461—, sin el conteo de
     // oraciones: contaba la entrada y la oferta, y en Corto avisaba siempre.)
     revision: { forma: 'angel', preguntas: true, lista: 'angel', exigir, prohibir, literales, libres: CIERRE_V477 && T ? null : libres, anteriores,
@@ -5033,7 +5034,8 @@ export function armarGestorIA(entrada, { ahora, ejemplos = null, recado = null, 
     return {
       systemPrompt: p.system, userPrompt: p.user,
       palancas: [sel.palanca, ...(CIERRE_V477 && sel.cierre && sel.cierre.palanca ? [PALANCA_CIERRE_V477 + sel.cierre.palanca] : []),
-                 ...(CA8 && CA8.palanca ? [PALANCA_CAMPANA_V478 + CA8.palanca] : [])],
+                 ...(CA8 && CA8.palanca ? [PALANCA_CAMPANA_V478 + CA8.palanca] : []),
+                 ...(p.argumento ? [PALANCA_ARGUMENTO_IA + p.argumento] : [])],
       gestor: { v: 3, forma: 'angel', angulo: 'angel', fijas: [], cierre: '', clave: '', claveFlags: '', claveTxt: '', tipo: c.tipo,
                 tipoAngel: sel.tipo, ejemplos: sel.ids.slice(), nombreSaludo: sel.nombre || '',
                 ...p.revision, montoEnTexto, cifrasExtra, ...(p.cuando ? { cuando: p.cuando } : {}),
