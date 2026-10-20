@@ -370,6 +370,15 @@ object Gala {
      */
     const val ESCRIBIR_MANANA = true
 
+    /**
+     * v482 · «Dónde pararme» con el plan del día (PLAN-GALA §39): todos los
+     * lugares a la vez, en orden de cercanía (la siguiente, la más cercana), y
+     * «Se queda» en cada nombre para no marcar a todos. false = la v472: un
+     * área a la vez, la siguiente la que alcanza a más, y «Ya los gestioné»
+     * marca a todos.
+     */
+    const val PLAN_PARARME = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */

@@ -248,4 +248,34 @@ object GalaEstado {
             Traza.anota("GalaEstado.gestionadosRuta", err)
         }
     }
+
+    private fun claveDejados() = "dejadosRuta:" + gestor()
+
+    /**
+     * v482 · Los que el gestor dejó en «Se queda» en «Dónde pararme» (PLAN-GALA
+     * §39), solo de hoy: su lugar va al final del plan. Como los gestionados,
+     * no son intentos de contacto.
+     */
+    fun dejadosRuta(ctx: Context): Set<String> = try {
+        val txt = prefs(ctx).getString(claveDejados(), null)
+        if (txt.isNullOrBlank()) emptySet() else {
+            val o = JSONObject(txt)
+            if (o.optString("dia") != hoy()) emptySet() else {
+                val arr = o.optJSONArray("ids") ?: JSONArray()
+                (0 until arr.length()).map { arr.optString(it) }.filter { it.isNotBlank() }.toSet()
+            }
+        }
+    } catch (err: Throwable) {
+        Traza.anota("GalaEstado.dejadosRuta", err)
+        emptySet()
+    }
+
+    fun ponerDejadosRuta(ctx: Context, ids: Set<String>) {
+        try {
+            val o = JSONObject().put("dia", hoy()).put("ids", JSONArray(ids.toList()))
+            prefs(ctx).edit().putString(claveDejados(), o.toString()).apply()
+        } catch (err: Throwable) {
+            Traza.anota("GalaEstado.dejadosRuta", err)
+        }
+    }
 }

@@ -43,6 +43,12 @@ import kotlin.math.sqrt
  * gestor; sin su ubicación, la que deja más margen; luego, la que tiene
  * la parada de número más bajo.
  *
+ * EL PLAN DEL DÍA (v482, `plan`): las mismas áreas (cada una, la mejor de
+ * los que quedan) en el orden en que conviene ir: el primero, el más
+ * cercano al gestor; cada siguiente, el más cercano al anterior. El lugar
+ * actual se queda primero mientras siga igual, y los lugares hechos solo
+ * de clientes que el gestor dejó pendientes van al final. PLAN-GALA.md §39.
+ *
  * Kotlin PURO (CLAUDE.md §1), sin servicios de Google. Lo prueba
  * PuntosDeGestionTest.
  */
@@ -150,6 +156,62 @@ object PuntosDeGestion {
         val dist = LinkedHashMap<String, Double>()
         for (i in gana.alcanza) dist[clientes[i].id] = metros(cLat, cLng, clientes[i].lat, clientes[i].lng)
         return Area(ids, cLat, cLng, gana.contorno.map { aLatLng(it) }, dist)
+    }
+
+    /**
+     * v482 · El plan del día: las áreas de siempre (cada una, `mejor` con los
+     * que quedan) en el orden en que conviene ir. Vacío si no falta nadie.
+     *
+     * - `desdeLat`/`desdeLng`: dónde está el gestor (o el lugar que acaba de
+     *   terminar). El primero es el más cercano a ese punto; sin él, el que
+     *   alcanza a más. Cada siguiente, el más cercano al anterior.
+     * - `actual`: los clientes del lugar que ya se estaba enseñando. Si sigue
+     *   siendo un lugar del plan, va primero (el plan no se reordena solo).
+     * - `alFinal`: los que el gestor dejó pendientes. Un lugar hecho solo de
+     *   ellos va al final, para no volver a mandarlo al mismo lugar.
+     */
+    fun plan(
+        clientes: List<Cliente>,
+        desdeLat: Double? = null,
+        desdeLng: Double? = null,
+        actual: Collection<String> = emptyList(),
+        alFinal: Set<String> = emptySet(),
+        radio: Double = RADIO_M,
+    ): List<Area> {
+        val areas = ArrayList<Area>()
+        var resto = clientes
+        while (resto.isNotEmpty()) {
+            val a = mejor(resto, desdeLat, desdeLng, radio) ?: break
+            areas.add(a)
+            val fuera = a.ids.toSet()
+            // Todo while que descuenta, descuenta (CLAUDE.md §7): un área siempre alcanza al menos a uno.
+            resto = resto.filter { it.id !in fuera }
+        }
+        if (areas.size <= 1) return areas
+        val primeros = areas.filter { a -> !a.ids.all { it in alFinal } }
+        val ultimos = areas.filter { a -> a.ids.all { it in alFinal } }
+        val orden = ArrayList<Area>(areas.size)
+        val enMano = actual.toSet()
+        // Al metro, y luego el orden en que salieron: dos lugares iguales no se desempatan por el ruido.
+        fun masCercano(de: List<Area>, lat: Double, lng: Double): Area =
+            de.minWithOrNull(compareBy<Area> { Math.round(metros(lat, lng, it.lat, it.lng)) }.thenBy { areas.indexOf(it) })!!
+        fun recorrer(de: List<Area>) {
+            val quedan = de.toMutableList()
+            while (quedan.isNotEmpty()) {
+                val ultimo = orden.lastOrNull()
+                val sig = if (ultimo != null) masCercano(quedan, ultimo.lat, ultimo.lng) else {
+                    val dlat = desdeLat
+                    val dlng = desdeLng
+                    quedan.firstOrNull { enMano.isNotEmpty() && it.ids.toSet() == enMano }
+                        ?: if (dlat != null && dlng != null) masCercano(quedan, dlat, dlng) else quedan.first()
+                }
+                orden.add(sig)
+                quedan.remove(sig)
+            }
+        }
+        recorrer(primeros)
+        recorrer(ultimos)
+        return orden
     }
 
     /** El polígono inscrito en el círculo de radio r alrededor de c (en sentido contrario a las agujas del reloj). */

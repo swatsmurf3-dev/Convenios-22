@@ -86,4 +86,23 @@ class MapaRutaTest {
             assertTrue(t.isNotBlank())
         }
     }
+
+    /** v482 · El plan del día y marcar uno por uno. */
+    @Test fun losTextosDelPlan() {
+        assertEquals("Lugar 1 de 8", MapaRuta.lugar(1, 8))
+        assertEquals("Último lugar", MapaRuta.lugar(1, 1))
+        assertEquals("Lugar 2", MapaRuta.etiquetaLugar(2))
+        assertEquals("Ya los gestioné", MapaRuta.botonGestione(9, 9))
+        assertEquals("Ya los gestioné (8 de 9)", MapaRuta.botonGestione(8, 9))
+        assertEquals("Dejar este lugar", MapaRuta.botonGestione(0, 9))
+        assertEquals("8 gestionados", MapaRuta.avisoGestione(8, 0))
+        assertEquals("1 gestionado · 1 se queda", MapaRuta.avisoGestione(1, 1))
+        assertEquals("7 gestionados · 2 se quedan", MapaRuta.avisoGestione(7, 2))
+        assertEquals("Lo dejaste para el final", MapaRuta.avisoGestione(0, 3))
+        assertEquals("Parada 5, Ana: cuenta como gestionado. Toca para dejarlo pendiente.", MapaRuta.leerMarca("5", "Ana", false))
+        assertEquals("Parada 5, Ana: se queda pendiente. Toca para contarlo como gestionado.", MapaRuta.leerMarca("5", "Ana", true))
+        val textos = listOf(MapaRuta.lugar(3, 8), MapaRuta.lugar(8, 8), MapaRuta.etiquetaLugar(3), MapaRuta.LISTO,
+            MapaRuta.SE_QUEDA, MapaRuta.botonGestione(0, 1), MapaRuta.avisoGestione(0, 0), MapaRuta.avisoGestione(0, 1))
+        for (t in textos) assertTrue("vacío: «$t»", t.isNotBlank())
+    }
 }

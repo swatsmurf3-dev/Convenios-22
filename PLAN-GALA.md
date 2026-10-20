@@ -1425,7 +1425,7 @@ PAX a dos clientes a 160 m y a 180 m, y en recorrido es más distancia. Lo que d
   estuvo».
 
 **Solo para Angel.** «Lista | Mapa» sale con el gestor `angel` o `angeldos` (`MapaRuta.permitido`). Los
-demás ven la ruta como en la v469. *(v476: también `garcia`; ver §39.)*
+demás ven la ruta como en la v469. *(v476: también `garcia`; ver §40.)*
 
 **El punto de cada cliente: el de su casa** (`domLat`/`domLng`; v471, en la v470 eran dos):
 - A los clientes de la ruta se lo pone la carga desde `Cliente_CreditoCU` (no pisa uno que ya exista);
@@ -1831,7 +1831,63 @@ filtro. Las marcas guardadas se quedan en Firebase sin efecto.
   Sol;
 - `compilar-local.py` completo.
 
-## 39. Decisiones y por qué
+## 39. v482 · «Dónde pararme»: por cercanía y uno por uno
+
+Angel pidió sugerencias para «Dónde pararme» y eligió dos (20-oct). Con su ruta del 13-oct (29 clientes,
+27 con punto), la cuenta de la v470 da 8 lugares (13, 4, 3, 3 y cuatro de 1), y al tocar «Ya los
+gestioné» lo mandaba al que alcanza a más, aunque quedara lejos: unos 7.6 km en línea recta entre
+lugares; en orden de cercanía, los mismos 8 en 4.7 km.
+
+**1 · El plan del día, por cercanía** (`PuntosDeGestion.plan`, nucleo, JUnit).
+- Los lugares son los de siempre: cada uno, el área desde donde más clientes de los que quedan están a
+  135 m o menos (§34). Solo cambia el orden.
+- El primero, el más cercano a donde estás; sin tu ubicación, el que alcanza a más. Cada siguiente, el
+  más cercano al anterior (de centro a centro). No traza calles ni líneas.
+- En el mapa se ven todos a la vez: el actual como hasta ahora (área dorada y «Párate aquí»); los demás,
+  con su área en dorado tenue y una etiqueta chica, oscura, con «Lugar 2», «Lugar 3»… en el orden (no un
+  círculo con número: se confundiría con las paradas). Tocarlas no hace nada.
+- La tarjeta lleva arriba, en letras chicas, «LUGAR 1 DE 8» (en el último, «ÚLTIMO LUGAR»); lo demás como
+  en la v472.
+- Al abrir, el encuadre junta todos los lugares (se ve el plan); después de «Ya los gestioné», el lugar
+  actual.
+- Al tocar «Ya los gestioné», el siguiente es el más cercano a donde estás (sin ubicación, al lugar que
+  terminaste) y la cuenta baja: «LUGAR 1 DE 7».
+- **No se reordena solo.** Con datos nuevos o al moverte, el lugar actual se queda mientras sus clientes
+  sigan pendientes; el orden solo cambia al marcar.
+
+**4 · Marcar uno por uno** (en «Ver nombres»).
+- Se ven todos los del lugar (antes, hasta 8); con más de 4, la lista lleva su propio scroll, con tope
+  del 40 % de la pantalla (como «Ver los 18» de «Cerca de mí»), para que el mapa se siga viendo.
+- Cada nombre lleva a la derecha un botón de 48 dp: «Listo» (palomita, dorado), que es lo que hace
+  «Ya los gestioné» con él; al tocarlo cambia a «Se queda» (reloj, ámbar): ese cliente no se marca. Otro
+  toque lo regresa. («Listo» y no «Gestionado»: con la palabra larga, el nombre casi no se veía.)
+- El botón de abajo dice lo que va a hacer: «Ya los gestioné» (todos), «Ya los gestioné (8 de 9)» (si
+  dejaste alguno) o «Dejar este lugar» (si los dejaste todos: no marca a nadie).
+- **Los que se quedan siguen pendientes**: entran en otro lugar si les queda cerca de otros; si no, su
+  lugar va al final del plan. Un lugar hecho solo de clientes que dejaste no vuelve a salir primero.
+  Los que dejaste se guardan en el teléfono solo por el día, como los gestionados (`GalaEstado`).
+- El aviso de abajo: «8 gestionados», «8 gestionados · 1 se queda» o «Lo dejaste para el final», con su
+  «Deshacer», que regresa todo (los marcados y los que se quedaron).
+- Al cambiar de lugar, todos vuelven a «Listo».
+- «Desde aquí» no cambia: su «Ya los gestioné» marca a todos los de dentro del círculo.
+
+**No hace:** no traza recorrido, no cuenta minutos ni kilómetros, no usa otros domicilios del cliente
+(la sugerencia 2 no se pidió) y no cambia la cuenta de cada área (135 m, la del banco).
+
+**Interruptor:** `Gala.PLAN_PARARME` en false = «Dónde pararme» de la v472: un área a la vez, la
+siguiente la que alcanza a más, y «Ya los gestioné» marca a todos.
+
+**Cómo se comprueba:**
+- `PuntosDeGestionTest`: el plan tiene las mismas áreas que llamar a `mejor` una y otra vez; el orden
+  por cercanía (desde el gestor y sin ubicación); el actual se queda primero; los que se dejaron van al
+  final; cada área deja a sus clientes a 135 m o menos;
+- `MapaRutaTest`: «LUGAR 1 DE 8», «ÚLTIMO LUGAR», «Lugar 2», el botón y el aviso según cuántos se marcan,
+  sin textos vacíos;
+- fotos: la tarjeta con «LUGAR 1 DE 8», los nombres con «Listo» y uno en «Se queda», y el botón
+  «Ya los gestioné (8 de 9)»; en normal y en Modo Sol;
+- `compilar-local.py` completo.
+
+## 40. Decisiones y por qué
 
 - **Renglón → ficha.** El diseño lo pide así y la ficha ya tiene todas las
   acciones; el panel en el renglón obligaba a dos toques para lo mismo.
@@ -2024,3 +2080,14 @@ filtro. Las marcas guardadas se quedan en Firebase sin efecto.
   salía al día siguiente parecía que no guardaba nada, y una que se vacía sola al escribirles no es el
   cuaderno. Lo pidió Angel: salen de una vez y se quedan hasta que él los quite. Que ya le escribió se
   ve en el renglón y en las cuentas, no sacándolo.
+- **v482 · Las mismas áreas, en orden de cercanía.** La cuenta de cada área no cambia (la que más alcanza
+  de los que quedan); solo el orden. Mandar primero al lugar más grande hacía cruzar la ciudad en moto:
+  con la ruta del 13-oct, 7.6 km entre lugares en línea recta contra 4.7 km en orden de cercanía. Todos
+  los lugares se ven a la vez, numerados, sin trazar calles (Angel no quiere recorrido).
+- **v482 · «Se queda» y no marcar uno por uno desde cero.** Casi siempre se gestiona a todos los del lugar:
+  marcar cada uno sería un toque por cliente. Con «Listo» puesto en todos, el que no se pudo se toca una
+  vez y el botón dice «(8 de 9)». Si se dejan todos, el mismo botón es «Dejar este lugar».
+- **v482 · Un lugar de dejados va al final.** Si no, el plan lo volvía a mandar al mismo sitio (es el más
+  cercano). Se recuerdan por el día, como los gestionados; «Deshacer» los regresa.
+- **v482 · El plan no se reordena solo.** Recalcular con cada ubicación movería el número del lugar en la
+  moto; solo cambia al marcar (o con «Deshacer»).
