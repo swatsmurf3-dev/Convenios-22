@@ -242,6 +242,13 @@ if (GESTIONES_DIVERSAS) prueba('Suave no sustituye pedir el pago por el dato del
   assert.deepEqual([...vistos].sort(),['facilitar','pendiente']);
 });
 
+prueba('Suave no presenta el sugerido como regularización garantizada', () => {
+  const g=relajarGestorAngel(armar({tono:'suave',montoPropuesto:740}).gestor);
+  const fallo=t=>validarSalidaIA('Buenos días, señor Carlos. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca. '+t,{gestor:g}).criticos.some(r=>/El sugerido no garantiza/.test(r.detalle));
+  for(const t of ['Realice su pago de $740 para dejarlo al corriente.','El pago sugerido de $740 es para dejar su cuenta al corriente.']) assert.ok(fallo(t));
+  assert.ok(!fallo('¿Le es posible realizar su pago? Su pago sugerido es de $740.'));
+});
+
 for (const [nombre, o, forma, monto] of [
   ['requerido',{},'angel',1250],
   ['sugerido',{montoPropuesto:740},'angel',740],

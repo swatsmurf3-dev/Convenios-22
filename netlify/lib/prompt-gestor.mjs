@@ -3800,6 +3800,9 @@ ${campana481 && !seg && !breve ? 'En párrafos cortos, separados por una línea 
   if (T && T.tono === 'suave' && Number(c.sugerido) > 0 && gestion && ['respuesta','resolver','pendiente','dia','facilitar'].includes(gestion.id) && !fijo && !comoPidio && !c.oferta && (!c.solucion || c.solucion === 'auto'))
     exigir.push({ src: '\\b(?:realizar(?:lo)?|realice(?:n)?|cubrir(?:lo)?|cubra(?:n)?|efectuar(?:lo)?|efect[uú]e(?:n)?|pagar(?:lo)?|pague(?:n)?)\\b|\\b(?:hacer|haga|atender|atienda|dar|d[ée])\\s+(?:(?:su|el|este|ese)\\s+)?pago\\b|\\bdejar\\s+cubierto\\s+(?:su|el)\\s+pago\\b|\\bpago\\s+que\\s+(?:le\\s+)?(?:solicito|pido)\\b|\\bapoy(?:ar(?:me)?|e(?:me)?)\\s+con\\s+(?:su|el)\\s+pago\\b', flags: 'i',
       txt: 'Presión suave: la petición de realizar su pago, además de informar el importe o de ofrecer una visita' });
+  if (T && T.tono === 'suave' && Number(c.sugerido) > 0 && !c.oferta && (!c.solucion || c.solucion === 'auto'))
+    prohibir.push({ src: '\\bpara\\s+(?:dejar(?:l[oa])?|poner(?:l[oa])?|mantener(?:l[oa])?)\\b[^.!?\\n]{0,45}\\bal\\s+corriente\\b', flags: 'i',
+      txt: 'El sugerido no garantiza dejar la cuenta al corriente; pide ese importe sin prometer regularización ni un resultado de pago no autorizado' });
   if (T && T.tono === 'suave' && gestion && ['respuesta','resolver','pendiente','dia'].includes(gestion.id) && !fijo && !comoPidio && !c.oferta && (!c.solucion || c.solucion === 'auto'))
     prohibir.push({ src: '\\b(?:si|que)\\s+(?:ya\\s+)?(?:pudo|puede|podr[ií]a)\\s+revisar\\s+(?:lo\\s+de\\s+)?(?:su|la)\\s+cuenta\\b', flags: 'i',
       txt: 'Presión suave: la petición es realizar su pago, no que revise su cuenta; conserva esa acción con cortesía' });
