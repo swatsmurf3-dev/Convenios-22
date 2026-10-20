@@ -2356,7 +2356,7 @@ export function argumentoCobranzaPorChips(c, { semilla = '', fecha = '', recient
           : 'Objetivo «Que pague hoy»: pide una respuesta concreta sobre el pago requerido, salvo que la situación, la nota o los datos indiquen otra cosa.';
   const condicion = oferta ? 'Lo autorizado manda y se reproduce solo con las cifras y condiciones reales; no añadas descuentos o plazos.'
     : sugerido ? 'El pago sugerido exacto manda: no lo sustituyas por un importe libre.'
-    : alternativas ? 'La alternativa seleccionada manda: solo menciónala según las instrucciones de autorización y el espacio permitido.'
+    : alternativas ? (corto ? 'Extensión corta: no fuerces a explicar una alternativa que este formato no permite; conserva solo lo que el motor admite.' : 'La alternativa seleccionada manda: menciónala según las instrucciones de autorización, sin inventar términos.')
     : 'Sin alternativa autorizada, no inventes descuentos, planes ni importes.';
   return { id: plan.id, forma, nombre: plan.id, foco: plan.foco,
     instrucciones: [plan.foco, situacion, objetivo, condicion, detalle,
