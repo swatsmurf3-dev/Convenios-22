@@ -9,7 +9,7 @@ if (!process.argv.includes('--gemini')) {
   console.error('La evaluación consume generaciones reales. Ejecute con --gemini. No envía WhatsApp ni escribe Firebase.');
   process.exit(2);
 }
-const salida = process.env.CONVAU_EVAL_SALIDA || 'evaluaciones/cobranza-20261020-r2';
+const salida = process.env.CONVAU_EVAL_SALIDA || 'evaluaciones/cobranza-20261020-r3';
 const sitios = [
   {id:'produccion',url:process.env.CONVAU_PRODUCCION_URL || 'https://magenta-chaja-f4a2b0.netlify.app'},
   {id:'preview',url:process.env.CONVAU_PREVIEW_URL || 'https://deploy-preview-60--magenta-chaja-f4a2b0.netlify.app'},

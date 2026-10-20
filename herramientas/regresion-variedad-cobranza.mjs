@@ -2,7 +2,7 @@
 // Regresiones observadas con el ensamblador y la memoria reales, sin red.
 import assert from 'node:assert/strict';
 import { armarGestorConEjemplos } from '../netlify/lib/ejemplos-angel.mjs';
-import { anterioresDesdeIA, relajarGestorAngel, repararAngelIA } from '../netlify/lib/prompt-gestor.mjs';
+import { anterioresDesdeIA, relajarGestorAngel, repararAngelIA, repararTextoAngel } from '../netlify/lib/prompt-gestor.mjs';
 import { GESTIONES_DIVERSAS, planesGastados } from '../netlify/lib/estrategias-cobranza.mjs';
 import { bloqueNoRepetirDesdeIA, palancasDesdeIA, palancasConVueltaIA } from '../www/ia-entrada.js';
 import { cuerpoAngelIA, frasesCompartidasIA, validarSalidaIA } from '../www/ia-guardrail.js';
@@ -45,6 +45,16 @@ prueba('los literales obligatorios no producen una repetición falsa', () => {
 });
 
 if (GESTIONES_DIVERSAS) {
+  prueba('la memoria acotada recorre más de cuatro planes por cliente', () => {
+    let guardada=null;
+    const planes=[];
+    for(let i=0;i<6;i++) {
+      const p=armar({}, {palancasGastadas:palancasDesdeIA(guardada)});
+      planes.push(p.gestor.planGestion);
+      guardada=JSON.stringify(palancasConVueltaIA(guardada,p.palancas));
+    }
+    assert.equal(new Set(planes).size,6,'no debe quedar encerrado en un ciclo de cuatro planes');
+  });
   prueba('leer las palancas antiguas y el historial acumulado de tres planes', () => {
     assert.deepEqual(planesGastados(['gestor-gestion:resolver','gestor-gestion:verificar']), ['resolver','verificar']);
     assert.deepEqual(planesGastados(['otra','gestor-gestion:resolver.desconocido.verificar.respuesta']), ['resolver','verificar','respuesta']);
@@ -145,6 +155,23 @@ prueba('el día semanal y un acuerdo acreditado no son hechos inventados', () =>
     const gr = validarSalidaIA('Buenas tardes, señor Carlos. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca. '+texto, {gestor:relajarGestorAngel(g)});
     assert.ok(!gr.criticos.some(r=>/no hay un plazo de solución|no consta una promesa/.test(r.detalle)));
   }
+});
+prueba('el sugerido conserva su oración independiente incluso al relajar', () => {
+  const g = armar({montoPropuesto:740}).gestor;
+  const rev = texto => validarSalidaIA('Buenas tardes, señor Carlos. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca. '+texto, {gestor:relajarGestorAngel(g)});
+  assert.ok(rev('En su cuenta me aparece el pago pendiente, así que Su pago sugerido es de $740.').criticos.some(r=>/sugerido como oración independiente/.test(r.detalle)));
+  assert.ok(!rev('Le escribo por el pago pendiente de su cuenta. Su pago sugerido es de $740.').criticos.some(r=>/sugerido como oración independiente/.test(r.detalle)));
+});
+if (GESTIONES_DIVERSAS) prueba('el requerido no se presenta como el saldo de la cuenta', () => {
+  const g = armar().gestor;
+  const gr = validarSalidaIA('Buenas tardes. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca. Necesito que quede cubierto el saldo de la cuenta por $1,250.', {gestor:relajarGestorAngel(g)});
+  assert.ok(gr.criticos.some(r=>/no es el saldo total/.test(r.detalle)));
+});
+prueba('la corrección del acento conserva petición y hechos', () => {
+  const g = armar().gestor;
+  assert.equal(repararTextoAngel('Le escribo para pedirle que realicé su pago. Que tenga un excelente día.',g).texto.startsWith('Le escribo para pedirle que realice su pago.'), true);
+  const relato='El pago que realicé ya fue revisado.';
+  assert.ok(repararTextoAngel(relato,g).texto.includes(relato));
 });
 
 for (const [nombre, o, forma, monto] of [

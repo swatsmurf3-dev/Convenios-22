@@ -3425,6 +3425,8 @@ function promptAngel(c, { sel, anteriores = [], evitarArgumento = [], evitarPlan
     const s = `Su pago sugerido es de *${sugerido}*.`;
     literales.push(s);
     ademas.push(`En lugar de preguntarle qué cantidad tiene, le pides su pago sugerido, en su propia oración y tal cual: «${s}» No le digas que puede ser menos ni lo llames su atraso.`);
+    exigir.push({ src: '(?:^|[.!?…]\\s+)' + esc(s.replace(/\*/g, '')) + '(?=\\s|$)', flags: '',
+      txt: `el sugerido como oración independiente, con punto antes y después: «${s}»; no lo pegues tras «así que», una coma o una condicional` });
   }
   if (c.oferta) {
     // r3 · Sin «PAX» en nada que el modelo pueda copiar (d19, d20 y d22 le
@@ -3641,7 +3643,7 @@ function promptAngel(c, { sel, anteriores = [], evitarArgumento = [], evitarPlan
   // lo copie): la revisión le tumba la frase igual a ese mensaje.
   const anterior = Array.isArray(anteriores) && anteriores.length ? String(anteriores[anteriores.length - 1]) : '';
   const anteriorSec = anterior ? `\n\n## Redacciones anteriores de este caso\nEstos textos son referencia para evitar repetir sus frases y su desarrollo. Pueden ser borradores: no supongas que fueron enviados ni que hubo respuesta. Conserva el objetivo, las cifras y las condiciones del caso actual.\n${aislarContenidoNoConfiable(anterior, 'redacción anterior de este caso')}` : '';
-  const hechosSec = '\n\n## Qué puedes afirmar\nLos datos de la cuenta, el importe autorizado y las instrucciones explícitas del gestor son las fuentes de hechos. El día semanal de pago es solo un dato de calendario: no prueba un plazo para resolver, una promesa ni una fecha límite acordada. Una petición para hoy o mañana tampoco es un acuerdo del cliente. Solo puedes atribuir una conversación o compromiso cuando aparece expresamente en la nota o en el acuerdo. Explica lo que necesitas del cliente y lo que puedes revisar; no inventes procedimientos, registros pendientes de actualizar ni beneficios del pago.';
+  const hechosSec = '\n\n## Qué puedes afirmar\nLos datos de la cuenta, el importe autorizado y las instrucciones explícitas del gestor son las fuentes de hechos. El día semanal de pago es solo un dato de calendario: no prueba un plazo para resolver, una promesa ni una fecha límite acordada. Una petición para hoy o mañana tampoco es un acuerdo del cliente. Solo puedes atribuir una conversación o compromiso cuando aparece expresamente en la nota o en el acuerdo. Explica lo que necesitas del cliente y lo que puedes revisar; no inventes procedimientos, registros pendientes de actualizar ni beneficios del pago. El cliente realiza o entrega su pago; tú puedes recibirlo y revisarlo. Si el dato es el pago requerido o sugerido, no lo conviertas en saldo total ni en liquidación de la cuenta.';
   // r4 · «Alguna cantidad» solo cuando lo que pides es lo que tenga: con la
   // oferta, el sugerido o Presión Alta, lo que pides es otra cosa (en la fase
   // real 2, d19 dio los $1,210 autorizados y cerró con «dígame si cuenta con
@@ -3730,8 +3732,11 @@ ${campana481 && !seg && !breve ? 'En párrafos cortos, separados por una línea 
   }
   if (!acuerdoFrase) prohibir.push({ src: '\\b(?:compromiso|promesa)\\s+(?:acordad|registrad|pactad)\\w*|\\b(?:usted\\s+)?(?:se\\s+comprometi[oó]|prometi[oó])(?![\\p{L}])', flags: 'iu',
     txt: 'no consta una promesa del cliente: no atribuyas compromisos acordados' });
-  if (gestion) prohibir.push({ src: '\\bregistro\\s+por\\s+atender\\b|\\bcoordinar\\s+el\\s+registro\\b|\\bactualizar\\s+su\\s+expediente\\b|\\brevisemos\\s+este\\s+compromiso\\b', flags: 'i',
-    txt: 'habla del pago y de la respuesta que necesitas, sin relleno de oficina ni registros por atender', ...FM });
+  if (gestion) prohibir.push({ src: '\\bregistro\\s+por\\s+atender\\b|\\bcoordinar\\s+el\\s+registro\\b|\\bactualizar\\s+su\\s+expediente\\b|\\brevisemos\\s+este\\s+compromiso\\b|\\brealicemos\\s+(?:el\\s+pago|su\\s+pago|lo\\s+correspondiente)\\b|\\bque\\s+realicé\\s+su\\s+pago\\b|\\bme\\s+reciba\\s+su\\s+pago\\b', flags: 'iu',
+    txt: 'habla del pago y de la respuesta que necesitas: el cliente realiza su pago y tú lo recibes; sin relleno de oficina ni registros por atender', ...FM });
+  if (gestion && !c.oferta && !fijo && !comoPidio && (!c.solucion || c.solucion === 'auto')) prohibir.push({
+    src: '\\bsaldo\\s+(?:total|completo|de\\s+(?:su|la)\\s+cuenta|del\\s+cr[eé]dito)\\b|\\bliquidar\\s+(?:su\\s+)?(?:cuenta|cr[eé]dito)\\b', flags: 'i',
+    txt: 'el importe es su pago requerido o sugerido: no es el saldo total ni una liquidación autorizada' });
   // Sus 60 cierran con «Que tenga…»; ninguno con el cierre de la v424.
   prohibir.push({ src: '\\bquedo\\s+(?:al\\s+)?pendiente\\b', flags: 'i', txt: 'no se cierra con «quedo pendiente»: la despedida es «Que tenga …»', ...FM });
   // v466 · Sin dónde andas y sin el parcial (PIDE_REQUERIDO): de FONDO (no se
@@ -3918,6 +3923,9 @@ const comoEl = (orig, nuevo) => (orig && orig[0] !== orig[0].toLowerCase() ? may
 // Inicio de oración: el principio, tras «.», «!», «?», «…» o un signo de apertura.
 const INI_ORACION = '(^|[.!?…]\\s+|[¿¡])';
 export const ARREGLOS_ANGEL = [
+  // En una petición, «que realicé su pago» lleva subjuntivo. No toca «el pago
+  // que realicé» ni relata un pago nuevo: solo corrige el acento de esa frase.
+  { id: 'que realicé su pago', palabra: /\bque realice su pago\b/, rx: /\b(que\s+)realicé(?=\s+su\s+pago\b)/giu, a: (m, pre) => pre + 'realice' },
   // «checar», «checando», «checarlo» → «revisar», «revisando», «revisarlo».
   { id: 'checar', palabra: /\bchec[ao]/, rx: /\b([Cc])hec([ao][a-záéíóúñ]*)/g, a: (m, c, resto) => (c === 'C' ? 'R' : 'r') + 'evis' + resto },
   { id: 'indíqueme', palabra: /\bindiqueme\b/, rx: /\b([Ii])nd[ií]queme\b/g, a: (m, i) => (i === 'I' ? 'Dígame' : 'dígame') },

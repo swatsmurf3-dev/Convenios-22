@@ -141,7 +141,12 @@ export function elegirGestionCobranza(c, { semilla='', fecha='', usados=[], segu
   const llave=[semilla,fecha,seguimiento?'s':'p',c.presionChip||c.presion,c.objetivo,c.extension,c.solucion,Number(c.sugerido)>0?'sug':'req',notaNoVisita?'no-visita':'visita'].join('|');
   const orden=pool.slice().sort((a,b)=>(hash(llave+'|'+a.id)-hash(llave+'|'+b.id)) || a.id.localeCompare(b.id));
   const recientes=(Array.isArray(usados)?usados:[]).slice(-3);
-  const plan=orden.find(x=>!recientes.includes(x.id))||orden[0];
+  // Retomar después del último, en vez de empezar siempre desde orden[0].
+  // Lo anterior encerraba cada cliente en los mismos cuatro planes aunque
+  // tuviera siete compatibles. Basta el historial actual; no cambia el APK.
+  const ultimo=orden.findIndex(x=>x.id===recientes[recientes.length-1]);
+  const ciclo=orden.slice(ultimo+1).concat(orden.slice(0,ultimo+1));
+  const plan=ciclo.find(x=>!recientes.includes(x.id))||ciclo[0];
   // Una sola decisión para el cuerpo, sus apoyos y Detallado. El reporte de
   // pago y las campañas usan sus propias rutas, fuera de estos planes.
   const pideComprobante=seguimiento || c.situacion!=='visita' || !!c.oferta || !!nota ||
