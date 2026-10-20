@@ -2358,7 +2358,7 @@ export function argumentoCobranzaPorChips(c, { semilla = '', fecha = '', recient
  * Arma el prompt de un caso (el que devuelve casoGestorIA, o uno a mano como
  * los de las rondas). Devuelve el prompt y lo que la revisión necesita.
  */
-export function promptGestor(c0, { gestor, ahora, fecha: fechaFija, evitar, evitarCierre, anteriores = [], ejemplos = null, anterioresAngel = [], recado = null } = {}) {
+export function promptGestor(c0, { gestor, ahora, fecha: fechaFija, evitar, evitarCierre, evitarArgumento = [], anteriores = [], ejemplos = null, anterioresAngel = [], recado = null } = {}) {
   const c = { forma: 'cobro', situacion: 'visita', extension: 'normal', presion: 'media', tipo: 'normal', ...c0 };
   const { hora, fecha: hoy, dia } = ahoraLocal(ahora);
   const fecha = fechaFija || hoy;
@@ -2392,13 +2392,14 @@ export function promptGestor(c0, { gestor, ahora, fecha: fechaFija, evitar, evit
   // Presión Alta («su respuesta el día de hoy») se quedan: la respuesta sí es hoy.
   const cierre = c.cuando && c.cuando.dia && cierre0.id === 'c6' ? { ...cierre0, texto: enDiaDeNota(cierre0.texto, c.cuando.dia) } : cierre0;
 
-  if (c.forma === 'documento') return promptDocumento(c, { yo, angulo, giro, ej });
+  const argumento = argumentoCobranzaPorChips(c, { semilla: c.semilla || c.numCliente || c.nombre || '', fecha, recientes: evitarArgumento });
+  if (c.forma === 'documento') return promptDocumento(c, { yo, angulo, giro, ej, argumento });
   if (c.forma === 'recado') return promptRecado(c, { yo, saludo, angulo, cierre, giro, ej });
-  return promptChat(c, { yo, saludo, Saludo, la, angulo, cierre, giro, ej, anteriores, hora, solo });
+  return promptChat(c, { yo, saludo, Saludo, la, angulo, cierre, giro, ej, anteriores, hora, solo, argumento });
 }
 
 // ── EL CHAT: cobro, «Saber qué pasó» y comprobante ───────────────────
-function promptChat(c, { yo, saludo, Saludo, la, angulo, cierre, giro, ej, anteriores, solo }) {
+function promptChat(c, { yo, saludo, Saludo, la, angulo, cierre, giro, ej, anteriores, solo, argumento }) {
   const forma = c.forma;
   const seguimiento = c.situacion === 'seguimiento';
   const sit = seguimiento ? 'seguimiento' : 'visita';
@@ -2696,7 +2697,7 @@ ${busca}
 ${notaSec}## El mensaje, en este orden
 ${orden}
 
-${angSec}
+${argumento ? '## Variedad del argumento (solo lo que cabe en esta situación)\n' + argumento.instrucciones + '\n\n' : ''}${angSec}
 ${extra.length ? '\n' + extra.join('\n\n') + '\n' : ''}
 ## No digas
 ${noDigasLista.map(x => '- ' + x).join('\n')}
@@ -4028,7 +4029,7 @@ export function arregloPrimeroAngel(textoCrudo, opciones) {
 }
 
 // ── LA NOTIFICACIÓN FORMAL ───────────────────────────────────────────
-function promptDocumento(c, { yo, angulo, giro, ej }) {
+function promptDocumento(c, { yo, angulo, giro, ej, argumento }) {
   const num = String(c.numCliente || '').trim();
   const monto = Number(c.monto) > 0 ? dinero(c.monto) : '';
   const dias = Number(c.dias) > 0 ? Math.round(Number(c.dias)) : 0;
@@ -4134,7 +4135,7 @@ ${orden}
 Lo que va entre comillas se copia tal cual, letra por letra. Lo demás lo escribes tú.
 
 ## Ángulo de los renglones tuyos: ${angulo.nombre}
-${angsUnicos.length > 1 ? angsUnicos.map((a, i) => `Renglón ${i + 1}, ${a.nombre}: ${a.claveTxt}. Por ejemplo: «${rotar(a.ej, ej, 1)[0]}»`).join('\n') + '\nEscríbelos como los ejemplos; uno no repite lo del otro.' : `Lo que no puede faltar: ${angulo.claveTxt}.\nAsí lo escribe un gestor de aquí. Escríbelo como el ejemplo:\n- ${rotar(angulo.ej, ej, 1)[0]}`}
+${argumento && libres > 0 ? 'Variedad de los renglones libres: ' + argumento.instrucciones + '\n' : ''}${angsUnicos.length > 1 ? angsUnicos.map((a, i) => `Renglón ${i + 1}, ${a.nombre}: ${a.claveTxt}. Por ejemplo: «${rotar(a.ej, ej, 1)[0]}»`).join('\n') + '\nEscríbelos como los ejemplos; uno no repite lo del otro.' : `Lo que no puede faltar: ${angulo.claveTxt}.\nAsí lo escribe un gestor de aquí. Escríbelo como el ejemplo:\n- ${rotar(angulo.ej, ej, 1)[0]}`}
 ${alt ? `\n## La alternativa: ${alt.nombre}\n${alt.idea}\nPor ejemplo: «${alt.ejDoc}»\n` : ''}${c.oferta ? `\n## Lo autorizado en el PAX\nLo copió el gestor tal como lo leyó: de ahí salen las cifras, la redacción es tuya. Las cifras se copian tal cual: no las sumes, no las restes, no calcules descuentos ni porcentajes y no agregues condiciones ni plazos. No pegues la nota.\n${aislarContenidoNoConfiable(c.oferta, 'lo autorizado en el PAX')}\n` : ''}
 ## No escribas
 - Lenguaje de autoridad o de juicio: «apercibimiento», «se le requiere», «término improrrogable», «se procederá», artículos, códigos, juzgados, despachos, demanda, embargo, abogados.
@@ -4151,7 +4152,7 @@ Un renglón por línea, como arriba. Responde solo con el documento.`;
   const prohibir = (!alt && !c.oferta) ? [{ src: '\\bdescuento|\\bplan\\s+de\\s+pagos?\\b|\\breestructur', flags: 'i', txt: 'sin oferta del PAX ni alternativa elegida no se ofrecen planes ni descuentos' }] : [];
   const fijas = [titulo, `C. ${nombre}`, 'Presente.', primera, ...(acuerdo ? [acuerdo] : []), ...(consec ? [consec] : []), ...(vigencia ? [vigencia] : []), peticion, ...firma];
   return {
-    system, user: 'Escribe la notificación para este cliente.', fijas, angulo: angulo.id,
+    system, user: 'Escribe la notificación para este cliente.', fijas, angulo: angulo.id, argumento: argumento && libres > 0 ? argumento.id : '',
     // Sin clave de ángulo: en registro formal el modelo siempre lo parafrasea
     // («no se refleja ningún abono»), y la prueba real marcaba documentos buenos.
     // Lo que no puede decir lo revisa NO_DECIR_DOC_IA.
