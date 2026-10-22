@@ -395,6 +395,13 @@ object Gala {
      */
     const val GESTIONAR_UNO = true
 
+    /**
+     * v486 · «Dónde pararme» con los 150 m del banco (PuntosDeGestion.RADIO_150_M,
+     * PLAN-GALA §42) y «orilla» en «Ver nombres» para los que quedan a más de
+     * 135 m del centro. false = la cuenta con 135 m de la v485, sin «orilla».
+     */
+    const val PARARME_150 = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */

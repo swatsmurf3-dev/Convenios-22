@@ -173,4 +173,55 @@ class PuntosDeGestionTest {
             assertTrue("la rejilla alcanza a $mejorRejilla y el área a ${a.ids.size}", mejorRejilla <= a.ids.size)
         }
     }
+
+    /** v486 · Con los 150 m (Gala.PARARME_150): RADIO_150_M, medio metro abajo de los 150 del banco. */
+    @Test fun aCientoCincuenta() {
+        val r = PuntosDeGestion.RADIO_150_M
+        assertTrue(r > PuntosDeGestion.RADIO_M && r < PuntosDeGestion.RADIO_BANCO_M)
+        // A 290 m caben en un solo lugar con los 150 m (con 135, no); a 300 m, tampoco con los 150.
+        val juntos = listOf(cli("a", 0.0, 0.0), cli("b", 290.0, 0.0))
+        val a = PuntosDeGestion.mejor(juntos, radio = r)!!
+        assertEquals(listOf("a", "b"), a.ids)
+        for ((id, m) in a.metros) assertTrue("$id a $m m del centro", m <= r + 0.1)
+        assertEquals(listOf("a"), PuntosDeGestion.mejor(juntos)!!.ids)
+        assertEquals(listOf("a"), PuntosDeGestion.mejor(listOf(cli("a", 0.0, 0.0), cli("b", 300.0, 0.0)), radio = r)!!.ids)
+        // Con más radio, el mejor lugar alcanza a los mismos o a más.
+        val azar = java.util.Random(486)
+        repeat(10) {
+            val ruta = (0 until 20).map { cli("c$it", azar.nextDouble() * 1000 - 500, azar.nextDouble() * 1000 - 500) }
+            assertTrue(PuntosDeGestion.mejor(ruta, radio = r)!!.ids.size >= PuntosDeGestion.mejor(ruta)!!.ids.size)
+        }
+    }
+
+    /**
+     * v486 · Toda el área cumple, no solo el centro: «Párate aquí», cada vértice del contorno y
+     * puntos sobre sus orillas quedan a la distancia de la cuenta (más 0.1 m) o menos de cada
+     * cliente del lugar, con la cuenta del banco. Con 135 m y con los 150 m.
+     */
+    @Test fun elAreaEnteraCumple() {
+        val azar = java.util.Random(4860)
+        for (r in listOf(PuntosDeGestion.RADIO_M, PuntosDeGestion.RADIO_150_M)) repeat(60) {
+            val ruta = (0 until 6 + azar.nextInt(20)).map { cli("c$it", azar.nextDouble() * 1500 - 750, azar.nextDouble() * 1500 - 750) }
+            val porId = ruta.associateBy { it.id }
+            for (a in PuntosDeGestion.plan(ruta, radio = r)) {
+                val del = a.ids.map { porId.getValue(it) }
+                fun cumpleDesde(lat: Double, lng: Double, que: String) {
+                    for (c in del) {
+                        val m = PuntosDeGestion.metros(lat, lng, c.lat, c.lng)
+                        assertTrue("$que a $m m de ${c.id} (radio $r)", m <= r + 0.1)
+                    }
+                }
+                cumpleDesde(a.lat, a.lng, "el centro")
+                val p = a.contorno
+                for (i in p.indices) {
+                    val u = p[i]
+                    val v = p[(i + 1) % p.size]
+                    for (s in 0 until 4) {
+                        val t = s / 4.0
+                        cumpleDesde(u.first + t * (v.first - u.first), u.second + t * (v.second - u.second), "el contorno")
+                    }
+                }
+            }
+        }
+    }
 }

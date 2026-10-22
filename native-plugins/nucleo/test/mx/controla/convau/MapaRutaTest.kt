@@ -148,6 +148,14 @@ class MapaRutaTest {
         for (t in textos) assertTrue("vacío: «$t»", t.isNotBlank())
     }
 
+    /** v486 · Con los 150 m, «orilla» debajo de la distancia a los de más de 135 m (PLAN-GALA §42). */
+    @Test fun laOrillaConLosCientoCincuenta() {
+        assertEquals("a 142 m\norilla", MapaRuta.aMetrosConOrilla(142.3))
+        assertEquals("a 149 m\norilla", MapaRuta.aMetrosConOrilla(149.4))
+        assertEquals("a 135 m", MapaRuta.aMetrosConOrilla(135.0))
+        assertEquals("a 80 m", MapaRuta.aMetrosConOrilla(80.4))
+    }
+
     /** v485 · «Ya lo gestioné» en la tarjeta de la parada (PLAN-GALA §41). */
     @Test fun losTextosDeUnoEnUno() {
         assertEquals("Ya lo gestioné", MapaRuta.YA_LO_GESTIONE)

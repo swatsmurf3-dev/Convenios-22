@@ -109,6 +109,12 @@ object MapaRuta {
     /** La distancia del centro del área a cada cliente: «a 80 m». */
     fun aMetros(m: Double): String = "a " + Math.round(m).toString() + " m"
 
+    /**
+     * v486 · Con los 150 m (Gala.PARARME_150): «a 142 m» y, debajo, «orilla» si pasa de los 135 m
+     * (el margen del GPS que ya no tiene la cuenta), como en «Desde aquí».
+     */
+    fun aMetrosConOrilla(m: Double): String = aMetros(m) + if (DesdeAqui.orilla(m)) "\norilla" else ""
+
     fun gestionados(n: Int): String = if (n == 1) "1 gestionado" else "$n gestionados"
 
     // ── v482 · El plan del día y marcar uno por uno (PLAN-GALA §39) ──
