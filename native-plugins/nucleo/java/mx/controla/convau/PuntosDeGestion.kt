@@ -23,7 +23,9 @@ import kotlin.math.sqrt
  * repo; las pruebas usan casos inventados).
  *
  * 135 M Y NO 150: el GPS del teléfono se va 10 o 15 m; con el margen, el
- * área sigue contando aunque el punto azul baile.
+ * área sigue contando aunque el punto azul baile. Desde la v486, a pedido
+ * de Angel, la pantalla calcula con RADIO_150_M (Gala.PARARME_150) y dice
+ * «orilla» a los que quedan a más de RADIO_M del centro.
  *
  * LA CUENTA ES EXACTA. Si un círculo de radio r alcanza a varios
  * clientes, se puede correr hasta que pase por dos de ellos (o hasta que
@@ -59,6 +61,14 @@ object PuntosDeGestion {
 
     /** Con lo que se calcula: 15 m de margen para el GPS del teléfono. */
     const val RADIO_M = 135.0
+
+    /**
+     * v486 · Lo que pidió Angel (Gala.PARARME_150, PLAN-GALA §42): los 150 m del banco, sin el
+     * margen del GPS. Medio metro abajo: con 150 justos, la orilla del área quedaba hasta a 150.05 m
+     * con la cuenta del banco, y a 150.3 m en una ruta con Victoria y Jaumave (el plano de la cuenta
+     * se estira); con 149.5, a 149.55 y 149.81 (comprobado fuera del repo, 3,300 rutas).
+     */
+    const val RADIO_150_M = 149.5
 
     private const val R_TIERRA = 6371000.0
     private const val LADOS = 64

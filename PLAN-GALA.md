@@ -1425,7 +1425,7 @@ PAX a dos clientes a 160 m y a 180 m, y en recorrido es más distancia. Lo que d
   estuvo».
 
 **Solo para Angel.** «Lista | Mapa» sale con el gestor `angel` o `angeldos` (`MapaRuta.permitido`). Los
-demás ven la ruta como en la v469. *(v476: también `garcia`; ver §42.)*
+demás ven la ruta como en la v469. *(v476: también `garcia`; ver §43.)*
 
 **El punto de cada cliente: el de su casa** (`domLat`/`domLng`; v471, en la v470 eran dos):
 - A los clientes de la ruta se lo pone la carga desde `Cliente_CreditoCU` (no pisa uno que ya exista);
@@ -1458,7 +1458,8 @@ demás ven la ruta como en la v469. *(v476: también `garcia`; ver §42.)*
 **«Dónde pararme».**
 - Un botón en el mapa. Busca el área desde donde más clientes pendientes de la ruta quedan a 150 m o
   menos de su casa.
-- Se calcula con 135 m: el GPS del teléfono se va 10 o 15 m y así no se queda fuera por poco.
+- Se calcula con 135 m: el GPS del teléfono se va 10 o 15 m y así no se queda fuera por poco. *(v486: con
+  150 m, a pedido de Angel; §42.)*
 - El área es la intersección de los círculos de 135 m de esos clientes: desde cualquier lugar dentro se
   alcanza a todos. Se pinta en dorado y su centro lleva la marca **«Párate aquí»**: una etiqueta con
   texto sobre un palito que termina en el punto (v472; en la v470 era un círculo con el número de
@@ -1964,7 +1965,43 @@ lista).
   gestionado» con «Deshacer» y «1 gestionado · 2 sin ubicación»; en normal y en Modo Sol;
 - `compilar-local.py` completo.
 
-## 42. Decisiones y por qué
+## 42. v486 · «Dónde pararme» con los 150 m (`Gala.PARARME_150`)
+
+Angel (22-oct), después de revisar si «Dónde pararme» asegura los 150 m: «Amplialo a 150mts». Hasta la v485
+la cuenta usaba 135 m, para dejar 15 m al error del GPS del teléfono. Revisado con el código de la app
+(3,000 rutas inventadas y dos rutas reales): desde cualquier punto del área dorada, los clientes del lugar
+quedaban a 135.06 m o menos con la cuenta del banco. Y la cuenta es la del banco: en 26 gestiones donde
+la de la app y la de Android (Vincenty) se separan 3 m o más, el banco coincide con la de la app en las 26.
+
+**La cuenta.** Con 149.5 m: los 150 del banco, medio metro abajo. Con 150 justos, la orilla del área
+quedaba hasta a 150.05 m con la cuenta del banco, y a 150.3 m en una ruta con Victoria y Jaumave juntas
+(el plano de la cuenta se estira unos decímetros); con 149.5, a 149.55 y 149.81. Medio metro no cambia a
+quién alcanza. Las áreas salen un poco más grandes: en 3,000 rutas inventadas, un 10 % menos de lugares;
+en las dos rutas reales de Angel, los mismos 6 y 7 lugares (en la del 13-oct pasa un cliente de un lugar
+a otro y el recorrido entre lugares baja de 5.0 a 4.4 km).
+
+**Lo que se pierde: el margen del GPS.** En la orilla del área dorada, un GPS que se vaya unos metros deja
+al cliente fuera de los 150 m. Por eso:
+- en «Ver nombres», los que quedan a más de 135 m de «Párate aquí» llevan «orilla» debajo de su distancia,
+  en ámbar («a 142 m» / «orilla»), como en «Desde aquí» (la palabra va siempre: el color nunca solo);
+- lo seguro es pararse en «Párate aquí» y no en la orilla del área; con «Desde aquí» se confirma en el
+  momento (mide desde donde estás y avisa si el GPS trae más de ±30 m).
+
+**No cambia:** «Párate aquí» (el centro del área), el orden del plan, «Listo / Se queda», «Desde aquí» (ya
+contaba con 150 m) ni «Cerca de mí». El texto de la tarjeta ya decía «quedas a 150 m o menos».
+
+**Interruptor:** `Gala.PARARME_150` en false = la cuenta con 135 m de la v485, sin «orilla».
+
+**Cómo se comprueba:**
+- `PuntosDeGestionTest`: con 149.5 m, dos clientes a 290 m entran en un solo lugar y a 300 m no; en rutas
+  inventadas, el centro, los vértices del contorno y puntos sobre sus orillas quedan a la distancia de la
+  cuenta (más 0.1 m) o menos de cada cliente, con 135 m y con 149.5 m;
+- `MapaRutaTest`: «a 142 m» con «orilla» debajo, «a 135 m» sin ella;
+- fuera del repo: las 3,000 rutas inventadas, las reales y rutas de Victoria con Jaumave, con 149.5 m:
+  nada arriba de 150 m;
+- fotos de «Dónde pararme» con los nombres; `compilar-local.py`.
+
+## 43. Decisiones y por qué
 
 - **Renglón → ficha.** El diseño lo pide así y la ficha ya tiene todas las
   acciones; el panel en el renglón obligaba a dos toques para lo mismo.
@@ -2105,7 +2142,7 @@ lista).
 - **v470 · El punto del banco en su propio campo (`latBanco`/`lngBanco`).** Los 150 m se miden contra
   el punto del banco; el del gestor sirve para llegar a la casa. Si fueran el mismo campo, corregir uno
   rompería el otro. La v471 lo deshizo: ver abajo.
-- **v470 · 135 m y no 150.** El GPS del teléfono se va 10 o 15 m; con el margen, el área sigue contando.
+- **v470 · 135 m y no 150.** El GPS del teléfono se va 10 o 15 m; con el margen, el área sigue contando. *(v486: Angel pidió los 150 m; ver abajo.)*
 - **v471 · Un solo punto, el de la casa.** Angel: «es lo mismo, es la dirección de su casa». El banco
   mide contra el domicilio más cercano a la gestión, y el de `Cliente_CreditoCU` (el que la carga de la
   ruta pone en `domLat`/`domLng`) siempre es uno de ellos: a 150 m de él la gestión cuenta. El campo
@@ -2176,3 +2213,9 @@ lista).
 - **v485 · «Ya lo gestioné» abajo, a todo lo ancho, sin quitar nada.** Con tres botones en un renglón, en
   un teléfono de 360 dp se cortaban las palabras; quitar «Ficha» habría movido algo que no se pidió. Abajo
   queda donde cae el pulgar. El dorado es suyo porque es lo que cambia algo, como en «Dónde pararme».
+- **v486 · 150 m, con «orilla» en lugar del margen.** Lo pidió Angel: más clientes por lugar. Sin los 15 m,
+  la app ya no puede prometer que el GPS no lo deje fuera en la orilla del área; lo dice donde se ve, con
+  la palabra de «Desde aquí», y «Párate aquí» sigue siendo el centro (el lugar con más margen).
+- **v486 · 149.5 y no 150.** Con 150 justos, la orilla del área quedaba hasta a 150.05 m con la cuenta del
+  banco (150.3 m en una ruta con Victoria y Jaumave, donde el plano de la cuenta se estira). Medio metro
+  no cambia a quién se alcanza y deja todo abajo de 150.

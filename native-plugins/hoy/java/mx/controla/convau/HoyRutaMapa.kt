@@ -105,6 +105,10 @@ import com.google.android.gms.maps.model.PolygonOptions
  * toca (es la cartera, no la ruta). Desde la v485 (Gala.GESTIONAR_UNO), la
  * tarjeta de la parada trae «Ya lo gestioné» para marcar a uno solo.
  *
+ * LOS 150 M (v486, Gala.PARARME_150): «Dónde pararme» calcula con
+ * PuntosDeGestion.RADIO_150_M (sin el margen del GPS, a pedido de Angel);
+ * en «Ver nombres», los de más de 135 m del centro llevan «orilla».
+ *
  * LA UBICACIÓN: el permiso se pide aquí, la primera vez que se abre el mapa
  * (CLAUDE.md §7). El punto azul lo pone el SDK; la posición para el empate
  * de «Dónde pararme» y para «centrarme» sale de LocationManager (sin otra
@@ -663,6 +667,9 @@ class HoyRutaMapa(
 
     private fun gestionados(): Set<String> = GalaEstado.gestionadosRuta(ctx)
 
+    /** v486 · Con lo que se calcula «Dónde pararme»: los 150 m (Gala.PARARME_150) o los 135 de antes. */
+    private fun radioPararme(): Double = if (Gala.PARARME_150) PuntosDeGestion.RADIO_150_M else PuntosDeGestion.RADIO_M
+
     /** Los marcadores (y, en «Dónde pararme», el área), desde cero. */
     private fun pintarMapa() {
         val m = mapa ?: return
@@ -1074,10 +1081,10 @@ class HoyRutaMapa(
         if (Gala.PLAN_PARARME) {
             val desde = u ?: trasMarcar
             val actual = primero ?: if (trasMarcar != null) emptyList() else antes ?: emptyList()
-            lugares = PuntosDeGestion.plan(pendientes, desde?.first, desde?.second, actual, GalaEstado.dejadosRuta(ctx))
+            lugares = PuntosDeGestion.plan(pendientes, desde?.first, desde?.second, actual, GalaEstado.dejadosRuta(ctx), radioPararme())
             area = lugares.firstOrNull()
         } else {
-            area = PuntosDeGestion.mejor(pendientes, u?.first, u?.second)
+            area = PuntosDeGestion.mejor(pendientes, u?.first, u?.second, radioPararme())
             lugares = listOfNotNull(area)
         }
         if (antes != area?.ids) {
@@ -1127,10 +1134,7 @@ class HoyRutaMapa(
                     orientation = LinearLayout.VERTICAL
                     setPadding(0, 0, Gala.dp(ctx, 6f), 0)
                 }
-                for (p in enArea) {
-                    val m = a.metros[p.clienteId] ?: 0.0
-                    lista.addView(renglonMarca(p, MapaRuta.aMetros(m)))
-                }
+                for (p in enArea) lista.addView(renglonMarca(p, a.metros[p.clienteId] ?: 0.0))
                 val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                 if (enArea.size > 4) {
                     val tope = maxOf(Gala.dp(ctx, 200f), (raiz.height * 0.4f).toInt())
@@ -1140,7 +1144,10 @@ class HoyRutaMapa(
                 val tope = 8
                 for (p in enArea.take(tope)) {
                     val m = a.metros[p.clienteId] ?: 0.0
-                    tarjeta.addView(renglonArea(p, MapaRuta.aMetros(m), MapaRuta.aMetros(m) + " del centro", cTenue))
+                    // v486 · Con los 150 m, «orilla» a los de más de 135 m, como en «Desde aquí».
+                    val t = if (Gala.PARARME_150) DesdeAqui.distancia(m) else MapaRuta.aMetros(m)
+                    val orilla = Gala.PARARME_150 && DesdeAqui.orilla(m)
+                    tarjeta.addView(renglonArea(p, t, "$t del centro", if (orilla) cAmbar else cTenue))
                 }
                 if (enArea.size > tope) tarjeta.addView(textoTarjeta("y " + (enArea.size - tope) + " más", cTenue, 6f))
             }
@@ -1277,7 +1284,10 @@ class HoyRutaMapa(
      * nombre con su botón (48 dp). «Listo» entra en «Ya los gestioné»; al
      * tocarlo, «Se queda» (ámbar): ese cliente no se marca. Otro toque lo regresa.
      */
-    private fun renglonMarca(p: HoyGala.Parada, distancia: String): View {
+    private fun renglonMarca(p: HoyGala.Parada, metros: Double): View {
+        // v486 · Con los 150 m, «orilla» debajo de la distancia (no le quita ancho al nombre), en ámbar.
+        val orilla = Gala.PARARME_150 && DesdeAqui.orilla(metros)
+        val distancia = if (Gala.PARARME_150) MapaRuta.aMetrosConOrilla(metros) else MapaRuta.aMetros(metros)
         val renglon = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -1304,7 +1314,8 @@ class HoyRutaMapa(
             text = distancia
             typeface = Gala.mono(ctx)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
-            setTextColor(cTenue)
+            setTextColor(if (orilla) cAmbar else cTenue)
+            gravity = Gravity.END or Gravity.CENTER_VERTICAL
             setPadding(Gala.dp(ctx, 8f), 0, Gala.dp(ctx, 8f), 0)
         })
         val marca = AppCompatTextView(ctx).apply {

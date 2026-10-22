@@ -472,6 +472,36 @@ abstract class HoyCasos(modoSol: Boolean) : Base(modoSol) {
         foto(Montaje.raiz(act))
     }
 
+    /**
+     * v486 · Con los 150 m: dos casas a 280 m quedan en un solo lugar, cada una
+     * a 140 m de «Párate aquí»; en «Ver nombres», «a 140 m» con «orilla»
+     * debajo, en ámbar. Los demás de la ruta, ya gestionados.
+     */
+    @Test fun galaRutaDondeOrilla() {
+        soloGala()
+        Assume.assumeTrue("Gala.PARARME_150 apagado", Gala.PARARME_150)
+        val ids = rutaConPuntos()
+        val m = 6371000.0 * Math.PI / 180
+        val lat = 23.7330 - 2000 / m
+        val k = m * Math.cos(Math.toRadians(lat))
+        val nuevos = mapOf(ids[0] to Pair(lat, -99.1640), ids[1] to Pair(lat, -99.1640 + 280 / k))
+        @Suppress("UNCHECKED_CAST")
+        val crudos = Montaje.leer(FirebaseNativeBridge, "clientesCrudos") as List<Pair<String, Map<String, Any?>>>
+        Montaje.poner(FirebaseNativeBridge, "clientesCrudos", crudos.map { (id, c) ->
+            val p = nuevos[id]
+            if (p == null) id to c else id to (c + mapOf("domLat" to p.first, "domLng" to p.second))
+        })
+        mx.controla.convau.PrefsNativas.contexto()?.let {
+            mx.controla.convau.GalaEstado.ponerGestionadosRuta(it, ids.drop(2).toSet())
+        }
+        val act = abrir(vistaRuta = "mapa")
+        Montaje.llamar(gala(act), "abrirRuta")
+        val mapa = Montaje.leer(gala(act), "mapaRuta")!!
+        Montaje.llamar(mapa, "alternarDonde")
+        Montaje.llamar(mapa, "alternarNombres")
+        foto(Montaje.raiz(act))
+    }
+
     // ── v475 · «Desde aquí» (Gala.DESDE_AQUI) ────────────────────────
 
     /** Un punto a `este` y `norte` metros del centro de las paradas de prueba (el de rutaConPuntos). */
