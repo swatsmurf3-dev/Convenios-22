@@ -28,6 +28,31 @@ class FichaConsultaTest {
         assertNull(FichaConsulta.banco(mapOf("pagoRequerido" to 0, "nombre" to "Ana")))
     }
 
+    /** v487 · El último abono en «Del banco» (PLAN-GALA §43). «Ahora»: jueves 22 de octubre de 2026. */
+    @Test fun ultimoAbono() {
+        val ahora = ms(22, 18)
+        fun abono(fecha: Any?, importe: Any?) = FichaConsulta.ultimoAbono(mapOf("fechaUltAbono" to fecha, "importeUltAbono" to importe), ahora, zona)
+        assertEquals("Último abono: $500, el jue 15 oct (hace 7 días)", abono("2026-10-15", 500L))
+        assertEquals("Último abono: $1,250, el mié 21 oct (ayer)", abono("2026-10-21", "1250"))
+        assertEquals("Último abono: $300, el jue 22 oct (hoy)", abono("22/10/2026", 300.0))
+        assertEquals("Último abono: $80, el mar 29 sep (hace 23 días)", abono("2026-09-29", 80))
+        // La fecha sola no es pago (CLAUDE.md §10); una fecha que aún no llega va sin «hace».
+        assertNull(abono("2026-10-15", 0))
+        assertNull(abono("2026-10-15", null))
+        assertNull(abono(null, 500))
+        assertNull(abono("hace rato", 500))
+        assertEquals("Último abono: $500, el vie 23 oct", abono("2026-10-23", 500))
+        // En la tarjeta: con `ahora` trae el abono; sin cifras pero con abono, sale igual; sin `ahora`, como antes.
+        val conTodo = mapOf("pagoRequerido" to 1100L, "fechaUltAbono" to "2026-10-15", "importeUltAbono" to 500L)
+        assertEquals("Último abono: $500, el jue 15 oct (hace 7 días)", FichaConsulta.banco(conTodo, ahora, zona)!!.abono)
+        assertNull(FichaConsulta.banco(conTodo)!!.abono)
+        val soloAbono = mapOf("fechaUltAbono" to "2026-10-15", "importeUltAbono" to 500L)
+        assertTrue(FichaConsulta.banco(soloAbono, ahora, zona)!!.cifras.isEmpty())
+        assertNull(FichaConsulta.banco(soloAbono))
+        assertNull(FichaConsulta.banco(mapOf("pagoRequerido" to 1100L), ahora, zona)!!.abono)
+        assertTrue(FichaConsulta.SIN_ABONO.isNotBlank())
+    }
+
     @Test fun loQueSabes() {
         val l1 = FichaConsulta.anotarSabe(null, "  llevar   recibo ", ms(2, 10), zona)!!
         assertEquals("llevar recibo", l1[0]["texto"])

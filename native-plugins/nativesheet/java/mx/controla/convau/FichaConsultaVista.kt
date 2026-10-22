@@ -231,7 +231,8 @@ internal class FichaConsultaVista(
         })
         arriba.addView(c)
 
-        FichaConsulta.banco(crudo)?.let { b ->
+        // v487 · Con Gala.ULTIMO_ABONO, también el último abono (PLAN-GALA §43).
+        FichaConsulta.banco(crudo, if (Gala.ULTIMO_ABONO) ahora else null, zona)?.let { b ->
             arriba.addView(encabezado("Del banco", b.fecha))
             val t = tarjeta()
             val fila = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
@@ -253,7 +254,11 @@ internal class FichaConsultaVista(
                     })
                 }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             }
-            t.addView(fila)
+            if (b.cifras.isNotEmpty()) t.addView(fila)
+            if (Gala.ULTIMO_ABONO) {
+                t.addView(texto(R.style.TextAppearance_Gala_Texto, b.abono ?: FichaConsulta.SIN_ABONO,
+                    if (b.abono != null) cTinta else cTenue, arriba = if (b.cifras.isEmpty()) 0f else 12f))
+            }
             arriba.addView(t)
         }
 
