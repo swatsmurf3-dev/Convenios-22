@@ -50,8 +50,11 @@ object FichaConsulta {
 
     // ── Lo del banco ─────────────────────────────────────────────────
 
-    /** Las cifras del banco: (valor, rótulo) y de cuándo son. */
-    data class Banco(val cifras: List<Pair<String, String>>, val fecha: String)
+    /**
+     * Las cifras del banco: (valor, rótulo), de cuándo son y (v487, con `ahora`) el renglón del
+     * último abono; null si no tiene abono.
+     */
+    data class Banco(val cifras: List<Pair<String, String>>, val fecha: String, val abono: String? = null)
 
     /** Una fecha D/M/AAAA o AAAA-MM-DD → (día, mes 0-11, año), o null. */
     private fun fechaDe(v: Any?): Triple<Int, Int, Int>? {
@@ -69,16 +72,52 @@ object FichaConsulta {
      * Las cifras del banco del cliente, o null si no tiene ninguna. La fecha:
      * `fechaDato` (la del archivo del banco, si llegó con él) o `pagoFecha`
      * (cuando se capturaron en la hoja Mensaje); sin ninguna, «sin fecha».
+     * v487 · Con `ahoraMs` (Gala.ULTIMO_ABONO) trae también el último abono, y
+     * sale aunque el cliente solo tenga el abono.
      */
-    fun banco(c: Map<String, Any?>): Banco? {
+    fun banco(c: Map<String, Any?>, ahoraMs: Long? = null, zona: TimeZone = TimeZone.getDefault()): Banco? {
         val cifras = ArrayList<Pair<String, String>>(3)
         numero(c["pagoRequerido"])?.takeIf { it > 0 }?.let { cifras.add(pesos(it) to "pago requerido") }
         numero(c["pagoSugerido"])?.takeIf { it > 0 }?.let { cifras.add(pesos(it) to "pago sugerido") }
         numero(c["diasAtraso"])?.takeIf { it >= 0 }?.let { cifras.add(ClientesGala.miles(it.toInt()) to "días de atraso") }
-        if (cifras.isEmpty()) return null
+        val abono = if (ahoraMs == null) null else ultimoAbono(c, ahoraMs, zona)
+        if (cifras.isEmpty() && abono == null) return null
         val f = fechaDe(c["fechaDato"]) ?: fechaDe(c["pagoFecha"])
         val fecha = if (f == null || f.second !in 0..11) "sin fecha" else "datos del " + f.first + " " + MESES[f.second]
-        return Banco(cifras, fecha)
+        return Banco(cifras, fecha, abono)
+    }
+
+    // ── v487 · El último abono (PLAN-GALA §43) ───────────────────────
+
+    private val DIAS = listOf("dom", "lun", "mar", "mié", "jue", "vie", "sáb")
+
+    /** En «Del banco», si trae cifras pero no abono: lo que se sabe (nunca un renglón vacío). */
+    const val SIN_ABONO = "Sin abonos en los datos del banco"
+
+    /**
+     * «Último abono: $500, el mié 15 oct (hace 7 días)», de la capa del banco:
+     * `fechaUltAbono` con `importeUltAbono`. La fecha sola no es pago
+     * (CLAUDE.md §10): sin importe, o con 0, no hay abono (null).
+     */
+    fun ultimoAbono(c: Map<String, Any?>, ahoraMs: Long, zona: TimeZone): String? {
+        val f = fechaDe(c["fechaUltAbono"]) ?: return null
+        val importe = numero(c["importeUltAbono"])?.takeIf { it > 0 } ?: return null
+        if (f.second !in 0..11 || f.first !in 1..31) return null
+        val utc = TimeZone.getTimeZone("UTC")
+        val dia = Calendar.getInstance(utc).apply { clear(); set(f.third, f.second, f.first) }
+        val hoy = Calendar.getInstance(zona).apply { timeInMillis = ahoraMs }
+        val hoyUtc = Calendar.getInstance(utc).apply {
+            clear(); set(hoy.get(Calendar.YEAR), hoy.get(Calendar.MONTH), hoy.get(Calendar.DAY_OF_MONTH))
+        }
+        val hace = Math.round((hoyUtc.timeInMillis - dia.timeInMillis) / 86_400_000.0).toInt()
+        val cuando = when {
+            hace < 0 -> ""
+            hace == 0 -> " (hoy)"
+            hace == 1 -> " (ayer)"
+            else -> " (hace $hace días)"
+        }
+        return "Último abono: " + pesos(importe) + ", el " + DIAS[dia.get(Calendar.DAY_OF_WEEK) - 1] + " " +
+            dia.get(Calendar.DAY_OF_MONTH) + " " + MESES[dia.get(Calendar.MONTH)] + cuando
     }
 
     // ── Lo que sabes ─────────────────────────────────────────────────

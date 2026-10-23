@@ -402,6 +402,13 @@ object Gala {
      */
     const val PARARME_150 = true
 
+    /**
+     * v487 · En la ficha para consultar, «Del banco» trae el último abono
+     * (`fechaUltAbono` con `importeUltAbono`, PLAN-GALA §43): «Último abono:
+     * $500, el mié 15 oct (hace 7 días)». false = la tarjeta de la v486.
+     */
+    const val ULTIMO_ABONO = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */

@@ -111,8 +111,13 @@ abstract class HojasCasos(modoSol: Boolean) : Base(modoSol) {
         val original = CarteraDePrueba.primero { it["tipo"] == "ruta" && it["pagoRequerido"] != null }
         val ahora = System.currentTimeMillis()
         val dia = 86_400_000L
+        // v487 · El último abono, hace 3 días del reloj de verdad (la ficha cuenta «hace N días» con él).
+        val abono = java.util.Calendar.getInstance().apply { timeInMillis = ahora - 3 * dia }
+        val fechaAbono = String.format(java.util.Locale.ROOT, "%04d-%02d-%02d",
+            abono.get(java.util.Calendar.YEAR), abono.get(java.util.Calendar.MONTH) + 1, abono.get(java.util.Calendar.DAY_OF_MONTH))
         val rico = original.second + mapOf(
             "pagoSugerido" to 650L, "pagoFecha" to "2026-10-03",
+            "fechaUltAbono" to fechaAbono, "importeUltAbono" to 500L,
             "sabes" to listOf(
                 mapOf("texto" to "dice que paga el sábado", "fecha" to "5/10/2026", "ms" to (ahora - 60_000L).toDouble()),
                 mapOf("texto" to "llevar recibo", "fecha" to "1/10/2026", "ms" to (ahora - 4 * dia).toDouble()),

@@ -1425,7 +1425,7 @@ PAX a dos clientes a 160 m y a 180 m, y en recorrido es más distancia. Lo que d
   estuvo».
 
 **Solo para Angel.** «Lista | Mapa» sale con el gestor `angel` o `angeldos` (`MapaRuta.permitido`). Los
-demás ven la ruta como en la v469. *(v476: también `garcia`; ver §43.)*
+demás ven la ruta como en la v469. *(v476: también `garcia`; ver §44.)*
 
 **El punto de cada cliente: el de su casa** (`domLat`/`domLng`; v471, en la v470 eran dos):
 - A los clientes de la ruta se lo pone la carga desde `Cliente_CreditoCU` (no pisa uno que ya exista);
@@ -2001,7 +2001,32 @@ contaba con 150 m) ni «Cerca de mí». El texto de la tarjeta ya decía «queda
   nada arriba de 150 m;
 - fotos de «Dónde pararme» con los nombres; `compilar-local.py`.
 
-## 43. Decisiones y por qué
+## 43. v487 · El último abono en la ficha (`Gala.ULTIMO_ABONO`)
+
+Angel (22-oct): «En las fichas de los clientes puedes poner también el último día que pago el cliente,
+así los de mi ruta de día a día puedo ver cuándo fue que abono». El último abono ya llega con los
+archivos del banco (`fechaUltAbono` AAAA-MM-DD e `importeUltAbono`, `herramientas/archivos-del-banco.md`),
+pero ninguna pantalla lo enseñaba.
+
+**Dónde.** En la ficha para consultar (§28), dentro de la tarjeta «Del banco», debajo de requerido,
+sugerido y días de atraso (ya son tres datos en ese renglón): un renglón propio.
+
+**Qué dice.** «Último abono: $500, el mié 15 oct (hace 7 días)»; «(hoy)» y «(ayer)» cuando toca. La fecha
+siempre con su importe: la fecha sola no es pago (CLAUDE.md §10); con importe 0 o sin él, no hay abono.
+Con lo del banco pero sin abono: «Sin abonos en los datos del banco» (nunca un renglón vacío, §8). Si el
+cliente solo tiene el abono (sin cifras), la tarjeta sale con ese renglón.
+
+**No cambia:** la fecha de arriba («datos del 3 oct», la de las cifras), «Compartir» ni la ficha de los
+convenios (sus pagos ya salen en su historial). No escribe nada: solo lee lo que trae la carga del banco.
+
+**Interruptor:** `Gala.ULTIMO_ABONO` en false = la tarjeta «Del banco» de la v486.
+
+**Cómo se comprueba:**
+- `FichaConsultaTest`: el texto con hoy, ayer y hace N días; la fecha sin importe (o con 0) no es abono;
+  AAAA-MM-DD y D/M/AAAA; la tarjeta con solo el abono; sin la hora (`banco` sin `ahora`), como antes;
+- foto de la ficha con «Último abono»; `compilar-local.py`.
+
+## 44. Decisiones y por qué
 
 - **Renglón → ficha.** El diseño lo pide así y la ficha ya tiene todas las
   acciones; el panel en el renglón obligaba a dos toques para lo mismo.
@@ -2219,3 +2244,6 @@ contaba con 150 m) ni «Cerca de mí». El texto de la tarjeta ya decía «queda
 - **v486 · 149.5 y no 150.** Con 150 justos, la orilla del área quedaba hasta a 150.05 m con la cuenta del
   banco (150.3 m en una ruta con Victoria y Jaumave, donde el plano de la cuenta se estira). Medio metro
   no cambia a quién se alcanza y deja todo abajo de 150.
+- **v487 · El último abono con su importe y hace cuántos días.** La fecha sola no es pago (el banco a
+  veces pone la de una gestión con $0); «hace 7 días» es lo que se lee de un vistazo en la ruta, y el día
+  de la semana ayuda a cuadrarlo con su día de pago.
