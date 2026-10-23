@@ -502,6 +502,23 @@ abstract class HoyCasos(modoSol: Boolean) : Base(modoSol) {
         foto(Montaje.raiz(act))
     }
 
+    /**
+     * v488 · Elegir el lugar (Gala.ELEGIR_LUGAR): en «Dónde pararme», tocar el
+     * número de la parada 7 (la otra cuadra) vuelve «Párate aquí» a su lugar
+     * sin marcar el primero: su tarjeta con «LUGAR 1 DE …» y las paradas 6 · 7 · 8.
+     */
+    @Test fun galaRutaDondeElegido() {
+        soloGala()
+        Assume.assumeTrue("Gala.ELEGIR_LUGAR apagado", Gala.ELEGIR_LUGAR && Gala.PLAN_PARARME)
+        val ids = rutaConPuntos()
+        val act = abrir(vistaRuta = "mapa")
+        Montaje.llamar(gala(act), "abrirRuta")
+        val mapa = Montaje.leer(gala(act), "mapaRuta")!!
+        Montaje.llamar(mapa, "alternarDonde")
+        Montaje.llamar(mapa, "tocarLugar", ids[6])
+        foto(Montaje.raiz(act))
+    }
+
     // ── v475 · «Desde aquí» (Gala.DESDE_AQUI) ────────────────────────
 
     /** Un punto a `este` y `norte` metros del centro de las paradas de prueba (el de rutaConPuntos). */

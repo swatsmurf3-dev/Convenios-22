@@ -1425,7 +1425,7 @@ PAX a dos clientes a 160 m y a 180 m, y en recorrido es más distancia. Lo que d
   estuvo».
 
 **Solo para Angel.** «Lista | Mapa» sale con el gestor `angel` o `angeldos` (`MapaRuta.permitido`). Los
-demás ven la ruta como en la v469. *(v476: también `garcia`; ver §44.)*
+demás ven la ruta como en la v469. *(v476: también `garcia`; ver §45.)*
 
 **El punto de cada cliente: el de su casa** (`domLat`/`domLng`; v471, en la v470 eran dos):
 - A los clientes de la ruta se lo pone la carga desde `Cliente_CreditoCU` (no pisa uno que ya exista);
@@ -2026,7 +2026,71 @@ convenios (sus pagos ya salen en su historial). No escribe nada: solo lee lo que
   AAAA-MM-DD y D/M/AAAA; la tarjeta con solo el abono; sin la hora (`banco` sin `ahora`), como antes;
 - foto de la ficha con «Último abono»; `compilar-local.py`.
 
-## 44. Decisiones y por qué
+## 44. v488 · Elegir el lugar en «Dónde pararme» (`Gala.ELEGIR_LUGAR`)
+
+Angel (23-oct): «La opción de "párate aquí" me muestra ya todos los puntos para visualizar o organizarme
+mejor pero me gustaría también que me dejara seleccionar qué punto quiero, ya que no me deja seleccionar
+a menos que termine de gestionar los clientes de ese punto». Hasta la v487, tocar «Lugar 2», «Lugar 3»…
+no hacía nada (§39): el único camino a otro lugar era marcar el actual.
+
+**Qué se toca.** En «Dónde pararme», cualquier cosa de otro lugar:
+- su etiqueta («Lugar 3»);
+- su área en dorado tenue;
+- el número de uno de sus clientes.
+
+Tocar lo del lugar actual no hace nada, como hasta ahora.
+
+**Qué pasa.**
+- Ese lugar pasa a ser el actual tal cual se veía (los mismos clientes, la misma área): área dorada,
+  «Párate aquí» y su tarjeta («LUGAR 1 DE 8», sus paradas, «Cómo llegar», «Ya los gestioné»). El mapa se
+  acerca a él, como después de marcar.
+- Los demás se vuelven a ordenar desde él: «Lugar 2» es el más cercano al que elegiste, y cada siguiente
+  el más cercano al anterior (§39). El que era el actual queda como uno más, tenue y con su número:
+  tocarlo lo regresa.
+- Vibra al tocar, como los demás toques del mapa.
+- Si «Ver nombres» estaba abierto, se cierra, y los «Se queda» vuelven a «Listo» (como al cambiar de
+  lugar, §39).
+
+**Se queda elegido** con datos nuevos y al moverte (el plan no se reordena solo, §39), hasta que:
+- marcas «Ya los gestioné»: el siguiente es el más cercano a donde estás, como hasta ahora;
+- eliges otro lugar;
+- sales con «Ver paradas» o cierras el mapa;
+- usas «Deshacer»: regresa el lugar que marcaste, como hasta ahora.
+
+Si ya no queda ninguno de sus clientes pendiente (llegó otra ruta), vuelve el plan de siempre.
+
+**La cuenta** (`PuntosDeGestion.elegir`, nucleo, JUnit): el elegido va primero con sus clientes que sigan
+pendientes, en el área de ellos (la intersección de sus círculos, con su centro); los demás son el plan de
+siempre de los que quedan (§39), empezando por el más cercano al elegido. El elegido no se agranda con
+clientes de otros lugares: es el que viste. No cambia el radio ni cómo se arma cada área.
+
+**Qué lugar se tocó** (`MapaRuta.lugarTocado`, nucleo, JUnit): la etiqueta y el área de cada lugar llevan
+la marca del lugar (sus clientes); el número de una parada, su cliente. Una marca que ya no es de ningún
+lugar (el plan cambió entre que se vio y se tocó) no hace nada.
+
+**El tamaño:** la etiqueta tenue sube a 48 dp de alto con aire transparente arriba (CLAUDE.md §7); se ve
+igual. El área tenue y los números de sus clientes también se tocan.
+
+**TalkBack:** la etiqueta lee «Lugar 3 · 2 clientes. Tócalo para ir ahí primero».
+
+**No hace:** no cambia los lugares (los mismos grupos), no guarda la elección para otro día, no agrega
+botones, listas ni menús. Las paradas, «Desde aquí» y «Cerca» no cambian. Con `Gala.PLAN_PARARME` en false
+no hay otros lugares que tocar.
+
+**Interruptor:** `Gala.ELEGIR_LUGAR` en false = la v487: tocar los demás lugares no hace nada.
+
+**Cómo se comprueba:**
+- `PuntosDeGestionTest.elegir`: el elegido va primero con los mismos clientes, el mismo centro y el mismo
+  contorno; el resto es el plan de los que quedan, empezando por el más cercano al elegido; con algunos de
+  sus clientes ya marcados, el lugar con los que quedan; sin ninguno, el plan de siempre; cada área deja a
+  sus clientes a la distancia de la cuenta o menos;
+- `MapaRutaTest.lugarTocado`: la etiqueta, el área y el número de un cliente dan su lugar; la marca de
+  otro plan, «Párate aquí» y un cliente sin lugar no dan ninguno; lo que lee TalkBack, sin textos vacíos;
+- foto: «Dónde pararme» después de tocar el número de la parada 7 (el lugar de la otra cuadra, con su
+  tarjeta); en normal y en Modo Sol;
+- `compilar-local.py`.
+
+## 45. Decisiones y por qué
 
 - **Renglón → ficha.** El diseño lo pide así y la ficha ya tiene todas las
   acciones; el panel en el renglón obligaba a dos toques para lo mismo.
@@ -2247,3 +2311,11 @@ convenios (sus pagos ya salen en su historial). No escribe nada: solo lee lo que
 - **v487 · El último abono con su importe y hace cuántos días.** La fecha sola no es pago (el banco a
   veces pone la de una gestión con $0); «hace 7 días» es lo que se lee de un vistazo en la ruta, y el día
   de la semana ayuda a cuadrarlo con su día de pago.
+- **v488 · Se toca lo que se ve, sin lista de lugares.** Los lugares ya están en el mapa con su número;
+  una lista en la tarjeta gastaría el alto que el mapa necesita (CLAUDE.md §12). Vale la etiqueta, el área
+  o el número de un cliente: el dedo no tiene que atinarle a una pastilla chica bajo el sol.
+- **v488 · El elegido es el que viste.** No se agranda con clientes de otros lugares ni se vuelve a armar:
+  si elegiste «Lugar 3» por sus 2 clientes, al llegar están esos 2. Los demás se reordenan desde él porque
+  el plan es de cercanía (§39).
+- **v488 · Elegido hasta marcar.** Como el plan no se reordena solo (v482), la elección tampoco se pierde
+  con datos nuevos ni con el GPS; solo cambia al marcar, al elegir otro, con «Deshacer» o al salir.

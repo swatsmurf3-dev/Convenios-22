@@ -125,6 +125,26 @@ object MapaRuta {
     /** La etiqueta de los demás lugares en el mapa: «Lugar 2». */
     fun etiquetaLugar(n: Int): String = "Lugar $n"
 
+    /** v488 · Lo que lee TalkBack en la etiqueta de otro lugar (Gala.ELEGIR_LUGAR: tocarla lo elige). */
+    fun leerLugar(n: Int, clientes: Int): String = etiquetaLugar(n) + " · " + tituloArea(clientes) + ". Tócalo para ir ahí primero."
+
+    private const val MARCA_LUGAR = "·lugar·"
+
+    /** v488 · La marca de otro lugar en el mapa (su etiqueta y su área): «·lugar·» y sus clientes. */
+    fun marcaLugar(a: PuntosDeGestion.Area): String = MARCA_LUGAR + a.ids.joinToString(",")
+
+    /**
+     * v488 · Qué lugar se tocó en «Dónde pararme» (Gala.ELEGIR_LUGAR, PLAN-GALA §44): la marca de su
+     * etiqueta o de su área (`marcaLugar`), o el número de uno de sus clientes (la marca de una parada
+     * es su cliente). El índice en `lugares`; -1 si no es de ninguno: el plan cambió entre que se vio y
+     * se tocó, o es «Párate aquí».
+     */
+    fun lugarTocado(lugares: List<PuntosDeGestion.Area>, marca: String?): Int {
+        if (marca.isNullOrEmpty()) return -1
+        if (marca.startsWith(MARCA_LUGAR)) return lugares.indexOfFirst { marcaLugar(it) == marca }
+        return lugares.indexOfFirst { marca in it.ids }
+    }
+
     /** En cada nombre: así entra en «Ya los gestioné» (corto, para que el nombre se vea)… */
     const val LISTO = "Listo"
 

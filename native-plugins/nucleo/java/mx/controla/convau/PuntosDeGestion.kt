@@ -51,6 +51,9 @@ import kotlin.math.sqrt
  * actual se queda primero mientras siga igual, y los lugares hechos solo
  * de clientes que el gestor dejó pendientes van al final. PLAN-GALA.md §39.
  *
+ * EL LUGAR ELEGIDO (v488, `elegir`): el que tocó el gestor va primero tal
+ * cual, y el resto se planea desde él. PLAN-GALA.md §44.
+ *
  * Kotlin PURO (CLAUDE.md §1), sin servicios de Google. Lo prueba
  * PuntosDeGestionTest.
  */
@@ -222,6 +225,28 @@ object PuntosDeGestion {
         recorrer(primeros)
         recorrer(ultimos)
         return orden
+    }
+
+    /**
+     * v488 · El lugar que eligió el gestor (Gala.ELEGIR_LUGAR, PLAN-GALA §44): tocó «Lugar 3», su área
+     * o a uno de sus clientes. Sus clientes que sigan pendientes van primero, en el área de ellos (la
+     * intersección de sus círculos, la misma que se veía); los demás son el plan de siempre de los que
+     * quedan, empezando por el más cercano al elegido. No se agranda con clientes de otros lugares.
+     * Sin ninguno de sus clientes pendiente, el plan de siempre desde `desdeLat`/`desdeLng`.
+     */
+    fun elegir(
+        clientes: List<Cliente>,
+        elegido: Collection<String>,
+        desdeLat: Double? = null,
+        desdeLng: Double? = null,
+        alFinal: Set<String> = emptySet(),
+        radio: Double = RADIO_M,
+    ): List<Area> {
+        val suyos = elegido.toSet()
+        val primero = mejor(clientes.filter { it.id in suyos }, radio = radio)
+            ?: return plan(clientes, desdeLat, desdeLng, alFinal = alFinal, radio = radio)
+        val fuera = primero.ids.toSet()
+        return listOf(primero) + plan(clientes.filter { it.id !in fuera }, primero.lat, primero.lng, alFinal = alFinal, radio = radio)
     }
 
     /** El polígono inscrito en el círculo de radio r alrededor de c (en sentido contrario a las agujas del reloj). */

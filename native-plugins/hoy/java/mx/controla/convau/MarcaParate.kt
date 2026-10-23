@@ -28,6 +28,8 @@ import android.graphics.Shader
  *
  * v482 · `tenue`: la de los demás lugares del plan («Lugar 2»): más chica,
  * oscura y con borde dorado, para que «Párate aquí» siga mandando.
+ * v488 · Se toca para elegir el lugar: llega a 48 dp de alto con aire
+ * transparente arriba (Gala.ELEGIR_LUGAR).
  */
 object MarcaParate {
 
@@ -47,12 +49,15 @@ object MarcaParate {
             color = if (tenue) 0xFFF1E2B8.toInt() else 0xFF1A1407.toInt()
         }
         val ancho = letra.measureText(texto) + lado * 2
+        // v488 · La tenue se toca para elegir el lugar (Gala.ELEGIR_LUGAR): al menos 48 dp de alto, con aire
+        // transparente arriba (CLAUDE.md §7). Se ve igual; el punto sigue abajo.
+        val arriba = if (tenue && Gala.ELEGIR_LUGAR) maxOf(0f, Gala.dpF(ctx, 48f) - (sombra + alto + palo + punto + sombra)) else 0f
         val w = (ancho + sombra * 2).toInt() + 2
-        val h = (sombra + alto + palo + punto + sombra).toInt() + 2
+        val h = (arriba + sombra + alto + palo + punto + sombra).toInt() + 2
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val cx = w / 2f
-        val caja = RectF(cx - ancho / 2, sombra, cx + ancho / 2, sombra + alto)
+        val caja = RectF(cx - ancho / 2, arriba + sombra, cx + ancho / 2, arriba + sombra + alto)
         val radio = alto / 2
         val puntaY = caja.bottom + palo
         val p = Paint(Paint.ANTI_ALIAS_FLAG)

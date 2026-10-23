@@ -167,4 +167,26 @@ class MapaRutaTest {
         val textos = listOf(MapaRuta.YA_LO_GESTIONE, MapaRuta.leerYaLoGestione("", "", true), MapaRuta.avisoUno(""))
         for (t in textos) assertTrue("vacío: «$t»", t.isNotBlank())
     }
+
+    /** v488 · Qué lugar se tocó en «Dónde pararme»: su etiqueta, su área o el número de un cliente (PLAN-GALA §44). */
+    @Test fun lugarTocado() {
+        fun lugar(vararg ids: String) = PuntosDeGestion.Area(ids.toList(), 23.733, -99.164, emptyList(), emptyMap())
+        val a = lugar("a1", "a2")
+        val b = lugar("b1")
+        val lugares = listOf(a, b)
+        assertEquals(1, MapaRuta.lugarTocado(lugares, MapaRuta.marcaLugar(b)))
+        assertEquals(0, MapaRuta.lugarTocado(lugares, MapaRuta.marcaLugar(a)))
+        assertEquals(1, MapaRuta.lugarTocado(lugares, "b1"))
+        assertEquals(0, MapaRuta.lugarTocado(lugares, "a2"))
+        // La marca de un lugar que ya no está (otros clientes), «Párate aquí», un cliente sin lugar o nada: ninguno.
+        assertEquals(-1, MapaRuta.lugarTocado(lugares, MapaRuta.marcaLugar(lugar("a1"))))
+        assertEquals(-1, MapaRuta.lugarTocado(lugares, "·área·"))
+        assertEquals(-1, MapaRuta.lugarTocado(lugares, "z9"))
+        assertEquals(-1, MapaRuta.lugarTocado(lugares, null))
+        assertEquals(-1, MapaRuta.lugarTocado(lugares, ""))
+        assertEquals(-1, MapaRuta.lugarTocado(emptyList(), "a1"))
+        // Lo que lee TalkBack en la etiqueta.
+        assertEquals("Lugar 3 · 2 clientes. Tócalo para ir ahí primero.", MapaRuta.leerLugar(3, 2))
+        assertEquals("Lugar 2 · 1 cliente. Tócalo para ir ahí primero.", MapaRuta.leerLugar(2, 1))
+    }
 }
