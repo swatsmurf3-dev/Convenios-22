@@ -265,11 +265,41 @@ viaja al servidor de mensajes (CLAUDE.md §11).
 
 - **Los montos de las campañas y ofertas no vienen** en los archivos: las tablas de
   planes y promociones (`CatPlanesActivos`, `PromocionesCte`, `PlanesPagoDetalle`,
-  `PromesaPago`…) llegan vacías. La oferta se captura a mano desde la PAX.
+  `PromesaPago`…) llegan vacías. La oferta se captura a mano desde la PAX. (No
+  confundir `PlanesPagoDetalle` con `DetallePlanPago`, que sí trae datos: abajo.)
 - **`AdnPock7.MarcasPlanes`** (`regularizacion`, `liquidacion`, `reestructura`,
   `planesDisponibles`, una fila por cliente) **son las campañas que el gestor ya
-  aplicó**, no las que tiene disponibles (Angel, 23-oct). El 13-oct: 17 filas de 29
-  clientes de la ruta, 5 con regularización y 4 con liquidación. La app no las lee.
+  aplicó**, no las que tiene disponibles (Angel, 23-oct). Solo trae clientes de la
+  ruta. El 13-oct: 17 filas de 29 clientes de la ruta, 5 con regularización y 4 con
+  liquidación (esos 4 también con regularización). La app no las lee.
+- **Los planes ya registrados están en `Backup.DetallePlanPago`**, una fila por cliente
+  (en el `AdnPock7`, el de la ruta). `fcDescripcion` `REGULARIZACION` (`fiTipoPlan` 2)
+  o `LIQUIDACION` (5). Por `fiStatus` hay dos clases:
+  - **0 · recién registrados, sin plazo:** el total (`fnTotalAPagar`) y la fecha
+    (`fdFechaInicio`, `fdFechaProxPago`); `fiPlazo` 0, `fdFechaFin` `1901-01-01`, sin
+    pagos ni bonificación.
+  - **1 y 3 · en semanas:** `fiPlazo`, `fnAbonoSemanal`,
+    `fnBonificacion{Capital,Interes,Moratorios,Total}`, `fnPagosAcumulados`,
+    `fnMontoRestantePlan` (= total − acumulado), `fdFechaProxPago` y `fdFechaFin`.
+  - `fcOrigen`: `iPad`, `REGIONAL` o `CALLCENTER`.
+  - El 13-oct había 13 en la cartera (11 de regularización y 2 de liquidación): 9 sin
+    plazo, con fecha del 11 al 18-oct, y 4 en semanas, que empezaron en agosto y
+    septiembre. Solo 1 estaba en la ruta: uno en semanas, con todas las marcas de
+    `MarcasPlanes` en 0.
+- **La gestión del convenio sale en el MIC.** `GestionesHist.montoConvenio` y
+  `Movtos_Cobranza.fiImpConvenio` son el `fnTotalAPagar` del plan, con `idVisita` 11 e
+  `idAccion` igual al `fiTipoPlan`. En el catálogo `Accion_Gestion`, 11/5 es
+  `LIQUIDACION` y 11/10 es `REGULARIZACION`; el 11/2, que es el que se usa, no viene en
+  el catálogo. Del 7 al 13-oct hubo 10 gestiones de 8 clientes, los 8 con un plan sin
+  plazo y ninguno de la ruta.
+- `Backup.HistorialGestiones` (desde 2021): `fcAccion` `LIQUIDACION` en 23 gestiones
+  de 7 clientes, ninguna con `REGULARIZACION`; 53 `fcObservaciones` las mencionan.
+- `AdnPock7.CatPregRegularizacion` son las 12 preguntas del cuestionario de
+  regularización del handheld: por qué no ha podido pagar, si puede pagar el
+  requerido en 1 o 2 exhibiciones, dónde y cuánto por semana. Las respuestas no
+  vienen.
+- No se sabe qué indican `IndicadoresSimpliRoute.fitipocampania` (0/1) ni
+  `Movtos_Cobranza.fnBonificacion`: no coinciden ni con las marcas ni con los planes.
 
 ## Antes de escribir
 
