@@ -261,6 +261,16 @@ Angel: 11, con su OK.
 están en su encabezado. Solo se escribe `clientes/<k>/referencias`, que no
 viaja al servidor de mensajes (CLAUDE.md §11).
 
+## Campañas y ofertas
+
+- **Los montos de las campañas y ofertas no vienen** en los archivos: las tablas de
+  planes y promociones (`CatPlanesActivos`, `PromocionesCte`, `PlanesPagoDetalle`,
+  `PromesaPago`…) llegan vacías. La oferta se captura a mano desde la PAX.
+- **`AdnPock7.MarcasPlanes`** (`regularizacion`, `liquidacion`, `reestructura`,
+  `planesDisponibles`, una fila por cliente) **son las campañas que el gestor ya
+  aplicó**, no las que tiene disponibles (Angel, 23-oct). El 13-oct: 17 filas de 29
+  clientes de la ruta, 5 con regularización y 4 con liquidación. La app no las lee.
+
 ## Antes de escribir
 
 1. Bajar `clientes` completo y guardarlo: es la copia para revertir. Si
