@@ -402,6 +402,12 @@ nuevos y su zona: `herramientas/archivos-del-banco.md`.**
   «argumentos» del PR #60 hacían eso y se retiraron: inventaban razones («para evitarle un traslado
   innecesario»), daban por hecha la visita («¿a qué hora me puede atender?») y dejaban de pedir su
   pago con su monto.
+- **El segundo mensaje es su seguimiento, no otro primero (Angel, v489):** «le mandé 3 veces a un
+  mismo cliente». Si ya le escribió por este crédito otro día (los últimos 14 días, desde la hoja, sin
+  que pagara ni contestara después), el mensaje retoma el anterior con su día («le escribí el jueves»),
+  se presenta, no le repite la cuenta ni la explicación y pide su pago con su monto, con sus
+  seguimientos de ejemplo. Nunca dice que no contestó: solo que le escribió (v467). Su estructura se
+  queda (v483). Lo decide JS (`decidirTipoV489`); si ese día es su día de pago, también lo dice.
 - **La campaña se explica, por Extensión (Angel, v478):** solo cuando lo que copió del PAX dice
   «campaña» o «regulariza». Corto, una oración como antes; Normal, lo que paga, qué le cubre (solo lo
   que dice lo autorizado) y que se activa a través de un gestor (tal cual, JS la rota); Detallado,

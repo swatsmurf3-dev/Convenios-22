@@ -2616,6 +2616,18 @@ jobs:
         run: |
           node herramientas/campana-v481.mjs
 
+      # Paso propio (v489): el seguimiento de otro día. Si ya le escribió por
+      # este crédito otro día (14 días, sin pagar ni contestar después), el
+      # mensaje es su seguimiento: sus seguimientos de ejemplo con el día del
+      # anterior, la entrada con su presentación, retoma su mensaje con su día,
+      # sin la cuenta ni la explicación, su pago con su monto y sin decir que no
+      # contestó. El banco de respaldo, igual. Sin historial y el mismo día,
+      # como la v488 byte por byte. Con CONVAU_SEGUIMIENTO=apagado, rojo. Sin
+      # la historia de git en el CI.
+      - name: Validar el seguimiento de otro día (seguimiento-v489)
+        run: |
+          node herramientas/seguimiento-v489.mjs --sin-historia
+
       # Paso propio (v418): el modo crudo de armar-prompt. La ficha, la
       # negociacion v1 y el numero libre de la hoja mandan los datos tal
       # cual y el servidor arma la entrada con www/ia-entrada.js, el mismo

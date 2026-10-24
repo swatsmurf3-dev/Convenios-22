@@ -1468,7 +1468,7 @@ export const CALCO_CORRECCION_RX = /\bEs casi el Ejemplo \d+\b/;
 // (v461: con el tono del chip, el tono y el orden que escogió JS.)
 function lineaEjemplos(g) {
   const tono = g.tonoAngel ? ` · tono ${g.tonoAngel}${g.ordenAngel ? ' · orden ' + g.ordenAngel : ''}` : '';
-  return `  ángulo:   ejemplos de Angel · ${(Array.isArray(g.ejemplos) ? g.ejemplos : []).join(' ')} (${g.tipoAngel === 'seguimiento' ? 'seguimiento' : 'primer mensaje'})${tono}`;
+  return `  ángulo:   ejemplos de Angel · ${(Array.isArray(g.ejemplos) ? g.ejemplos : []).join(' ')} (${g.tipoAngel === 'seguimiento' ? (g.otroDiaAngel ? `seguimiento de otro día: ${g.otroDiaAngel.dias}` : 'seguimiento') : 'primer mensaje'})${tono}`;
 }
 
 /**
@@ -1815,7 +1815,8 @@ export const handler = async (event) => {
       // además el seguimiento que escribió el modelo (los sellos de su
       // palanca), como los ejemplos; si no, debajo de ese seguimiento salía
       // otro primer mensaje. Apagado, como en la v432.
-      banco = armarBancoAngel(entrada, { crudo: delCrudo ? delCrudo.crudo : null, ...(IA_CON_EJEMPLOS ? { tambienSeguimiento: seguimientoDelModelo(entrada) } : {}) });
+      // (v489 · Y el seguimiento de otro día, como los ejemplos: `hilo`.)
+      banco = armarBancoAngel(entrada, { crudo: delCrudo ? delCrudo.crudo : null, ...(IA_CON_EJEMPLOS ? { tambienSeguimiento: seguimientoDelModelo(entrada), hilo: true } : {}) });
     } catch (e) {
       banco = null;
       bancoError = String((e && e.message) || e || 'error desconocido');
