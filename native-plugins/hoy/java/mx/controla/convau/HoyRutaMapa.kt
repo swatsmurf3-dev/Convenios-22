@@ -109,6 +109,12 @@ import com.google.android.gms.maps.model.PolygonOptions
  * PuntosDeGestion.RADIO_150_M (sin el margen del GPS, a pedido de Angel);
  * en «Ver nombres», los de más de 135 m del centro llevan «orilla».
  *
+ * ELEGIR EL LUGAR (v488, Gala.ELEGIR_LUGAR): en «Dónde pararme», tocar
+ * otro lugar (su etiqueta, su área tenue o el número de uno de sus
+ * clientes) lo vuelve el actual tal cual se veía, y los demás se ordenan
+ * desde él (PuntosDeGestion.elegir; qué se tocó, MapaRuta.lugarTocado).
+ * Se queda elegido hasta marcar, elegir otro, «Deshacer» o salir.
+ *
  * LA UBICACIÓN: el permiso se pide aquí, la primera vez que se abre el mapa
  * (CLAUDE.md §7). El punto azul lo pone el SDK; la posición para el empate
  * de «Dónde pararme» y para «centrarme» sale de LocationManager (sin otra
@@ -185,6 +191,8 @@ class HoyRutaMapa(
     private var area: PuntosDeGestion.Area? = null
     /** v482 · El plan del día (Gala.PLAN_PARARME): todos los lugares en orden; el actual (`area`) es el primero. */
     private var lugares: List<PuntosDeGestion.Area> = emptyList()
+    /** v488 · Los clientes del lugar que tocó el gestor (Gala.ELEGIR_LUGAR): va primero hasta marcar, elegir otro, «Deshacer» o salir. */
+    private var lugarElegido: List<String>? = null
     /** v482 · Los del lugar actual en «Se queda»: no se marcan con «Ya los gestioné». Vuelven a cero al cambiar de lugar. */
     private val seQuedan = HashSet<String>()
     /** v482 · El botón de abajo del lugar: su texto cambia con cada «Se queda». */
@@ -364,6 +372,7 @@ class HoyRutaMapa(
                 elegida = null
                 area = null
                 lugares = emptyList()
+                lugarElegido = null
                 seQuedan.clear()
                 verNombres = false
                 elegidoCerca = null
@@ -581,10 +590,14 @@ class HoyRutaMapa(
             if (id != null && id != TAG_AREA) when (modo) {
                 Modo.PARADAS -> elegir(id)
                 Modo.CERCA -> elegirCerca(id)
-                Modo.PUNTOS, Modo.AQUI -> Unit
+                // v488 · La etiqueta de otro lugar o el número de uno de sus clientes: ese lugar va primero.
+                Modo.PUNTOS -> tocarLugar(id)
+                Modo.AQUI -> Unit
             }
             true
         }
+        // v488 · El área tenue de otro lugar (la del lugar actual no se toca).
+        m.setOnPolygonClickListener { pg -> if (modo == Modo.PUNTOS) tocarLugar(pg.tag as? String) }
         m.setOnMapClickListener {
             when (modo) {
                 Modo.PARADAS -> cerrarTarjeta()
@@ -730,9 +743,11 @@ class HoyRutaMapa(
                     .title(MapaRuta.parateAqui() + " · " + MapaRuta.tituloArea(a.ids.size))
             )
             mk?.tag = TAG_AREA
-            // v482 · Los demás lugares del plan: su área en dorado tenue y «Lugar 2», «Lugar 3»… (tocarlos no hace nada).
+            // v482 · Los demás lugares del plan: su área en dorado tenue y «Lugar 2», «Lugar 3»…
+            // v488 · Su área y su etiqueta llevan la marca del lugar: tocarlas lo elige (Gala.ELEGIR_LUGAR).
             if (Gala.PLAN_PARARME) for ((i, l) in lugares.withIndex()) {
                 if (i == 0) continue
+                val marca = if (Gala.ELEGIR_LUGAR) MapaRuta.marcaLugar(l) else TAG_AREA
                 if (l.contorno.size >= 3) {
                     m.addPolygon(
                         PolygonOptions()
@@ -741,7 +756,8 @@ class HoyRutaMapa(
                             .strokeColor(0x99B08A3E.toInt())
                             .strokeWidth(Gala.dpF(ctx, 1.5f))
                             .zIndex(0.4f)
-                    )
+                            .clickable(Gala.ELEGIR_LUGAR)
+                    )?.tag = marca
                 }
                 val (etiqueta, ancla) = iconoLugar(i + 1)
                 m.addMarker(
@@ -750,8 +766,9 @@ class HoyRutaMapa(
                         .icon(etiqueta)
                         .anchor(0.5f, ancla)
                         .zIndex(4f)
-                        .title(MapaRuta.etiquetaLugar(i + 1) + " · " + MapaRuta.tituloArea(l.ids.size))
-                )?.tag = TAG_AREA
+                        .title(if (Gala.ELEGIR_LUGAR) MapaRuta.leerLugar(i + 1, l.ids.size)
+                            else MapaRuta.etiquetaLugar(i + 1) + " · " + MapaRuta.tituloArea(l.ids.size))
+                )?.tag = marca
             }
         }
         pintarSinUbicacion()
@@ -1016,15 +1033,31 @@ class HoyRutaMapa(
         }
         modo = Modo.PUNTOS
         elegida = null
+        lugarElegido = null
         pintarBotones()
         // v482 · Al abrir se ve el plan entero; después de cada «Ya los gestioné», el lugar actual.
         calcularArea(moverCamara = true, encuadre = if (Gala.PLAN_PARARME) Encuadre.PLAN else Encuadre.AREA)
+    }
+
+    /**
+     * v488 · Tocó algo de otro lugar en «Dónde pararme» (su etiqueta, su área o el número de uno de sus
+     * clientes): ese lugar va primero tal cual y los demás se ordenan desde él (PLAN-GALA §44). Lo del
+     * lugar actual, o la marca de un plan que ya cambió, no hace nada.
+     */
+    private fun tocarLugar(marca: String?) {
+        if (!Gala.ELEGIR_LUGAR || !Gala.PLAN_PARARME || modo != Modo.PUNTOS) return
+        val i = MapaRuta.lugarTocado(lugares, marca)
+        if (i <= 0) return
+        lienzo.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+        lugarElegido = lugares[i].ids
+        calcularArea(moverCamara = true)
     }
 
     private fun salirDePuntos() {
         modo = Modo.PARADAS
         area = null
         lugares = emptyList()
+        lugarElegido = null
         seQuedan.clear()
         elegida = null
         verNombres = false
@@ -1065,6 +1098,7 @@ class HoyRutaMapa(
      * - `trasMarcar`: el lugar que se acaba de terminar; el siguiente es el más
      *   cercano a donde está el gestor (sin ubicación, a ese lugar);
      * - `primero`: el lugar que debe ir primero («Deshacer» regresa al anterior);
+     * - v488 · si no, el que tocó el gestor (`lugarElegido`) va primero tal cual;
      * - si no, el actual se queda primero mientras siga igual (no se reordena solo).
      */
     private fun calcularArea(
@@ -1080,8 +1114,17 @@ class HoyRutaMapa(
         val antes = area?.ids
         if (Gala.PLAN_PARARME) {
             val desde = u ?: trasMarcar
-            val actual = primero ?: if (trasMarcar != null) emptyList() else antes ?: emptyList()
-            lugares = PuntosDeGestion.plan(pendientes, desde?.first, desde?.second, actual, GalaEstado.dejadosRuta(ctx), radioPararme())
+            // v488 · Marcar o «Deshacer» sueltan el lugar elegido; si no, va primero tal cual.
+            if (trasMarcar != null || primero != null) lugarElegido = null
+            val elegido = if (Gala.ELEGIR_LUGAR) lugarElegido else null
+            lugares = if (elegido != null) {
+                PuntosDeGestion.elegir(pendientes, elegido, desde?.first, desde?.second, GalaEstado.dejadosRuta(ctx), radioPararme())
+            } else {
+                val actual = primero ?: if (trasMarcar != null) emptyList() else antes ?: emptyList()
+                PuntosDeGestion.plan(pendientes, desde?.first, desde?.second, actual, GalaEstado.dejadosRuta(ctx), radioPararme())
+            }
+            // Ya no queda ninguno de sus clientes (llegó otra ruta): deja de estar elegido.
+            if (elegido != null && lugares.firstOrNull()?.ids?.any { it in elegido } != true) lugarElegido = null
             area = lugares.firstOrNull()
         } else {
             area = PuntosDeGestion.mejor(pendientes, u?.first, u?.second, radioPararme())

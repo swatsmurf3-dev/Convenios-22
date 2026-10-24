@@ -409,6 +409,14 @@ object Gala {
      */
     const val ULTIMO_ABONO = true
 
+    /**
+     * v488 · En «Dónde pararme», tocar otro lugar (su etiqueta, su área o el
+     * número de uno de sus clientes) lo vuelve «Párate aquí» sin terminar el
+     * actual, y los demás se ordenan desde él (PuntosDeGestion.elegir,
+     * PLAN-GALA §44). false = la v487: tocar los demás lugares no hace nada.
+     */
+    const val ELEGIR_LUGAR = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */

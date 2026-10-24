@@ -151,6 +151,69 @@ class PuntosDeGestionTest {
         assertEquals(listOf(listOf("a2")), PuntosDeGestion.plan(listOf(cli("a2", 60.0, 30.0)), alFinal = setOf("a2")).map { it.ids })
     }
 
+    /**
+     * v488 · El lugar que eligió el gestor (PLAN-GALA §44): va primero tal cual se veía y el resto se
+     * planea desde él; con algunos ya marcados, con los que quedan; sin ninguno, el plan de siempre.
+     */
+    @Test fun elLugarElegido() {
+        // Sin ubicación el plan es C, B, A. Elegir A: A, y desde ahí B y C.
+        val plan = PuntosDeGestion.plan(tresGrupos)
+        val a = plan[2]
+        assertEquals(gA, a.ids)
+        val conA = PuntosDeGestion.elegir(tresGrupos, a.ids)
+        assertEquals(listOf(gA, gB, gC), conA.map { it.ids })
+        conA.forEach { cumple(it) }
+        // El mismo lugar que se veía: el mismo centro y el mismo contorno.
+        val elegido = conA.first()
+        assertTrue(PuntosDeGestion.metros(a.lat, a.lng, elegido.lat, elegido.lng) < 0.5)
+        assertEquals(a.contorno.size, elegido.contorno.size)
+        for (i in a.contorno.indices) {
+            val (la1, ln1) = a.contorno[i]
+            val (la2, ln2) = elegido.contorno[i]
+            assertTrue("vértice $i", PuntosDeGestion.metros(la1, ln1, la2, ln2) < 0.5)
+        }
+        // Elegir B: después, el más cercano a B (C está a unos 970 m; A, a unos 1,030).
+        assertEquals(listOf(gB, gC, gA), PuntosDeGestion.elegir(tresGrupos, gB).map { it.ids })
+        // Ya marcó a a1: el lugar sigue, con los que quedan.
+        val sinA1 = tresGrupos.filter { it.id != "a1" }
+        assertEquals(listOf("a2", "a3"), PuntosDeGestion.elegir(sinA1, gA).first().ids)
+        // Ya no queda ninguno de los suyos: el plan de siempre (aquí, desde el gestor junto a C).
+        val yoEnC = cli("yo", 1900.0, 0.0)
+        val sinA = tresGrupos.filter { it.id !in gA }
+        assertEquals(PuntosDeGestion.plan(sinA, yoEnC.lat, yoEnC.lng).map { it.ids },
+            PuntosDeGestion.elegir(sinA, gA, yoEnC.lat, yoEnC.lng).map { it.ids })
+        assertTrue(PuntosDeGestion.elegir(emptyList(), gA).isEmpty())
+        // Los dejados siguen al final, pero el elegido va primero aunque sea de dejados.
+        assertEquals(listOf(gC, gA, gB), PuntosDeGestion.elegir(tresGrupos, gC, alFinal = gB.toSet()).map { it.ids })
+        assertEquals(gB, PuntosDeGestion.elegir(tresGrupos, gB, alFinal = gB.toSet()).first().ids)
+        // No se agranda: desde el lugar de x3 también se alcanzaría a x2, pero el elegido es el que se vio.
+        val fila = listOf(cli("x1", 0.0, 0.0), cli("x2", 200.0, 0.0), cli("x3", 400.0, 0.0))
+        assertEquals(listOf(listOf("x1", "x2"), listOf("x3")), PuntosDeGestion.plan(fila).map { it.ids })
+        assertEquals(listOf(listOf("x3"), listOf("x1", "x2")), PuntosDeGestion.elegir(fila, listOf("x3")).map { it.ids })
+    }
+
+    /** v488 · En rutas inventadas, elegir cualquier lugar: va primero, nadie se pierde ni se repite y todo cumple. */
+    @Test fun elegirCualquierLugarCumple() {
+        val azar = java.util.Random(488)
+        for (r in listOf(PuntosDeGestion.RADIO_M, PuntosDeGestion.RADIO_150_M)) repeat(40) {
+            val ruta = (0 until 6 + azar.nextInt(20)).map { cli("c$it", azar.nextDouble() * 1500 - 750, azar.nextDouble() * 1500 - 750) }
+            val porId = ruta.associateBy { it.id }
+            val plan = PuntosDeGestion.plan(ruta, radio = r)
+            for (l in plan) {
+                val nuevo = PuntosDeGestion.elegir(ruta, l.ids, radio = r)
+                assertEquals(l.ids, nuevo.first().ids)
+                val todos = nuevo.flatMap { it.ids }
+                assertEquals(ruta.size, todos.size)
+                assertEquals(ruta.map { it.id }.toSet(), todos.toSet())
+                for (a in nuevo) for (id in a.ids) {
+                    val c = porId.getValue(id)
+                    val m = PuntosDeGestion.metros(a.lat, a.lng, c.lat, c.lng)
+                    assertTrue("$id a $m m del centro (radio $r)", m <= r + 0.1)
+                }
+            }
+        }
+    }
+
     @Test fun ningunLugarAlcanzaAMas() {
         // Contra una búsqueda a lo bruto en una cuadrícula de 5 m: ninguna esquina alcanza a más.
         val azar = java.util.Random(470)
