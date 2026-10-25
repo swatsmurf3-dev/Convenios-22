@@ -846,6 +846,7 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
 
     /** Con la hoja a la vista: el anillo gira y el brillo cruza la tarjeta. */
     fun alArrancar() {
+        pax?.alArrancar()
         if (animGiro == null) {
             animGiro = ValueAnimator.ofFloat(0f, 360f).apply {
                 duration = 14000L

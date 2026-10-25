@@ -56,8 +56,16 @@ object TecladoPax {
      */
     const val ESPERA_TRAS_VINCULAR_MS = 3000L
 
-    /** Después de Enter, cuánto se espera antes de desconectarse. */
+    /** Con Gala.PAX_CONECTADA en false (como en la v491): después de Enter, cuánto se espera antes de desconectarse. */
     const val SOLTAR_MS = 500L
+
+    /**
+     * v492 · El teclado se queda conectado a la PAX entre un envío y otro y el
+     * siguiente se escribe en el acto; a los INACTIVIDAD_MS sin mandar, se
+     * desconecta y se suelta. Con la pantalla apagada o la app en segundo plano,
+     * Android lo suelta antes, solo.
+     */
+    const val INACTIVIDAD_MS = 10 * 60 * 1000L
 
     /**
      * Entre soltar el teclado y registrarlo otra vez: Android avisa tarde que

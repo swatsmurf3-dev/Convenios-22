@@ -2133,12 +2133,27 @@ otra vez»; el teclado sigue esperando mientras el panel esté abierto (una PAX 
 conectarse). «Cancelar» o Atrás cierran el panel y sueltan el Bluetooth; la ficha se queda.
 
 **Los demás días.** Con el campo de la PAX abierto, el botón se conecta a la PAX recordada, escribe los
-números, da Enter y se desconecta medio segundo después. Mientras tanto el botón dice «Mandando a la
-PAX…»; al terminar, abajo: «Listo: 0101093641709437 en la PAX».
+números y da Enter. Mientras tanto el botón dice «Mandando a la PAX…»; al terminar, abajo: «Listo:
+0101093641709437 en la PAX». (Hasta la v491 se desconectaba medio segundo después.)
 
-**Entre un envío y otro el celular no es teclado.** Al terminar, al cancelar o al cerrar la ficha suelta
-el perfil: la PAX no se queda con un teclado conectado (que le escondería su teclado en pantalla) y no se
-puede reconectar sola.
+**v492 · Entre un envío y otro, el teclado se queda conectado** (Angel, 25-oct: «cada que presiono mandar
+a pax, manda la solicitud? Por eso tarda un poco, ¿hay forma de que se mantenga conectado?»; y «con la
+aplicación que probé el teclado nunca se cerró en la pax»). Hasta la v491 el celular dejaba de ser
+teclado al terminar cada envío, por si la PAX escondía su teclado en pantalla con un teclado conectado; la
+de Angel no lo esconde. Ahora, después de escribir (y la primera vez, después de vincular), el teclado
+sigue registrado y conectado a la PAX, de una ficha a otra, y el siguiente envío se escribe en el acto: sin
+registrar el teclado, sin conectar y sin la espera de 0.4 s (unos 2 s el número más largo, casi todo el
+borrado del campo). El teclado es uno para toda la app (`TecladoPaxSesion`), no de cada ficha; la ficha que
+se ve recibe lo que cuenta. Se suelta:
+- con la pantalla apagada o la app en segundo plano: Android suelta solo el teclado de una app que no está
+  al frente;
+- a los 10 minutos sin mandar (`TecladoPax.INACTIVIDAD_MS`);
+- con «Cancelar» o Atrás en el panel, si la ficha se cierra con el panel abierto, o si algo falla.
+
+Si la PAX se apagó o se alejó, el siguiente envío la vuelve a conectar (con los 8 s para contestar de
+siempre). Después de soltarse, el siguiente envío tarda como antes. Si el envío termina con la ficha ya
+cerrada, el número llega a la PAX pero no hay aviso. Interruptor: `Gala.PAX_CONECTADA` en false = se
+desconecta después de cada envío y de vincular, como en la v491.
 
 **Cuando no se puede**, un aviso con la causa (CLAUDE.md §8), con el ícono de alerta y más tiempo en
 pantalla que los de «listo»:
@@ -2192,14 +2207,15 @@ Además, la primera vez:
 **Cómo se comprueba:**
 - `TecladoPaxTest`: los números de cualquier forma del número de cliente; las teclas (0 a 9 y Enter) y
   sus reportes (apretar y soltar, 8 bytes); el descriptor del teclado; que el envío entero tarde menos de
-  2.5 s; la cuenta de «quedan»; los textos, sin vacíos;
+  3.5 s recién conectada la PAX y menos de 2.5 s ya conectada (v492); la cuenta de «quedan»; los textos,
+  sin vacíos;
 - fotos: la ficha con el botón, el panel esperando (v490: también con lo último que pasó) y con la PAX que
   ya no está vinculada, y los avisos de listo, vinculada y sin conexión; en normal y en Modo Sol;
 - v490: `fichaGalaPaxRecordada` recorre el camino que falló: la ficha recibe la PAX conectada, la guarda y
   `PaxBluetooth.recordada` la encuentra; `claves-prefs.py --prueba` falla sobre el código de la v489;
 - `compilar-local.py`, con el paso nuevo del CI (`pasos-del-ci.py`);
-- en el teléfono: vincular, mandar con el campo de la PAX abierto, y que la PAX recupere su teclado al
-  terminar.
+- en el teléfono: vincular, mandar con el campo de la PAX abierto y, v492, que la PAX siga con su teclado
+  en pantalla con el del celular conectado y que el segundo envío seguido salga sin esperar la conexión.
 
 ## 46. Decisiones y por qué
 
@@ -2436,7 +2452,8 @@ Además, la primera vez:
 - **v489 · Solo números y Enter.** Lo pidió Angel. Los números salen igual con cualquier teclado que
   tenga configurado la PAX; el guion no.
 - **v489 · Suelta el perfil después de cada envío.** Mientras hay un teclado conectado, Android esconde el
-  teclado en pantalla; si el celular se quedara conectado, la PAX no podría escribir sola.
+  teclado en pantalla; si el celular se quedara conectado, la PAX no podría escribir sola. **Cambió en la
+  v492** (abajo): la PAX de Angel no lo esconde.
 - **v489 · Se vincula dentro de la ficha, la primera vez.** Donde se necesita y cuando se necesita; nada en
   un menú de ajustes (CLAUDE.md §3).
 - **v489 · La primera vez no escribe.** Al conectarse por primera vez, la PAX está en sus ajustes de
@@ -2454,3 +2471,16 @@ Además, la primera vez:
 - **v489 · Cada envío es su propia sesión, con número.** Android avisa tarde que soltó el teclado anterior
   y, si ya se registró otro, ese aviso le cae al nuevo (y lo deja sin llamadas). Cada sesión ignora lo que
   llegue de otra y entre una y otra pasan 0.8 s (`TecladoPax.ENTRE_SESIONES_MS`).
+- **v492 · Se queda conectado: la PAX de Angel no esconde su teclado.** Con la app de teclado que probó,
+  «el teclado nunca se cerró en la pax». Lo que pesaba en la v489 (que la PAX no pudiera escribir sola) no
+  pasa con su PAX, y conectarse en cada envío costaba unos segundos cada vez.
+- **v492 · Un teclado para toda la app.** Si viviera en la ficha, cerrarla lo soltaría y el siguiente
+  cliente esperaría la conexión otra vez. Vive en `TecladoPaxSesion`; la ficha que se ve se apunta para
+  recibir lo que cuenta y se quita al dejar de verse.
+- **v492 · Se suelta a los 10 minutos sin mandar.** No se queda conectado todo el día por si acaso: 10
+  minutos cubren pasar de un cliente a otro con la pantalla prendida, y con la pantalla apagada Android lo
+  suelta antes.
+- **v492 · Sin notificación fija.** Android suelta el teclado de una app que no está al frente; las apps
+  de teclado lo evitan con un servicio con notificación fija. Esta versión no lo trae: primero se
+  comprueba en la PAX que el teclado de esta app, conectado, no estorba; que aguante con la pantalla
+  apagada sería el paso siguiente.

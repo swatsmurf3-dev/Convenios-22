@@ -77,15 +77,20 @@ class TecladoPaxTest {
     }
 
     @Test fun esRapido() {
-        // El número más largo (20 cifras), con el campo borrado antes y Enter: de conectarse a soltar
-        // la PAX, menos de 3.5 s.
+        // El número más largo (20 cifras), con el campo borrado antes y Enter: recién conectada la PAX (y,
+        // con Gala.PAX_CONECTADA en false, hasta soltarla), menos de 3.5 s.
         val reportes = TecladoPax.reportesMandar("0".repeat(20)).size
-        val ms = TecladoPax.ANTES_DE_ESCRIBIR_MS + reportes * TecladoPax.PAUSA_TECLA_MS + TecladoPax.SOLTAR_MS
+        val escribir = reportes * TecladoPax.PAUSA_TECLA_MS
+        val ms = TecladoPax.ANTES_DE_ESCRIBIR_MS + escribir + TecladoPax.SOLTAR_MS
         assertTrue("tarda $ms ms", ms < 3500L)
+        // v492 · Con el teclado ya conectado no hay espera antes de la primera tecla ni para soltarla.
+        assertTrue("ya conectada tarda $escribir ms", escribir <= 2500L)
         // La espera de la conexión cubre la pausa entre una sesión y otra, con margen para conectarse.
         assertTrue(TecladoPax.ESPERA_CONECTAR_S * 1000L >= TecladoPax.ENTRE_SESIONES_MS + 5000L)
         // v490 · Tras vincular se le da tiempo a la PAX, pero cabe de sobra en los 2 minutos visibles.
         assertTrue(TecladoPax.ESPERA_TRAS_VINCULAR_MS in 1000L..10_000L)
+        // v492 · Conectado sin mandar: más que lo que tarda un cliente con la pantalla prendida, no todo el día.
+        assertTrue(TecladoPax.INACTIVIDAD_MS in 5 * 60_000L..30 * 60_000L)
     }
 
     /** v490 · Debajo de la cuenta va lo último que pasó, para saber en qué paso se quedó. */

@@ -425,6 +425,14 @@ object Gala {
      */
     const val MANDAR_PAX = true
 
+    /**
+     * v492 · «Mandar a la PAX» se queda conectado entre un envío y otro (y
+     * después de vincular la PAX): el siguiente se escribe sin esperar la
+     * conexión (TecladoBluetooth, Modo.LISTA; PLAN-GALA §45). false = se
+     * desconecta después de cada envío, como en la v491.
+     */
+    const val PAX_CONECTADA = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */
