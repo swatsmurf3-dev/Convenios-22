@@ -16,17 +16,14 @@ import androidx.core.content.ContextCompat
  *
  * Si el celular puede hacer de teclado, qué permisos pedir, si el Bluetooth
  * está prendido, el nombre con el que la PAX verá al celular y la PAX
- * recordada (su dirección y su nombre, en PrefsNativas: es de este
- * teléfono, no de la cartera). La sesión del teclado es TecladoBluetooth.
- * PLAN-GALA.md §45.
+ * recordada (su dirección y su nombre, en GalaEstado: es de este teléfono,
+ * no de la cartera; v490: no en PrefsNativas, que descarta lo que no es de
+ * JS). La sesión del teclado es TecladoBluetooth. PLAN-GALA.md §45.
  *
  * Nada de esto truena: sin Bluetooth o sin permiso devuelve «no» y la ficha
  * dice por qué (TecladoPax).
  */
 object PaxBluetooth {
-
-    private const val CLAVE_DIRECCION = "paxDireccion"
-    private const val CLAVE_NOMBRE = "paxNombre"
 
     /** El perfil de teclado (BluetoothHidDevice) existe desde Android 9. */
     fun puede(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
@@ -66,16 +63,10 @@ object PaxBluetooth {
     }
 
     /** La PAX recordada (dirección, nombre); null si todavía no se vincula ninguna. */
-    fun recordada(): Pair<String, String>? {
-        val d = PrefsNativas.texto(CLAVE_DIRECCION)
-        if (d.isEmpty()) return null
-        return Pair(d, PrefsNativas.texto(CLAVE_NOMBRE))
-    }
+    fun recordada(ctx: Context): Pair<String, String>? = GalaEstado.pax(ctx)
 
-    fun recordar(direccion: String, nombre: String) {
-        PrefsNativas.escribir(CLAVE_DIRECCION, direccion)
-        PrefsNativas.escribir(CLAVE_NOMBRE, nombre)
-    }
+    /** true si quedó guardada; si no, la ficha lo dice (CLAUDE.md §8). */
+    fun recordar(ctx: Context, direccion: String, nombre: String): Boolean = GalaEstado.guardarPax(ctx, direccion, nombre)
 
     /** ¿Sigue vinculada con el celular? Si la desvincularon, el botón vuelve a abrir el panel. */
     @SuppressLint("MissingPermission")

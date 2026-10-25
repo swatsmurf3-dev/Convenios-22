@@ -2240,6 +2240,13 @@ jobs:
           # dismissAllowingStateLoss(), que es lo que usa el resto del
           # proyecto.
           python3 herramientas/cierre-diferido.py
+          # v490. PrefsNativas solo guarda las claves de su lista (las de
+          # localStorage de JS) y descarta las demás CALLADA: «Mandar a la
+          # PAX» guardó ahí la PAX vinculada, nunca quedó y el panel volvía
+          # a pedir «Hacer visible» en cada toque. Toda clave que Kotlin lee
+          # o escribe ahí tiene que estar en EXACTAS o empezar con un PREFIJO.
+          python3 herramientas/claves-prefs.py
+          python3 herramientas/claves-prefs.py --prueba
           # La doce. La hoja de login la abren DOS caminos de
           # index.html, y el oyente de 'loginExitoso' vivia solo en uno
           # de ellos, ~700 lineas por DEBAJO del await de nivel superior

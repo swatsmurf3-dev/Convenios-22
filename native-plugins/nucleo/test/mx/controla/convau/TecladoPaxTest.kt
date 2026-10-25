@@ -51,6 +51,33 @@ class TecladoPaxTest {
         assertTrue("tarda $ms ms", ms < 2500L)
         // La espera de la conexión cubre la pausa entre una sesión y otra, con margen para conectarse.
         assertTrue(TecladoPax.ESPERA_CONECTAR_S * 1000L >= TecladoPax.ENTRE_SESIONES_MS + 5000L)
+        // v490 · Tras vincular se le da tiempo a la PAX, pero cabe de sobra en los 2 minutos visibles.
+        assertTrue(TecladoPax.ESPERA_TRAS_VINCULAR_MS in 1000L..10_000L)
+    }
+
+    /** v490 · Debajo de la cuenta va lo último que pasó, para saber en qué paso se quedó. */
+    @Test fun loUltimoQuePaso() {
+        assertEquals("Esperando a la PAX… quedan 1:52", TecladoPax.estadoEspera(112, null))
+        assertEquals("Esperando a la PAX… quedan 1:52", TecladoPax.estadoEspera(112, "  "))
+        assertEquals(
+            "Esperando a la PAX… quedan 1:31\nConectando con «A910-1494029728»…",
+            TecladoPax.estadoEspera(91, TecladoPax.conectando("A910-1494029728")),
+        )
+        assertEquals("«A910-1494029728» se vinculó: conectando el teclado…", TecladoPax.seVinculo("A910-1494029728"))
+        assertEquals("«A910-1494029728» no se conectó como teclado.", TecladoPax.noConecto(" A910-1494029728 "))
+        assertEquals("«la PAX» no se conectó como teclado.", TecladoPax.noConecto(""))
+        // Al acabarse la cuenta: qué hacer y lo último, con minúscula después de los dos puntos.
+        assertEquals(TecladoPax.YA_NO_VISIBLE, TecladoPax.finEspera(null))
+        assertEquals(
+            TecladoPax.YA_NO_VISIBLE + "\nLo último: «A910-1494029728» no se conectó como teclado.",
+            TecladoPax.finEspera(TecladoPax.noConecto("A910-1494029728")),
+        )
+        assertEquals(
+            TecladoPax.YA_NO_VISIBLE + "\nLo último: se soltó el teclado al salir de la app.",
+            TecladoPax.finEspera(TecladoPax.SOLTADO),
+        )
+        assertTrue(TecladoPax.NO_SE_GUARDO.contains("paso: guardar"))
+        for (t in listOf(TecladoPax.TECLADO_LISTO, TecladoPax.SOLTADO, TecladoPax.NO_SE_GUARDO)) assertTrue(t.isNotBlank())
     }
 
     @Test fun elDescriptor() {

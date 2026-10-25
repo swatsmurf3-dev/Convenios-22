@@ -2158,12 +2158,35 @@ vuelve a abrir el panel).
 
 **Interruptor:** `Gala.MANDAR_PAX` en false = la ficha de la v488, sin el botón.
 
+**v490 · Arreglo (Angel, 25-oct: «Una y otra vez me pide hacer visible»).** Su captura traía, encima del
+panel otra vez abierto, «Listo: la PAX quedó vinculada («A910-1494029728»)». Dos fallas:
+1. **La PAX no se quedaba recordada.** Se guardaba en `PrefsNativas`, que solo acepta sus claves de JS y
+   descarta las demás sin avisar. Ahora va en `GalaEstado` (su propio archivo, sin el gestor en la clave:
+   el vínculo es del teléfono), con `commit()`; si no se guarda, el panel lo dice en rosa («No se pudo
+   guardar la PAX en este celular (paso: guardar)»). El validador nuevo `herramientas/claves-prefs.py`
+   (con prueba negativa, en el CI) revisa toda clave que Kotlin lee o escribe en `PrefsNativas`.
+2. **El «cable virtual» no es una conexión.** Al registrarse, Android dice qué host tiene un cable virtual
+   con el celular (la PAX, desde la app de teclado que probó Angel). La v489 lo tomaba como conectado: daba
+   «Listo» sin conexión y, al mandar, la primera tecla habría fallado. Ahora: al mandar, siempre se pide la
+   conexión; la primera vez, a ese host se le pide la conexión desde el celular y se recuerda solo si se
+   conecta de verdad.
+
+Además, la primera vez:
+- Después de vincularse se le dan 3 s a la PAX para conectar el teclado sola; si no lo hizo, se pide desde
+  el celular (la v489 lo pedía en el acto y las dos conexiones podían chocar).
+- Debajo de la cuenta va **lo último que pasó**: «El teclado quedó listo en tu celular», «Conectando con
+  «A910-…»…», ««A910-…» se vinculó: conectando el teclado…», ««A910-…» no se conectó como teclado» o «Se
+  soltó el teclado al salir de la app». Al acabarse la cuenta: «Ya no está visible: toca «Hacer visible»
+  otra vez» y «Lo último: …», para saber en qué paso se quedó (CLAUDE.md §8).
+
 **Cómo se comprueba:**
 - `TecladoPaxTest`: los números de cualquier forma del número de cliente; las teclas (0 a 9 y Enter) y
   sus reportes (apretar y soltar, 8 bytes); el descriptor del teclado; que el envío entero tarde menos de
   2.5 s; la cuenta de «quedan»; los textos, sin vacíos;
-- fotos: la ficha con el botón, el panel esperando y con la PAX que ya no está vinculada, y los avisos de
-  listo, vinculada y sin conexión; en normal y en Modo Sol;
+- fotos: la ficha con el botón, el panel esperando (v490: también con lo último que pasó) y con la PAX que
+  ya no está vinculada, y los avisos de listo, vinculada y sin conexión; en normal y en Modo Sol;
+- v490: `fichaGalaPaxRecordada` recorre el camino que falló: la ficha recibe la PAX conectada, la guarda y
+  `PaxBluetooth.recordada` la encuentra; `claves-prefs.py --prueba` falla sobre el código de la v489;
 - `compilar-local.py`, con el paso nuevo del CI (`pasos-del-ci.py`);
 - en el teléfono: vincular, mandar con el campo de la PAX abierto, y que la PAX recupere su teclado al
   terminar.
@@ -2409,6 +2432,11 @@ vuelve a abrir el panel).
 - **v489 · La primera vez no escribe.** Al conectarse por primera vez, la PAX está en sus ajustes de
   Bluetooth, no en el campo: los números no tendrían dónde caer y el Enter tocaría lo que esté enfocado. Se
   recuerda la PAX y se dice qué sigue; cuesta un toque más, una sola vez.
+- **v490 · La PAX en `GalaEstado` y no en `PrefsNativas`.** `PrefsNativas` es la copia de lo que JS guardaba
+  en localStorage y solo acepta sus claves; agregar `paxDireccion` a sus listas la habría mandado también a
+  JS, que nunca la usa. `GalaEstado` ya es el lugar de lo que solo recuerda Kotlin (lo dice su cabecera).
+- **v490 · El cable virtual se comprueba conectando.** Es el mejor indicio de cuál es la PAX (la que ya
+  usaba la app de teclado), pero no prueba que acepte el teclado: se recuerda solo si se conecta.
 - **v489 · Cada envío es su propia sesión, con número.** Android avisa tarde que soltó el teclado anterior
   y, si ya se registró otro, ese aviso le cae al nuevo (y lo deja sin llamadas). Cada sesión ignora lo que
   llegue de otra y entre una y otra pasan 0.8 s (`TecladoPax.ENTRE_SESIONES_MS`).
