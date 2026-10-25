@@ -21,11 +21,12 @@ import androidx.core.content.ContextCompat
  * «MANDAR A LA PAX» EN LA FICHA (v489, Gala.MANDAR_PAX)
  * ═══════════════════════════════════════════════════════════════════
  *
- * El botón dorado de la tarjeta del número, el panel «Conectar con la PAX»
- * de la primera vez y la sesión del teclado (TecladoBluetooth). Lo crea
- * FichaHojaGala; el permiso y los pedidos de Bluetooth pasan por la hoja
- * (ClienteSheet), que es la que recibe la respuesta de Android.
- * PLAN-GALA.md §45.
+ * El botón dorado de la tarjeta del número y el panel «Conectar con la PAX»
+ * de la primera vez. El teclado (TecladoBluetooth) es uno para toda la app
+ * desde la v492 (TecladoPaxSesion): sigue conectado a la PAX de una ficha
+ * a otra. Lo crea FichaHojaGala; el permiso y los pedidos de Bluetooth
+ * pasan por la hoja (ClienteSheet), que es la que recibe la respuesta de
+ * Android. PLAN-GALA.md §45.
  *
  * AL TOCAR, en orden: el permiso «Dispositivos cercanos» (Android 12 o
  * más) → el Bluetooth prendido → si la PAX recordada sigue vinculada, se
@@ -35,9 +36,9 @@ import androidx.core.content.ContextCompat
  * EL PANEL: «Hacer visible» → Android pregunta → se registra el teclado y
  * corre la cuenta de «quedan». El teclado sigue registrado mientras el
  * panel esté abierto (una PAX ya vinculada puede conectarse aunque se acabe
- * la cuenta). La PAX que se conecte se recuerda (GalaEstado) y el panel se
- * cierra. v490: debajo de la cuenta va lo último que pasó (alPaso), y si
- * la PAX no se pudo guardar, se dice.
+ * la cuenta). La PAX que se conecte se recuerda (GalaEstado), el panel se
+ * cierra y el teclado se queda conectado (v492). v490: debajo de la cuenta
+ * va lo último que pasó (alPaso), y si la PAX no se pudo guardar, se dice.
  *
  * QUÉ SE ESCRIBE y todos los textos: TecladoPax (nucleo, JUnit).
  */
@@ -64,7 +65,6 @@ class FichaPaxGala(
     private var esperando = false
     private var visibleHasta = 0L
     private var ultimoPaso: String? = null
-    private var teclado: TecladoBluetooth? = null
     private val cuenta = Runnable { pintarCuenta() }
 
     // ═════════════════════════════════════════════════════════════════
@@ -116,6 +116,7 @@ class FichaPaxGala(
                 false
             }
         }
+        TecladoPaxSesion.atender(this)
     }
 
     /** Al pintar la ficha: el botón sale si hay número y el celular puede ser teclado (Android 9 o más). */
@@ -202,7 +203,7 @@ class FichaPaxGala(
     }
 
     private fun mandar(direccion: String) {
-        val t = tecladoListo()
+        val t = TecladoPaxSesion.teclado(ctx)
         if (t == null) {
             avisar(TecladoPax.SIN_PERFIL, true)
             return
@@ -210,11 +211,6 @@ class FichaPaxGala(
         mandando = true
         pintarBoton()
         t.mandar(digitos, direccion)
-    }
-
-    private fun tecladoListo(): TecladoBluetooth? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return null
-        return teclado ?: TecladoBluetooth(ctx, this).also { teclado = it }
     }
 
     // ═════════════════════════════════════════════════════════════════
@@ -237,11 +233,11 @@ class FichaPaxGala(
         panel.announceForAccessibility(TecladoPax.TITULO + ". " + texto)
     }
 
-    /** `soltarTeclado` en false cuando la PAX ya se conectó: TecladoBluetooth se suelta solo. */
+    /** `soltarTeclado` en false cuando la PAX ya se conectó: v492 · el teclado se queda conectado. */
     private fun cerrarPanel(soltarTeclado: Boolean) {
         raiz.removeCallbacks(cuenta)
         esperando = false
-        if (soltarTeclado) teclado?.soltar()
+        if (soltarTeclado) TecladoPaxSesion.soltar()
         raiz.keepScreenOn = false
         if (panel.visibility != View.VISIBLE) return
         panel.animate().cancel()
@@ -271,7 +267,7 @@ class FichaPaxGala(
             pintarEstado(TecladoPax.NO_VISIBLE, error = true)
             return
         }
-        val t = tecladoListo()
+        val t = TecladoPaxSesion.teclado(ctx)
         if (t == null) {
             pintarEstado(TecladoPax.SIN_PERFIL, error = true)
             return
@@ -357,14 +353,23 @@ class FichaPaxGala(
     // CICLO DE VIDA
     // ═════════════════════════════════════════════════════════════════
 
+    /** v492 · La ficha volvió a verse (la app regresó al frente): lo que cuente el teclado le llega a ella. */
+    fun alArrancar() {
+        TecladoPaxSesion.atender(this)
+    }
+
     /**
-     * La ficha dejó de verse: el celular deja de ser teclado (Android
-     * también lo suelta solo cuando la app no está al frente). El panel se
-     * queda; al volver dice que hay que hacerlo visible otra vez.
+     * La ficha dejó de verse (se cerró o la app pasó a segundo plano).
+     * v492 · El teclado se queda conectado para la siguiente ficha; solo se
+     * suelta si el panel de la primera vez estaba abierto o con
+     * Gala.PAX_CONECTADA en false (Android también lo suelta solo cuando la
+     * app no está al frente). El panel se queda; al volver dice que hay que
+     * hacerlo visible otra vez.
      */
     fun alParar() {
         raiz.removeCallbacks(cuenta)
-        teclado?.soltar()
+        if (!Gala.PAX_CONECTADA || panel.visibility == View.VISIBLE) TecladoPaxSesion.soltar()
+        TecladoPaxSesion.dejar(this)
         if (mandando) {
             mandando = false
             pintarBoton()

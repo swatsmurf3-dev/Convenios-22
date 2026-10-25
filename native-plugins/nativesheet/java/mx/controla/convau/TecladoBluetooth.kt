@@ -21,21 +21,28 @@ import androidx.core.content.ContextCompat
  * TecladoBluetooth — el celular como teclado de la PAX (v489, Gala.MANDAR_PAX)
  * ═══════════════════════════════════════════════════════════════════
  *
- * Una sesión corta del perfil de teclado de Android (BluetoothHidDevice,
- * Android 9 o más): se registra el teclado, se conecta a la PAX, se borra
- * el campo (v491), se escriben los números y Enter, se desconecta y se
- * suelta todo. Entre una
- * sesión y otra el celular no es teclado: la PAX no se queda con un
- * teclado conectado (le escondería el suyo en pantalla) ni se reconecta
- * sola. PLAN-GALA.md §45.
+ * El perfil de teclado de Android (BluetoothHidDevice, Android 9 o más): se
+ * registra el teclado, se conecta a la PAX, se borra el campo (v491) y se
+ * escriben los números y Enter. PLAN-GALA.md §45.
  *
- * DOS MODOS:
+ * SE QUEDA CONECTADO (v492): después de escribir, el teclado sigue
+ * registrado y conectado (Modo.LISTA) y el siguiente envío a la misma PAX
+ * se escribe en el acto, sin esperar la conexión. La PAX de Angel deja su
+ * teclado en pantalla con un teclado conectado (lo vio con la app de
+ * teclado que probó); hasta la v491 se soltaba en cada envío por si lo
+ * escondía. Se suelta: a los TecladoPax.INACTIVIDAD_MS sin mandar, cuando
+ * Android quita el registro (la app pasó a segundo plano), al cancelar el
+ * panel o con un fallo. Vive en TecladoPaxSesion, no en la ficha.
+ * Interruptor: Gala.PAX_CONECTADA en false = se desconecta después de cada
+ * envío y de vincular, como en la v491.
+ *
+ * DOS MODOS DE ARRANQUE:
  *   · mandar(): a la PAX ya vinculada y recordada. Si no contesta en
  *     TecladoPax.ESPERA_CONECTAR_S, se dice y se suelta.
  *   · esperarPax(): la primera vez. El teclado queda registrado mientras
  *     el gestor vincula la PAX desde sus ajustes; la PAX que se conecte es
- *     la que se recuerda. Ahí NO se escribe: la PAX sigue en sus ajustes de
- *     Bluetooth y un Enter tocaría lo que tenga enfocado.
+ *     la que se recuerda (y queda lista). Ahí NO se escribe: la PAX sigue
+ *     en sus ajustes de Bluetooth y un Enter tocaría lo que tenga enfocado.
  *
  * EL «CABLE VIRTUAL» (v490): al registrarse, Android dice qué host tiene un
  * cable virtual con el celular (la PAX de antes, quizá de otra app de
@@ -74,7 +81,8 @@ class TecladoBluetooth(contexto: Context, private val oyente: Oyente) {
         fun alPaso(texto: String)
     }
 
-    private enum class Modo { NADA, MANDAR, ESPERAR }
+    /** LISTA (v492): registrado y conectado (o reconectable) entre un envío y otro. */
+    private enum class Modo { NADA, MANDAR, ESPERAR, LISTA }
 
     private val ctx: Context = contexto.applicationContext
     private val manos = Handler(Looper.getMainLooper())
@@ -91,9 +99,20 @@ class TecladoBluetooth(contexto: Context, private val oyente: Oyente) {
     private val sinRespuesta = Runnable {
         if (modo == Modo.MANDAR && !atendida) terminarConFallo(TecladoPax.sinConexion())
     }
+    private val porInactividad = Runnable { if (modo == Modo.LISTA) desconectarYSoltar() }
 
     /** Escribe `digitos` (y Enter) en la PAX de `direccion`, ya vinculada. */
     fun mandar(digitos: String, direccion: String) {
+        if (modo == Modo.LISTA && hid != null && direccion == destino) {
+            // v492 · El teclado sigue registrado: si la PAX sigue conectada, se escribe en el acto.
+            manos.removeCallbacks(porInactividad)
+            this.digitos = digitos
+            modo = Modo.MANDAR
+            atendida = false
+            manos.postDelayed(sinRespuesta, TecladoPax.ESPERA_CONECTAR_S * 1000L)
+            conectar()
+            return
+        }
         soltar()
         this.digitos = digitos
         destino = direccion
@@ -118,9 +137,7 @@ class TecladoBluetooth(contexto: Context, private val oyente: Oyente) {
         manos.removeCallbacksAndMessages(null)
         modo = Modo.NADA
         atendida = false
-        val r = receptor
-        receptor = null
-        if (r != null) try { ctx.unregisterReceiver(r) } catch (err: Throwable) { Traza.anota("TecladoBluetooth.receptor", err) }
+        quitarReceptor()
         val h = hid
         hid = null
         if (h != null) {
@@ -171,7 +188,9 @@ class TecladoBluetooth(contexto: Context, private val oyente: Oyente) {
             override fun onServiceDisconnected(p: Int) {
                 if (p != BluetoothProfile.HID_DEVICE || mia != sesion) return
                 hid = null
-                if (modo != Modo.NADA && !atendida) terminarConFallo(TecladoPax.fallo("perfil", "Android cerró el perfil de teclado"))
+                // En LISTA no hay envío que avisar (se apagó el Bluetooth, por ejemplo).
+                if (modo == Modo.LISTA) soltar()
+                else if (modo != Modo.NADA && !atendida) terminarConFallo(TecladoPax.fallo("perfil", "Android cerró el perfil de teclado"))
             }
         }
         val ok = try {
@@ -191,8 +210,10 @@ class TecladoBluetooth(contexto: Context, private val oyente: Oyente) {
             override fun onAppStatusChanged(conectado: BluetoothDevice?, registrada: Boolean) {
                 if (mia != sesion || modo == Modo.NADA) return
                 if (!registrada) {
-                    // Lo soltó Android: otra app se registró o esta dejó de estar al frente.
-                    if (!atendida) terminarConFallo(TecladoPax.fallo("registrar", "Android soltó el teclado"))
+                    // Lo soltó Android: otra app se registró o esta dejó de estar al frente. Sin un
+                    // envío en curso (LISTA) no es un fallo: el siguiente envío vuelve a registrarse.
+                    if (modo == Modo.LISTA) soltar()
+                    else if (!atendida) terminarConFallo(TecladoPax.fallo("registrar", "Android soltó el teclado"))
                     return
                 }
                 // `conectado` es el host con cable virtual, no una conexión (ver arriba).
@@ -204,14 +225,15 @@ class TecladoBluetooth(contexto: Context, private val oyente: Oyente) {
                         // si no, la conexión llega de la PAX al vincularse o al tocar el celular.
                         if (conectado != null) pedirConexion(conectado)
                     }
-                    Modo.NADA -> Unit
+                    Modo.LISTA, Modo.NADA -> Unit
                 }
             }
 
             override fun onConnectionStateChanged(device: BluetoothDevice, estado: Int) {
                 if (mia != sesion) return
                 when (estado) {
-                    BluetoothProfile.STATE_CONNECTED -> alConectar(device)
+                    BluetoothProfile.STATE_CONNECTED -> alConectar(device, recien = true)
+                    // En LISTA, la PAX se apagó o se alejó: el siguiente envío la vuelve a conectar.
                     BluetoothProfile.STATE_DISCONNECTED ->
                         if (modo == Modo.ESPERAR && !atendida) oyente.alPaso(TecladoPax.noConecto(nombreDe(device)))
                 }
@@ -245,7 +267,7 @@ class TecladoBluetooth(contexto: Context, private val oyente: Oyente) {
                 return
             }
             if (h.getConnectionState(pax) == BluetoothProfile.STATE_CONNECTED) {
-                alConectar(pax)
+                alConectar(pax, recien = false)
                 return
             }
             if (!h.connect(pax)) terminarConFallo(TecladoPax.fallo("conectar", "Android no dejó conectar con la PAX"))
@@ -256,24 +278,36 @@ class TecladoBluetooth(contexto: Context, private val oyente: Oyente) {
         }
     }
 
-    private fun alConectar(device: BluetoothDevice) {
+    /** `recien`: la conexión acaba de llegar (la PAX arma su teclado); si ya estaba, se escribe en el acto. */
+    private fun alConectar(device: BluetoothDevice, recien: Boolean) {
         if (atendida) return
         when (modo) {
-            Modo.NADA -> return
+            Modo.NADA, Modo.LISTA -> return
             Modo.MANDAR -> {
                 if (device.address != destino) return
                 atendida = true
                 manos.removeCallbacks(sinRespuesta)
                 val mia = sesion
-                manos.postDelayed({ if (mia == sesion) escribir(device) }, TecladoPax.ANTES_DE_ESCRIBIR_MS)
+                manos.postDelayed({ if (mia == sesion) escribir(device) }, if (recien) TecladoPax.ANTES_DE_ESCRIBIR_MS else 0L)
             }
             Modo.ESPERAR -> {
                 atendida = true
                 destino = device.address
                 oyente.alVincular(device.address, nombreDe(device))
-                desconectar(device)
+                // v492 · Se queda conectada: el primer envío ya no espera.
+                if (Gala.PAX_CONECTADA) quedarLista() else desconectarYSoltar()
             }
         }
+    }
+
+    /** v492 · Después de escribir o de vincular: registrado y conectado, listo para el siguiente envío. */
+    private fun quedarLista() {
+        quitarReceptor()
+        modo = Modo.LISTA
+        atendida = false
+        manos.removeCallbacks(sinRespuesta)
+        manos.removeCallbacks(porInactividad)
+        manos.postDelayed(porInactividad, TecladoPax.INACTIVIDAD_MS)
     }
 
     /** La primera vez: pide desde el celular la conexión del teclado con `d` (una PAX ya vinculada). */
@@ -282,7 +316,7 @@ class TecladoBluetooth(contexto: Context, private val oyente: Oyente) {
         if (modo != Modo.ESPERAR || atendida) return
         try {
             if (h.getConnectionState(d) == BluetoothProfile.STATE_CONNECTED) {
-                alConectar(d)
+                alConectar(d, recien = false)
                 return
             }
             oyente.alPaso(TecladoPax.conectando(nombreDe(d)))
@@ -308,8 +342,14 @@ class TecladoBluetooth(contexto: Context, private val oyente: Oyente) {
             override fun run() {
                 if (mia != sesion || modo != Modo.MANDAR) return
                 if (i >= reportes.size) {
-                    oyente.alEscribir(TecladoPax.listo(digitos))
-                    manos.postDelayed({ if (mia == sesion) desconectar(device) }, TecladoPax.SOLTAR_MS)
+                    if (Gala.PAX_CONECTADA) {
+                        // v492 · Ya no se desconecta: queda lista para el siguiente número.
+                        quedarLista()
+                        oyente.alEscribir(TecladoPax.listo(digitos))
+                    } else {
+                        oyente.alEscribir(TecladoPax.listo(digitos))
+                        manos.postDelayed({ if (mia == sesion) desconectarYSoltar() }, TecladoPax.SOLTAR_MS)
+                    }
                     return
                 }
                 val ok = try {
@@ -329,10 +369,30 @@ class TecladoBluetooth(contexto: Context, private val oyente: Oyente) {
         manos.post(paso)
     }
 
-    private fun desconectar(device: BluetoothDevice) {
-        try { hid?.disconnect(device) } catch (err: Throwable) { Traza.anota("TecladoBluetooth.desconectar", err) }
+    /**
+     * A los INACTIVIDAD_MS sin mandar (con Gala.PAX_CONECTADA en false, después
+     * de cada envío): se desconecta de la PAX y, un momento después, se suelta todo.
+     */
+    private fun desconectarYSoltar() {
+        // Ya no está lista: un envío que llegue en ese momento empieza de cero (soltar() y registrar).
+        modo = Modo.NADA
+        val h = hid
+        val d = destino
+        if (h != null && d != null) {
+            try {
+                PaxBluetooth.adaptador(ctx)?.getRemoteDevice(d)?.let { h.disconnect(it) }
+            } catch (err: Throwable) {
+                Traza.anota("TecladoBluetooth.desconectar", err)
+            }
+        }
         val mia = sesion
         manos.postDelayed({ if (mia == sesion) soltar() }, 300L)
+    }
+
+    private fun quitarReceptor() {
+        val r = receptor
+        receptor = null
+        if (r != null) try { ctx.unregisterReceiver(r) } catch (err: Throwable) { Traza.anota("TecladoBluetooth.receptor", err) }
     }
 
     private fun terminarConFallo(texto: String) {
