@@ -23,6 +23,12 @@ import kotlin.math.max
  * reservado y hasta 6 teclas), con el número de reporte 1 del descriptor.
  * Cada tecla va apretada y luego suelta.
  *
+ * ANTES DE LOS NÚMEROS SE BORRA EL CAMPO (v491): en la «Búsqueda de
+ * clientes» de la PAX se queda el número de la búsqueda anterior (el video
+ * de Angel) y lo nuevo saldría pegado al viejo. Ctrl+A y Retroceso
+ * (seleccionar todo y borrar) y, por si la app no entiende Ctrl+A, Fin y
+ * RETROCESOS retrocesos. Ver reportesMandar.
+ *
  * Kotlin PURO (CLAUDE.md §1). Lo prueba TecladoPaxTest. Ningún texto sale
  * vacío (CLAUDE.md §8).
  */
@@ -61,6 +67,22 @@ object TecladoPax {
 
     /** Enter (Return) en la página de teclas. */
     const val ENTER = 0x28
+
+    /** v491 · Retroceso (Backspace) y Fin, en la página de teclas. */
+    const val BORRAR = 0x2A
+    const val FIN = 0x4D
+
+    /** La A, para Ctrl+A (seleccionar todo). */
+    private const val TECLA_A = 0x04
+
+    /** El Ctrl izquierdo en el byte de modificadores. */
+    const val CTRL = 0x01
+
+    /**
+     * Los retrocesos después de Fin, por si la app de la PAX no entiende Ctrl+A:
+     * más que el número más largo con guiones y # (20) y que un nombre corto.
+     */
+    const val RETROCESOS = 25
 
     /** Cómo se anuncia el teclado (el registro SDP del perfil). */
     const val NOMBRE = "Conv·AU"
@@ -110,11 +132,25 @@ object TecladoPax {
     fun teclas(digitos: String, enter: Boolean = true): List<Int> =
         digitos.mapNotNull { tecla(it) } + if (enter) listOf(ENTER) else emptyList()
 
-    /** El reporte de 8 bytes con una tecla apretada (0 = ninguna: todas sueltas). */
-    fun reporte(tecla: Int): ByteArray = ByteArray(8).also { it[2] = tecla.toByte() }
+    /** El reporte de 8 bytes con una tecla apretada (0 = ninguna: todas sueltas) y sus modificadores (CTRL). */
+    fun reporte(tecla: Int, modificadores: Int = 0): ByteArray =
+        ByteArray(8).also { it[0] = modificadores.toByte(); it[2] = tecla.toByte() }
 
     /** Cada tecla, apretada y suelta: dos reportes por tecla, en orden. */
     fun reportes(teclas: List<Int>): List<ByteArray> = teclas.flatMap { listOf(reporte(it), reporte(0)) }
+
+    /**
+     * v491 · Borrar lo que tenga el campo: Ctrl apretado, A con Ctrl, se suelta
+     * la A y luego el Ctrl; Retroceso (borra lo seleccionado); Fin y
+     * RETROCESOS retrocesos (borra hacia atrás desde el final si Ctrl+A no
+     * seleccionó nada). En un campo ya vacío, los retrocesos no hacen nada.
+     */
+    fun reportesBorrar(): List<ByteArray> =
+        listOf(reporte(0, CTRL), reporte(TECLA_A, CTRL), reporte(0, CTRL), reporte(0)) +
+            reportes(listOf(BORRAR, FIN) + List(RETROCESOS) { BORRAR })
+
+    /** Todo lo que se manda a la PAX: borrar el campo, los números y Enter. */
+    fun reportesMandar(digitos: String): List<ByteArray> = reportesBorrar() + reportes(teclas(digitos))
 
     // ── Los textos ───────────────────────────────────────────────────
 
