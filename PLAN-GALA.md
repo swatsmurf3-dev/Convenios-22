@@ -2115,7 +2115,8 @@ Ahora lo primero que se manda es Ctrl+A y Retroceso (seleccionar todo y borrarlo
 PAX no entiende Ctrl+A, Fin y 25 retrocesos (más que el número más largo con guiones). En un campo vacío
 los retrocesos no hacen nada. Todo el envío del número más largo tarda menos de 3.5 s
 (`TecladoPax.reportesMandar`). Borra lo que tenga el campo donde esté el cursor: se usa con la búsqueda
-abierta, como hasta ahora.
+abierta, como hasta ahora. Sin guiones, confirmado: con la v490, la búsqueda de la PAX de Angel (A910)
+encontró al cliente con solo los números.
 
 **La primera vez** (y cuando la PAX recordada ya no está vinculada), dentro de la ficha sube el panel
 «Conectar con la PAX»:

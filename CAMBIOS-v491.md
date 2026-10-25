@@ -34,9 +34,8 @@ la app?». No lo hacía: el número nuevo habría salido pegado al anterior. La 
 
 - Solo se ve con la PAX que Ctrl+A funcione en su app; si no lo entiende, los retrocesos borran desde el
   final.
-- **Pendiente de confirmar con la PAX:** la app manda el número sin guiones (0101042840080817) y Angel lo
-  teclea con guiones. Si la búsqueda de la PAX no lo encuentra sin guiones, la siguiente versión manda
-  también los guiones.
+- **Sin guiones, confirmado con la PAX:** Angel probó la v490 en su A910 (25-oct). Con solo los números
+  (0101042840080817), la búsqueda de la PAX encuentra al cliente. Por eso no se mandan los guiones.
 
 ## Qué cambió
 
