@@ -35,7 +35,9 @@ import androidx.core.content.ContextCompat
  * EL PANEL: «Hacer visible» → Android pregunta → se registra el teclado y
  * corre la cuenta de «quedan». El teclado sigue registrado mientras el
  * panel esté abierto (una PAX ya vinculada puede conectarse aunque se acabe
- * la cuenta). La PAX que se conecte se recuerda y el panel se cierra.
+ * la cuenta). La PAX que se conecte se recuerda (GalaEstado) y el panel se
+ * cierra. v490: debajo de la cuenta va lo último que pasó (alPaso), y si
+ * la PAX no se pudo guardar, se dice.
  *
  * QUÉ SE ESCRIBE y todos los textos: TecladoPax (nucleo, JUnit).
  */
@@ -61,6 +63,7 @@ class FichaPaxGala(
     private var mandando = false
     private var esperando = false
     private var visibleHasta = 0L
+    private var ultimoPaso: String? = null
     private var teclado: TecladoBluetooth? = null
     private val cuenta = Runnable { pintarCuenta() }
 
@@ -164,7 +167,7 @@ class FichaPaxGala(
             if (falla != null) avisar(TecladoPax.fallo("prender", falla), true)
             return
         }
-        val pax = PaxBluetooth.recordada()
+        val pax = PaxBluetooth.recordada(ctx)
         if (pax != null && PaxBluetooth.vinculada(ctx, pax.first)) {
             mandar(pax.first)
             return
@@ -224,6 +227,7 @@ class FichaPaxGala(
         v<TextView>(R.id.fgPaxPaso2).text = pasos[1]
         v<TextView>(R.id.fgPaxPaso3).text = pasos[2]
         esperando = false
+        ultimoPaso = null
         pintarEstado(texto, error = aviso, anunciar = false)
         pintarVisible(true)
         panel.visibility = View.VISIBLE
@@ -274,6 +278,7 @@ class FichaPaxGala(
         }
         visibleHasta = SystemClock.elapsedRealtime() + segundos * 1000L
         esperando = true
+        ultimoPaso = null
         pintarVisible(false)
         t.esperarPax()
         pintarCuenta(anunciar = true)
@@ -286,11 +291,11 @@ class FichaPaxGala(
         val quedan = ((visibleHasta - SystemClock.elapsedRealtime() + 999L) / 1000L).toInt()
         if (quedan <= 0) {
             // Ya no está visible; el teclado sigue esperando por si la PAX ya lo tenía vinculado.
-            pintarEstado(TecladoPax.YA_NO_VISIBLE, error = false)
+            pintarEstado(TecladoPax.finEspera(ultimoPaso), error = false)
             pintarVisible(true)
             return
         }
-        pintarEstado(TecladoPax.esperando(quedan), error = false, anunciar = anunciar)
+        pintarEstado(TecladoPax.estadoEspera(quedan, ultimoPaso), error = false, anunciar = anunciar)
         raiz.postDelayed(cuenta, 1000L)
     }
 
@@ -334,9 +339,18 @@ class FichaPaxGala(
     }
 
     override fun alVincular(direccion: String, nombre: String) {
-        PaxBluetooth.recordar(direccion, nombre)
+        if (!PaxBluetooth.recordar(ctx, direccion, nombre)) {
+            // Sin guardarla, el siguiente toque volvería a pedir «Hacer visible» sin decir por qué.
+            alFallar(TecladoPax.NO_SE_GUARDO)
+            return
+        }
         cerrarPanel(soltarTeclado = false)
         avisar(TecladoPax.yaVinculada(nombre), false)
+    }
+
+    override fun alPaso(texto: String) {
+        ultimoPaso = texto
+        if (esperando && panel.visibility == View.VISIBLE) pintarCuenta()
     }
 
     // ═════════════════════════════════════════════════════════════════
@@ -357,7 +371,8 @@ class FichaPaxGala(
         }
         if (esperando && panel.visibility == View.VISIBLE) {
             esperando = false
-            pintarEstado(TecladoPax.YA_NO_VISIBLE, error = false, anunciar = false)
+            ultimoPaso = TecladoPax.SOLTADO
+            pintarEstado(TecladoPax.finEspera(ultimoPaso), error = false, anunciar = false)
             pintarVisible(true)
         }
     }

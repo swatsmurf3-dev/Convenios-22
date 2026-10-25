@@ -43,6 +43,13 @@ object TecladoPax {
     /** Entre reporte y reporte: rápido, pero sin que la PAX se coma teclas. */
     const val PAUSA_TECLA_MS = 20L
 
+    /**
+     * v490 · La primera vez, después de vincularse: lo que se le da a la PAX para
+     * que conecte el teclado sola antes de pedirlo desde el celular (si los dos lo
+     * piden a la vez, las dos conexiones chocan y no queda ninguna).
+     */
+    const val ESPERA_TRAS_VINCULAR_MS = 3000L
+
     /** Después de Enter, cuánto se espera antes de desconectarse. */
     const val SOLTAR_MS = 500L
 
@@ -159,6 +166,30 @@ object TecladoPax {
     /** La PAX recordada ya no está vinculada (se desvinculó o es otra). */
     fun yaNoVinculada(nombre: String?): String =
         "La PAX «" + (nombre?.trim()?.takeIf { it.isNotEmpty() } ?: "de antes") + "» ya no está vinculada: vincúlala otra vez."
+
+    // ── v490 · Lo último que pasó, debajo de la cuenta del panel ─────
+    // Para no adivinar en qué paso se quedó (CLAUDE.md §8): con la v489 solo
+    // decía «Ya no está visible» y no se sabía si la PAX llegó a vincularse.
+
+    const val TECLADO_LISTO = "El teclado quedó listo en tu celular."
+    const val SOLTADO = "Se soltó el teclado al salir de la app."
+    const val NO_SE_GUARDO = "No se pudo guardar la PAX en este celular (paso: guardar)."
+
+    fun conectando(pax: String): String = "Conectando con «" + nombre(pax) + "»…"
+    fun seVinculo(pax: String): String = "«" + nombre(pax) + "» se vinculó: conectando el teclado…"
+    fun noConecto(pax: String): String = "«" + nombre(pax) + "» no se conectó como teclado."
+
+    private fun nombre(pax: String): String = pax.trim().ifEmpty { "la PAX" }
+
+    /** El renglón de estado mientras espera: la cuenta y, abajo, lo último que pasó. */
+    fun estadoEspera(segundos: Int, ultimo: String?): String =
+        esperando(segundos) + (ultimo?.trim()?.takeIf { it.isNotEmpty() }?.let { "\n" + it } ?: "")
+
+    /** Cuando se acaba la cuenta (o se soltó el teclado): qué hacer y lo último que pasó. */
+    fun finEspera(ultimo: String?): String =
+        YA_NO_VISIBLE + (ultimo?.trim()?.takeIf { it.isNotEmpty() }?.let {
+            "\nLo último: " + it.replaceFirstChar { c -> if (c.isUpperCase()) c.lowercaseChar() else c }
+        } ?: "")
 
     const val MANDANDO = "Mandando a la PAX…"
 

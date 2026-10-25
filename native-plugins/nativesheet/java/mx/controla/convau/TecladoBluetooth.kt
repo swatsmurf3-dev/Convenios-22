@@ -36,6 +36,12 @@ import androidx.core.content.ContextCompat
  *     la que se recuerda. Ahí NO se escribe: la PAX sigue en sus ajustes de
  *     Bluetooth y un Enter tocaría lo que tenga enfocado.
  *
+ * EL «CABLE VIRTUAL» (v490): al registrarse, Android dice qué host tiene un
+ * cable virtual con el celular (la PAX de antes, quizá de otra app de
+ * teclado). Eso NO es una conexión: la v489 lo tomaba como conectado, daba
+ * «Listo» sin haberse conectado y, al mandar, la primera tecla fallaba.
+ * Ahora a ese host se le pide la conexión, como a cualquiera.
+ *
  * CADA SESIÓN TIENE SU NÚMERO (`sesion`): Android avisa tarde (que soltó el
  * registro, que cerró el perfil) y un aviso de la sesión anterior no debe
  * tumbar la nueva. Por lo mismo, entre soltar un teclado y registrar otro
@@ -62,6 +68,9 @@ class TecladoBluetooth(contexto: Context, private val oyente: Oyente) {
 
         /** La primera vez: la PAX que se conectó, para recordarla. */
         fun alVincular(direccion: String, nombre: String)
+
+        /** v490 · La primera vez, lo que va pasando (no es un fallo): para el renglón de estado. */
+        fun alPaso(texto: String)
     }
 
     private enum class Modo { NADA, MANDAR, ESPERAR }
@@ -185,17 +194,26 @@ class TecladoBluetooth(contexto: Context, private val oyente: Oyente) {
                     if (!atendida) terminarConFallo(TecladoPax.fallo("registrar", "Android soltó el teclado"))
                     return
                 }
-                if (conectado != null && (modo == Modo.ESPERAR || conectado.address == destino)) {
-                    alConectar(conectado)
-                    return
+                // `conectado` es el host con cable virtual, no una conexión (ver arriba).
+                when (modo) {
+                    Modo.MANDAR -> conectar()
+                    Modo.ESPERAR -> {
+                        oyente.alPaso(TecladoPax.TECLADO_LISTO)
+                        // Si ya hay una PAX con cable virtual, se le pide la conexión desde aquí;
+                        // si no, la conexión llega de la PAX al vincularse o al tocar el celular.
+                        if (conectado != null) pedirConexion(conectado)
+                    }
+                    Modo.NADA -> Unit
                 }
-                // La primera vez la conexión llega de la PAX (al vincularse o al tocar el celular en su lista).
-                if (modo == Modo.MANDAR) conectar()
             }
 
             override fun onConnectionStateChanged(device: BluetoothDevice, estado: Int) {
                 if (mia != sesion) return
-                if (estado == BluetoothProfile.STATE_CONNECTED) alConectar(device)
+                when (estado) {
+                    BluetoothProfile.STATE_CONNECTED -> alConectar(device)
+                    BluetoothProfile.STATE_DISCONNECTED ->
+                        if (modo == Modo.ESPERAR && !atendida) oyente.alPaso(TecladoPax.noConecto(nombreDe(device)))
+                }
             }
         }
         val sdp = BluetoothHidDeviceAppSdpSettings(
@@ -251,12 +269,32 @@ class TecladoBluetooth(contexto: Context, private val oyente: Oyente) {
             Modo.ESPERAR -> {
                 atendida = true
                 destino = device.address
-                val nombre = try { device.name } catch (err: Throwable) { null }
-                oyente.alVincular(device.address, nombre?.takeIf { it.isNotBlank() } ?: device.address)
+                oyente.alVincular(device.address, nombreDe(device))
                 desconectar(device)
             }
         }
     }
+
+    /** La primera vez: pide desde el celular la conexión del teclado con `d` (una PAX ya vinculada). */
+    private fun pedirConexion(d: BluetoothDevice) {
+        val h = hid ?: return
+        if (modo != Modo.ESPERAR || atendida) return
+        try {
+            if (h.getConnectionState(d) == BluetoothProfile.STATE_CONNECTED) {
+                alConectar(d)
+                return
+            }
+            oyente.alPaso(TecladoPax.conectando(nombreDe(d)))
+            if (!h.connect(d)) oyente.alPaso(TecladoPax.noConecto(nombreDe(d)))
+        } catch (err: Throwable) {
+            Traza.anota("TecladoBluetooth.pedirConexion", err)
+            oyente.alPaso(TecladoPax.noConecto(nombreDe(d)))
+        }
+    }
+
+    /** El nombre Bluetooth del equipo; su dirección si no trae nombre o no se puede leer. */
+    private fun nombreDe(d: BluetoothDevice): String =
+        (try { d.name } catch (err: Throwable) { null })?.takeIf { it.isNotBlank() } ?: d.address
 
     private fun escribir(device: BluetoothDevice) {
         val h = hid
@@ -302,11 +340,12 @@ class TecladoBluetooth(contexto: Context, private val oyente: Oyente) {
     }
 
     /**
-     * La primera vez: en cuanto la PAX queda vinculada, se le pide la
-     * conexión del teclado desde el celular (por si la PAX no la pide
-     * sola). EXPORTED porque el aviso lo manda la app de Bluetooth del
-     * sistema, no esta; con NOT_EXPORTED, en Android 12 o menos androidx le
-     * pondría un permiso que esa app no tiene.
+     * La primera vez: cuando la PAX queda vinculada, se le da
+     * TecladoPax.ESPERA_TRAS_VINCULAR_MS para conectar el teclado sola y, si
+     * no lo hizo, se pide desde el celular (v490: la v489 lo pedía en el
+     * acto y chocaba con la conexión de la PAX). EXPORTED porque el aviso lo
+     * manda la app de Bluetooth del sistema, no esta; con NOT_EXPORTED, en
+     * Android 12 o menos androidx le pondría un permiso que esa app no tiene.
      */
     private fun escucharVinculos() {
         val r = object : BroadcastReceiver() {
@@ -317,12 +356,10 @@ class TecladoBluetooth(contexto: Context, private val oyente: Oyente) {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
                     else @Suppress("DEPRECATION") i.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE)
                     ) ?: return
-                val h = hid ?: return
-                try {
-                    if (h.getConnectionState(d) != BluetoothProfile.STATE_CONNECTED) h.connect(d)
-                } catch (err: Throwable) {
-                    Traza.anota("TecladoBluetooth.vinculo", err)
-                }
+                if (hid == null) return
+                oyente.alPaso(TecladoPax.seVinculo(nombreDe(d)))
+                val mia = sesion
+                manos.postDelayed({ if (mia == sesion) pedirConexion(d) }, TecladoPax.ESPERA_TRAS_VINCULAR_MS)
             }
         }
         receptor = r
