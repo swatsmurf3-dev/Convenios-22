@@ -1,0 +1,336 @@
+package mx.controla.convau
+
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothHidDevice
+import android.bluetooth.BluetoothHidDeviceAppSdpSettings
+import android.bluetooth.BluetoothProfile
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import androidx.annotation.RequiresApi
+import androidx.core.content.ContextCompat
+
+/**
+ * ═══════════════════════════════════════════════════════════════════
+ * TecladoBluetooth — el celular como teclado de la PAX (v489, Gala.MANDAR_PAX)
+ * ═══════════════════════════════════════════════════════════════════
+ *
+ * Una sesión corta del perfil de teclado de Android (BluetoothHidDevice,
+ * Android 9 o más): se registra el teclado, se conecta a la PAX, se
+ * escriben los números y Enter, se desconecta y se suelta todo. Entre una
+ * sesión y otra el celular no es teclado: la PAX no se queda con un
+ * teclado conectado (le escondería el suyo en pantalla) ni se reconecta
+ * sola. PLAN-GALA.md §45.
+ *
+ * DOS MODOS:
+ *   · mandar(): a la PAX ya vinculada y recordada. Si no contesta en
+ *     TecladoPax.ESPERA_CONECTAR_S, se dice y se suelta.
+ *   · esperarPax(): la primera vez. El teclado queda registrado mientras
+ *     el gestor vincula la PAX desde sus ajustes; la PAX que se conecte es
+ *     la que se recuerda. Ahí NO se escribe: la PAX sigue en sus ajustes de
+ *     Bluetooth y un Enter tocaría lo que tenga enfocado.
+ *
+ * CADA SESIÓN TIENE SU NÚMERO (`sesion`): Android avisa tarde (que soltó el
+ * registro, que cerró el perfil) y un aviso de la sesión anterior no debe
+ * tumbar la nueva. Por lo mismo, entre soltar un teclado y registrar otro
+ * pasan TecladoPax.ENTRE_SESIONES_MS.
+ *
+ * SOLO UNA APP A LA VEZ puede ser teclado Bluetooth en Android: si otra
+ * (una app de teclado instalada) sigue registrada, registerApp da false y
+ * el aviso lo dice (TecladoPax.NO_REGISTRA).
+ *
+ * QUÉ SE ESCRIBE y los textos: TecladoPax (nucleo, JUnit). Aquí solo el
+ * Bluetooth. Todo corre en el hilo principal: las llamadas del perfil
+ * llegan con el ejecutor principal y las pausas con un Handler.
+ */
+@RequiresApi(Build.VERSION_CODES.P)
+@SuppressLint("MissingPermission")
+class TecladoBluetooth(contexto: Context, private val oyente: Oyente) {
+
+    interface Oyente {
+        /** Ya se escribió en la PAX (el texto de «listo»). */
+        fun alEscribir(texto: String)
+
+        /** No se pudo, con la causa (CLAUDE.md §8). */
+        fun alFallar(texto: String)
+
+        /** La primera vez: la PAX que se conectó, para recordarla. */
+        fun alVincular(direccion: String, nombre: String)
+    }
+
+    private enum class Modo { NADA, MANDAR, ESPERAR }
+
+    private val ctx: Context = contexto.applicationContext
+    private val manos = Handler(Looper.getMainLooper())
+    private var hid: BluetoothHidDevice? = null
+    private var modo = Modo.NADA
+    private var destino: String? = null
+    private var digitos = ""
+    private var sesion = 0
+    private var soltadoEn = 0L
+
+    /** Ya llegó la PAX en esta sesión: lo que sigue (escribir o recordarla) va una sola vez. */
+    private var atendida = false
+    private var receptor: BroadcastReceiver? = null
+    private val sinRespuesta = Runnable {
+        if (modo == Modo.MANDAR && !atendida) terminarConFallo(TecladoPax.sinConexion())
+    }
+
+    /** Escribe `digitos` (y Enter) en la PAX de `direccion`, ya vinculada. */
+    fun mandar(digitos: String, direccion: String) {
+        soltar()
+        this.digitos = digitos
+        destino = direccion
+        modo = Modo.MANDAR
+        manos.postDelayed(sinRespuesta, TecladoPax.ESPERA_CONECTAR_S * 1000L)
+        abrirCuandoSePueda()
+    }
+
+    /** La primera vez: registra el teclado y espera a que la PAX se conecte para recordarla. */
+    fun esperarPax() {
+        soltar()
+        digitos = ""
+        destino = null
+        modo = Modo.ESPERAR
+        escucharVinculos()
+        abrirCuandoSePueda()
+    }
+
+    /** Suelta todo: deja de ser teclado. Se puede llamar las veces que sea. */
+    fun soltar() {
+        sesion++
+        manos.removeCallbacksAndMessages(null)
+        modo = Modo.NADA
+        atendida = false
+        val r = receptor
+        receptor = null
+        if (r != null) try { ctx.unregisterReceiver(r) } catch (err: Throwable) { Traza.anota("TecladoBluetooth.receptor", err) }
+        val h = hid
+        hid = null
+        if (h != null) {
+            // Aunque el registro no haya contestado todavía: a otra app no la toca (Android revisa quién llama).
+            try { h.unregisterApp() } catch (err: Throwable) { Traza.anota("TecladoBluetooth.soltarRegistro", err) }
+            cerrarPerfil(h)
+            soltadoEn = SystemClock.elapsedRealtime()
+        }
+    }
+
+    // ── El perfil y el registro del teclado ─────────────────────────
+
+    private fun abrirCuandoSePueda() {
+        val espera = TecladoPax.ENTRE_SESIONES_MS - (SystemClock.elapsedRealtime() - soltadoEn)
+        if (espera > 0L) manos.postDelayed({ abrir() }, espera) else abrir()
+    }
+
+    private fun cerrarPerfil(proxy: BluetoothProfile) {
+        try {
+            PaxBluetooth.adaptador(ctx)?.closeProfileProxy(BluetoothProfile.HID_DEVICE, proxy)
+        } catch (err: Throwable) {
+            Traza.anota("TecladoBluetooth.cerrarPerfil", err)
+        }
+    }
+
+    private fun abrir() {
+        if (modo == Modo.NADA) return
+        val a = PaxBluetooth.adaptador(ctx)
+        if (a == null) {
+            terminarConFallo(TecladoPax.SIN_BLUETOOTH)
+            return
+        }
+        val mia = sesion
+        val perfil = object : BluetoothProfile.ServiceListener {
+            override fun onServiceConnected(p: Int, proxy: BluetoothProfile) {
+                if (p != BluetoothProfile.HID_DEVICE) return
+                val h = proxy as? BluetoothHidDevice
+                if (mia != sesion || modo == Modo.NADA || hid != null || h == null) {
+                    // Llegó tarde (la sesión ya se soltó) o no es el perfil de teclado.
+                    cerrarPerfil(proxy)
+                    if (mia == sesion && modo != Modo.NADA && h == null) terminarConFallo(TecladoPax.SIN_PERFIL)
+                    return
+                }
+                hid = h
+                registrar(h, mia)
+            }
+
+            override fun onServiceDisconnected(p: Int) {
+                if (p != BluetoothProfile.HID_DEVICE || mia != sesion) return
+                hid = null
+                if (modo != Modo.NADA && !atendida) terminarConFallo(TecladoPax.fallo("perfil", "Android cerró el perfil de teclado"))
+            }
+        }
+        val ok = try {
+            a.getProfileProxy(ctx, perfil, BluetoothProfile.HID_DEVICE)
+        } catch (err: SecurityException) {
+            terminarConFallo(TecladoPax.SIN_PERMISO)
+            return
+        } catch (err: Throwable) {
+            terminarConFallo(TecladoPax.fallo("perfil", err.message ?: err.javaClass.simpleName))
+            return
+        }
+        if (!ok) terminarConFallo(TecladoPax.SIN_PERFIL)
+    }
+
+    private fun registrar(h: BluetoothHidDevice, mia: Int) {
+        val llamadas = object : BluetoothHidDevice.Callback() {
+            override fun onAppStatusChanged(conectado: BluetoothDevice?, registrada: Boolean) {
+                if (mia != sesion || modo == Modo.NADA) return
+                if (!registrada) {
+                    // Lo soltó Android: otra app se registró o esta dejó de estar al frente.
+                    if (!atendida) terminarConFallo(TecladoPax.fallo("registrar", "Android soltó el teclado"))
+                    return
+                }
+                if (conectado != null && (modo == Modo.ESPERAR || conectado.address == destino)) {
+                    alConectar(conectado)
+                    return
+                }
+                // La primera vez la conexión llega de la PAX (al vincularse o al tocar el celular en su lista).
+                if (modo == Modo.MANDAR) conectar()
+            }
+
+            override fun onConnectionStateChanged(device: BluetoothDevice, estado: Int) {
+                if (mia != sesion) return
+                if (estado == BluetoothProfile.STATE_CONNECTED) alConectar(device)
+            }
+        }
+        val sdp = BluetoothHidDeviceAppSdpSettings(
+            TecladoPax.NOMBRE, TecladoPax.DESCRIPCION, TecladoPax.PROVEEDOR,
+            BluetoothHidDevice.SUBCLASS1_KEYBOARD, TecladoPax.DESCRIPTOR,
+        )
+        val ok = try {
+            h.registerApp(sdp, null, null, ContextCompat.getMainExecutor(ctx), llamadas)
+        } catch (err: SecurityException) {
+            terminarConFallo(TecladoPax.SIN_PERMISO)
+            return
+        } catch (err: Throwable) {
+            terminarConFallo(TecladoPax.fallo("registrar", err.message ?: err.javaClass.simpleName))
+            return
+        }
+        if (!ok) terminarConFallo(TecladoPax.fallo("registrar", TecladoPax.NO_REGISTRA))
+    }
+
+    // ── Conectar, escribir y desconectar ─────────────────────────────
+
+    private fun conectar() {
+        val h = hid ?: return
+        val d = destino ?: return
+        try {
+            val pax = PaxBluetooth.adaptador(ctx)?.getRemoteDevice(d)
+            if (pax == null) {
+                terminarConFallo(TecladoPax.fallo("conectar", "sin la PAX $d"))
+                return
+            }
+            if (h.getConnectionState(pax) == BluetoothProfile.STATE_CONNECTED) {
+                alConectar(pax)
+                return
+            }
+            if (!h.connect(pax)) terminarConFallo(TecladoPax.fallo("conectar", "Android no dejó conectar con la PAX"))
+        } catch (err: SecurityException) {
+            terminarConFallo(TecladoPax.SIN_PERMISO)
+        } catch (err: Throwable) {
+            terminarConFallo(TecladoPax.fallo("conectar", err.message ?: err.javaClass.simpleName))
+        }
+    }
+
+    private fun alConectar(device: BluetoothDevice) {
+        if (atendida) return
+        when (modo) {
+            Modo.NADA -> return
+            Modo.MANDAR -> {
+                if (device.address != destino) return
+                atendida = true
+                manos.removeCallbacks(sinRespuesta)
+                val mia = sesion
+                manos.postDelayed({ if (mia == sesion) escribir(device) }, TecladoPax.ANTES_DE_ESCRIBIR_MS)
+            }
+            Modo.ESPERAR -> {
+                atendida = true
+                destino = device.address
+                val nombre = try { device.name } catch (err: Throwable) { null }
+                oyente.alVincular(device.address, nombre?.takeIf { it.isNotBlank() } ?: device.address)
+                desconectar(device)
+            }
+        }
+    }
+
+    private fun escribir(device: BluetoothDevice) {
+        val h = hid
+        if (h == null || modo != Modo.MANDAR) return
+        val mia = sesion
+        val reportes = TecladoPax.reportes(TecladoPax.teclas(digitos))
+        val paso = object : Runnable {
+            var i = 0
+            override fun run() {
+                if (mia != sesion || modo != Modo.MANDAR) return
+                if (i >= reportes.size) {
+                    oyente.alEscribir(TecladoPax.listo(digitos))
+                    manos.postDelayed({ if (mia == sesion) desconectar(device) }, TecladoPax.SOLTAR_MS)
+                    return
+                }
+                val ok = try {
+                    h.sendReport(device, TecladoPax.REPORTE, reportes[i])
+                } catch (err: Throwable) {
+                    Traza.anota("TecladoBluetooth.reporte", err)
+                    false
+                }
+                if (!ok) {
+                    terminarConFallo(TecladoPax.falloAlEscribir(i / 2 + 1, reportes.size / 2))
+                    return
+                }
+                i++
+                manos.postDelayed(this, TecladoPax.PAUSA_TECLA_MS)
+            }
+        }
+        manos.post(paso)
+    }
+
+    private fun desconectar(device: BluetoothDevice) {
+        try { hid?.disconnect(device) } catch (err: Throwable) { Traza.anota("TecladoBluetooth.desconectar", err) }
+        val mia = sesion
+        manos.postDelayed({ if (mia == sesion) soltar() }, 300L)
+    }
+
+    private fun terminarConFallo(texto: String) {
+        val habia = modo != Modo.NADA
+        soltar()
+        if (habia) oyente.alFallar(texto)
+    }
+
+    /**
+     * La primera vez: en cuanto la PAX queda vinculada, se le pide la
+     * conexión del teclado desde el celular (por si la PAX no la pide
+     * sola). EXPORTED porque el aviso lo manda la app de Bluetooth del
+     * sistema, no esta; con NOT_EXPORTED, en Android 12 o menos androidx le
+     * pondría un permiso que esa app no tiene.
+     */
+    private fun escucharVinculos() {
+        val r = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) {
+                if (modo != Modo.ESPERAR || atendida) return
+                if (i.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.BOND_NONE) != BluetoothDevice.BOND_BONDED) return
+                val d: BluetoothDevice = (
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+                    else @Suppress("DEPRECATION") i.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE)
+                    ) ?: return
+                val h = hid ?: return
+                try {
+                    if (h.getConnectionState(d) != BluetoothProfile.STATE_CONNECTED) h.connect(d)
+                } catch (err: Throwable) {
+                    Traza.anota("TecladoBluetooth.vinculo", err)
+                }
+            }
+        }
+        receptor = r
+        try {
+            ContextCompat.registerReceiver(ctx, r, IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED), ContextCompat.RECEIVER_EXPORTED)
+        } catch (err: Throwable) {
+            Traza.anota("TecladoBluetooth.escuchar", err)
+            receptor = null
+        }
+    }
+}

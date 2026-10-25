@@ -200,6 +200,54 @@ jobs:
                           print('Permisos agregados:', ', '.join(faltantes))
           PYEOF
 
+      # v489 · «Mandar a la PAX»: el celular hace de teclado Bluetooth de la
+      # PAX (BluetoothHidDevice). BLUETOOTH y BLUETOOTH_ADMIN hasta Android
+      # 11; BLUETOOTH_CONNECT y BLUETOOTH_ADVERTISE desde Android 12 (el grupo
+      # «Dispositivos cercanos», que se pide en la ficha). Paso propio
+      # (CLAUDE.md §6). Se busca el nombre EXACTO: «BLUETOOTH» está dentro de
+      # «BLUETOOTH_CONNECT» y un `in` de texto lo daría por declarado.
+      - name: Declarar los permisos de Bluetooth (Mandar a la PAX)
+        run: |
+          python3 << 'PYEOF'
+          import re
+          import xml.etree.ElementTree as ET
+
+          MANIFEST = 'android/app/src/main/AndroidManifest.xml'
+          PERMISOS = [
+              ('android.permission.BLUETOOTH', ' android:maxSdkVersion="30"'),
+              ('android.permission.BLUETOOTH_ADMIN', ' android:maxSdkVersion="30"'),
+              ('android.permission.BLUETOOTH_CONNECT', ''),
+              ('android.permission.BLUETOOTH_ADVERTISE', ''),
+          ]
+          FUNCION = 'android.hardware.bluetooth'
+          try:
+              s = open(MANIFEST, encoding='utf-8').read()
+          except Exception as e:
+              raise SystemExit('Bluetooth: no se pudo leer el manifest -> ' + str(e))
+          lineas = []
+          for p, extra in PERMISOS:
+              if re.search(r'android:name="' + re.escape(p) + '"', s):
+                  print('Bluetooth: ya estaba', p)
+              else:
+                  lineas.append(f'    <uses-permission android:name="{p}"{extra} />')
+          if not re.search(r'android:name="' + re.escape(FUNCION) + '"', s):
+              # Sin esto, pedir BLUETOOTH vuelve obligatorio el Bluetooth para instalar desde una tienda.
+              lineas.append(f'    <uses-feature android:name="{FUNCION}" android:required="false" />')
+          if not lineas:
+              print('Bluetooth: ya estaba todo declarado')
+          else:
+              m = re.search(r'<manifest\b[^>]*>', s)
+              if not m:
+                  raise SystemExit('Bluetooth: no se encontró la etiqueta <manifest>')
+              nuevo = s[:m.end()] + '\n' + '\n'.join(lineas) + s[m.end():]
+              try:
+                  ET.fromstring(nuevo)
+              except Exception as e:
+                  raise SystemExit('Bluetooth: el parche habría roto el XML -> ' + str(e))
+              open(MANIFEST, 'w', encoding='utf-8').write(nuevo)
+              print('Bluetooth: agregado\n' + '\n'.join(lineas))
+          PYEOF
+
       # Ideas #24 y #28 del MD: orientación vertical fija (que no se voltee
       # si alguien gira el teléfono sin querer) y la barra de navegación de
       # Android coloreada para que combine con el tema oscuro. Son ajustes

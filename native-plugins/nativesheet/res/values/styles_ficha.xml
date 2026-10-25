@@ -42,4 +42,15 @@
         <item name="android:focusable">true</item>
     </style>
 
+    <!-- v489 · Un paso del panel «Conectar con la PAX» (ficha Gala). -->
+    <style name="GalaPaxPaso">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">12dp</item>
+        <item name="android:fontFamily">@font/gala_sans</item>
+        <item name="android:lineSpacingMultiplier">1.25</item>
+        <item name="android:textColor">@color/gala_tinta</item>
+        <item name="android:textSize">15sp</item>
+    </style>
+
 </resources>
