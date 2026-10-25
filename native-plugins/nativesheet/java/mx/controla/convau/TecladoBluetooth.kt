@@ -22,8 +22,9 @@ import androidx.core.content.ContextCompat
  * ═══════════════════════════════════════════════════════════════════
  *
  * Una sesión corta del perfil de teclado de Android (BluetoothHidDevice,
- * Android 9 o más): se registra el teclado, se conecta a la PAX, se
- * escriben los números y Enter, se desconecta y se suelta todo. Entre una
+ * Android 9 o más): se registra el teclado, se conecta a la PAX, se borra
+ * el campo (v491), se escriben los números y Enter, se desconecta y se
+ * suelta todo. Entre una
  * sesión y otra el celular no es teclado: la PAX no se queda con un
  * teclado conectado (le escondería el suyo en pantalla) ni se reconecta
  * sola. PLAN-GALA.md §45.
@@ -300,7 +301,8 @@ class TecladoBluetooth(contexto: Context, private val oyente: Oyente) {
         val h = hid
         if (h == null || modo != Modo.MANDAR) return
         val mia = sesion
-        val reportes = TecladoPax.reportes(TecladoPax.teclas(digitos))
+        // v491 · Primero se borra lo que tenga el campo (la búsqueda anterior), luego los números y Enter.
+        val reportes = TecladoPax.reportesMandar(digitos)
         val paso = object : Runnable {
             var i = 0
             override fun run() {

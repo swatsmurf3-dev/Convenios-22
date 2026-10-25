@@ -44,11 +44,44 @@ class TecladoPaxTest {
         assertEquals(34, TecladoPax.reportes(TecladoPax.teclas(TecladoPax.digitos("01-01-09364-1709437"))).size)
     }
 
+    /** v491 · Antes de los números se borra el campo: Ctrl+A, Retroceso, Fin y los retrocesos. */
+    @Test fun borraElCampo() {
+        val b = TecladoPax.reportesBorrar()
+        assertEquals(4 + 2 * (2 + TecladoPax.RETROCESOS), b.size)
+        for (x in b) assertEquals(8, x.size)
+        // Ctrl apretado, A con Ctrl, se suelta la A, se suelta el Ctrl.
+        assertArrayEquals(byteArrayOf(TecladoPax.CTRL.toByte(), 0, 0, 0, 0, 0, 0, 0), b[0])
+        assertArrayEquals(byteArrayOf(TecladoPax.CTRL.toByte(), 0, 0x04, 0, 0, 0, 0, 0), b[1])
+        assertArrayEquals(byteArrayOf(TecladoPax.CTRL.toByte(), 0, 0, 0, 0, 0, 0, 0), b[2])
+        assertArrayEquals(ByteArray(8), b[3])
+        // Retroceso (borra lo seleccionado) y Fin, apretados y sueltos.
+        assertArrayEquals(byteArrayOf(0, 0, 0x2A, 0, 0, 0, 0, 0), b[4])
+        assertArrayEquals(ByteArray(8), b[5])
+        assertArrayEquals(byteArrayOf(0, 0, 0x4D, 0, 0, 0, 0, 0), b[6])
+        // Y los retrocesos, por si la app no entiende Ctrl+A: más que el número más largo con guiones.
+        val retrocesos = b.drop(8).filterIndexed { i, _ -> i % 2 == 0 }
+        assertEquals(TecladoPax.RETROCESOS, retrocesos.size)
+        for (r in retrocesos) assertEquals(TecladoPax.BORRAR.toByte(), r[2])
+        assertTrue(TecladoPax.RETROCESOS > "#01-01-09364-1709437".length)
+        // Ninguna tecla de borrar lleva Shift ni nada más que el Ctrl de Ctrl+A.
+        assertTrue(b.drop(4).all { it[0] == 0.toByte() })
+        // Lo que se manda: primero borrar, luego los números y Enter.
+        val m = TecladoPax.reportesMandar("019")
+        assertEquals(b.size + 8, m.size)
+        for (i in b.indices) assertArrayEquals(b[i], m[i])
+        assertArrayEquals(byteArrayOf(0, 0, 0x27, 0, 0, 0, 0, 0), m[b.size])
+        assertArrayEquals(byteArrayOf(0, 0, TecladoPax.ENTER.toByte(), 0, 0, 0, 0, 0), m[m.size - 2])
+        assertArrayEquals(ByteArray(8), m.last())
+        // Las teclas nuevas caben en el descriptor (hasta la 101).
+        assertTrue(TecladoPax.FIN <= 0x65 && TecladoPax.BORRAR <= 0x65)
+    }
+
     @Test fun esRapido() {
-        // El número más largo (20 cifras) y Enter: de conectarse a soltar la PAX, menos de 2.5 s.
-        val reportes = TecladoPax.reportes(TecladoPax.teclas("0".repeat(20))).size
+        // El número más largo (20 cifras), con el campo borrado antes y Enter: de conectarse a soltar
+        // la PAX, menos de 3.5 s.
+        val reportes = TecladoPax.reportesMandar("0".repeat(20)).size
         val ms = TecladoPax.ANTES_DE_ESCRIBIR_MS + reportes * TecladoPax.PAUSA_TECLA_MS + TecladoPax.SOLTAR_MS
-        assertTrue("tarda $ms ms", ms < 2500L)
+        assertTrue("tarda $ms ms", ms < 3500L)
         // La espera de la conexión cubre la pausa entre una sesión y otra, con margen para conectarse.
         assertTrue(TecladoPax.ESPERA_CONECTAR_S * 1000L >= TecladoPax.ENTRE_SESIONES_MS + 5000L)
         // v490 · Tras vincular se le da tiempo a la PAX, pero cabe de sobra en los 2 minutos visibles.

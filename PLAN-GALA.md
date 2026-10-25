@@ -2108,6 +2108,15 @@ o más. El botón de copiar se queda.
 Enter (`TecladoPax.digitos`, `TecladoPax.teclas`). Sin letras ni guiones: el guion sale distinto según
 el teclado que tenga configurado la PAX.
 
+**v491 · Antes de los números, borra el campo** (Angel, 25-oct, con un video de la PAX: «para buscar a otro
+tengo que borrar el número de cliente anterior y poner uno nuevo, ¿eso no hace la app?»). En la «Búsqueda
+de clientes» de la PAX se queda el número de la búsqueda anterior y lo nuevo saldría pegado al viejo.
+Ahora lo primero que se manda es Ctrl+A y Retroceso (seleccionar todo y borrarlo) y, por si la app de la
+PAX no entiende Ctrl+A, Fin y 25 retrocesos (más que el número más largo con guiones). En un campo vacío
+los retrocesos no hacen nada. Todo el envío del número más largo tarda menos de 3.5 s
+(`TecladoPax.reportesMandar`). Borra lo que tenga el campo donde esté el cursor: se usa con la búsqueda
+abierta, como hasta ahora.
+
 **La primera vez** (y cuando la PAX recordada ya no está vinculada), dentro de la ficha sube el panel
 «Conectar con la PAX»:
 1. «Hacer visible»: Android pregunta si deja ver el celular 2 minutos.
@@ -2432,6 +2441,10 @@ Además, la primera vez:
 - **v489 · La primera vez no escribe.** Al conectarse por primera vez, la PAX está en sus ajustes de
   Bluetooth, no en el campo: los números no tendrían dónde caer y el Enter tocaría lo que esté enfocado. Se
   recuerda la PAX y se dice qué sigue; cuesta un toque más, una sola vez.
+- **v491 · Se borra con Ctrl+A y además con retrocesos.** Ctrl+A borra todo de una vez donde Android lo
+  entiende (los campos de texto normales); los retrocesos desde el final cubren una app que no lo entienda.
+  No se toca la pantalla para entrar al campo: a ciegas, un toque en el lugar equivocado puede confirmar algo
+  en la app del banco.
 - **v490 · La PAX en `GalaEstado` y no en `PrefsNativas`.** `PrefsNativas` es la copia de lo que JS guardaba
   en localStorage y solo acepta sus claves; agregar `paxDireccion` a sus listas la habría mandado también a
   JS, que nunca la usa. `GalaEstado` ya es el lugar de lo que solo recuerda Kotlin (lo dice su cabecera).
