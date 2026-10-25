@@ -146,6 +146,9 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
     /** v456 · Las secciones de la ficha para consultar (Gala.FICHA_CONSULTA); null = la ficha de la v455. */
     private var consulta: FichaConsultaVista? = null
 
+    /** v489 · «Mandar a la PAX» (Gala.MANDAR_PAX): el botón de la tarjeta y su panel. */
+    private var pax: FichaPaxGala? = null
+
     private fun dp(v: Float) = Gala.dp(ctx, v)
 
     // ═════════════════════════════════════════════════════════════════
@@ -271,7 +274,23 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
         v<View>(R.id.fgAvisoMarca).background = GalaPiezas.oro(ctx, 13f)
 
         if (Gala.FICHA_CONSULTA) montarConsulta()
+        if (Gala.MANDAR_PAX) montarPax()
     }
+
+    /** v489 · El botón «Mandar a la PAX» y el panel de la primera vez (FichaPaxGala). */
+    private fun montarPax() {
+        try {
+            pax = FichaPaxGala(hoja, raiz) { texto, error -> mostrarAviso(texto, error) }.also { it.montar() }
+        } catch (err: Throwable) {
+            Traza.anota("FichaHojaGala.pax", err)
+            pax = null
+        }
+    }
+
+    // v489 · Lo que Android contestó a la hoja (ClienteSheet) para «Mandar a la PAX».
+    fun alPermisosPax() { pax?.alPermisos() }
+    fun alPrenderPax(ok: Boolean) { pax?.alPrender(ok) }
+    fun alVisiblePax(resultado: Int) { pax?.alVisible(resultado) }
 
     /**
      * v456 · La ficha para consultar: sus secciones (FichaConsultaVista) y
@@ -366,6 +385,9 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
         nombre.text = nombreVisible
         pintarChips(zona, diaPago, estado, semanasAtraso, esNoContactable)
         pintarNumero(numCliente)
+        pax?.let {
+            try { it.pintar(numCliente) } catch (err: Throwable) { Traza.anota("FichaHojaGala.paxPintar", err) }
+        }
         pintarAcciones(nombreVisible, telefono, mostrarWhatsapp, domicilio)
 
         cobrar.visibility = if (puedeCobrar) View.VISIBLE else View.GONE
@@ -783,13 +805,19 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
         }
     }
 
-    private fun mostrarAviso(texto: String) {
+    /**
+     * v489: `error` cambia la palomita por la alerta y lo deja más tiempo (los
+     * de la PAX dicen la causa y hay que alcanzar a leerla); uno largo, aunque
+     * salga bien, también se queda más.
+     */
+    private fun mostrarAviso(texto: String, error: Boolean = false) {
         v<TextView>(R.id.fgAvisoTexto).text = texto
+        v<ImageView>(R.id.fgAvisoIcono).setImageResource(if (error) R.drawable.gala_ic_alerta else R.drawable.gala_ic_palomita)
         aviso.removeCallbacks(quitarAviso)
         aviso.visibility = View.VISIBLE
         GalaMov.pop(aviso, 0L, 520L)
         aviso.announceForAccessibility(texto)
-        aviso.postDelayed(quitarAviso, 2000L)
+        aviso.postDelayed(quitarAviso, if (error) 6000L else maxOf(2000L, texto.length * 60L))
     }
 
     private fun ocultarAviso() {
@@ -857,6 +885,7 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
         animBrillo = null
         brillo.visibility = View.INVISIBLE
         aviso.removeCallbacks(quitarAviso)
+        pax?.alParar()
     }
 }
 

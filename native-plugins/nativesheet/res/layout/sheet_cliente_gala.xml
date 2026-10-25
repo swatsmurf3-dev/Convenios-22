@@ -216,6 +216,30 @@
                         android:textColor="@color/gala_tinta_tarjeta"
                         android:textSize="25sp"
                         tools:text="01-01-09305-1774743" />
+
+                    <!--
+                      v489 · «Mandar a la PAX» (Gala.MANDAR_PAX, PLAN-GALA §45): el
+                      celular hace de teclado de la PAX. Lo muestra FichaPaxGala (con
+                      él la tarjeta crece a 240dp); el fondo de oro va en el código.
+                    -->
+                    <TextView
+                        android:id="@+id/fgPax"
+                        android:layout_width="wrap_content"
+                        android:layout_height="48dp"
+                        android:layout_marginTop="12dp"
+                        android:contentDescription="Mandar el número de cliente a la PAX"
+                        android:drawablePadding="10dp"
+                        android:fontFamily="@font/gala_sans_semi"
+                        android:gravity="center_vertical"
+                        android:maxLines="1"
+                        android:paddingStart="18dp"
+                        android:paddingEnd="22dp"
+                        android:stateListAnimator="@animator/gala_toque"
+                        android:text="Mandar a la PAX"
+                        android:textColor="@color/gala_sobre_oro"
+                        android:textSize="15sp"
+                        android:visibility="gone"
+                        tools:visibility="visible" />
                 </LinearLayout>
             </FrameLayout>
 
@@ -810,17 +834,155 @@
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 
-    <!-- «Número copiado»: llega con resorte abajo y se va solo. -->
+    <!--
+      v489 · «Conectar con la PAX»: el panel de la primera vez, DENTRO de la
+      ficha (no es otra hoja encima). El velo tapa la ficha y no deja tocarla;
+      lo abre y lo cierra FichaPaxGala. Los pasos, el estado y los botones
+      llevan su texto en el código (TecladoPax).
+    -->
+    <FrameLayout
+        android:id="@+id/fgPaxPanel"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clickable="true"
+        android:focusable="false"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/fgPaxHoja"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:background="@drawable/gala_bg_hoja"
+            android:clickable="true"
+            android:orientation="vertical"
+            android:paddingStart="26dp"
+            android:paddingTop="10dp"
+            android:paddingEnd="26dp"
+            android:paddingBottom="28dp">
+
+            <View
+                android:layout_width="40dp"
+                android:layout_height="5dp"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginBottom="18dp"
+                android:background="@drawable/gala_bg_agarre"
+                android:importantForAccessibility="no" />
+
+            <TextView
+                android:id="@+id/fgPaxRotulo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/gala_sans_semi"
+                android:letterSpacing="0.24"
+                android:textAllCaps="true"
+                android:textColor="@color/gala_oro"
+                android:textSize="11.5sp"
+                tools:text="Solo la primera vez" />
+
+            <TextView
+                android:id="@+id/fgPaxTitulo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:includeFontPadding="false"
+                android:textAppearance="@style/TextAppearance.Gala.TituloLista"
+                tools:text="Conectar con la PAX" />
+
+            <TextView
+                android:id="@+id/fgPaxExplica"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:fontFamily="@font/gala_sans"
+                android:lineSpacingMultiplier="1.3"
+                android:textColor="@color/gala_tenue"
+                android:textSize="13.5sp"
+                tools:text="Tu celular va a ser un teclado para la PAX. Se hace una vez y se queda recordado." />
+
+            <TextView
+                android:id="@+id/fgPaxPaso1"
+                style="@style/GalaPaxPaso"
+                android:layout_marginTop="20dp"
+                tools:text="1  Toca «Hacer visible» y acepta en tu celular." />
+
+            <TextView
+                android:id="@+id/fgPaxPaso2"
+                style="@style/GalaPaxPaso"
+                tools:text="2  En la PAX: Ajustes → Bluetooth → Vincular dispositivo nuevo → «Galaxy A15»." />
+
+            <TextView
+                android:id="@+id/fgPaxPaso3"
+                style="@style/GalaPaxPaso"
+                tools:text="3  Acepta el código en las dos pantallas." />
+
+            <TextView
+                android:id="@+id/fgPaxEstado"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:fontFamily="@font/gala_sans_media"
+                android:lineSpacingMultiplier="1.2"
+                android:textColor="@color/gala_oro"
+                android:textSize="14.5sp"
+                tools:text="Esperando a la PAX… quedan 1:52" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/fgPaxCancelar"
+                    android:layout_width="0dp"
+                    android:layout_height="52dp"
+                    android:layout_weight="2"
+                    android:background="@drawable/gala_bg_btn_vidrio"
+                    android:fontFamily="@font/gala_sans_media"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:textColor="@color/gala_tinta"
+                    android:textSize="15sp"
+                    tools:text="Cancelar" />
+
+                <TextView
+                    android:id="@+id/fgPaxVisible"
+                    android:layout_width="0dp"
+                    android:layout_height="52dp"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="3"
+                    android:background="@drawable/gala_bg_btn_oro"
+                    android:fontFamily="@font/gala_sans_semi"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:textColor="@color/gala_sobre_oro"
+                    android:textSize="15sp"
+                    tools:text="Hacer visible" />
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
+
+    <!--
+      «Número copiado» y los avisos de la PAX: llega con resorte abajo y se va
+      solo. v489: crece a dos renglones (los de la PAX son largos) y el ícono
+      cambia a la alerta cuando algo no se pudo (fgAvisoIcono).
+    -->
     <LinearLayout
         android:id="@+id/fgAviso"
         android:layout_width="wrap_content"
-        android:layout_height="48dp"
+        android:layout_height="wrap_content"
         android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginStart="20dp"
+        android:layout_marginEnd="20dp"
         android:layout_marginBottom="28dp"
         android:gravity="center_vertical"
+        android:minHeight="48dp"
         android:orientation="horizontal"
         android:paddingStart="14dp"
+        android:paddingTop="8dp"
         android:paddingEnd="18dp"
+        android:paddingBottom="8dp"
         android:visibility="gone">
 
         <FrameLayout
@@ -829,6 +991,7 @@
             android:layout_height="26dp">
 
             <ImageView
+                android:id="@+id/fgAvisoIcono"
                 android:layout_width="14dp"
                 android:layout_height="14dp"
                 android:layout_gravity="center"

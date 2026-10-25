@@ -192,9 +192,55 @@ abstract class HojasCasos(modoSol: Boolean) : Base(modoSol) {
         soloGala()
         ficha(alCorriente) { hoja, _ ->
             val g = Montaje.leer(hoja, "gala")!!
-            Montaje.llamar(g, "mostrarAviso", "Número copiado")
+            Montaje.llamar(g, "mostrarAviso", "Número copiado", false)
         }
     }
+
+    // ── v489 · «Mandar a la PAX» ────────────────────────────────────
+
+    private fun soloPax() {
+        soloGala()
+        org.junit.Assume.assumeTrue("Gala.MANDAR_PAX apagado", mx.controla.convau.Gala.MANDAR_PAX)
+    }
+
+    /** Un aviso de la ficha, como lo deja FichaPaxGala (`error` = con la alerta). */
+    private fun avisoPax(texto: String, error: Boolean) {
+        soloPax()
+        ficha(alCorriente) { hoja, _ -> Montaje.llamar(Montaje.leer(hoja, "gala")!!, "mostrarAviso", texto, error) }
+    }
+
+    /**
+     * El panel de la primera vez, como queda al aceptar «Hacer visible» (sin
+     * Bluetooth aquí: se pinta el estado a mano, con el nombre de un celular).
+     */
+    private fun panelPax(estado: String, error: Boolean, esperando: Boolean) {
+        soloPax()
+        ficha(alCorriente) { hoja, _ ->
+            val pax = Montaje.leer(Montaje.leer(hoja, "gala")!!, "pax")!!
+            Montaje.llamar(pax, "abrirPanel", mx.controla.convau.TecladoPax.ANTES_DE_VISIBLE, false)
+            val pasos = mx.controla.convau.TecladoPax.pasos("Galaxy A15 de Angel")
+            val v = hoja.requireView()
+            v.findViewById<android.widget.TextView>(mx.controla.convau.R.id.fgPaxPaso1).text = pasos[0]
+            v.findViewById<android.widget.TextView>(mx.controla.convau.R.id.fgPaxPaso2).text = pasos[1]
+            v.findViewById<android.widget.TextView>(mx.controla.convau.R.id.fgPaxPaso3).text = pasos[2]
+            Montaje.llamar(pax, "pintarEstado", estado, error, false)
+            Montaje.llamar(pax, "pintarVisible", !esperando)
+        }
+    }
+
+    /** El botón en la tarjeta del número. */
+    @Test fun fichaGalaPax() { soloPax(); ficha(alCorriente) }
+
+    @Test fun fichaGalaPaxConectar() = panelPax(mx.controla.convau.TecladoPax.esperando(112), error = false, esperando = true)
+
+    /** La PAX recordada ya no está vinculada: el panel lo dice con la alerta. */
+    @Test fun fichaGalaPaxYaNoVinculada() = panelPax(mx.controla.convau.TecladoPax.yaNoVinculada("A920Pro"), error = true, esperando = false)
+
+    @Test fun fichaGalaPaxListo() = avisoPax(mx.controla.convau.TecladoPax.listo("0101093641709437"), false)
+
+    @Test fun fichaGalaPaxVinculada() = avisoPax(mx.controla.convau.TecladoPax.yaVinculada("A920Pro"), false)
+
+    @Test fun fichaGalaPaxNoConecto() = avisoPax(mx.controla.convau.TecladoPax.sinConexion(), true)
 
     @Test fun nuevoCliente() {
         val fondo = fondoHoy()

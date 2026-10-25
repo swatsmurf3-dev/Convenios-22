@@ -1,8 +1,10 @@
 package mx.controla.convau
 
 import android.animation.ObjectAnimator
+import android.app.Activity
 import android.app.AlertDialog
 import android.content.DialogInterface
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -24,6 +26,8 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.RoundedBitmapDrawableFactory
 import androidx.core.widget.NestedScrollView
@@ -84,9 +88,23 @@ class ClienteSheet : BottomSheetDialogFragment() {
      */
     private var gala: FichaHojaGala? = null
 
+    /**
+     * v489 · «Mandar a la PAX» (Gala.MANDAR_PAX): el permiso «Dispositivos
+     * cercanos» y los pedidos de Bluetooth se hacen aquí, en la hoja
+     * (CLAUDE.md §7), y lo que conteste Android vuelve a la ficha Gala.
+     * Se registran en onCreate (después revienta).
+     */
+    private var lanzadorPermisosPax: ActivityResultLauncher<Array<String>>? = null
+    private var lanzadorBluetoothPax: ActivityResultLauncher<Intent>? = null
+    private var pedidoPax = ""
+
     companion object {
         /** Cuántos pagos se pintan antes del botón "ver todos". */
         private const val TOPE_HISTORIAL = 10
+
+        /** v489 · Lo que se le pidió a Android para «Mandar a la PAX» (ver pedirBluetoothPax). */
+        internal const val PAX_PRENDER = "prender"
+        internal const val PAX_VISIBLE = "visible"
 
         fun nuevaInstancia(datos: Bundle): ClienteSheet {
             val hoja = ClienteSheet()
@@ -758,6 +776,34 @@ class ClienteSheet : BottomSheetDialogFragment() {
         }
     }
 
+    /** v489 · Pide «Dispositivos cercanos» para mandar a la PAX. null = se preguntó; si no, por qué no. */
+    internal fun pedirPermisosPax(permisos: Array<String>): String? {
+        val l = lanzadorPermisosPax ?: return "la hoja no trae el pedido de permisos"
+        return try {
+            l.launch(permisos)
+            null
+        } catch (err: Throwable) {
+            Traza.anota("ClienteSheet.permisosPax", err)
+            err.message ?: err.javaClass.simpleName
+        }
+    }
+
+    /**
+     * v489 · Prender el Bluetooth (PAX_PRENDER) o hacer visible el celular
+     * (PAX_VISIBLE). null = Android preguntó; si no, por qué no.
+     */
+    internal fun pedirBluetoothPax(intent: Intent, pedido: String): String? {
+        val l = lanzadorBluetoothPax ?: return "la hoja no trae el pedido de Bluetooth"
+        return try {
+            pedidoPax = pedido
+            l.launch(intent)
+            null
+        } catch (err: Throwable) {
+            Traza.anota("ClienteSheet.bluetoothPax", err)
+            err.message ?: err.javaClass.simpleName
+        }
+    }
+
     override fun onStop() {
         super.onStop()
         gala?.alParar()
@@ -815,6 +861,17 @@ class ClienteSheet : BottomSheetDialogFragment() {
             try { dismissAllowingStateLoss() } catch (err: Throwable) { Traza.anota("ClienteSheet.restaurada", err) }
         } else {
             Traza.anota("ficha.onCreate", "hoja=${System.identityHashCode(this)}")
+        }
+        if (Gala.FICHA && Gala.MANDAR_PAX) {
+            lanzadorPermisosPax = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+                // Lo que vale es lo concedido ahora, no el mapa (llega vacío si se interrumpió la pregunta).
+                if (isAdded) gala?.alPermisosPax()
+            }
+            lanzadorBluetoothPax = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+                if (!isAdded) return@registerForActivityResult
+                if (pedidoPax == PAX_VISIBLE) gala?.alVisiblePax(r.resultCode)
+                else gala?.alPrenderPax(r.resultCode == Activity.RESULT_OK)
+            }
         }
     }
 
