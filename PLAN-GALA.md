@@ -2482,5 +2482,5 @@ Además, la primera vez:
   suelta antes.
 - **v492 · Sin notificación fija.** Android suelta el teclado de una app que no está al frente; las apps
   de teclado lo evitan con un servicio con notificación fija. Esta versión no lo trae: primero se
-  comprueba en la PAX que el teclado de esta app, conectado, no estorba; que aguante con la pantalla
-  apagada sería el paso siguiente.
+  comprueba en la PAX que el teclado de esta app, conectado, no estorba. Angel (26-oct) no quiere que
+  aguante con la pantalla apagada ni que se conecte solo al abrir la app: se queda así.

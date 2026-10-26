@@ -479,6 +479,8 @@ diseño en Figma: `https://www.figma.com/design/dn9JYPgwRKATf1YM7HDQ7p`.
   pantallas distintas y a mano es más rápido (Angel, v492).
 - Que la app vuelva a leer los archivos del banco: Angel prefiere mandarlos y que se carguen
   fuera de la app, con su OK (v492; el proceso está en `herramientas/archivos-del-banco.md`).
+- Que el teclado de la PAX aguante con la pantalla apagada (notificación fija) o se conecte solo al
+  abrir la app (Angel, v492).
 
 ---
 
