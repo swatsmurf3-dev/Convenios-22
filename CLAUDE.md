@@ -483,6 +483,9 @@ diseño en Figma: `https://www.figma.com/design/dn9JYPgwRKATf1YM7HDQ7p`.
   abrir la app (Angel, v492).
 - Un «seguimiento de otro día» en los mensajes (retomar el anterior, con ejemplos nuevos): «así
   déjalo» (Angel, v492).
+- Que la app sepa sola lo que contestó cada cliente (WhatsApp Web en un segundo celular, leer
+  notificaciones o la pantalla): leer WhatsApp con un programa va contra sus reglas y arriesga el
+  número; la captura a mano no le sirve en campo (Angel, v492).
 
 ---
 
