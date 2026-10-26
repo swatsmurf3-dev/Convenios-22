@@ -3041,7 +3041,7 @@ function promptAngel(c, { sel, anteriores = [] }) {
   const Saludo = mayus(saludo);
   const parte = franja === 'manana' ? 'la mañana' : franja === 'tarde' ? 'la tarde' : 'la noche';
   const seg = sel.tipo === 'seguimiento';
-  // v489 · El seguimiento de otro día (decidirTipoV489): { dias, ultimo, n }. El
+  // v493 · El seguimiento de otro día (decidirTipoV493): { dias, ultimo, n }. El
   // del mismo día no se presenta (segHoy); el de otro día, sí.
   const otro = seg && sel.otroDia ? sel.otroDia : null;
   const segHoy = seg && !otro;
@@ -3176,7 +3176,7 @@ function promptAngel(c, { sel, anteriores = [] }) {
   // con la nota que no deja pedir para hoy, «hoy» lo prohíbe otra regla.
   const diaPagoTxt = String(c.diaPago || '').trim().toLowerCase();
   const diaPagoHoyOk = franja !== 'noche' && !diaNota && !sinHoyNota && !noHoyLect;
-  // (v489 · En el seguimiento de otro día también, si hoy es su día de pago; «fue el lunes» ya lo dijo el primero.)
+  // (v493 · En el seguimiento de otro día también, si hoy es su día de pago; «fue el lunes» ya lo dijo el primero.)
   const DP = DIA_DE_PAGO_ANGEL && (!seg || otro) && diaPagoTxt ? (c.hoyEsDiaPago ? (diaPagoHoyOk ? 'hoy' : '') : noSabe && !otro ? 'fue' : '') : '';
   // (v464: el mismo día de pago, «Ya pasó su día de pago» era falso.)
   const pagoTxt = DP === 'hoy' && noSabe ? `Hoy es su día de pago (${diaPagoTxt}) y todavía no ves su abono; puede que ya lo haya hecho.`
@@ -3228,9 +3228,9 @@ function promptAngel(c, { sel, anteriores = [] }) {
   // 1, los seis los repetían) y no inventa una plática (d13: «lo que
   // platicamos», sin respuesta).
   const minTxt = Number.isFinite(sel.minutos) ? ` de hace ${Math.round(sel.minutos)} min` : '';
-  // v489 · El de otro día retoma su mensaje con su día, sin la cuenta ni la
+  // v493 · El de otro día retoma su mensaje con su día, sin la cuenta ni la
   // explicación (ya las leyó), y sin decir que no contestó (v467).
-  const otroTxt = otro ? `Ya le escribiste ${otro.dias} por su pago y todavía no ves su pago: este es tu seguimiento de otro día, como los de los ejemplos. Retoma tu mensaje una vez y con su día${otro.retoma ? `, por ejemplo: «${String(otro.retoma).replace(/^(¿?)(\p{L})/u, (x, q, l) => q + l.toUpperCase())}» (con tus palabras)` : ` («le escribí ${otro.n === 2 ? otro.dias : otro.ultimo}», «retomo el mensaje que le mandé ${otro.ultimo}»)`}, sin reclamo. No le ${cuenta ? 'repitas su cuenta ni le ' : ''}vuelvas a explicar por qué le escribes: ya va${cuenta ? 'n' : ''} en tu mensaje ${delDiaV489(otro.ultimo)}. No sabes si te contestó: no digas que no te ha contestado ni que no ha tenido oportunidad de responderte.` : '';
+  const otroTxt = otro ? `Ya le escribiste ${otro.dias} por su pago y todavía no ves su pago: este es tu seguimiento de otro día, como los de los ejemplos. Retoma tu mensaje una vez y con su día${otro.retoma ? `, por ejemplo: «${String(otro.retoma).replace(/^(¿?)(\p{L})/u, (x, q, l) => q + l.toUpperCase())}» (con tus palabras)` : ` («le escribí ${otro.n === 2 ? otro.dias : otro.ultimo}», «retomo el mensaje que le mandé ${otro.ultimo}»)`}, sin reclamo. No le ${cuenta ? 'repitas su cuenta ni le ' : ''}vuelvas a explicar por qué le escribes: ya va${cuenta ? 'n' : ''} en tu mensaje ${delDiaV493(otro.ultimo)}. No sabes si te contestó: no digas que no te ha contestado ni que no ha tenido oportunidad de responderte.` : '';
   const datos = [
     entradaTxt ? `Empieza así, tal cual (es ${parte}): «${entradaTxt}»` : `Saludo: «${Saludo}» (es ${parte}).`,
     !tn ? 'No tienes su nombre seguro: salúdalo sin nombre ni trato.'
@@ -3414,7 +3414,7 @@ function promptAngel(c, { sel, anteriores = [] }) {
     extra: literales.reduce((n, l) => n + palabrasDe(l), 0) + 15 * ((alt ? 1 : 0) + (fijo ? 1 : 0) + (c.oferta ? 1 : 0))
          + 10 * ((comoPidio ? 1 : 0) + (lect && lect.trato ? 1 : 0) + ademas.filter(x => /un parcial también está bien/.test(x)).length)
          + (DP ? 8 : 0)
-         // v489 · El seguimiento de otro día se presenta (unas 10 palabras más que el del mismo día).
+         // v493 · El seguimiento de otro día se presenta (unas 10 palabras más que el del mismo día).
          + (otro ? 10 : 0)
          // v478 · La campaña: lo que va tal cual ya cuenta (la activación, los moratorios) y lo
          // autorizado lleva sus 15. Con el modelo real, Detallado salía de 117 a 149 palabras
@@ -3506,7 +3506,7 @@ ${campana481 && !seg && !breve ? 'En párrafos cortos, separados por una línea 
   const SALUDO_RX = { manana: 'buenos\\s+d[ií]as', tarde: 'buenas\\s+tardes', noche: 'buenas\\s+noches' };
   exigir.push({ src: '\\b' + SALUDO_RX[franja] + '\\b', flags: 'i', txt: `el saludo de la hora («${Saludo}»)` });
   prohibir.push({ src: '\\b(?:' + Object.keys(SALUDO_RX).filter(k => k !== franja).map(k => SALUDO_RX[k]).join('|') + ')\\b', flags: 'i', txt: `es ${parte}: el saludo es «${Saludo}»`, enTodo: true });
-  // (v489 · El seguimiento de otro día se presenta y pide su pago con su monto,
+  // (v493 · El seguimiento de otro día se presenta y pide su pago con su monto,
   // de forma; la cuenta y los días no se le repiten.)
   if (!seg || otro) {
     // r2 · Sin distinguir acentos ni mayúsculas («Soy Ángel Ubaldo», «soy
@@ -3520,17 +3520,17 @@ ${campana481 && !seg && !breve ? 'En párrafos cortos, separados por una línea 
     // r2 · Sin monto, sus días de atraso (la v459 los fijaba en la oración de la cuenta).
     if (dias && !otro) exigir.push({ src: `(?<!\\d)${dias}\\s+d[ií]as?(?![\\p{L}])`, flags: 'iu', txt: `sus días de atraso: ${diasTxt}` });
   }
-  // v489 · El seguimiento de otro día retoma su mensaje (de forma); no dice que no
+  // v493 · El seguimiento de otro día retoma su mensaje (de forma); no dice que no
   // le contestó ni que fue hace un momento (de fondo: la app no lo sabe y el
   // anterior fue otro día).
   if (otro) {
-    exigir.push({ src: RETOMA_V489_SRC, flags: 'iu', txt: `que retomas lo que le escribiste ${otro.ultimo} («le escribí ${otro.ultimo}»)`, ...FM });
-    prohibir.push({ src: NO_CONTESTO_V489_SRC, flags: 'iu', txt: `no sabes si te contestó: no digas que no te ha contestado ni que no ha tenido oportunidad de responderte; di que le escribiste ${otro.ultimo}` });
-    prohibir.push({ src: HACE_RATO_V489_SRC, flags: 'iu', txt: `tu mensaje anterior fue ${otro.ultimo}, no hoy: dilo con su día («le escribí ${otro.ultimo}»)` });
+    exigir.push({ src: RETOMA_V493_SRC, flags: 'iu', txt: `que retomas lo que le escribiste ${otro.ultimo} («le escribí ${otro.ultimo}»)`, ...FM });
+    prohibir.push({ src: NO_CONTESTO_V493_SRC, flags: 'iu', txt: `no sabes si te contestó: no digas que no te ha contestado ni que no ha tenido oportunidad de responderte; di que le escribiste ${otro.ultimo}` });
+    prohibir.push({ src: HACE_RATO_V493_SRC, flags: 'iu', txt: `tu mensaje anterior fue ${otro.ultimo}, no hoy: dilo con su día («le escribí ${otro.ultimo}»)` });
     // (r2 · Su cuenta otra vez, por su folio —las últimas cifras—, de forma: en la prueba
     // real la repetía en 4 de 9 con «…donde todavía me aparece un atraso de…».)
     const folio = (String(cuenta).match(/(\d{5,})\D*$/) || [])[1] || '';
-    if (folio) prohibir.push({ src: `(?<!\\d)${folio}(?!\\d)`, flags: '', txt: `no le repitas su cuenta ni su atraso: ya van en tu mensaje ${delDiaV489(otro.ultimo)}; retómalo y pide su pago con su monto`, ...FM });
+    if (folio) prohibir.push({ src: `(?<!\\d)${folio}(?!\\d)`, flags: '', txt: `no le repitas su cuenta ni su atraso: ya van en tu mensaje ${delDiaV493(otro.ultimo)}; retómalo y pide su pago con su monto`, ...FM });
   }
   // r2 · La despedida, la fórmula y nada después (DESPEDIDA_ANGEL_SRC_IA): lo
   // que el modelo meta dentro o detrás ya no se salta la revisión.
@@ -4746,18 +4746,18 @@ export function elegirCampanaV481({ oferta = '', extension = 'normal', monto = 0
 }
 
 // ═════════════════════════════════════════════════════════════════
-// v489 · EL SEGUIMIENTO DE OTRO DÍA
+// v493 · EL SEGUIMIENTO DE OTRO DÍA
 // ═════════════════════════════════════════════════════════════════
 // Angel (24-oct): «Los mensajes ya llegan a un punto en el que le mandé 3
 // veces a un mismo cliente, ¿tienes alguna idea de hacer mi generador más
-// inteligente?». Hasta la v488 el seguimiento solo existía el mismo día (20
+// inteligente?». Hasta la v492 el seguimiento solo existía el mismo día (20
 // minutos después): cada día que le escribía a un cliente salía un primer
 // mensaje desde cero (la presentación, la cuenta, el atraso, la explicación,
 // «si ya pagó / si no», la oferta y la despedida) con otras palabras. Lo que
 // ya le había mandado (el turno que se guarda al tocar Enviar, 30 días) solo
 // servía para no copiar frases. Desde aquí, si ya le escribió por este crédito
-// otro día (los últimos DIAS_SEGUIMIENTO_V489, sin pagar ni contestar después:
-// decidirTipoV489 en banco-angel.mjs), el mensaje es su seguimiento:
+// otro día (los últimos DIAS_SEGUIMIENTO_V493, sin pagar ni contestar después:
+// decidirTipoV493 en banco-angel.mjs), el mensaje es su seguimiento:
 //   · con sus seguimientos de ejemplo, con «hace un momento / hace rato»
 //     cambiado por el día del anterior, sin los que solo sirven el mismo día
 //     (s09, s11, s30) ni los que dan por hecho que no contestó (s25, s28);
@@ -4769,48 +4769,50 @@ export function elegirCampanaV481({ oferta = '', extension = 'normal', monto = 0
 //     escribió.
 // Su estructura se queda (v483): el comprobante si ya pagó, su pago si no, la
 // oferta de pasar y su despedida. El banco de respaldo escribe lo mismo con sus
-// plantillas (seguimientoDeOtroDiaV489).
-// INTERRUPTOR: SEGUIMIENTO_V489 en false (o CONVAU_SEGUIMIENTO=apagado) = la
-// v488 byte por byte. Va sobre la v477: con CONVAU_CIERRE=apagado también se apaga.
-export const SEGUIMIENTO_V489 = true && CIERRE_V477 && process.env.CONVAU_SEGUIMIENTO !== 'apagado';
+// plantillas (seguimientoDeOtroDiaV493).
+// INTERRUPTOR: SEGUIMIENTO_V493 en false (o CONVAU_SEGUIMIENTO=apagado) = la
+// v492 byte por byte. Va sobre la v477: con CONVAU_CIERRE=apagado también se apaga.
+// (Se hizo como la v489; main ya la había usado y se renumeró. La semilla de
+// elegirRetomaV493 sigue en «r489»: con ella se probó con el modelo real.)
+export const SEGUIMIENTO_V493 = true && CIERRE_V477 && process.env.CONVAU_SEGUIMIENTO !== 'apagado';
 // Lo más viejo que cuenta como el mensaje anterior: después, otra vez un primer mensaje.
-export const DIAS_SEGUIMIENTO_V489 = 14;
+export const DIAS_SEGUIMIENTO_V493 = 14;
 /** El día de un mensaje visto desde hoy (AAAA-MM-DD): «ayer», «el jueves» (2 a 6 días) o «el jueves 8». */
-export function diaDelMensajeV489(fecha, hoy) {
+export function diaDelMensajeV493(fecha, hoy) {
   const n = diasDesde2026(hoy) - diasDesde2026(fecha);
   const f = new Date(Date.parse(fecha + 'T12:00:00Z'));
   const dia = DIAS_SEMANA[f.getUTCDay()];
   return n === 1 ? 'ayer' : n < 7 ? `el ${dia}` : `el ${dia} ${f.getUTCDate()}`;
 }
 /** Los días del hilo (AAAA-MM-DD, sin hoy): «el lunes», «el lunes y el jueves» o, de tres en adelante, «estos días». */
-export function diasDelHiloV489(fechas, hoy) {
+export function diasDelHiloV493(fechas, hoy) {
   const ds = [...new Set(Array.isArray(fechas) ? fechas : [])].filter(f => f && f < hoy).sort();
   if (!ds.length) return '';
-  return ds.length >= 3 ? 'estos días' : ds.map(f => diaDelMensajeV489(f, hoy)).join(' y ');
+  return ds.length >= 3 ? 'estos días' : ds.map(f => diaDelMensajeV493(f, hoy)).join(' y ');
 }
 /** «del jueves», «de ayer»: el día detrás de «tu mensaje». */
-export const delDiaV489 = d => (/^el\s/.test(d) ? 'del ' + d.slice(3) : 'de ' + d);
+export const delDiaV493 = d => (/^el\s/.test(d) ? 'del ' + d.slice(3) : 'de ' + d);
 /** Sus seguimientos con el día del anterior en lugar de «hace un momento / hace rato» (s01, s03, s16). */
-export function conDiaDelHiloV489(t, dia) {
+export function conDiaDelHiloV493(t, dia) {
   return dia ? String(t).replace(/\bhace\s+(?:un\s+momento|rato)\b/g, dia) : String(t);
 }
 // Lo que solo sirve el mismo día: s09 «para no dejar pendiente la comunicación
 // de hoy», s11 «Ya casi termino el día», s30 «Antes de terminar el día».
-export const MISMO_DIA_V489_RX = /\bcomunicaci[oó]n\s+de\s+hoy\b|\btermin\w*\s+el\s+d[ií]a\b/i;
+export const MISMO_DIA_V493_RX = /\bcomunicaci[oó]n\s+de\s+hoy\b|\btermin\w*\s+el\s+d[ií]a\b/i;
 // Que no le ha contestado: la app no lo sabe (v467). De fondo en el mensaje y,
 // en sus ejemplos, fuera los que lo dan por hecho (s09, s25, s28). (Con la
 // bandera «u»: tras una vocal con acento, `\b` no es fin de palabra.)
-export const NO_CONTESTO_V489_SRC = '\\bno\\s+(?:me\\s+)?ha\\s+(?:contestado|respondido)\\b|\\bno\\s+me\\s+(?:contest[oó]|respondi[oó])(?![\\p{L}])|\\bno\\s+(?:he\\s+)?(?:tenido|recibido)\\s+(?:su\\s+|ninguna\\s+)?respuesta\\b|\\bsin\\s+(?:su\\s+|ninguna\\s+)?respuesta\\b|\\boportunidad\\s+de\\s+(?:responder|contestar)\\w*';
+export const NO_CONTESTO_V493_SRC = '\\bno\\s+(?:me\\s+)?ha\\s+(?:contestado|respondido)\\b|\\bno\\s+me\\s+(?:contest[oó]|respondi[oó])(?![\\p{L}])|\\bno\\s+(?:he\\s+)?(?:tenido|recibido)\\s+(?:su\\s+|ninguna\\s+)?respuesta\\b|\\bsin\\s+(?:su\\s+|ninguna\\s+)?respuesta\\b|\\boportunidad\\s+de\\s+(?:responder|contestar)\\w*';
 // El anterior fue otro día: ni «hace un momento / hace rato / hace unos minutos», ni «hoy le escribí».
-export const HACE_RATO_V489_SRC = '\\bhace\\s+(?:un\\s+(?:momento|ratito|rato)|rato|ratito|un[oa]?s?\\s+(?:minutos?|momentos?|horas?))\\b|\\b(?:hoy|esta\\s+ma[ñn]ana|en\\s+la\\s+ma[ñn]ana)\\s+(?:temprano\\s+)?le\\s+(?:escrib|dej|coment|mand|envi)\\w*';
+export const HACE_RATO_V493_SRC = '\\bhace\\s+(?:un\\s+(?:momento|ratito|rato)|rato|ratito|un[oa]?s?\\s+(?:minutos?|momentos?|horas?))\\b|\\b(?:hoy|esta\\s+ma[ñn]ana|en\\s+la\\s+ma[ñn]ana)\\s+(?:temprano\\s+)?le\\s+(?:escrib|dej|coment|mand|envi)\\w*';
 // r3 · Cómo retoma su mensaje, con sus palabras (de sus seguimientos: s02 s15 s19
 // «retomo el mensaje…», s05 s23 «¿Pudo revisar lo que le comenté?», s03 s12 s16
 // «le vuelvo a escribir… lo que le comenté», s06 s25 «darle continuidad al
 // mensaje…», s21 «Como le comenté…») y «le escribí el lunes» (como dice su nota
 // cuando no contestó). Con una sola, el modelo la copiaba en 9 de 9: la escoge JS
-// (elegirRetomaV489), sin repetir la de sus últimos mensajes. `rx`: cómo se
+// (elegirRetomaV493), sin repetir la de sus últimos mensajes. `rx`: cómo se
 // reconoce en un texto.
-export const RETOMAS_V489 = [
+export const RETOMAS_V493 = [
   { id: 'retomo', t: d => `retomo el mensaje que le mandé ${d.ultimo}`, rx: /\bretom\w*/i },
   { id: 'escribi', t: d => `le escribí ${d.n === 2 ? d.dias : d.ultimo}`, rx: /\ble\s+escrib[ií](?![\p{L}])/iu },
   { id: 'pudo', t: d => `¿pudo revisar lo que le comenté ${d.ultimo}?`, rx: /\bpudo\s+revisar\b/i },
@@ -4822,16 +4824,16 @@ export const RETOMAS_V489 = [
  * r3 · La forma de retomar su mensaje en este seguimiento: en el orden de una
  * semilla del cliente y el día, la primera que no salga en sus dos últimos
  * mensajes (`anteriores`, el más reciente al final). `d`: el otroDia de
- * decidirTipoV489. Devuelve { id, t }.
+ * decidirTipoV493. Devuelve { id, t }.
  */
-export function elegirRetomaV489(d, { semilla = '', fecha = '', anteriores = [] } = {}) {
+export function elegirRetomaV493(d, { semilla = '', fecha = '', anteriores = [] } = {}) {
   const ultimos = (Array.isArray(anteriores) ? anteriores : []).slice(-2).map(String);
-  const orden = RETOMAS_V489.slice().sort((a, b) => (fnv('r489' + a.id + '|' + semilla + '|' + fecha) - fnv('r489' + b.id + '|' + semilla + '|' + fecha)) || (a.id < b.id ? -1 : 1));
+  const orden = RETOMAS_V493.slice().sort((a, b) => (fnv('r489' + a.id + '|' + semilla + '|' + fecha) - fnv('r489' + b.id + '|' + semilla + '|' + fecha)) || (a.id < b.id ? -1 : 1));
   const r = orden.find(x => !ultimos.some(t => x.rx.test(t))) || orden[0];
   return { id: r.id, t: r.t(d) };
 }
 // Que retoma su mensaje (lo que hace un seguimiento): de forma. (Con «u», como arriba.)
-export const RETOMA_V489_SRC = '\\ble\\s+(?:escrib[ií]|coment[eé]|mand[eé]|envi[eé]|dej[eé])(?![\\p{L}])|\\ble\\s+he\\s+(?:escrito|mandado|enviado|comentado)\\b|\\bmensaje\\s+(?:anterior|que\\s+le)\\b|\\bretom\\w*|\\b(?:vuelvo|volver)\\s+a\\s+(?:escribir|comunicar|contactar|localizar|buscar)\\w*|\\ble\\s+vuelvo\\b|\\bnuevamente\\b|\\botra\\s+vez\\b|\\bde\\s+nuevo\\b|\\bcontinuidad\\b';
+export const RETOMA_V493_SRC = '\\ble\\s+(?:escrib[ií]|coment[eé]|mand[eé]|envi[eé]|dej[eé])(?![\\p{L}])|\\ble\\s+he\\s+(?:escrito|mandado|enviado|comentado)\\b|\\bmensaje\\s+(?:anterior|que\\s+le)\\b|\\bretom\\w*|\\b(?:vuelvo|volver)\\s+a\\s+(?:escribir|comunicar|contactar|localizar|buscar)\\w*|\\ble\\s+vuelvo\\b|\\bnuevamente\\b|\\botra\\s+vez\\b|\\bde\\s+nuevo\\b|\\bcontinuidad\\b';
 
 /**
  * El caso del prompt a partir de la entrada de armarCobranza (o de la del
@@ -5037,7 +5039,7 @@ export function armarGestorIA(entrada, { ahora, ejemplos = null, recado = null, 
     // solo en el primer mensaje (el seguimiento no lo repite).
     const CA8 = p.revision && p.revision.campanaAngel ? p.revision.campanaAngel : null;
     const cifrasExtra = [...conGrupos(sel.cuenta), ...conGrupos(c.telefono), ...(c.dias ? [String(c.dias)] : []), ...(CA8 ? CA8.cifras : [])];
-    // (v489 · El seguimiento de otro día lo pide con su monto, como el primero.)
+    // (v493 · El seguimiento de otro día lo pide con su monto, como el primero.)
     const montoEnTexto = c.sugerido > 0 ? c.sugerido : ((sel.tipo === 'primer' || sel.otroDia) && c.monto > 0 ? c.monto : 0);
     return {
       systemPrompt: p.system, userPrompt: p.user,

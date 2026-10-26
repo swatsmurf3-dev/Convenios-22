@@ -1815,7 +1815,7 @@ export const handler = async (event) => {
       // además el seguimiento que escribió el modelo (los sellos de su
       // palanca), como los ejemplos; si no, debajo de ese seguimiento salía
       // otro primer mensaje. Apagado, como en la v432.
-      // (v489 · Y el seguimiento de otro día, como los ejemplos: `hilo`.)
+      // (v493 · Y el seguimiento de otro día, como los ejemplos: `hilo`.)
       banco = armarBancoAngel(entrada, { crudo: delCrudo ? delCrudo.crudo : null, ...(IA_CON_EJEMPLOS ? { tambienSeguimiento: seguimientoDelModelo(entrada), hilo: true } : {}) });
     } catch (e) {
       banco = null;

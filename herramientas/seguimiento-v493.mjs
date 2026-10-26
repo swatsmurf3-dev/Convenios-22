@@ -1,18 +1,18 @@
 // ─────────────────────────────────────────────────────────────────────
-// seguimiento-v489.mjs — v489: el seguimiento de OTRO día. Sin red.
+// seguimiento-v493.mjs — v493: el seguimiento de OTRO día. Sin red.
 //
 // Angel (24-oct): «Los mensajes ya llegan a un punto en el que le mandé 3
 // veces a un mismo cliente, ¿tienes alguna idea de hacer mi generador más
-// inteligente?». Hasta la v488 el seguimiento solo existía el mismo día (20
+// inteligente?». Hasta la v492 el seguimiento solo existía el mismo día (20
 // minutos después): cada día salía un primer mensaje desde cero (presentación,
-// cuenta, atraso, explicación…). Desde la v489, si ya le escribió por este
+// cuenta, atraso, explicación…). Desde la v493, si ya le escribió por este
 // crédito otro día (14 días, sin pagar ni contestar después), es su
 // seguimiento: sus seguimientos de ejemplo con el día del anterior, la entrada
 // del primer mensaje (se presenta), retoma su mensaje con su día, sin la cuenta
 // ni la explicación, lo que pide con su monto y sin decir que no contestó.
-// (SEGUIMIENTO_V489 en netlify/lib/prompt-gestor.mjs; decidirTipoV489 en
+// (SEGUIMIENTO_V493 en netlify/lib/prompt-gestor.mjs; decidirTipoV493 en
 // netlify/lib/banco-angel.mjs.) Esto comprueba:
-//   A · cuándo (decidirTipoV489): sin historial, primer mensaje; el jueves con
+//   A · cuándo (decidirTipoV493): sin historial, primer mensaje; el jueves con
 //       el lunes, seguimiento de otro día («el lunes»); el domingo con lunes y
 //       jueves («el lunes y el jueves»); tres días o más, «estos días»; ayer;
 //       de 7 días en adelante, con el número («el lunes 5»); de más de 14, primer
@@ -46,11 +46,11 @@
 //       apagado byte por byte (system, user, revisión y palancas)
 //   G · el interruptor: con CONVAU_SEGUIMIENTO=apagado, A a E salen rojo y el
 //       jueves vuelve el primer mensaje; con la v477 apagada también se apaga; y
-//       con la historia de git (sin --sin-historia), apagado = la v488 byte por
+//       con la historia de git (sin --sin-historia), apagado = la versión anterior byte por
 //       byte en toda la matriz (con el historial también)
 // y negativas que TIENEN que salir rojo.
 //
-// Uso: node herramientas/seguimiento-v489.mjs [--sin-historia]   (sale con 1 si algo falla)
+// Uso: node herramientas/seguimiento-v493.mjs [--sin-historia]   (sale con 1 si algo falla)
 // ─────────────────────────────────────────────────────────────────────
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -68,7 +68,7 @@ const de = (raiz, r) => pathToFileURL(join(raiz, r)).href;
 // tercero; el lunes 12 (su día de pago) el cuarto.
 const aLas = (fecha, hora) => Date.parse(fecha + 'T00:00:00-06:00') + Math.round(hora * 3600e3);
 const LUN = '2026-10-05', MIE = '2026-10-07', JUE = '2026-10-08', DOM = '2026-10-11', LUN12 = '2026-10-12';
-const TEL = '8345550068', CUENTA = '01-01-09300-1774740', CLAVE = '-KV489';
+const TEL = '8345550068', CUENTA = '01-01-09300-1774740', CLAVE = '-KV493';
 const HOJA = { etapa: 'visita', objetivo: 'hoy', tono: 'media', presion: 'media', solucion: 'auto', extension: 'normal', monto: true, relacion: 'deudor', cifra: 'requerido',
                escena: 'visita', resultado: 'hoy', contexto: '', oferta: '', telContacto: '', lineas: '', montoManual: '1250', atraso: '', pagoSugerido: '' };
 const cliente = (extra = {}) => ({ nombre: 'FRANCISCO JAVIER RAMIREZ LUNA', numCliente: CUENTA, cuotaSemanal: 625, numeroPagos: 52, pagosRealizados: 38, tipo: '',
@@ -88,7 +88,7 @@ const H_LUN = () => [turno(TXT_LUN, aLas(LUN, 11) + 60e3)];
 const H_LUN_JUE = () => [...H_LUN(), turno(TXT_JUE, aLas(JUE, 11) + 60e3)];
 const crudoDe = ({ cli = cliente(), hoja = {}, ahora = aLas(JUE, 11), memoria = {} } = {}) =>
   ({ v: 1, tipo: 'cobranza', cliente: cli, clave: CLAVE, hoja: { ...HOJA, ...hoja, ...(hoja.tono ? { presion: hoja.tono } : {}) },
-     gestor: { nombre: 'Angel Ubaldo', zona: 'America/Monterrey', ahora }, memoria, compromisos: {}, build: 'seguimiento-v489' });
+     gestor: { nombre: 'Angel Ubaldo', zona: 'America/Monterrey', ahora }, memoria, compromisos: {}, build: 'seguimiento-v493' });
 const DateReal = Date;
 async function conReloj(base, fn) {
   const t0 = DateReal.now();
@@ -172,9 +172,9 @@ const bien = m => { comprobaciones++; console.log('  ✓ ' + m); };
 const mal = m => { comprobaciones++; problemas++; console.log('  ✗ ' + m); };
 const ok = (cond, m, detalle) => cond ? bien(m) : mal(m + (detalle ? ' · ' + detalle : ''));
 const negativa = (salioRojo, m, detalle) => ok(salioRojo, 'negativa: ' + m, detalle);
-const ON = !!P.SEGUIMIENTO_V489;
+const ON = !!P.SEGUIMIENTO_V493;
 const reglas = ON || forzar;
-if (!reglas) console.log('· SEGUIMIENTO_V489 está apagado en este proceso (CONVAU_SEGUIMIENTO=apagado o el interruptor en false): solo se prueba el interruptor (G).');
+if (!reglas) console.log('· SEGUIMIENTO_V493 está apagado en este proceso (CONVAU_SEGUIMIENTO=apagado o el interruptor en false): solo se prueba el interruptor (G).');
 const seccion = (sys, nombre) => { const i = String(sys || '').indexOf('## ' + nombre); if (i < 0) return ''; const j = sys.indexOf('\n## ', i + 3); return sys.slice(i, j < 0 ? undefined : j); };
 const criticos = gr => (gr.criticos || []).map(r => r.id + ': ' + String(r.detalle || '').slice(0, 240)).join(' | ');
 const opcionesDe = (crudo, gestor) => {
@@ -184,17 +184,17 @@ const opcionesDe = (crudo, gestor) => {
   return { ...receta.opciones, gestor, cifrasEsperadas: [...(receta.opciones.cifrasEsperadas || []), ...extra], ...(extra.length ? { permitirCifras: true } : {}),
            lineasEsperadas: 0, situacion: receta.opciones.situacion || (entrada.opciones || {}).etapa };
 };
-// El tipo que decide v489 (o, apagado, el de siempre: decidirTipoV489 devuelve el de decidirTipo).
+// El tipo que decide v493 (o, apagado, el de siempre: decidirTipoV493 devuelve el de decidirTipo).
 const decide = ({ turnos, ahora, pagoDia = '', conSellos = true }) => {
   const sellos = conSellos ? turnos.map(t => t.fecha - 60e3) : [];
   const tambien = t => sellos.some(s => Number(t.fecha) >= s - 15 * 60e3 && Number(t.fecha) <= s + 20 * 60e3);
-  return (B.decidirTipoV489 || B.decidirTipo)({ desdeCliente: turnos, cuenta: '#' + CUENTA, fecha: P.ahoraLocal(new Date(ahora)).fecha, ahoraMs: ahora, tambienSeguimiento: tambien, pagoDia });
+  return (B.decidirTipoV493 || B.decidirTipo)({ desdeCliente: turnos, cuenta: '#' + CUENTA, fecha: P.ahoraLocal(new Date(ahora)).fecha, ahoraMs: ahora, tambienSeguimiento: tambien, pagoDia });
 };
 const otroDe = r => (r && r.otroDia) || null;
 
 // ── A · cuándo ────────────────────────────────────────────────────────
 if (reglas) {
-  console.log('\nA · cuándo es seguimiento de otro día (decidirTipoV489)');
+  console.log('\nA · cuándo es seguimiento de otro día (decidirTipoV493)');
   const t = (fecha, hora = 11) => aLas(fecha, hora);
   const r0 = decide({ turnos: [], ahora: t(JUE) });
   ok(r0.tipo === 'primer' && !otroDe(r0), 'sin historial: primer mensaje', JSON.stringify(r0));
@@ -254,41 +254,41 @@ if (reglas) {
 // ── B · lo de JS ──────────────────────────────────────────────────────
 if (reglas) {
   console.log('\nB · los días, los ejemplos que sirven y el último pago');
-  ok(P.diaDelMensajeV489('2026-10-07', JUE) === 'ayer' && P.diaDelMensajeV489(LUN, JUE) === 'el lunes' && P.diaDelMensajeV489(LUN, LUN12) === 'el lunes 5'
-     && P.diaDelMensajeV489('2026-10-01', JUE) === 'el jueves 1' && P.diaDelMensajeV489('2026-10-03', JUE) === 'el sábado',
+  ok(P.diaDelMensajeV493('2026-10-07', JUE) === 'ayer' && P.diaDelMensajeV493(LUN, JUE) === 'el lunes' && P.diaDelMensajeV493(LUN, LUN12) === 'el lunes 5'
+     && P.diaDelMensajeV493('2026-10-01', JUE) === 'el jueves 1' && P.diaDelMensajeV493('2026-10-03', JUE) === 'el sábado',
     'el día de un mensaje: «ayer», «el lunes» (2 a 6 días), «el lunes 5» (7 o más)');
-  ok(P.diasDelHiloV489([LUN], JUE) === 'el lunes' && P.diasDelHiloV489([JUE, LUN, LUN], DOM) === 'el lunes y el jueves' && P.diasDelHiloV489([LUN, MIE, JUE], DOM) === 'estos días'
-     && P.diasDelHiloV489([LUN, JUE, DOM], DOM) === 'el lunes y el jueves', 'los días del hilo: uno, dos (en orden, sin repetir ni contar hoy) o «estos días»');
-  ok(P.delDiaV489('el jueves') === 'del jueves' && P.delDiaV489('ayer') === 'de ayer' && P.delDiaV489('el lunes 5') === 'del lunes 5', '«del jueves», «de ayer», «del lunes 5»');
+  ok(P.diasDelHiloV493([LUN], JUE) === 'el lunes' && P.diasDelHiloV493([JUE, LUN, LUN], DOM) === 'el lunes y el jueves' && P.diasDelHiloV493([LUN, MIE, JUE], DOM) === 'estos días'
+     && P.diasDelHiloV493([LUN, JUE, DOM], DOM) === 'el lunes y el jueves', 'los días del hilo: uno, dos (en orden, sin repetir ni contar hoy) o «estos días»');
+  ok(P.delDiaV493('el jueves') === 'del jueves' && P.delDiaV493('ayer') === 'de ayer' && P.delDiaV493('el lunes 5') === 'del lunes 5', '«del jueves», «de ayer», «del lunes 5»');
   const S = id => B.PLANTILLAS.find(p => p.id === id);
-  const conDia = ['s01', 's03', 's16'].map(id => P.conDiaDelHiloV489(S(id).t, 'el jueves'));
+  const conDia = ['s01', 's03', 's16'].map(id => P.conDiaDelHiloV493(S(id).t, 'el jueves'));
   ok(conDia.every(x => /\bel jueves\b/.test(x) && !/hace (?:un momento|rato)/.test(x)), 's01, s03 y s16: «hace un momento / hace rato» → «el jueves»', conDia.map(x => x.slice(0, 120)).join(' ‖ '));
   ok(/porque el jueves le dejé mensaje/.test(conDia[0]) && /lo que le comenté el jueves/.test(conDia[1]) && /lo que le comenté el jueves/.test(conDia[2]), 'y se lee bien («porque el jueves le dejé mensaje», «lo que le comenté el jueves»)');
-  const fuera = B.PLANTILLAS.filter(p => p.tipo === 'seguimiento' && B.excluirDeOtroDiaV489(p)).map(p => p.id);
+  const fuera = B.PLANTILLAS.filter(p => p.tipo === 'seguimiento' && B.excluirDeOtroDiaV493(p)).map(p => p.id);
   ok(fuera.join(' ') === 's09 s11 s25 s28 s30', 'de sus 30 seguimientos quedan fuera exactamente s09, s11, s30 (solo el mismo día) y s25, s28 (dan por hecho que no contestó)', fuera.join(' '));
   // r3 · La forma de retomar su mensaje: de sus seguimientos, rotada por JS, sin la de sus dos últimos.
   const dd = { dias: 'el lunes y el jueves', ultimo: 'el jueves', n: 2 };
-  const formas = P.RETOMAS_V489.map(x => x.t(dd));
-  ok(P.RETOMAS_V489.length === 6 && formas.includes('le escribí el lunes y el jueves') && formas.includes('¿pudo revisar lo que le comenté el jueves?') && formas.includes('retomo el mensaje que le mandé el jueves'),
+  const formas = P.RETOMAS_V493.map(x => x.t(dd));
+  ok(P.RETOMAS_V493.length === 6 && formas.includes('le escribí el lunes y el jueves') && formas.includes('¿pudo revisar lo que le comenté el jueves?') && formas.includes('retomo el mensaje que le mandé el jueves'),
     'r3 · seis formas de retomar su mensaje (sus palabras), con el día: «le escribí el lunes y el jueves», «¿pudo revisar lo que le comenté el jueves?»…', formas.join(' | '));
-  const RX_RET = new RegExp(P.RETOMA_V489_SRC, 'iu');
+  const RX_RET = new RegExp(P.RETOMA_V493_SRC, 'iu');
   ok(formas.every(f => RX_RET.test(f)), 'r3 · la revisión reconoce las seis como «retoma su mensaje»');
-  const conTexto = (id, d) => 'Buenos días. ' + P.RETOMAS_V489.find(x => x.id === id).t(d) + '. Si ya pagó, el comprobante.';
+  const conTexto = (id, d) => 'Buenos días. ' + P.RETOMAS_V493.find(x => x.id === id).t(d) + '. Si ya pagó, el comprobante.';
   let usadas = [];
   const semana = [];
   for (const f of ['2026-10-08', '2026-10-11', '2026-10-14', '2026-10-17', '2026-10-20']) {
-    const r = P.elegirRetomaV489(dd, { semilla: CUENTA, fecha: f, anteriores: usadas });
+    const r = P.elegirRetomaV493(dd, { semilla: CUENTA, fecha: f, anteriores: usadas });
     semana.push(r.id); usadas = [...usadas, conTexto(r.id, dd)];
   }
   ok(semana.every((id, i) => i < 2 || ![semana[i - 1], semana[i - 2]].includes(id)) && semana.every((id, i) => !i || id !== semana[i - 1]),
     `r3 · cinco seguimientos seguidos al mismo cliente: nunca la forma de sus dos últimos (${semana.join(' ')})`);
-  const clientes = Array.from({ length: 30 }, (_, i) => P.elegirRetomaV489(dd, { semilla: '01-01-09300-' + (1774740 + i), fecha: JUE }).id);
+  const clientes = Array.from({ length: 30 }, (_, i) => P.elegirRetomaV493(dd, { semilla: '01-01-09300-' + (1774740 + i), fecha: JUE }).id);
   ok(new Set(clientes).size >= 5, `r3 · 30 clientes el mismo día: salen ${new Set(clientes).size} de las 6 formas`, clientes.join(' '));
-  ok(B.diaDelUltimoPagoV489({ fechaUltAbono: '2026-10-06', importeUltAbono: 500 }) === '2026-10-06' && B.diaDelUltimoPagoV489({ fechaUltAbono: '2026-10-06', importeUltAbono: 0 }) === ''
-     && B.diaDelUltimoPagoV489({ fechaUltAbono: '2026-10-06', importeUltAbono: '$1,200' }) === '2026-10-06'
-     && B.diaDelUltimoPagoV489({ historialPagos: { a: { fecha: '1/10/2026' }, b: { fecha: '6/10/2026' } } }) === '2026-10-06'
-     && B.diaDelUltimoPagoV489({ fechaUltAbono: '2026-09-30', importeUltAbono: 300, historialPagos: [{ fecha: '2/10/2026' }] }) === '2026-10-02'
-     && B.diaDelUltimoPagoV489({}) === '' && B.diaDelUltimoPagoV489(null) === '',
+  ok(B.diaDelUltimoPagoV493({ fechaUltAbono: '2026-10-06', importeUltAbono: 500 }) === '2026-10-06' && B.diaDelUltimoPagoV493({ fechaUltAbono: '2026-10-06', importeUltAbono: 0 }) === ''
+     && B.diaDelUltimoPagoV493({ fechaUltAbono: '2026-10-06', importeUltAbono: '$1,200' }) === '2026-10-06'
+     && B.diaDelUltimoPagoV493({ historialPagos: { a: { fecha: '1/10/2026' }, b: { fecha: '6/10/2026' } } }) === '2026-10-06'
+     && B.diaDelUltimoPagoV493({ fechaUltAbono: '2026-09-30', importeUltAbono: 300, historialPagos: [{ fecha: '2/10/2026' }] }) === '2026-10-02'
+     && B.diaDelUltimoPagoV493({}) === '' && B.diaDelUltimoPagoV493(null) === '',
     'el día del último pago: el abono del banco con importe (sin importe, no), el último cobro (lista o mapa, D/M/AAAA); el más reciente');
 }
 
@@ -338,7 +338,7 @@ if (reglas) {
   ok(!malos.revision.length, 'la revisión: la presentación sí; la cuenta no; el monto y que retoma, de forma; que no contestó y «hace un momento», de fondo', malos.revision.join(' '));
   ok(!malos.montoTxt.length, 'el monto que lleva el texto (montoEnTexto): su monto (o el sugerido)', malos.montoTxt.join(' '));
   const ejemplos = conOtro.map(f => (String(f.j.systemPrompt).match(/Retoma tu mensaje una vez y con su día, por ejemplo: «([^»]+)» \(con tus palabras\)/) || [])[1] || '');
-  ok(ejemplos.every(e => /^(?:¿)?[A-ZÁÉÍÓÚ]/.test(e) && P.RETOMAS_V489.some(x => x.rx.test(e))),
+  ok(ejemplos.every(e => /^(?:¿)?[A-ZÁÉÍÓÚ]/.test(e) && P.RETOMAS_V493.some(x => x.rx.test(e))),
     'r3 · el prompt da UNA forma de retomarlo, la que escogió JS, con mayúscula', ejemplos.filter(e => !/^(?:¿)?[A-ZÁÉÍÓÚ]/.test(e)).join(' | '));
   const eDom = ejemplos[conOtro.findIndex(f => f.k.id === 'tercero')] || '';
   ok(eDom && !/\bretom/i.test(eDom), `r3 · el domingo, su mensaje del jueves decía «Retomo el mensaje…»: la forma es otra («${eDom}»)`);
@@ -424,7 +424,7 @@ if (reglas) {
   const b = await conReloj(aLas(JUE, 11), () => B.armarBancoAngel(entrada, { crudo, tambienSeguimiento: X.seguimientoDelModelo(entrada), hilo: true }));
   ok(b && b.tipo === 'seguimiento' && b.diag.otroDia === 'el lunes' && b.id[0] === 's', 'el jueves, el banco de respaldo (lo pide armar-prompt con `hilo`) también escribe su seguimiento de otro día', JSON.stringify(b && b.diag));
   const b0 = await conReloj(aLas(JUE, 11), () => B.armarBancoAngel(entrada, { crudo }));
-  ok(b0 && b0.tipo === 'primer', 'sin `hilo` (el banco primero, sin los ejemplos: la v459), como en la v488: primer mensaje', b0 && b0.tipo);
+  ok(b0 && b0.tipo === 'primer', 'sin `hilo` (el banco primero, sin los ejemplos: la v459), como antes: primer mensaje', b0 && b0.tipo);
   ok(b && /^(?:Hola, )?(?:¿cómo está\? )?Buen[oa]s [^.]+, señor Francisco\. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca\. /i.test(b.texto), 'con su nombre y tu presentación después del saludo', b && b.texto);
   ok(b && !/hace (?:un momento|rato)/.test(b.texto) && !b.texto.includes(CUENTA), 'sin «hace un momento» y sin su cuenta', b && b.texto);
   ok(b && (/\*\$1,250\*/.test(b.texto) || !/dígame si hoy puede (?:realizar|cubrir) su pago\b/.test(b.texto)), 'su monto en lo que pide, si lo pide así («…cubrir su pago completo de *$1,250*»)', b && b.texto);
@@ -433,10 +433,10 @@ if (reglas) {
   // Sus 25 seguimientos que sirven, uno por uno: pasan su verificación y su huella se reconoce.
   const d = { trato: 'señor', nombre: 'Francisco', yo: 'Angel Ubaldo', yoPila: 'Angel', cuenta: '#' + CUENTA, monto: 1250, franja: 'tarde', anteriorHoy: true, minutos: 0,
               otroDia: { dias: 'el lunes', ultimo: 'el lunes', n: 1, fechas: [LUN] } };
-  const sirven = B.PLANTILLAS.filter(p => p.tipo === 'seguimiento' && !B.excluirDeOtroDiaV489(p));
+  const sirven = B.PLANTILLAS.filter(p => p.tipo === 'seguimiento' && !B.excluirDeOtroDiaV493(p));
   const conProblema = [], sinHuella = [], conMonto = [];
   for (const p of sirven) {
-    const t = B.seguimientoDeOtroDiaV489(B.renderPlantilla(p, d), d);
+    const t = B.seguimientoDeOtroDiaV493(B.renderPlantilla(p, d), d);
     const v = B.verificarTextoBanco(t, d, 'seguimiento');
     if (v.length) conProblema.push(`${p.id}: ${v.join(' · ')}`);
     if (B.idDeTexto(t) !== p.id) sinHuella.push(p.id);
@@ -474,9 +474,9 @@ if (!forzar) {
   }
 }
 
-// ── G · el interruptor y la v488 ──────────────────────────────────────
+// ── G · el interruptor y la versión anterior ──────────────────────────────────────
 if (!forzar) {
-  console.log('\nG · el interruptor (CONVAU_SEGUIMIENTO=apagado) y la v488');
+  console.log('\nG · el interruptor (CONVAU_SEGUIMIENTO=apagado) y la versión anterior');
   const r = spawnSync(process.execPath, ['--no-warnings', AQUI, '--forzar-reglas', '--sin-historia'],
                       { env: { ...process.env, CONVAU_SEGUIMIENTO: 'apagado' }, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   const rojas = String(r.stdout || '').split('\n').filter(l => /^\s+✗/.test(l));
@@ -490,25 +490,25 @@ if (!forzar) {
   const sinCierre = enProceso(['--matriz', RAIZ], { CONVAU_CIERRE: 'apagado', CONVAU_SEGUIMIENTO: '' });
   if (sinCierre.error) mal('no se pudo correr la matriz con la v477 apagada: ' + sinCierre.error);
   else ok(sinCierre.filas.every(f => !(f.gestor && f.gestor.otroDiaAngel)), 'con la v477 apagada (CONVAU_CIERRE=apagado), tampoco hay seguimiento de otro día: va sobre ella');
-  if (sinHistoria) console.log('  · apagado = v488 byte por byte: necesita la historia de git (se corre sin --sin-historia)');
+  if (sinHistoria) console.log('  · apagado = la versión anterior byte por byte: necesita la historia de git (se corre sin --sin-historia)');
   else if (apa && !apa.error) {
     try {
-      // La v488: el padre del commit que agregó el interruptor (antes del commit, HEAD).
+      // La versión anterior: el padre del commit que agregó el interruptor (antes del commit, HEAD).
       const agrego = execFileSync('git', ['-C', RAIZ, 'log', '--format=%H', '-S', 'CONVAU_SEGUIMIENTO', '--', 'netlify/lib/prompt-gestor.mjs'], { encoding: 'utf8' }).trim().split('\n').filter(Boolean).pop();
       const baseGit = agrego ? agrego + '^' : 'HEAD';
-      const dir = mkdtempSync(join(tmpdir(), 'v488-'));
+      const dir = mkdtempSync(join(tmpdir(), 'antes-'));
       execFileSync('bash', ['-c', `git -C "${RAIZ}" archive "${baseGit}" netlify www | tar -x -C "${dir}"`]);
-      const v488 = enProceso(['--matriz', dir], {});
+      const antes = enProceso(['--matriz', dir], {});
       rmSync(dir, { recursive: true, force: true });
       const corto = execFileSync('git', ['-C', RAIZ, 'rev-parse', '--short', baseGit], { encoding: 'utf8' }).trim();
-      if (v488.error) mal('no se pudo correr la matriz en la v488: ' + v488.error);
+      if (antes.error) mal('no se pudo correr la matriz en la versión anterior: ' + antes.error);
       else {
-        const dif = apa.filas.filter((f, i) => JSON.stringify(f) !== JSON.stringify(v488.filas[i])).map(f => f.id);
-        ok(!dif.length && v488.filas.length === apa.filas.length, `apagado = la v488 (${corto}) byte por byte en los ${apa.filas.length} prompts, también con el historial (system, user, revisión, palancas y respaldo)`, dif.join(' '));
-        negativa(v488.filas.filter(f => MATRIZ.find(k => k.id === f.id).otro).every(f => f.gestor && f.gestor.tipoAngel === 'primer'),
-                 'la v488 escribía un primer mensaje el jueves (C saldría rojo sobre ella)');
+        const dif = apa.filas.filter((f, i) => JSON.stringify(f) !== JSON.stringify(antes.filas[i])).map(f => f.id);
+        ok(!dif.length && antes.filas.length === apa.filas.length, `apagado = la versión anterior (${corto}) byte por byte en los ${apa.filas.length} prompts, también con el historial (system, user, revisión, palancas y respaldo)`, dif.join(' '));
+        negativa(antes.filas.filter(f => MATRIZ.find(k => k.id === f.id).otro).every(f => f.gestor && f.gestor.tipoAngel === 'primer'),
+                 'la versión anterior escribía un primer mensaje el jueves (C saldría rojo sobre ella)');
       }
-    } catch (e) { console.log('  · sin historia de git utilizable (' + String(e.message || e).split('\n')[0] + '): se omite apagado = v488'); }
+    } catch (e) { console.log('  · sin historia de git utilizable (' + String(e.message || e).split('\n')[0] + '): se omite apagado = la versión anterior'); }
   }
 }
 

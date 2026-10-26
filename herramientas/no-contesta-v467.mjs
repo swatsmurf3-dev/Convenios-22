@@ -210,7 +210,7 @@ console.log('\nC · la nota sí hace «no contesta», con su fecha si la trae');
 // ── D · lo que la memoria tapaba ──────────────────────────────────────
 console.log('\nD · con 2 en la memoria, el buen trato y «Como me pidió» se quedan');
 if (reglas) {
-  // (v489 · Con los dos del lunes y el martes, el jueves es su seguimiento de otro
+  // (v493 · Con los dos del lunes y el martes, el jueves es su seguimiento de otro
   // día, que no repite lo que sabes de él, como el del mismo día. Con un abono el
   // miércoles el hilo empieza otra vez: primer mensaje, con los dos en la memoria.)
   const jb = await soloPrompt(AP, crudoDe({ hoja: { contexto: 'siempre cumple, es buen cliente' }, turnos: MEM.dos, cli: cliente({ fechaUltAbono: MIE, importeUltAbono: 300 }) }));

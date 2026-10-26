@@ -1,8 +1,11 @@
-# v489 · El seguimiento de otro día
+# v493 · El seguimiento de otro día
 
 Angel (24-oct): «Los mensajes ya llegan a un punto en el que le mandé 3 veces a un mismo cliente, ¿tienes
 alguna idea de hacer mi generador más inteligente?». La idea que aprobó («Si»): del segundo mensaje en
 adelante, un seguimiento que retoma lo que ya le mandó, no otro primer mensaje.
+
+(Se hizo como la v489, en el PR #68. Mientras, `main` usó la v489 a la v492 para «Mandar a la PAX», así que
+pasó a ser la v493. Lo de la PAX no toca los mensajes.)
 
 ## Qué cambia para el gestor
 
@@ -57,7 +60,7 @@ escribe el teléfono):
 
 ## Por qué pasaba
 
-Hasta la v488 el seguimiento solo existía el mismo día, 20 minutos después del primero. Cada día que le
+Hasta la v492 el seguimiento solo existía el mismo día, 20 minutos después del primero. Cada día que le
 escribía a un cliente salía un primer mensaje desde cero: la presentación, la cuenta, el atraso, la
 explicación, «si ya pagó / si no», la oferta y la despedida, con otras palabras. Lo que ya le había mandado sí
 se guardaba (cada mensaje enviado, 30 días), pero solo servía para que no copiara frases ni repitiera la
@@ -68,14 +71,14 @@ oferta. En la prueba del 20 de octubre, con el modelo real y el código que sigu
 - jueves: «Le habla Angel Ubaldo, gestor de cobranza de Banco Azteca. Le escribo para darle seguimiento a la
   cuenta *#01-01-09300-1774740*, en la que todavía me aparece un atraso de *$1,250*…».
 
-## Cómo lo decide JS (`decidirTipoV489`, banco-angel.mjs)
+## Cómo lo decide JS (`decidirTipoV493`, banco-angel.mjs)
 
 1. **Si hoy ya hay un mensaje con esta cuenta, manda la regla del mismo día** (sin cambios): su seguimiento a
    los 20 minutos; antes, primer mensaje.
 2. **Si no, arma el hilo.** Son los mensajes que le mandaste a ese teléfono desde que contestó por última vez,
    con estos límites:
    - solo los de los últimos 14 días;
-   - solo los de después del día de su último pago (`diaDelUltimoPagoV489`);
+   - solo los de después del día de su último pago (`diaDelUltimoPagoV493`);
    - sin los de hace menos de 20 minutos, que quizá no se mandaron.
 3. **Del hilo cuenta el tramo final de este crédito:**
    - los mensajes que traen su cuenta;
@@ -106,17 +109,17 @@ oferta. En la prueba del 20 de octubre, con el modelo real y el código que sigu
   - El largo es el del seguimiento más 10 palabras (la presentación). Media Normal queda en 67–97, contra 72–107
     del primer mensaje.
 - **La revisión** (de forma, se arregla con otra vuelta):
-  - exige la presentación, su monto y que retome su mensaje (`RETOMA_V489_SRC`);
+  - exige la presentación, su monto y que retome su mensaje (`RETOMA_V493_SRC`);
   - marca su cuenta otra vez.
 - **La revisión** (de fondo, no se entrega marcado si hay banco):
-  - que no contestó (`NO_CONTESTO_V489_SRC`);
-  - «hace un momento», «hoy le escribí» (`HACE_RATO_V489_SRC`).
-- **El banco de respaldo** (`seguimientoDeOtroDiaV489`):
+  - que no contestó (`NO_CONTESTO_V493_SRC`);
+  - «hace un momento», «hoy le escribí» (`HACE_RATO_V493_SRC`).
+- **El banco de respaldo** (`seguimientoDeOtroDiaV493`):
   - es su seguimiento con tu presentación y su nombre después del saludo, el día del anterior y su monto en lo
     que pide («…cubrir su pago de *$1,250*»);
   - su huella no cambia, así que el mensaje que sigue lo reconoce;
   - solo cuando es el respaldo de los ejemplos (`hilo`): con el banco primero (sin los ejemplos), como en la
-    v488.
+    v492.
 - **El diagnóstico** dice «(seguimiento de otro día: el lunes)».
 
 ## Límites y lo que no trae
@@ -143,25 +146,26 @@ oferta. En la prueba del 20 de octubre, con el modelo real y el código que sigu
     el lunes», la frase entre comillas del prompt → r3.
   - **3.ª (13 llamadas):** los de arriba. Ninguno repite la cuenta, la forma de retomar cambia de un mensaje
     al siguiente, todos piden su pago con su monto, ninguno dice que no contestó y ninguno al banco.
-- **`herramientas/seguimiento-v489.mjs` (nueva, en el CI): 85/0, y 87/0 con la historia de git.** Prueba cuándo,
+- **`herramientas/seguimiento-v493.mjs` (nueva, en el CI): 85/0, y 87/0 con la historia de git.** Prueba cuándo,
   los días, los ejemplos que sirven, la forma de retomarlo, el prompt en una matriz de 26 casos, la revisión, el
   banco con sus 25 seguimientos, lo de antes igual byte por byte y el interruptor. Lleva negativas que salen rojo
-  con la v488.
+  con la versión anterior.
   - Apagado, A a E dan 36 rojas y el jueves vuelve el primer mensaje.
-  - Con la historia de git, apagado = la v488 (88b35eb) byte por byte en los 26 prompts, también con el
-    historial (system, user, revisión, palancas y respaldo).
+  - Con la historia de git, apagado = la versión anterior byte por byte en los 26 prompts, también con el
+    historial (system, user, revisión, palancas y respaldo). Es la 88b35eb, la v488: la v489 a la v492 no
+    tocan los mensajes.
 - **Los 38 pasos node del CI: 38/0 encendido y 38/0 con `CONVAU_SEGUIMIENTO=apagado`.**
 - **Dos pruebas adaptadas:**
   - `no-contesta-v467`: «Lo que sabes de él…» se queda con un abono el miércoles (sin él, el jueves ya es su
     seguimiento).
-  - `banco-angel` no cambia: el banco primero sigue como la v488.
+  - `banco-angel` no cambia: el banco primero sigue como antes.
 - **`pasos-del-ci.py`:** los 68 bloques corren (27 de Python) y el YAML se lee bien. **`node --check`** en
   los JS tocados.
 - **`compilar-local.py`: todo en verde en 11.6 min.** Las pruebas de Kotlin, los pasos del CI (el nuevo incluido)
   y el APK.
 - **Las 13 pruebas que el CI corre con `--sin-historia`, con la historia de git:**
   - **7 pasan:** `armar-final`, `tono-presion`, `cobro-v464`, `requerido-v466`, `no-contesta-v467`,
-    `cierre-v477` y `seguimiento-v489`.
+    `cierre-v477` y `seguimiento-v493`.
   - **6 fallan igual en la v488**, con los mismos casos, al compararse con versiones viejas: `nota-del-gestor`
     (1, contra la v429), `banco-angel` (2, contra la v431), `recados-banco` (2), `ejemplos-angel` (1, contra
     la v459), `entrada-cruda` (9) y `neg-libre-servidor` (10, las dos contra 5da6a4f).
@@ -170,19 +174,19 @@ oferta. En la prueba del 20 de octubre, con el modelo real y el código que sigu
 
 ## Interruptor
 
-`CONVAU_SEGUIMIENTO=apagado` (o `SEGUIMIENTO_V489` en `false`) deja la v488 byte por byte: otro día, otra vez
+`CONVAU_SEGUIMIENTO=apagado` (o `SEGUIMIENTO_V493` en `false`) deja la v492 byte por byte: otro día, otra vez
 un primer mensaje. Va sobre la v477: con `CONVAU_CIERRE=apagado` también se apaga.
 
 ## Qué cambió
 
 | Archivo | Qué |
 |---|---|
-| `netlify/lib/prompt-gestor.mjs` | `SEGUIMIENTO_V489`, los días en texto, las formas de retomarlo (`RETOMAS_V489`, `elegirRetomaV489`), las reglas de la revisión y el seguimiento de otro día en `promptAngel` y `armarGestorIA` |
-| `netlify/lib/banco-angel.mjs` | `decidirTipoV489`, `diaDelUltimoPagoV489`, `seguimientoDeOtroDiaV489`, `excluirDeOtroDiaV489`; `armarBancoAngel` con `hilo` |
+| `netlify/lib/prompt-gestor.mjs` | `SEGUIMIENTO_V493`, los días en texto, las formas de retomarlo (`RETOMAS_V493`, `elegirRetomaV493`), las reglas de la revisión y el seguimiento de otro día en `promptAngel` y `armarGestorIA` |
+| `netlify/lib/banco-angel.mjs` | `decidirTipoV493`, `diaDelUltimoPagoV493`, `seguimientoDeOtroDiaV493`, `excluirDeOtroDiaV493`; `armarBancoAngel` con `hilo` |
 | `netlify/lib/ejemplos-angel.mjs` | La decisión con el hilo, sus seguimientos con el día del anterior y la entrada del primer mensaje |
 | `netlify/functions/armar-prompt.mjs` | El banco de respaldo con `hilo` y el diagnóstico «seguimiento de otro día» |
-| `herramientas/seguimiento-v489.mjs` | Nueva, en el CI |
+| `herramientas/seguimiento-v493.mjs` | Nueva, en el CI |
 | `herramientas/no-contesta-v467.mjs` | El caso del buen trato con un abono en medio |
-| `.github/workflows/build-apk.yml` | El paso `seguimiento-v489` |
+| `.github/workflows/build-apk.yml` | El paso `seguimiento-v493` |
 | `CLAUDE.md` §11 · `MAPA-DE-LA-APP.md` · `PLAN-MENSAJES.md` | La regla, el mapa y el plan |
-| `www/ia-mensajes.js` · `www/sw.js` | `BUILD_IA` y `CACHE` a la v489 |
+| `www/ia-mensajes.js` · `www/sw.js` | `BUILD_IA` y `CACHE` a la v493 |

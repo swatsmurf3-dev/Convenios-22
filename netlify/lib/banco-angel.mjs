@@ -170,7 +170,7 @@
 
 import { casoGestorIA, nombreParaSaludarIA, ahoraLocal, PIDE_REQUERIDO,
          CIERRE_V477, sinVisitaV477, cierreDelCasoV477, elegirCierreV477, leerPalancaCierreV477, palancaCierreDeV477, PALANCA_CIERRE_V477,
-         SEGUIMIENTO_V489, DIAS_SEGUIMIENTO_V489, diasDelHiloV489, diaDelMensajeV489, conDiaDelHiloV489, MISMO_DIA_V489_RX, NO_CONTESTO_V489_SRC } from './prompt-gestor.mjs';
+         SEGUIMIENTO_V493, DIAS_SEGUIMIENTO_V493, diasDelHiloV493, diaDelMensajeV493, conDiaDelHiloV493, MISMO_DIA_V493_RX, NO_CONTESTO_V493_SRC } from './prompt-gestor.mjs';
 import { variedadNormalizarIA, variedadConTextoIA, claveHistorialDeIA, turnosDesdeIA, turnosVigentesIA } from '../../www/ia-entrada.js';
 import { tratoIA } from '../../www/ia-nucleo.js';
 
@@ -553,7 +553,7 @@ export function verificarTextoBanco(texto, d, tipo) {
     if (!pres) mal.push('falta «gestor de cobranza de Banco Azteca» en la presentación');
     else if (pres[1] !== d.yo && pres[1] !== (d.yoPila || d.yo)) mal.push('el gestor no es el del crudo: «' + pres[1] + '»');
   } else if (d.otroDia) {
-    // v489 · El seguimiento de otro día se presenta (seguimientoDeOtroDiaV489).
+    // v493 · El seguimiento de otro día se presenta (seguimientoDeOtroDiaV493).
     const pres = t.match(/(?:Soy|Le habla|Le escribe|Mi nombre es) ([^,.]+), (?:soy )?gestor de cobranza de Banco Azteca\./);
     if (!pres) mal.push('falta «gestor de cobranza de Banco Azteca» en la presentación');
     else if (pres[1] !== d.yo && pres[1] !== (d.yoPila || d.yo)) mal.push('el gestor no es el del crudo: «' + pres[1] + '»');
@@ -899,7 +899,7 @@ export function decidirTipo({ desdeCliente, cuenta, fecha, ahoraMs, tope = SEGUI
            porque: `hoy ya se le mandó esta cuenta, hace ${Math.round(desdeCuenta)} min, y no ha contestado; el último a ese teléfono, hace ${Math.round(minutos)} min` };
 }
 
-// ── v489 · EL SEGUIMIENTO DE OTRO DÍA (SEGUIMIENTO_V489, prompt-gestor.mjs) ──
+// ── v493 · EL SEGUIMIENTO DE OTRO DÍA (SEGUIMIENTO_V493, prompt-gestor.mjs) ──
 /**
  * El día del último pago (AAAA-MM-DD), o '': el último abono del banco con su
  * importe (fechaUltAbono con importeUltAbono: la fecha sola no es pago,
@@ -907,7 +907,7 @@ export function decidirTipo({ desdeCliente, cuenta, fecha, ahoraMs, tope = SEGUI
  * que se le escribió ese día o antes ya no cuenta para el seguimiento: pagó
  * algo después.
  */
-export function diaDelUltimoPagoV489(cliente) {
+export function diaDelUltimoPagoV493(cliente) {
   const c = cliente && typeof cliente === 'object' ? cliente : {};
   const iso = x => {
     const t = String(x == null ? '' : x).trim();
@@ -924,13 +924,13 @@ export function diaDelUltimoPagoV489(cliente) {
 }
 
 /**
- * v489 · ¿Primer mensaje, seguimiento del mismo día o seguimiento de otro día?
- * Puro: { tipo, anteriorHoy, minutos, porque, otroDia }. Con SEGUIMIENTO_V489
+ * v493 · ¿Primer mensaje, seguimiento del mismo día o seguimiento de otro día?
+ * Puro: { tipo, anteriorHoy, minutos, porque, otroDia }. Con SEGUIMIENTO_V493
  * apagado, decidirTipo tal cual.
  *   · Si hoy ya hay un mensaje con esta cuenta, manda la regla del mismo día
  *     (decidirTipo: el seguimiento a los `tope` minutos; antes, primer mensaje).
  *   · Si no, el hilo: los mensajes del gestor desde que el cliente contestó por
- *     última vez (desdeCliente), de los últimos DIAS_SEGUIMIENTO_V489 días,
+ *     última vez (desdeCliente), de los últimos DIAS_SEGUIMIENTO_V493 días,
  *     después del día de su último pago (`pagoDia`) y sin los de hace menos de
  *     `tope` minutos (el turno se guarda al abrir WhatsApp: quizá no se mandó).
  *     De él cuenta el tramo final de este crédito: los que traen esta cuenta,
@@ -939,15 +939,15 @@ export function diaDelUltimoPagoV489(cliente) {
  *     Sin uno con esta cuenta en el tramo: primer mensaje.
  *   · Si el último del tramo es de hoy: seguimiento del mismo día (con sus
  *     minutos: «hace un momento / hace rato»). Si es de otro día: seguimiento
- *     de otro día, otroDia { fechas, dias, ultimo, n } (diasDelHiloV489).
+ *     de otro día, otroDia { fechas, dias, ultimo, n } (diasDelHiloV493).
  */
-export function decidirTipoV489({ desdeCliente, cuenta, fecha, ahoraMs, tope = SEGUIMIENTO_DESDE_MIN, tambienSeguimiento = null, pagoDia = '' }) {
+export function decidirTipoV493({ desdeCliente, cuenta, fecha, ahoraMs, tope = SEGUIMIENTO_DESDE_MIN, tambienSeguimiento = null, pagoDia = '' }) {
   const base = decidirTipo({ desdeCliente, cuenta, fecha, ahoraMs, tope, tambienSeguimiento });
-  if (!SEGUIMIENTO_V489) return base;
+  if (!SEGUIMIENTO_V493) return base;
   const fechaDe = t => ahoraLocal(new Date(Number(t.fecha))).fecha;
   const lista = (Array.isArray(desdeCliente) ? desdeCliente : []).filter(t => t && Number(t.fecha) > 0);
   if (base.tipo === 'seguimiento' || lista.some(t => fechaDe(t) === fecha && traeLaCuenta(t.texto, cuenta))) return base;
-  const desde = ahoraMs - DIAS_SEGUIMIENTO_V489 * 864e5;
+  const desde = ahoraMs - DIAS_SEGUIMIENTO_V493 * 864e5;
   const hilo = lista.filter(t => Number(t.fecha) >= desde && ahoraMs - Number(t.fecha) >= tope * 60e3 && (!pagoDia || fechaDe(t) > pagoDia));
   const suyo = t => !traeOtraCuenta(t.texto, cuenta) && (idDeTexto(t.texto)[0] === 's' || (typeof tambienSeguimiento === 'function' && !!tambienSeguimiento(t)));
   let k = hilo.length;
@@ -961,7 +961,7 @@ export function decidirTipoV489({ desdeCliente, cuenta, fecha, ahoraMs, tope = S
              porque: `hoy ya le escribió el seguimiento de este crédito, hace ${Math.round(minutos)} min, y no ha contestado` };
   }
   const fechas = [...new Set(tramo.map(fechaDe))].filter(f => f < fecha).sort();
-  const otroDia = { fechas, dias: diasDelHiloV489(fechas, fecha), ultimo: diaDelMensajeV489(fechaDe(ultimo), fecha), n: fechas.length };
+  const otroDia = { fechas, dias: diasDelHiloV493(fechas, fecha), ultimo: diaDelMensajeV493(fechaDe(ultimo), fecha), n: fechas.length };
   return { tipo: 'seguimiento', anteriorHoy: false, minutos: Infinity, otroDia,
            porque: `ya le escribió por esta cuenta ${otroDia.dias} (el último, ${otroDia.ultimo}), sin pago ni respuesta después: seguimiento de otro día` };
 }
@@ -1000,7 +1000,7 @@ export const MIN_FORZADO = 3;
  *            la selección de la ronda anterior)
  */
 export function elegirPlantilla({ d, m, tipo, semilla, fecha, ahoraMs = 0, minForzado = MIN_FORZADO, sustituta = true, excluir = null }) {
-  // (v489 · `excluir`: las que no sirven en el seguimiento de otro día.)
+  // (v493 · `excluir`: las que no sirven en el seguimiento de otro día.)
   const disp = PLANTILLAS.filter(p => p.tipo === tipo && !noDisponible(p, d) && !(excluir && excluir(p)));
   if (!disp.length) throw new Error(`ninguna plantilla de ${tipo} sirve para este cliente`);
   const armado = new Map(disp.map(p => [p.id, renderPlantilla(p, d)]));
@@ -1258,9 +1258,9 @@ export function bancoAplica(entrada, { ahora } = {}) {
  *     el modelo con los ejemplos de Angel (seguimientoDelModelo en
  *     ejemplos-angel.mjs; armar-prompt lo pasa con el interruptor encendido,
  *     cuando este banco es el respaldo). Sin él, como en la v432.
- *   hilo: (v489) el seguimiento de otro día (decidirTipoV489), como los
+ *   hilo: (v493) el seguimiento de otro día (decidirTipoV493), como los
  *     ejemplos: armar-prompt lo pide cuando este banco es su respaldo. Sin él
- *     (el banco primero, sin los ejemplos), como en la v488.
+ *     (el banco primero, sin los ejemplos), como en la v492.
  */
 export function armarBancoAngel(entrada, { ahora, crudo, tambienSeguimiento = null, hilo = false } = {}) {
   if (!BANCO_ANGEL) return null;
@@ -1271,20 +1271,20 @@ export function armarBancoAngel(entrada, { ahora, crudo, tambienSeguimiento = nu
   const { hora, fecha } = ahoraLocal(fechaAhora);
   const m = memoriaDelBanco(entrada, crudo, ahoraMs, ap.d.cuenta);
   const conSeg = typeof tambienSeguimiento === 'function' ? { tambienSeguimiento } : {};
-  // v489 · Con el hilo de otros días (decidirTipoV489), lo mismo que los ejemplos.
-  const dt = SEGUIMIENTO_V489 && hilo
-    ? decidirTipoV489({ desdeCliente: m.desdeCliente, cuenta: ap.d.cuenta, fecha, ahoraMs, ...conSeg, pagoDia: diaDelUltimoPagoV489(crudo && crudo.cliente) })
+  // v493 · Con el hilo de otros días (decidirTipoV493), lo mismo que los ejemplos.
+  const dt = SEGUIMIENTO_V493 && hilo
+    ? decidirTipoV493({ desdeCliente: m.desdeCliente, cuenta: ap.d.cuenta, fecha, ahoraMs, ...conSeg, pagoDia: diaDelUltimoPagoV493(crudo && crudo.cliente) })
     : decidirTipo({ desdeCliente: m.desdeCliente, cuenta: ap.d.cuenta, fecha, ahoraMs, ...conSeg });
   const { tipo, anteriorHoy, minutos } = dt;
   const otro = dt.otroDia || null;
-  // (v489 · En el de otro día también sirven los que dicen «hace un momento / hace
+  // (v493 · En el de otro día también sirven los que dicen «hace un momento / hace
   // rato»: llevan el día del anterior. No, los que solo sirven el mismo día ni los
   // que dan por hecho que no contestó.)
   const d = { ...ap.d, franja: franjaDeHora(hora), hora, anteriorHoy: otro ? true : anteriorHoy, minutos: otro ? 0 : minutos, ...(otro ? { otroDia: otro } : {}) };
-  const el = elegirPlantilla({ d, m, tipo, semilla: ap.caso.semilla || ap.d.cuenta, fecha, ahoraMs, ...(otro ? { excluir: excluirDeOtroDiaV489 } : {}) });
+  const el = elegirPlantilla({ d, m, tipo, semilla: ap.caso.semilla || ap.d.cuenta, fecha, ahoraMs, ...(otro ? { excluir: excluirDeOtroDiaV493 } : {}) });
   // v477 · La oferta de pasar, antes de su despedida (la despedida es la suya
   // de la plantilla), sin repetir la de sus últimos mensajes.
-  let texto = otro ? seguimientoDeOtroDiaV489(el.texto, d) : el.texto, cierre = null;
+  let texto = otro ? seguimientoDeOtroDiaV493(el.texto, d) : el.texto, cierre = null;
   const sinOferta = texto;
   const cc = PIDE_REQUERIDO && CIERRE_V477 ? cierreDelCasoV477(ap.caso) : { aplica: false };
   if (cc.aplica) {
@@ -1307,20 +1307,20 @@ export function armarBancoAngel(entrada, { ahora, crudo, tambienSeguimiento = nu
   };
 }
 
-// v489 · Las que no sirven en el seguimiento de otro día: las que solo sirven el
+// v493 · Las que no sirven en el seguimiento de otro día: las que solo sirven el
 // mismo día (s09, s11, s30) y las que dan por hecho que no contestó (s25, s28).
-const NO_CONTESTO_V489_RX = new RegExp(NO_CONTESTO_V489_SRC, 'iu');
-export const excluirDeOtroDiaV489 = p => MISMO_DIA_V489_RX.test(p.t) || NO_CONTESTO_V489_RX.test(p.t);
+const NO_CONTESTO_V493_RX = new RegExp(NO_CONTESTO_V493_SRC, 'iu');
+export const excluirDeOtroDiaV493 = p => MISMO_DIA_V493_RX.test(p.t) || NO_CONTESTO_V493_RX.test(p.t);
 /**
- * v489 · Su seguimiento como seguimiento de otro día: el día del anterior en lugar
+ * v493 · Su seguimiento como seguimiento de otro día: el día del anterior en lugar
  * de «hace un momento / hace rato»; después del saludo (con su nombre si lo tiene
  * seguro y la plantilla no lo trae), su presentación de los primeros mensajes; y
  * su monto en lo que pide («dígame si hoy puede realizar / cubrir su pago (completo)
  * de *$1,250*»), si lo pide así. El cuerpo es el suyo: la huella sigue y el mensaje
  * que sigue lo reconoce (idDeTexto). Lanza si no encuentra el saludo.
  */
-export function seguimientoDeOtroDiaV489(texto, d) {
-  let t = conDiaDelHiloV489(String(texto || ''), d.otroDia && d.otroDia.ultimo);
+export function seguimientoDeOtroDiaV493(texto, d) {
+  let t = conDiaDelHiloV493(String(texto || ''), d.otroDia && d.otroDia.ultimo);
   const s = t.search(/\bbuen[oa]s\s+(?:d[ií]as|tardes|noches)\b/i);
   const rx = /[.?!](?= )/g;
   rx.lastIndex = Math.max(0, s);
