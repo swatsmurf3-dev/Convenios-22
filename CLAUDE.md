@@ -477,6 +477,8 @@ diseño en Figma: `https://www.figma.com/design/dn9JYPgwRKATf1YM7HDQ7p`.
   número solo se buscan los de fuera del clúster (Angel, v492).
 - Foto del «Resumen del cliente» de la PAX para llenar los montos de un cliente que ya está: son
   pantallas distintas y a mano es más rápido (Angel, v492).
+- Que la app vuelva a leer los archivos del banco: Angel prefiere mandarlos y que se carguen
+  fuera de la app, con su OK (v492; el proceso está en `herramientas/archivos-del-banco.md`).
 
 ---
 
