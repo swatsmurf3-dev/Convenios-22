@@ -278,4 +278,33 @@ object GalaEstado {
             Traza.anota("GalaEstado.dejadosRuta", err)
         }
     }
+
+    // ── v490 · LA PAX DE «MANDAR A LA PAX» (Gala.MANDAR_PAX) ─────────
+    //
+    // La PAX vinculada a ESTE celular: su dirección Bluetooth y su nombre.
+    // Sin el gestor en la clave: el vínculo Bluetooth es del teléfono, no de
+    // la cartera. En la v489 iba en PrefsNativas, que solo guarda sus claves
+    // de JS y descartaba estas sin avisar: la PAX nunca quedaba recordada y
+    // el panel volvía a pedir «Hacer visible» (herramientas/claves-prefs.py).
+
+    private const val PAX_DIRECCION = "paxDireccion"
+    private const val PAX_NOMBRE = "paxNombre"
+
+    /** La PAX recordada (dirección, nombre); null si no hay o si algo falla. */
+    fun pax(ctx: Context): Pair<String, String>? = try {
+        val p = prefs(ctx)
+        val d = p.getString(PAX_DIRECCION, null)?.trim().orEmpty()
+        if (d.isEmpty()) null else Pair(d, p.getString(PAX_NOMBRE, null)?.trim().orEmpty())
+    } catch (err: Throwable) {
+        Traza.anota("GalaEstado.pax", err)
+        null
+    }
+
+    /** Guarda la PAX y dice si quedó en el disco (commit): quien llama avisa si no. */
+    fun guardarPax(ctx: Context, direccion: String, nombre: String): Boolean = try {
+        prefs(ctx).edit().putString(PAX_DIRECCION, direccion).putString(PAX_NOMBRE, nombre).commit()
+    } catch (err: Throwable) {
+        Traza.anota("GalaEstado.guardarPax", err)
+        false
+    }
 }

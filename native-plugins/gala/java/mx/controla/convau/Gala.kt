@@ -417,6 +417,22 @@ object Gala {
      */
     const val ELEGIR_LUGAR = true
 
+    /**
+     * v489 · «Mandar a la PAX»: en la tarjeta del número de la ficha, el
+     * celular hace de teclado Bluetooth de la PAX y le escribe solo los
+     * números del cliente y Enter (TecladoPax, TecladoBluetooth, FichaPaxGala;
+     * PLAN-GALA §45). false = la ficha de la v488, sin el botón.
+     */
+    const val MANDAR_PAX = true
+
+    /**
+     * v492 · «Mandar a la PAX» se queda conectado entre un envío y otro (y
+     * después de vincular la PAX): el siguiente se escribe sin esperar la
+     * conexión (TecladoBluetooth, Modo.LISTA; PLAN-GALA §45). false = se
+     * desconecta después de cada envío, como en la v491.
+     */
+    const val PAX_CONECTADA = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */

@@ -1425,7 +1425,7 @@ PAX a dos clientes a 160 m y a 180 m, y en recorrido es más distancia. Lo que d
   estuvo».
 
 **Solo para Angel.** «Lista | Mapa» sale con el gestor `angel` o `angeldos` (`MapaRuta.permitido`). Los
-demás ven la ruta como en la v469. *(v476: también `garcia`; ver §45.)*
+demás ven la ruta como en la v469. *(v476: también `garcia`; ver §46.)*
 
 **El punto de cada cliente: el de su casa** (`domLat`/`domLng`; v471, en la v470 eran dos):
 - A los clientes de la ruta se lo pone la carga desde `Cliente_CreditoCU` (no pisa uno que ya exista);
@@ -2090,7 +2090,134 @@ no hay otros lugares que tocar.
   tarjeta); en normal y en Modo Sol;
 - `compilar-local.py`.
 
-## 45. Decisiones y por qué
+## 45. v489 · «Mandar a la PAX» (`Gala.MANDAR_PAX`)
+
+Angel (25-oct): «¿Crees que sea posible conectar mi celular y la PAX? Esto con el fin de en el celular
+copiar el número de cliente y en la PAX pegarlo». Probó con una app de teclado Bluetooth: la PAX deja
+vincular y lo que se teclea entra en su campo. Pidió «solo números, y que sí le dé Enter».
+
+**Cómo funciona.** El celular se vuelve un teclado Bluetooth para la PAX (el perfil de teclado de
+Android, `BluetoothHidDevice`, desde Android 9). En la PAX no se instala nada: Android ya sabe usar
+teclados.
+
+**El botón.** En la ficha, dentro de la tarjeta del número, debajo del número: «Mandar a la PAX», dorado,
+con el ícono de teclado, de 48 dp de alto. Sale si el cliente tiene número y el celular tiene Android 9
+o más. El botón de copiar se queda.
+
+**Qué escribe.** Solo los números del número de cliente («01-01-09364-1709437» → «0101093641709437») y
+Enter (`TecladoPax.digitos`, `TecladoPax.teclas`). Sin letras ni guiones: el guion sale distinto según
+el teclado que tenga configurado la PAX.
+
+**v491 · Antes de los números, borra el campo** (Angel, 25-oct, con un video de la PAX: «para buscar a otro
+tengo que borrar el número de cliente anterior y poner uno nuevo, ¿eso no hace la app?»). En la «Búsqueda
+de clientes» de la PAX se queda el número de la búsqueda anterior y lo nuevo saldría pegado al viejo.
+Ahora lo primero que se manda es Ctrl+A y Retroceso (seleccionar todo y borrarlo) y, por si la app de la
+PAX no entiende Ctrl+A, Fin y 25 retrocesos (más que el número más largo con guiones). En un campo vacío
+los retrocesos no hacen nada. Todo el envío del número más largo tarda menos de 3.5 s
+(`TecladoPax.reportesMandar`). Borra lo que tenga el campo donde esté el cursor: se usa con la búsqueda
+abierta, como hasta ahora. Sin guiones, confirmado: con la v490, la búsqueda de la PAX de Angel (A910)
+encontró al cliente con solo los números.
+
+**La primera vez** (y cuando la PAX recordada ya no está vinculada), dentro de la ficha sube el panel
+«Conectar con la PAX»:
+1. «Hacer visible»: Android pregunta si deja ver el celular 2 minutos.
+2. En la PAX: Ajustes → Bluetooth → Vincular dispositivo nuevo → el nombre del celular. Si ya sale entre
+   los vinculados (Angel ya lo vinculó con la app de teclado que probó), se toca ahí.
+3. Aceptar el código en las dos pantallas.
+
+Abajo dice «Esperando a la PAX… quedan 1:52». En cuanto la PAX se conecta, la recuerda en el teléfono (su
+dirección y su nombre), cierra el panel y avisa «Listo: la PAX quedó vinculada («A920Pro»). Abre el campo
+en la PAX y toca «Mandar a la PAX».». **Ahí no escribe:** la PAX sigue en sus ajustes de Bluetooth y un
+Enter tocaría lo que tenga enfocado. Si se acaban los 2 minutos: «Ya no está visible: toca «Hacer visible»
+otra vez»; el teclado sigue esperando mientras el panel esté abierto (una PAX ya vinculada todavía puede
+conectarse). «Cancelar» o Atrás cierran el panel y sueltan el Bluetooth; la ficha se queda.
+
+**Los demás días.** Con el campo de la PAX abierto, el botón se conecta a la PAX recordada, escribe los
+números y da Enter. Mientras tanto el botón dice «Mandando a la PAX…»; al terminar, abajo: «Listo:
+0101093641709437 en la PAX». (Hasta la v491 se desconectaba medio segundo después.)
+
+**v492 · Entre un envío y otro, el teclado se queda conectado** (Angel, 25-oct: «cada que presiono mandar
+a pax, manda la solicitud? Por eso tarda un poco, ¿hay forma de que se mantenga conectado?»; y «con la
+aplicación que probé el teclado nunca se cerró en la pax»). Hasta la v491 el celular dejaba de ser
+teclado al terminar cada envío, por si la PAX escondía su teclado en pantalla con un teclado conectado; la
+de Angel no lo esconde. Ahora, después de escribir (y la primera vez, después de vincular), el teclado
+sigue registrado y conectado a la PAX, de una ficha a otra, y el siguiente envío se escribe en el acto: sin
+registrar el teclado, sin conectar y sin la espera de 0.4 s (unos 2 s el número más largo, casi todo el
+borrado del campo). El teclado es uno para toda la app (`TecladoPaxSesion`), no de cada ficha; la ficha que
+se ve recibe lo que cuenta. Se suelta:
+- con la pantalla apagada o la app en segundo plano: Android suelta solo el teclado de una app que no está
+  al frente;
+- a los 10 minutos sin mandar (`TecladoPax.INACTIVIDAD_MS`);
+- con «Cancelar» o Atrás en el panel, si la ficha se cierra con el panel abierto, o si algo falla.
+
+Si la PAX se apagó o se alejó, el siguiente envío la vuelve a conectar (con los 8 s para contestar de
+siempre). Después de soltarse, el siguiente envío tarda como antes. Si el envío termina con la ficha ya
+cerrada, el número llega a la PAX pero no hay aviso. Interruptor: `Gala.PAX_CONECTADA` en false = se
+desconecta después de cada envío y de vincular, como en la v491.
+
+**Cuando no se puede**, un aviso con la causa (CLAUDE.md §8), con el ícono de alerta y más tiempo en
+pantalla que los de «listo»:
+- Bluetooth apagado: Android pide prenderlo; si no se prende, «Prende el Bluetooth de tu celular para
+  mandar a la PAX».
+- Sin el permiso «Dispositivos cercanos» (Android 12 o más; se pide en la hoja, CLAUDE.md §7): «Sin el
+  permiso de «Dispositivos cercanos» no se puede mandar a la PAX».
+- El celular no trae el perfil de teclado: «Tu celular no trae el perfil de teclado Bluetooth: no puede
+  mandar a la PAX».
+- La PAX no contesta en 8 s: «No se conectó con la PAX en 8 s. Revisa que tenga el Bluetooth prendido y
+  esté cerca».
+- Falla al escribir: «No se pudo escribir en la PAX (tecla 5 de 17 · paso: escribir)», con el paso en
+  que se quedó.
+- Otra app sigue registrada como teclado (Android deja una a la vez): «No se pudo mandar a la PAX (Android
+  no dejó registrar el teclado; solo una app a la vez puede ser teclado Bluetooth · paso: registrar)».
+
+Con el panel abierto, lo que no se pudo sale en su renglón de estado (rosa, con la alerta) y «Hacer
+visible» vuelve a quedar activo.
+
+**Permisos.** `BLUETOOTH` y `BLUETOOTH_ADMIN` hasta Android 11; `BLUETOOTH_CONNECT` y `BLUETOOTH_ADVERTISE`
+desde Android 12 (el grupo «Dispositivos cercanos»). Un paso nuevo del CI los declara en el manifest
+(CLAUDE.md §6: los permisos no se mezclan solos).
+
+**No hace:** no lee nada de la PAX ni de la app del banco, no escribe en Firebase, no se conecta solo y no
+cambia de PAX en automático (para otra PAX: desvincular la anterior en el Bluetooth del celular; el botón
+vuelve a abrir el panel).
+
+**Interruptor:** `Gala.MANDAR_PAX` en false = la ficha de la v488, sin el botón.
+
+**v490 · Arreglo (Angel, 25-oct: «Una y otra vez me pide hacer visible»).** Su captura traía, encima del
+panel otra vez abierto, «Listo: la PAX quedó vinculada («A910-1494029728»)». Dos fallas:
+1. **La PAX no se quedaba recordada.** Se guardaba en `PrefsNativas`, que solo acepta sus claves de JS y
+   descarta las demás sin avisar. Ahora va en `GalaEstado` (su propio archivo, sin el gestor en la clave:
+   el vínculo es del teléfono), con `commit()`; si no se guarda, el panel lo dice en rosa («No se pudo
+   guardar la PAX en este celular (paso: guardar)»). El validador nuevo `herramientas/claves-prefs.py`
+   (con prueba negativa, en el CI) revisa toda clave que Kotlin lee o escribe en `PrefsNativas`.
+2. **El «cable virtual» no es una conexión.** Al registrarse, Android dice qué host tiene un cable virtual
+   con el celular (la PAX, desde la app de teclado que probó Angel). La v489 lo tomaba como conectado: daba
+   «Listo» sin conexión y, al mandar, la primera tecla habría fallado. Ahora: al mandar, siempre se pide la
+   conexión; la primera vez, a ese host se le pide la conexión desde el celular y se recuerda solo si se
+   conecta de verdad.
+
+Además, la primera vez:
+- Después de vincularse se le dan 3 s a la PAX para conectar el teclado sola; si no lo hizo, se pide desde
+  el celular (la v489 lo pedía en el acto y las dos conexiones podían chocar).
+- Debajo de la cuenta va **lo último que pasó**: «El teclado quedó listo en tu celular», «Conectando con
+  «A910-…»…», ««A910-…» se vinculó: conectando el teclado…», ««A910-…» no se conectó como teclado» o «Se
+  soltó el teclado al salir de la app». Al acabarse la cuenta: «Ya no está visible: toca «Hacer visible»
+  otra vez» y «Lo último: …», para saber en qué paso se quedó (CLAUDE.md §8).
+
+**Cómo se comprueba:**
+- `TecladoPaxTest`: los números de cualquier forma del número de cliente; las teclas (0 a 9 y Enter) y
+  sus reportes (apretar y soltar, 8 bytes); el descriptor del teclado; que el envío entero tarde menos de
+  3.5 s recién conectada la PAX y menos de 2.5 s ya conectada (v492); la cuenta de «quedan»; los textos,
+  sin vacíos;
+- fotos: la ficha con el botón, el panel esperando (v490: también con lo último que pasó) y con la PAX que
+  ya no está vinculada, y los avisos de listo, vinculada y sin conexión; en normal y en Modo Sol;
+- v490: `fichaGalaPaxRecordada` recorre el camino que falló: la ficha recibe la PAX conectada, la guarda y
+  `PaxBluetooth.recordada` la encuentra; `claves-prefs.py --prueba` falla sobre el código de la v489;
+- `compilar-local.py`, con el paso nuevo del CI (`pasos-del-ci.py`);
+- en el teléfono: vincular, mandar con el campo de la PAX abierto y, v492, que la PAX siga con su teclado
+  en pantalla con el del celular conectado y que el segundo envío seguido salga sin esperar la conexión.
+
+## 46. Decisiones y por qué
 
 - **Renglón → ficha.** El diseño lo pide así y la ficha ya tiene todas las
   acciones; el panel en el renglón obligaba a dos toques para lo mismo.
@@ -2319,3 +2446,41 @@ no hay otros lugares que tocar.
   el plan es de cercanía (§39).
 - **v488 · Elegido hasta marcar.** Como el plan no se reordena solo (v482), la elección tampoco se pierde
   con datos nuevos ni con el GPS; solo cambia al marcar, al elegir otro, con «Deshacer» o al salir.
+- **v489 · El celular como teclado y no una app en la PAX.** La PAX es del banco: no se le instala nada.
+  Un teclado Bluetooth es lo que cualquier Android acepta sin preguntar más; Angel lo probó con una app y
+  entró en el campo. (La otra idea, un código en pantalla para que la PAX lo escanee, no se hizo.)
+- **v489 · Solo números y Enter.** Lo pidió Angel. Los números salen igual con cualquier teclado que
+  tenga configurado la PAX; el guion no.
+- **v489 · Suelta el perfil después de cada envío.** Mientras hay un teclado conectado, Android esconde el
+  teclado en pantalla; si el celular se quedara conectado, la PAX no podría escribir sola. **Cambió en la
+  v492** (abajo): la PAX de Angel no lo esconde.
+- **v489 · Se vincula dentro de la ficha, la primera vez.** Donde se necesita y cuando se necesita; nada en
+  un menú de ajustes (CLAUDE.md §3).
+- **v489 · La primera vez no escribe.** Al conectarse por primera vez, la PAX está en sus ajustes de
+  Bluetooth, no en el campo: los números no tendrían dónde caer y el Enter tocaría lo que esté enfocado. Se
+  recuerda la PAX y se dice qué sigue; cuesta un toque más, una sola vez.
+- **v491 · Se borra con Ctrl+A y además con retrocesos.** Ctrl+A borra todo de una vez donde Android lo
+  entiende (los campos de texto normales); los retrocesos desde el final cubren una app que no lo entienda.
+  No se toca la pantalla para entrar al campo: a ciegas, un toque en el lugar equivocado puede confirmar algo
+  en la app del banco.
+- **v490 · La PAX en `GalaEstado` y no en `PrefsNativas`.** `PrefsNativas` es la copia de lo que JS guardaba
+  en localStorage y solo acepta sus claves; agregar `paxDireccion` a sus listas la habría mandado también a
+  JS, que nunca la usa. `GalaEstado` ya es el lugar de lo que solo recuerda Kotlin (lo dice su cabecera).
+- **v490 · El cable virtual se comprueba conectando.** Es el mejor indicio de cuál es la PAX (la que ya
+  usaba la app de teclado), pero no prueba que acepte el teclado: se recuerda solo si se conecta.
+- **v489 · Cada envío es su propia sesión, con número.** Android avisa tarde que soltó el teclado anterior
+  y, si ya se registró otro, ese aviso le cae al nuevo (y lo deja sin llamadas). Cada sesión ignora lo que
+  llegue de otra y entre una y otra pasan 0.8 s (`TecladoPax.ENTRE_SESIONES_MS`).
+- **v492 · Se queda conectado: la PAX de Angel no esconde su teclado.** Con la app de teclado que probó,
+  «el teclado nunca se cerró en la pax». Lo que pesaba en la v489 (que la PAX no pudiera escribir sola) no
+  pasa con su PAX, y conectarse en cada envío costaba unos segundos cada vez.
+- **v492 · Un teclado para toda la app.** Si viviera en la ficha, cerrarla lo soltaría y el siguiente
+  cliente esperaría la conexión otra vez. Vive en `TecladoPaxSesion`; la ficha que se ve se apunta para
+  recibir lo que cuenta y se quita al dejar de verse.
+- **v492 · Se suelta a los 10 minutos sin mandar.** No se queda conectado todo el día por si acaso: 10
+  minutos cubren pasar de un cliente a otro con la pantalla prendida, y con la pantalla apagada Android lo
+  suelta antes.
+- **v492 · Sin notificación fija.** Android suelta el teclado de una app que no está al frente; las apps
+  de teclado lo evitan con un servicio con notificación fija. Esta versión no lo trae: primero se
+  comprueba en la PAX que el teclado de esta app, conectado, no estorba; que aguante con la pantalla
+  apagada sería el paso siguiente.
