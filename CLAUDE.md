@@ -473,6 +473,10 @@ diseño en Figma: `https://www.figma.com/design/dn9JYPgwRKATf1YM7HDQ7p`.
 - Tarjetas por cliente.
 - Encabezados de zona que gastan alto (lo escaso es el alto).
 - Maquetas con el teléfono dibujado dentro de la página.
+- «Mandar a la PAX» desde la ruta del banco: los del clúster ya se ven completos en la PAX; por
+  número solo se buscan los de fuera del clúster (Angel, v492).
+- Foto del «Resumen del cliente» de la PAX para llenar los montos de un cliente que ya está: son
+  pantallas distintas y a mano es más rápido (Angel, v492).
 
 ---
 
