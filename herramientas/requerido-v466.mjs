@@ -140,6 +140,9 @@ function mensajeDe(sys) {
   const o = [entrada, `Su cuenta *${cuenta}* me aparece con *${monto}* de atraso.`,
              `Si ya pagó, mándeme su comprobante; si no, dígame si hoy puede realizar su pago de *${monto}*${oferta ? '' : ' y paso a su domicilio a recibirlo'}.`];
   const fin = (oferta ? oferta + ' ' : '') + desp;
+  // v494 · Con la regla de la v494 en el prompt, lo pide como petición, con su día («le pido de favor que hoy realice…»).
+  const pz = (sys.match(/\n- Lo que pides va como petición, no como pregunta: (?:«le pido de favor que (hoy|mañana|el \S+) )?/) || null);
+  if (pz) o[2] = P.pideHoyV494(o[2], pz[1] || 'hoy');
   let k = 0;
   while (lg.length === 2 && k < RELLENO.length && palabras(o.join(' ') + ' ' + fin) < lg[0] + 3) o.splice(o.length - 1, 0, RELLENO[k++]);
   return o.join(' ') + ' ' + fin;
@@ -152,7 +155,7 @@ if (PR) {
   const render = p => B.renderPlantilla(p, { ...B.CLIENTES_DE_EJEMPLO[p.ej], franja: 'tarde', yo: 'Angel Ubaldo', yoPila: 'Angel' });
   const ids = l => l.map(p => p.id).join(' ');
   // (v477 · Con CIERRE_V477, los mismos 60 de la v466 sin la visita: PLANTILLAS_V477, en cierre-v477.mjs.)
-  ok((B.PLANTILLAS === B.PLANTILLAS_V466 || (P.CIERRE_V477 && B.PLANTILLAS === B.PLANTILLAS_V477)) && B.PLANTILLAS_V466.length === 60 && ids(B.PLANTILLAS_V466) === ids(B.PLANTILLAS_V465)
+  ok((B.PLANTILLAS === B.PLANTILLAS_V466 || (P.CIERRE_V477 && B.PLANTILLAS === B.PLANTILLAS_V477) || (P.SIN_PLAZO_V494 && B.PLANTILLAS === B.PLANTILLAS_V494)) && B.PLANTILLAS_V466.length === 60 && ids(B.PLANTILLAS_V466) === ids(B.PLANTILLAS_V465)
      && B.PLANTILLAS_V466.every((p, i) => p.tipo === B.PLANTILLAS_V465[i].tipo && p.ej === B.PLANTILLAS_V465[i].ej),
     'con PIDE_REQUERIDO salen sus 60 nuevos: los mismos 60 (id, tipo y cliente de ejemplo) con el texto nuevo');
   const conZona = B.PLANTILLAS_V466.filter(p => ZRX.test(render(p))), conParcial = B.PLANTILLAS_V466.filter(p => PRX.test(render(p))), conAsignado = B.PLANTILLAS_V466.filter(p => ARX.test(render(p)));

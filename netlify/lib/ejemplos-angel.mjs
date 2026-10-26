@@ -94,9 +94,10 @@
 // las herramientas (herramientas/ejemplos-angel.mjs lo compara).
 
 import { PLANTILLAS, CLIENTES_DE_EJEMPLO, noDisponible, renderPlantilla, cuentaComoAngel, franjaDeHora, generoDeTrato, GENERO,
-         decidirTipo, primeraFraseDe, arranqueDe, fnv, nombreDudoso, nombreInseguro } from './banco-angel.mjs';
+         decidirTipo, primeraFraseDe, arranqueDe, fnv, nombreDudoso, nombreInseguro, decidirTipoV493, diaDelUltimoPagoV493 } from './banco-angel.mjs';
 import { armarGestorIA, ahoraLocal, nombreParaSaludarIA, enDiaDeNota, TONO_POR_PRESION, EXPLICA_TONO_SRC, SIN_COMO_ESTA_V481,
-         CIERRE_V477, cierreDelCasoV477, elegirCierreV477, leerPalancaCierreV477, palancaCierreDeV477 } from './prompt-gestor.mjs';
+         CIERRE_V477, cierreDelCasoV477, elegirCierreV477, leerPalancaCierreV477, palancaCierreDeV477,
+         SEGUIMIENTO_V493, conDiaDelHiloV493, MISMO_DIA_V493_RX, NO_CONTESTO_V493_SRC, esCampanaV481, elegirRetomaV493 } from './prompt-gestor.mjs';
 import { claveHistorialDeIA, turnosDesdeIA, turnosVigentesIA } from '../../www/ia-entrada.js';
 import { FRASES_AJENAS_AL_GESTOR, loQueNoVaAngelIA } from '../../www/ia-guardrail.js';
 
@@ -266,12 +267,15 @@ export function deNoche(t) {
 
 /**
  * El ejemplo con SU cliente de ejemplo, el gestor real y la franja de ahora;
- * con el día del paso si no es hoy (`diaEj`: «mañana», «el sábado», «en estos días»).
+ * con el día del paso si no es hoy (`diaEj`: «mañana», «el sábado», «en estos días»)
+ * y, en el seguimiento de otro día, el del anterior (`diaHilo`: «el jueves», v493).
  */
-export function renderEjemplo(p, { franja, yo, yoPila, diaEj = '' }) {
+export function renderEjemplo(p, { franja, yo, yoPila, diaEj = '', diaHilo = '' }) {
   const ej = CLIENTES_DE_EJEMPLO[p.ej];
   let t = renderPlantilla(p, { ...ej, yo, yoPila: yoPila || yo, franja: franja === 'noche' ? 'tarde' : franja });
   if (franja === 'noche') t = deNoche(t);
+  // v493 · En el seguimiento de otro día, «hace un momento / hace rato» es el día del anterior.
+  if (diaHilo) t = conDiaDelHiloV493(t, diaHilo);
   // (r2: «a el» → «al» con límites Unicode: «haría el favor» no sale «haríal».)
   if (diaEj) t = enDiaDeNota(t, diaEj, { unicode: true });
   return t;
@@ -398,8 +402,14 @@ export function elegirEjemplosAngel({ c, entrada, crudo = null, ahora } = {}) {
   const trato = nombre ? tratoC : '';
   const m = memoriaDeEjemplos(entrada, crudo, ahoraMs, c);
   const suyo = cercaDeUnSello(m.ej.sellos);
-  const dt = decidirTipo({ desdeCliente: m.desdeCliente, cuenta, fecha, ahoraMs, tambienSeguimiento: suyo });
+  // v493 · Con el hilo de otros días (decidirTipoV493): el seguimiento de otro
+  // día. Con la campaña no: va en su propio mensaje (v481).
+  const conHilo = SEGUIMIENTO_V493 && !(c.oferta && esCampanaV481(c.oferta));
+  const dt = conHilo
+    ? decidirTipoV493({ desdeCliente: m.desdeCliente, cuenta, fecha, ahoraMs, tambienSeguimiento: suyo, pagoDia: diaDelUltimoPagoV493(crudo && crudo.cliente) })
+    : decidirTipo({ desdeCliente: m.desdeCliente, cuenta, fecha, ahoraMs, tambienSeguimiento: suyo });
   const tipo = dt.tipo;
+  const otro = dt.otroDia || null;
   const n = c.extension === 'detallado' && c.tipo !== 'molesto' ? 4 : 3;
   const cuando = cuandoDelPaso(c);
   const diaEj = (cuando && cuando.dia) || (c.lectura && c.lectura.sinHoy ? 'en estos días' : '') || (franja === 'noche' ? 'mañana' : '');
@@ -412,7 +422,9 @@ export function elegirEjemplosAngel({ c, entrada, crudo = null, ahora } = {}) {
   // salió 12 veces en 34 primeros mensajes). Lo que sí es de este cliente: la
   // forma con género que trae el ejemplo («localizarla») tiene que ser la suya
   // o la neutra («localizarle»).
-  const dEste = { trato, nombre, yo, yoPila, cuenta: '#', monto: 1, franja, anteriorHoy: dt.anteriorHoy, minutos: dt.minutos };
+  // (v493 · En el de otro día también sirven los que dicen «hace un momento /
+  // hace rato»: renderEjemplo les pone el día del anterior.)
+  const dEste = { trato, nombre, yo, yoPila, cuenta: '#', monto: 1, franja, anteriorHoy: otro ? true : dt.anteriorHoy, minutos: otro ? 0 : dt.minutos };
   const dDelEjemplo = p => ({ ...dEste, trato: CLIENTES_DE_EJEMPLO[p.ej].trato, nombre: CLIENTES_DE_EJEMPLO[p.ej].nombre });
   const gEste = generoDeTrato(trato);
   const generoOk = p => [...p.t.matchAll(/\{g:(\w+)\}/g)].every(x => {
@@ -428,6 +440,13 @@ export function elegirEjemplosAngel({ c, entrada, crudo = null, ahora } = {}) {
     if (quedan.length >= minimo) { for (const p of pool) if (f(p)) fuera[p.id] = porque; pool = quedan; }
   };
   quitar('frase que ningún gestor usa', p => FRASES_AJENAS_AL_GESTOR.some(f => f.rx.test(p.t)), 0);
+  // v493 · En el seguimiento de otro día, ni los que solo sirven el mismo día
+  // (s09, s11, s30) ni los que dan por hecho que no contestó (s25, s28: la app no lo sabe).
+  if (otro) {
+    quitar('solo sirve el mismo día (seguimiento de otro día)', p => MISMO_DIA_V493_RX.test(p.t), 0);
+    const noContesto = new RegExp(NO_CONTESTO_V493_SRC, 'iu');
+    quitar('da por hecho que no le contestó (seguimiento de otro día)', p => noContesto.test(p.t), 0);
+  }
   if (c.sugerido > 0) quitar('no supone la cantidad (con pago sugerido)', p => SIN_SUPONER.has(p.id), 0);
   if (diaEj) quitar('dice que anda por la zona ahora', p => EN_PRESENTE_RX.test(p.t), n);
   if (c.presion === 'alta') {
@@ -457,7 +476,7 @@ export function elegirEjemplosAngel({ c, entrada, crudo = null, ahora } = {}) {
   if (!pool.length) return null;
 
   const armado = new Map();
-  const texto = p => { if (!armado.has(p.id)) armado.set(p.id, renderEjemplo(p, { franja, yo, yoPila, diaEj })); return armado.get(p.id); };
+  const texto = p => { if (!armado.has(p.id)) armado.set(p.id, renderEjemplo(p, { franja, yo, yoPila, diaEj, ...(otro ? { diaHilo: otro.ultimo } : {}) })); return armado.get(p.id); };
   // Lo que la nota prohíbe (los lectores: «no quiere que pase a su domicilio»,
   // «su horario no se le dice»…), con la misma revisión que el texto del
   // modelo: un ejemplo que lo dice no se enseña. Si no queda ninguno (todos
@@ -522,7 +541,8 @@ export function elegirEjemplosAngel({ c, entrada, crudo = null, ahora } = {}) {
   const ejemplosTodos = Object.values(CLIENTES_DE_EJEMPLO);
   // r3 · La entrada (el saludo y, en el primero, la presentación), tal cual.
   const tn = nombre ? (trato ? `${trato} ${nombre}` : nombre) : '';
-  const entradaEj = elegirEntrada({ tipo, franja, tn, yo, semilla, fecha, recientes: m.aperturas });
+  // (v493 · En el seguimiento de otro día, la del primer mensaje: es otro día y se presenta.)
+  const entradaEj = elegirEntrada({ tipo: otro ? 'primer' : tipo, franja, tn, yo, semilla, fecha, recientes: m.aperturas });
   // v477 · El cierre (la oferta de pasar, tal cual, y la despedida), sin repetir
   // los de sus últimos mensajes. Sin oferta si su oración o lo que busca la nota
   // habla de tu paso, o si la nota la prohíbe; r2: la despedida, siempre.
@@ -534,9 +554,12 @@ export function elegirEjemplosAngel({ c, entrada, crudo = null, ahora } = {}) {
   return {
     tipo, ids: nuevos, textos: elegidos.map(texto), palanca, entrada: entradaEj, ...(CIERRE_V477 ? { cierre } : {}),
     yo, yoPila, nombre, trato, cuenta, franja, minutos: dt.minutos, porque: dt.porque, diaEj,
+    // (r3 · Con la forma de retomar su mensaje que escogió JS, sin repetir la de sus últimos.)
+    ...(otro ? { otroDia: { ...otro, retoma: elegirRetomaV493(otro, { semilla, fecha, anteriores: m.desdeCliente.map(x => String((x && x.texto) || '')) }).t } } : {}),
     deEjemplo: { nombres: ejemplosTodos.map(x => x.nombre).filter(Boolean), cuentas: ejemplosTodos.map(x => x.cuenta), montos: ejemplosTodos.map(x => x.monto) },
     diag: { disponibles: pool.length, fuera, reinicio, vistos: vistos.length, conHistorial: m.conHistorial, nombreInseguro: inseguro || '',
-            ...(CIERRE_V477 ? { cierre: cierre && cierre.o ? cierre.o + '/' + cierre.d : `sin oferta (${cc.porque || 'lo prohíbe la nota'})/${cierre ? cierre.d : ''}` } : {}) },
+            ...(CIERRE_V477 ? { cierre: cierre && cierre.o ? cierre.o + '/' + cierre.d : `sin oferta (${cc.porque || 'lo prohíbe la nota'})/${cierre ? cierre.d : ''}` } : {}),
+            ...(otro ? { otroDia: otro.dias } : {}) },
   };
 }
 

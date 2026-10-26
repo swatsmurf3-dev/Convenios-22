@@ -390,7 +390,8 @@ nuevos y su zona: `herramientas/archivos-del-banco.md`.**
   final y antes de la despedida, como oferta con condición y con sus palabras («Si requiere o está en
   su disponibilidad dar algún abono, puedo pasar a su domicilio si lo necesita.»), que JS rota sin
   repetir la de sus últimos mensajes. Con Alta, el sugerido, lo autorizado o una alternativa, una sin
-  «algún abono». La despedida también rota, con oferta o sin ella, con su «¡Que tenga buen día!». Si
+  «algún abono» (desde la v494, otras ofertas: ver abajo).
+  La despedida también rota, con oferta o sin ella, con su «¡Que tenga buen día!». Si
   la nota dice cuándo pasas, la oferta lleva ese día («…, el viernes puedo pasar…»; de noche,
   «mañana»); si dice que no quiere que pases (también como orden: «no lo visites») o trae su oración
   sobre tu paso, manda la nota y no hay oferta. Que no quiere que pases manda con cualquier chip
@@ -402,6 +403,22 @@ nuevos y su zona: `herramientas/archivos-del-banco.md`.**
   «argumentos» del PR #60 hacían eso y se retiraron: inventaban razones («para evitarle un traslado
   innecesario»), daban por hecha la visita («¿a qué hora me puede atender?») y dejaban de pedir su
   pago con su monto.
+- **El segundo mensaje es su seguimiento, no otro primero (Angel, v493):** «le mandé 3 veces a un
+  mismo cliente». Si ya le escribió por este crédito otro día (los últimos 14 días, desde la hoja, sin
+  que pagara ni contestara después), el mensaje retoma el anterior con su día («le escribí el jueves»),
+  se presenta, no le repite la cuenta ni la explicación y pide su pago con su monto, con sus
+  seguimientos de ejemplo. Nunca dice que no contestó: solo que le escribió (v467). Su estructura se
+  queda (v483). Lo decide JS (`decidirTipoV493`); si ese día es su día de pago, también lo dice.
+- **Lo que pide no deja abierto otro día (Angel, v494):** «recibí comentarios de compañeros que tal
+  vez en la forma que se dicen, les dejo apertura a darles algún plazo o a tener algún acuerdo conmigo
+  de pagar otro día». Lo que pide es una petición para hoy, no una pregunta: «le pido de favor que hoy
+  realice su pago de *$1,250*», no «dígame si hoy puede…» (sus 60 así; la revisión lo pide de forma y
+  el código cambia la pregunta por la petición). La oferta de pasar se sujeta a lo que le quede más
+  fácil («Si se le complica ir a pagar, puedo pasar a su domicilio a recibirlo.»), no a su
+  disponibilidad ni a lo que conteste («dependiendo de lo que me confirme»), y sin «algún abono»:
+  reemplaza las de la v477. Fuera lo que da por buena cualquier respuesta («Cualquiera de esas opciones
+  está bien», «no hay problema»). Con el chip «💵 Abono parcial» o la oración propia de la nota, como
+  antes; con la nota que dice cuándo, la petición va con ese día.
 - **La campaña se explica, por Extensión (Angel, v478):** solo cuando lo que copió del PAX dice
   «campaña» o «regulariza». Corto, una oración como antes; Normal, lo que paga, qué le cubre (solo lo
   que dice lo autorizado) y que se activa a través de un gestor (tal cual, JS la rota); Detallado,

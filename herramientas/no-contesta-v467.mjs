@@ -210,7 +210,10 @@ console.log('\nC · la nota sí hace «no contesta», con su fecha si la trae');
 // ── D · lo que la memoria tapaba ──────────────────────────────────────
 console.log('\nD · con 2 en la memoria, el buen trato y «Como me pidió» se quedan');
 if (reglas) {
-  const jb = await soloPrompt(AP, crudoDe({ hoja: { contexto: 'siempre cumple, es buen cliente' }, turnos: MEM.dos }));
+  // (v493 · Con los dos del lunes y el martes, el jueves es su seguimiento de otro
+  // día, que no repite lo que sabes de él, como el del mismo día. Con un abono el
+  // miércoles el hilo empieza otra vez: primer mensaje, con los dos en la memoria.)
+  const jb = await soloPrompt(AP, crudoDe({ hoja: { contexto: 'siempre cumple, es buen cliente' }, turnos: MEM.dos, cli: cliente({ fechaUltAbono: MIE, importeUltAbono: 300 }) }));
   ok(/Lo que sabes de él, para decírselo una vez/.test(jb.systemPrompt || ''), 'la nota «siempre cumple, es buen cliente»: «Lo que sabes de él…» se queda');
   const jp = await soloPrompt(AP, crudoDe({ hoja: { contexto: 'Me pidió contactarla hoy' }, turnos: MEM.dos }));
   ok(/Como me pidió, le escribo/.test(jp.systemPrompt || ''), 'la nota «Me pidió contactarla hoy»: «Él te pidió que le escribieras… (Como me pidió, le escribo…)» se queda');

@@ -291,7 +291,9 @@ function mensaje(pr, extra = '', { sinRelleno = false } = {}) {
   const cuenta = (pr.systemPrompt.match(/Su cuenta, con # y en negritas: \*([^*]+)\*/) || [])[1] || '#01-01-09300-1774740';
   const monto = (pr.systemPrompt.match(/Su atraso, en negritas: \*([^*]+)\*/) || [])[1] || '$1,375';
   // (v466 · Con PIDE_REQUERIDO pide su pago, con su monto: «con qué abono puede» es de fondo.)
-  const pide = P.PIDE_REQUERIDO ? `dígame si puede realizar su pago de *${monto}*` : 'dígame con qué abono puede';
+  // (v494 · Con la regla de la v494 en el prompt, como petición, con su día: «le pido de favor que hoy realice…».)
+  const pz = pr.gestor && pr.gestor.plazoV494;
+  const pide = P.PIDE_REQUERIDO ? (pz ? P.pideHoyV494(`dígame si puede realizar su pago de *${monto}*`, pz.dia) : `dígame si puede realizar su pago de *${monto}*`) : 'dígame con qué abono puede';
   const cuerpo = `Su cuenta *${cuenta}* todavía me aparece con *${monto}* de atraso. Si ya realizó su pago, mándeme su comprobante para revisarlo; si no, ${pide} y paso a su domicilio a recibirlo.`;
   const min = Number((pr.systemPrompt.match(/Largo: de (\d+) a \d+ palabras/) || [])[1] || 0);
   // v464 · Su día de pago, si el caso lo pide (DIA_DE_PAGO_ANGEL en prompt-gestor.mjs).
