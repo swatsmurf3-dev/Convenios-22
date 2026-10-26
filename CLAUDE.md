@@ -481,6 +481,8 @@ diseño en Figma: `https://www.figma.com/design/dn9JYPgwRKATf1YM7HDQ7p`.
   fuera de la app, con su OK (v492; el proceso está en `herramientas/archivos-del-banco.md`).
 - Que el teclado de la PAX aguante con la pantalla apagada (notificación fija) o se conecte solo al
   abrir la app (Angel, v492).
+- Un «seguimiento de otro día» en los mensajes (retomar el anterior, con ejemplos nuevos): «así
+  déjalo» (Angel, v492).
 
 ---
 
