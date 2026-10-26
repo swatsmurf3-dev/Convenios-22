@@ -1380,7 +1380,10 @@ function vCierre(cuerpoCrudo) {
   // ("me avise"). Se revisaron los 4 pools completos contra este mismo
   // hueco: comente, conteste y diga (usado 4 veces) tenían la misma
   // grieta, así que entran los cuatro, no solo el que se vio primero.
-  const pide = /\?/.test(ultima) || /(d[íi]game|\bdiga\b|av[íi]seme|\bavise\b|escr[íi]bame|conf[íi]rmeme|resp[óo]ndame|m[áa]ndeme|env[íi]eme|acl[áa]reme|\baclare\b|d[íi]gale|le marco|me\s+marque|me\s+busque|me\s+llame|se\s+comunique|me confirma|qu[ée] le parece|le llamo|solicito|le solicito|quedo a la espera|quedo al pendiente|quedo pendiente|necesito su respuesta|indicando|indique|comunique|comunicar|manifieste|confirme|\bcomente\b|\bconteste\b|dar cumplimiento|con qu[ée] cantidad|qu[ée] cantidad|cu[áa]nto|plat[ií](?:c|qu)|cu[ée]nt(?:e|ame)|h[áa]game\s+saber|(?:saber|entender|conocer|escuchar)\s+(?:de\s+usted\s+)?(?:qu[ée]|c[óo]mo))/i.test(ultima);
+  // v494: la petición de lo que pide ya no es «dígame si hoy puede…» sino «le
+  // pido de favor que hoy realice…» (y «le encargo que me envíe», «compártame»):
+  // también piden.
+  const pide = /\?/.test(ultima) || /(le\s+pido|le\s+encargo|comp[áa]rtame|me\s+env[íi]e\b|d[íi]game|\bdiga\b|av[íi]seme|\bavise\b|escr[íi]bame|conf[íi]rmeme|resp[óo]ndame|m[áa]ndeme|env[íi]eme|acl[áa]reme|\baclare\b|d[íi]gale|le marco|me\s+marque|me\s+busque|me\s+llame|se\s+comunique|me confirma|qu[ée] le parece|le llamo|solicito|le solicito|quedo a la espera|quedo al pendiente|quedo pendiente|necesito su respuesta|indicando|indique|comunique|comunicar|manifieste|confirme|\bcomente\b|\bconteste\b|dar cumplimiento|con qu[ée] cantidad|qu[ée] cantidad|cu[áa]nto|plat[ií](?:c|qu)|cu[ée]nt(?:e|ame)|h[áa]game\s+saber|(?:saber|entender|conocer|escuchar)\s+(?:de\s+usted\s+)?(?:qu[ée]|c[óo]mo))/i.test(ultima);
   return pide
     ? res('cierre', 'aviso', true)
     : res('cierre', 'aviso', false, 'La última línea no pide nada concreto.');

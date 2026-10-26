@@ -170,7 +170,8 @@
 
 import { casoGestorIA, nombreParaSaludarIA, ahoraLocal, PIDE_REQUERIDO,
          CIERRE_V477, sinVisitaV477, cierreDelCasoV477, elegirCierreV477, leerPalancaCierreV477, palancaCierreDeV477, PALANCA_CIERRE_V477,
-         SEGUIMIENTO_V493, DIAS_SEGUIMIENTO_V493, diasDelHiloV493, diaDelMensajeV493, conDiaDelHiloV493, MISMO_DIA_V493_RX, NO_CONTESTO_V493_SRC } from './prompt-gestor.mjs';
+         SEGUIMIENTO_V493, DIAS_SEGUIMIENTO_V493, diasDelHiloV493, diaDelMensajeV493, conDiaDelHiloV493, MISMO_DIA_V493_RX, NO_CONTESTO_V493_SRC,
+         SIN_PLAZO_V494, sinPlazoV494 } from './prompt-gestor.mjs';
 import { variedadNormalizarIA, variedadConTextoIA, claveHistorialDeIA, turnosDesdeIA, turnosVigentesIA } from '../../www/ia-entrada.js';
 import { tratoIA } from '../../www/ia-nucleo.js';
 
@@ -414,7 +415,14 @@ export const PLANTILLAS_V466 = PLANTILLAS_V465.map(p => ({ ...p, t: TEXTOS_V466[
 // armar: armarBancoAngel). Lo demás, tal cual. El texto de cada uno vive en
 // herramientas/banco-angel-ejemplos-v477.md (cierre-v477.mjs lo compara).
 export const PLANTILLAS_V477 = PLANTILLAS_V466.map(p => ({ ...p, t: sinVisitaV477(p.t, { sus60: true }) }));
-export const PLANTILLAS = PIDE_REQUERIDO ? (CIERRE_V477 ? PLANTILLAS_V477 : PLANTILLAS_V466) : PLANTILLAS_V465;
+// v494 · Sus 60 sin dejar abierto otro día: lo que pide, como petición para hoy
+// («le pido de favor que hoy realice su pago de *{monto}*», no «dígame si hoy
+// puede…») y sin lo que da por buena cualquier respuesta (sinPlazoV494 en
+// prompt-gestor.mjs). La oferta de pasar, la de la v494 (OFERTAS_V494). El texto
+// de cada uno vive en herramientas/banco-angel-ejemplos-v494.md (sin-plazo-v494.mjs
+// lo compara).
+export const PLANTILLAS_V494 = PLANTILLAS_V477.map(p => ({ ...p, t: sinPlazoV494(p.t) }));
+export const PLANTILLAS = PIDE_REQUERIDO ? (CIERRE_V477 ? (SIN_PLAZO_V494 ? PLANTILLAS_V494 : PLANTILLAS_V477) : PLANTILLAS_V466) : PLANTILLAS_V465;
 
 // Los clientes de sus ejemplos (la prueba de fidelidad los usa; todos en la tarde).
 export const CLIENTES_DE_EJEMPLO = {
@@ -1330,7 +1338,8 @@ export function seguimientoDeOtroDiaV493(texto, d) {
   const tn = d.nombre ? (d.trato ? `${d.trato} ${d.nombre}` : d.nombre) : '';
   if (tn && !saludo.includes(d.nombre)) saludo += ', ' + tn;
   t = `${saludo}${t[m.index]} Soy ${d.yo}, gestor de cobranza de Banco Azteca. ${t.slice(m.index + 2)}`;
-  if (Number(d.monto) > 0) t = t.replace(/\bd[ií]game\s+si\s+(?:hoy\s+)?puede\s+(?:realizar|cubrir)\s+su\s+pago(?:\s+completo)?\b(?!\s+de\s+\*)/, x => `${x} de *${dineroBanco(d.monto)}*`);
+  // (v494 · También como petición: «le pido de favor que hoy realice / cubra su pago».)
+  if (Number(d.monto) > 0) t = t.replace(/\b(?:d[ií]game\s+si\s+(?:hoy\s+)?puede\s+(?:realizar|cubrir)|le\s+pido\s+de\s+favor\s+que\s+hoy\s+(?:realice|cubra))\s+su\s+pago(?:\s+completo)?\b(?!\s+de\s+\*)/, x => `${x} de *${dineroBanco(d.monto)}*`);
   return t;
 }
 

@@ -36,6 +36,9 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 
 const AQUI = fileURLToPath(import.meta.url);
+// v494 · Lo que pide como petición y las ofertas de la v494 se prueban en sin-plazo-v494.mjs:
+// aquí, la v481 contra la v480 como era (CONVAU_PLAZO=apagado, también para los procesos que lanza).
+process.env.CONVAU_PLAZO = 'apagado';
 const RAIZ_REPO = join(dirname(AQUI), '..');
 const RAIZ = process.argv[2] === '--matriz' && process.argv[3] ? process.argv[3] : RAIZ_REPO;
 const de = r => pathToFileURL(join(RAIZ, r)).href;

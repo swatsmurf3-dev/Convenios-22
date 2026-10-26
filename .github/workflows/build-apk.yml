@@ -2683,6 +2683,18 @@ jobs:
         run: |
           node herramientas/seguimiento-v493.mjs --sin-historia
 
+      # Paso propio (v494): lo que pide no deja abierto otro día. Lo pide como
+      # petición para hoy («le pido de favor que hoy realice su pago de…», no
+      # «dígame si hoy puede…»), en sus 60 (los ejemplos y el banco), en el
+      # prompt y en la revisión (de forma: el código cambia la pregunta por la
+      # petición); la oferta de pasar, sujeta a lo que le quede más fácil y sin
+      # «algún abono»; fuera lo que da por buena cualquier respuesta. Con el
+      # chip «Abono parcial» o la oración propia de la nota, como antes. Con
+      # CONVAU_PLAZO=apagado, rojo. Sin la historia de git en el CI.
+      - name: Validar que lo que pide no deja abierto otro día (sin-plazo-v494)
+        run: |
+          node herramientas/sin-plazo-v494.mjs --sin-historia
+
       # Paso propio (v418): el modo crudo de armar-prompt. La ficha, la
       # negociacion v1 y el numero libre de la hoja mandan los datos tal
       # cual y el servidor arma la entrada con www/ia-entrada.js, el mismo

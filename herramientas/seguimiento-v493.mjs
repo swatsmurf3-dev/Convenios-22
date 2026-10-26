@@ -59,6 +59,10 @@ import { tmpdir } from 'node:os';
 import { spawnSync, execFileSync } from 'node:child_process';
 
 const AQUI = fileURLToPath(import.meta.url);
+// v494 · Lo que pide como petición y las ofertas de la v494 se prueban en sin-plazo-v494.mjs
+// (con el seguimiento de otro día incluido): aquí, la v493 como era (CONVAU_PLAZO=apagado,
+// también para los procesos que lanza: «apagado = la versión anterior»).
+process.env.CONVAU_PLAZO = 'apagado';
 const RAIZ = join(dirname(AQUI), '..');
 const de = (raiz, r) => pathToFileURL(join(raiz, r)).href;
 

@@ -3388,6 +3388,16 @@ function promptAngel(c, { sel, anteriores = [] }) {
     ademas.push(`${T ? 'Presión alta: lo' : `Presión alta: más firme que sus ejemplos. De ellos toma solo la voz (cómo saluda,${segHoy ? '' : ' cómo se presenta,'} cómo habla y cómo se despide). Lo`} que pides es que${hoyTxt} quede ${PR ? (pagoCampana || suPago) : 'su abono'}${SV ? '' : ` y que pasas a su domicilio a recibirlo (por ejemplo: «${mayus(conDia(PR ? 'hoy paso a su domicilio a recibir su pago' : 'hoy paso a su domicilio a recibirle su abono'))}», con tus palabras)`}.${campana481 ? '' : ' Si ya pagó, que te mande el comprobante, en media oración y sin dudar del atraso.'} No le preguntes qué posibilidad tiene ni le digas que cualquier respuesta está bien.${consecFrase ? ` La consecuencia real, en su propia oración y tal cual: «${consecFrase}»` : ''}`);
     if (consecFrase) literales.push(consecFrase);
   }
+  // v494 · Lo que pides, como petición para hoy y no como pregunta: sin dejarle
+  // escoger otro día. No si el gestor pidió un abono (su chip o su nota) ni con
+  // la oración propia de la nota (manda ella: «lo estoy revisando… hoy no le
+  // pides abono», «me avisa por aquí»).
+  const PZ = SIN_PLAZO_V494 && !parcialNota && !fijo;
+  if (PZ) {
+    const quePide = pagoCampana || (sugerido || c.oferta ? '' : suPago);
+    ademas.push(alta ? 'Lo que pides va como petición, no como pregunta: no le preguntas si puede ni qué día.'
+      : `Lo que pides va como petición, no como pregunta: «${PIDE_V494}${noHoyLect ? '' : hoyTxt} ${quePide ? 'realice ' + quePide : 'lo realice'}». No le preguntas si puede ni qué día, ni le dices que cualquier respuesta está bien.`);
+  }
   // v477 · La oferta de pasar, al final y tal cual: la única vez que va la visita.
   if (CI) {
     literales.push(CI.oferta);
@@ -3610,6 +3620,9 @@ ${campana481 && !seg && !breve ? 'En párrafos cortos, separados por una línea 
   if (!alt && !c.oferta) prohibir.push({ src: fijo && fijo.id === 'liquidar' ? '\\bplan\\s+de\\s+pagos?\\b|\\bdescuento|\\breestructur' : '\\bplan\\s+de\\s+pagos?\\b|\\bdescuento|\\bliquidar\\s+(su|la|el)\\b|\\bliquidaci[oó]n|\\breestructur', flags: 'i', txt: 'sin oferta autorizada ni alternativa elegida no se ofrecen planes ni descuentos' });
   // r2 · Presión Alta: ni la pregunta de sus ejemplos ni la salida.
   if (alta) prohibir.push({ src: '\\bqu[eé]\\s+posibilidad\\b|\\btambi[eé]n\\s+est[aá]\\s+bien\\b|\\bno\\s+hay\\s+(?:ning[uú]n\\s+)?problema\\b|\\bcualquiera\\s+de\\s+esas\\b|(?<![\\p{L}])quiz[aá]s?(?![\\p{L}])', flags: 'iu', txt: 'Presión alta: no le preguntas qué posibilidad tiene, no dudas de su atraso y no le dejas salida', ...FM });
+  // v494 · Sin dejar abierto otro día (de forma: el código cambia la pregunta de
+  // lo que pide por la petición y quita lo que da por buena cualquier respuesta).
+  if (PZ) prohibir.push({ src: PLAZO_V494_SRC, flags: 'iu', txt: `lo que pides va como petición${noHoyLect ? '' : ' para' + hoyTxt} («${mayus(PIDE_V494)}${noHoyLect ? '' : hoyTxt}…»), no como pregunta: no le preguntes si puede ni qué día, ni lo dejes a su disponibilidad o a lo que te conteste`, ...FM });
   // v461 · La revisión mide el tono del chip (TONO_POR_PRESION): con Media y
   // Alta, fuera lo que explica por qué escribe antes de pasar (EXPLICA_TONO_SRC).
   const EXPLICA_SRC = EXPLICA_TONO_SRC;
@@ -3628,7 +3641,8 @@ ${campana481 && !seg && !breve ? 'En párrafos cortos, separados por una línea 
   }
   if (T && T.tono === 'alta') {
     prohibir.push({ src: EXPLICA_SRC, flags: 'i', txt: 'Presión alta: sin rodeos ni explicarle por qué le escribes antes de pasar', ...FM });
-    if (c.tipo !== 'molesto' && c.tipo !== 'noPuede') exigir.push({ src: '\\bes\\s+importante\\b|' + NO_NEG + '\\bnecesito\\s+que\\b|' + NO_NEG + '\\ble\\s+pido\\s+que\\b|\\bsin\\s+falta\\b|\\bhoy\\s+mismo\\b|\\bel\\s+d[ií]a\\s+de\\s+hoy\\b', flags: 'i',
+    // (v494 · Y «es necesario / indispensable que»: sin la pregunta ya no sale «dígame si hoy mismo…».)
+    if (c.tipo !== 'molesto' && c.tipo !== 'noPuede') exigir.push({ src: '\\bes\\s+importante\\b|' + (SIN_PLAZO_V494 ? '\\bes\\s+(?:necesario|indispensable)\\s+que\\b|' : '') + NO_NEG + '\\bnecesito\\s+que\\b|' + NO_NEG + '\\ble\\s+pido\\s+que\\b|\\bsin\\s+falta\\b|\\bhoy\\s+mismo\\b|\\bel\\s+d[ií]a\\s+de\\s+hoy\\b', flags: 'i',
                                             txt: `Presión alta: que se note que tiene que quedar («${T.firme}»)`, ...FM });
   }
   if (diaNota) {
@@ -3672,7 +3686,9 @@ ${campana481 && !seg && !breve ? 'En párrafos cortos, separados por una línea 
     // (v477 r2 · Con el largo en palabras —el tono, v461—, sin el conteo de
     // oraciones: contaba la entrada y la oferta, y en Corto avisaba siempre.)
     revision: { forma: 'angel', preguntas: true, lista: 'angel', exigir, prohibir, literales, libres: CIERRE_V477 && T ? null : libres, anteriores,
-                nombresCliente: [c.nombre, tn, sel.nombre].filter(Boolean), textosEjemplo: sel.textos.slice(),
+                // (v494 · Sin «le pido de favor que» en lo que mide el calco: la petición va igual en sus 60 y el
+                // prompt la pide así; con ella, «Copia una frase larga de un ejemplo» salía en 7 de 13.)
+                nombresCliente: [c.nombre, tn, sel.nombre].filter(Boolean), textosEjemplo: SIN_PLAZO_V494 ? sel.textos.map(t => String(t).replace(/\ble pido de favor que\b/gi, 'qqpide')) : sel.textos.slice(),
                 ...(T ? { tonoAngel: T.tono, ordenAngel: T.orden ? T.orden.id : '', largoAngel: largo, literalFlexible: true } : {}),
                 // v464 · La hora del saludo y la despedida, para repararTextoAngel; y
                 // lo que va tal cual también tras «que» (literalPresenteIA).
@@ -3687,10 +3703,14 @@ ${campana481 && !seg && !breve ? 'En párrafos cortos, separados por una línea 
                                              forma: CAMP.forma ? CAMP.forma.id : '', detallado: CAMP.detallado,
                                              ...(CAMP.v481 ? { v481: true, porque: CAMP.porque ? CAMP.porque.t : '' } : {}) } } : {}),
                 // v481 · Las oraciones que el arreglo quita si no llevan nada que tenga que salir.
-                ...(campana481 || SIN_COMO_ESTA_V481 ? { quitarAngel: [
+                // (v494 · También lo que da por buena cualquier respuesta.)
+                ...(campana481 || SIN_COMO_ESTA_V481 || PZ ? { quitarAngel: [
                   ...(campana481 ? [{ src: COMPROBANTE_V481_SRC, flags: 'i', que: 'el comprobante (con la campaña)' }] : []),
                   ...(SIN_COMO_ESTA_V481 ? [{ src: COMO_ESTA_V481_SRC, flags: 'i', que: '«cómo está»', pregunta: true }] : []),
-                ] } : {}) },
+                  ...(PZ ? [{ src: QUITAR_PLAZO_V494_SRC, flags: 'i', que: 'lo que da por buena cualquier respuesta' }] : []),
+                ] } : {}),
+                // v494 · Para repararTextoAngel: la pregunta de lo que pide, como petición (con este día).
+                ...(PZ ? { plazoV494: { dia: noHoyLect ? '' : hoyTxt.trim() } } : {}) },
   };
 }
 
@@ -3821,6 +3841,9 @@ export function repararTextoAngel(texto, g = {}) {
     if (PIDE_REQUERIDO && (r.id === 'por su rumbo' || r.id === 'abono parcial')) continue;
     aplicar(r.rx, r.a, r.fuera ? `«${r.id}» fuera` : '');
   }
+  // v494 · La pregunta de lo que pide, como petición (con el día de la revisión
+  // si no trae uno).
+  if (SIN_PLAZO_V494 && g.plazoV494) aplicar(new RegExp(PREGUNTA_V494_SRC, 'giu'), m => pideHoyV494(m, g.plazoV494.dia || ''), 'lo que pide, como petición');
   const franja = g.franjaAngel;
   // v477 · La oferta de pasar y la despedida que escogió JS (o nada: la v467).
   // (r2: la despedida también sin oferta.)
@@ -4415,7 +4438,8 @@ export function elegirCierreV477({ firme = false, franja = 'manana', semilla = '
   const u = usadas && typeof usadas === 'object' ? { o: Array.isArray(usadas.o) ? usadas.o : [], d: usadas.d || '' } : { o: [], d: '' };
   const previos = (Array.isArray(anteriores) ? anteriores : []).slice(-4).map(normCierreV477).filter(Boolean);
   const ultimo = previos.length ? previos[previos.length - 1] : '';
-  const os = (firme ? FIRMES_V477 : OFERTAS_V477).slice().sort((a, b) => (llave('o', a.id) - llave('o', b.id)) || (a.id < b.id ? -1 : 1));
+  // (v494 · Las de la v494: sin «algún abono», la misma lista con o sin `firme`.)
+  const os = (SIN_PLAZO_V494 ? OFERTAS_V494 : firme ? FIRMES_V477 : OFERTAS_V477).slice().sort((a, b) => (llave('o', a.id) - llave('o', b.id)) || (a.id < b.id ? -1 : 1));
   const recientesO = u.o.slice(-4);
   const dicha = x => recientesO.includes(x.id) || previos.some(p => p.includes(normCierreV477(x.t)));
   const laUltima = x => u.o[u.o.length - 1] === x.id || (!!ultimo && ultimo.includes(normCierreV477(x.t)));
@@ -4441,7 +4465,7 @@ export function ofertaConDiaV477(oferta, dia) {
 }
 // Las ofertas en un texto, también con el día delante de «puedo» (para quitarlas
 // de lo ya mandado: anterioresDesdeIA).
-const OFERTAS_RX_V477 = () => new RegExp([...OFERTAS_V477, ...FIRMES_V477]
+const OFERTAS_RX_V477 = () => new RegExp([...OFERTAS_V477, ...FIRMES_V477, ...(SIN_PLAZO_V494 ? OFERTAS_V494 : [])]
   .map(o => o.t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\bpuedo\b/, '(?:[^.!?]{1,40}\\s)?puedo')).join('|'), 'g');
 export function sinOfertasV477(texto) {
   return String(texto || '').replace(OFERTAS_RX_V477(), ' ');
@@ -4834,6 +4858,112 @@ export function elegirRetomaV493(d, { semilla = '', fecha = '', anteriores = [] 
 }
 // Que retoma su mensaje (lo que hace un seguimiento): de forma. (Con «u», como arriba.)
 export const RETOMA_V493_SRC = '\\ble\\s+(?:escrib[ií]|coment[eé]|mand[eé]|envi[eé]|dej[eé])(?![\\p{L}])|\\ble\\s+he\\s+(?:escrito|mandado|enviado|comentado)\\b|\\bmensaje\\s+(?:anterior|que\\s+le)\\b|\\bretom\\w*|\\b(?:vuelvo|volver)\\s+a\\s+(?:escribir|comunicar|contactar|localizar|buscar)\\w*|\\ble\\s+vuelvo\\b|\\bnuevamente\\b|\\botra\\s+vez\\b|\\bde\\s+nuevo\\b|\\bcontinuidad\\b';
+
+// ═════════════════════════════════════════════════════════════════
+// v494 · LO QUE PIDE NO DEJA ABIERTO OTRO DÍA
+// ═════════════════════════════════════════════════════════════════
+// Angel (26-oct): «recibí comentarios de compañeros que tal vez en la forma que
+// se dicen, les dejo apertura a darles algún plazo o a tener algún acuerdo
+// conmigo de pagar otro día». Lo que lo abría:
+//   · lo que pide, como pregunta: sus 60 (55 con «dígame si hoy puede realizar
+//     su pago de *$1,250*», tres con «¿me confirma si hoy puede…?» y dos con
+//     «solamente necesito saber…») y el modelo lo escribía igual; la respuesta
+//     fácil es «hoy no, el viernes»;
+//   · la oferta de pasar de la v477, sujeta a lo que tenga o conteste: «Si
+//     requiere o está en su disponibilidad dar algún abono…», «Dependiendo de lo
+//     que me confirme…», «De acuerdo con lo que me diga…»;
+//   · lo que da por buena cualquier respuesta: «Cualquiera de esas opciones está
+//     bien», «solamente necesito saber cómo está el asunto», «Con que me
+//     confirme cómo vamos me ayuda para saber cómo organizarme».
+// Desde aquí:
+//   · lo que pide es una petición para hoy: «le pido de favor que hoy realice su
+//     pago de *$1,250*». Sus 60 así (sinPlazoV494: los ejemplos y el banco); el
+//     prompt lo dice y la revisión lo pide, de forma: el código cambia la
+//     pregunta por la petición (pideHoyV494) y quita lo que da por buena
+//     cualquier respuesta;
+//   · la oferta de pasar se sujeta a lo que le quede más fácil, no a lo que
+//     tenga ni a lo que conteste, y sin «algún abono» (OFERTAS_V494: la misma
+//     con Alta, el sugerido o lo autorizado). Sin día: el día lo pone la nota
+//     (o «mañana» de noche), como en la v477.
+// No cambia: el chip «💵 Abono parcial» o la nota que lo pide (lo escogió el
+// gestor), la nota que dice cuándo (la petición va con ese día), «Saber qué
+// pasó», Negociar y los recados. Su estructura se queda (v483).
+// INTERRUPTOR: SIN_PLAZO_V494 en false (o CONVAU_PLAZO=apagado) = la v493 byte
+// por byte. Va sobre la v477 (cambia sus ofertas): con CONVAU_CIERRE=apagado
+// también se apaga.
+export const SIN_PLAZO_V494 = true && CIERRE_V477 && process.env.CONVAU_PLAZO !== 'apagado';
+// La oferta de pasar, con la condición de lo que le quede más fácil (como sus
+// «…, puedo pasar a su domicilio a recibirlo» y «… por él»).
+export const OFERTAS_V494 = [
+  { id: 'facil', t: 'Si le queda más fácil, puedo pasar a su domicilio a recibirlo.' },
+  { id: 'complica', t: 'Si se le complica ir a pagar, puedo pasar a su domicilio a recibirlo.' },
+  { id: 'prefiere', t: 'Si así lo prefiere, puedo pasar por él a su domicilio.' },
+  { id: 'comodo', t: 'Si le resulta más cómodo, puedo pasar a recibirlo a su domicilio.' },
+];
+// Lo que pide, como petición: «dígame si hoy puede realizar su pago de *$1,250*»
+// (o «¿me confirma si hoy puede realizarlo?», «solamente necesito saber si hoy le
+// es posible…») → «le pido de favor que hoy realice su pago de *$1,250*». El
+// verbo, en el modo de la petición; su «lo» o su «se», delante.
+export const PIDE_V494 = 'le pido de favor que';
+const SUBJ_V494 = { realizar: 'realice', cubrir: 'cubra', pagar: 'pague', dejar: 'deje', quedar: 'quede', hacer: 'haga', liquidar: 'liquide',
+                    depositar: 'deposite', abonar: 'abone', completar: 'complete', atender: 'atienda', regularizar: 'regularice', dar: 'dé', poner: 'ponga' };
+const DIA_V494 = '(?:hoy|ma[ñn]ana|pasado\\s+ma[ñn]ana|el\\s+(?:lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo))(?:\\s+mismo)?';
+export const PREGUNTA_V494_SRC = `(¿\\s*)?\\b(d[ií]game|me\\s+confirma|conf[ií]rmeme|solamente\\s+necesito\\s+saber|necesito\\s+saber|quisiera\\s+saber)\\s+si\\s+(${DIA_V494}\\s+)?`
+  + `(?:puede|podr[ií]a|le\\s+es\\s+posible|le\\s+ser[ií]a\\s+posible)\\s+(${DIA_V494}\\s+)?(${Object.keys(SUBJ_V494).join('|')})(se)?(lo|la|los|las)?(?![\\p{L}])([^.?!]*)(\\?)?`;
+/** v494 · El texto con la pregunta de lo que pide cambiada por la petición (`dia`: si la pregunta no trae uno; «hoy mismo», «hoy»). */
+export function pideHoyV494(texto, dia = 'hoy') {
+  return String(texto || '').replace(new RegExp(PREGUNTA_V494_SRC, 'giu'), (m, ab, quien, d1, d2, inf, se, cl, resto, cierra) => {
+    const cuando = String(d1 || d2 || dia || '').trim().replace(/\s+mismo$/i, '');
+    const pron = [se ? 'se' : '', cl || ''].filter(Boolean).join(' ');
+    const p = `${PIDE_V494}${cuando ? ' ' + cuando : ''} ${pron ? pron + ' ' : ''}${SUBJ_V494[inf.toLowerCase()]}${resto.replace(/\s+$/, '')}`;
+    return (/^[A-ZÁÉÍÓÚÑ]/.test(quien) ? mayus(p) : p) + (cierra ? '.' : '');
+  });
+}
+// «para organizarme» (s16: «dígame si hoy puede realizarlo para organizarme»): con la petición ya no viene al caso.
+const ORGANIZARME_V494_RX = /\s+para\s+(?:saber\s+c[oó]mo\s+)?organizarme\b/gi;
+// Lo de sus 60 que da por buena cualquier respuesta, o que es la pregunta con
+// otras palabras (p13, p19, s13, s27).
+const SUS60_PLAZO_V494 = [
+  [/Cualquiera de esas opciones está bien, solamente necesito saber cómo está actualmente y si hoy puede realizar su pago de \*\{monto\}\*\./,
+   'Si sigue pendiente, le pido de favor que hoy realice su pago de *{monto}*.'],                                          // p13
+  [/solamente necesito saber cómo está el asunto actualmente\. Dígame si hoy puede realizar/, 'le pido de favor que hoy realice'], // p19
+  [/\s*No quiero hacerle perder tiempo, solamente necesito confirmar cómo estamos\./, ''],                                   // s13
+  [/\s*Con que me confirme cómo vamos me ayuda para saber cómo organizarme\./, ''],                                           // s27
+];
+/** v494 · Uno de sus 60 sin dejar abierto otro día: lo de arriba, la petición en lugar de la pregunta y sin «para organizarme». */
+export function sinPlazoV494(t) {
+  let x = String(t == null ? '' : t);
+  for (const [rx, a] of SUS60_PLAZO_V494) x = x.replace(rx, a);
+  return pideHoyV494(x).replace(ORGANIZARME_V494_RX, '');
+}
+// Lo que da por buena cualquier respuesta.
+const DA_POR_BUENA_V494 = '\\bcualquier(?:a)?\\s+(?:respuesta|cosa|de\\s+esas(?:\\s+opciones)?|opci[oó]n)\\b[^.!?]{0,30}\\best[aá]\\s+bien\\b'
+  + '|\\btambi[eé]n\\s+est[aá]\\s+bien\\b|\\bno\\s+hay\\s+(?:ning[uú]n\\s+)?problema\\b|\\bsolamente\\s+necesito\\s+(?:saber|confirmar)\\s+c[oó]mo\\b'
+  + '|\\bcon\\s+que\\s+me\\s+confirme\\s+c[oó]mo\\s+vamos\\b';
+// Salvo junto a su comprobante o a que ya pagó («Si ya pagó, no hay problema,
+// mándeme el comprobante»): esa es una de sus dos salidas (v483) y no abre otro
+// día. `corte`: dónde termina lo que se mira (la oración, o también el «;»).
+const YA_PAGO_V494 = '\\bcomprobante\\b|\\bya\\s+(?:lo\\s+)?(?:realiz|pag|hiz|deposit|abon|cubri)\\w*';
+const sinYaPagoV494 = corte => `(?<!(?:${YA_PAGO_V494})[^${corte}]*)(?:${DA_POR_BUENA_V494})(?![^${corte}]*(?:${YA_PAGO_V494}))`;
+// Lo que se quita entero en la revisión (la oración, si no lleva nada que tenga
+// que salir): lo de arriba, si la oración no habla de su comprobante.
+export const QUITAR_PLAZO_V494_SRC = sinYaPagoV494('.!?');
+// Lo que deja abierto otro día (la revisión, de forma): la pregunta de lo que
+// pide, «qué día» o «cuándo puede», sujetarlo a lo que tenga o conteste y lo
+// que da por buena cualquier respuesta. («para organizarme» solo sale de sus 60:
+// sin la pregunta no abre nada.)
+export const PLAZO_V494_SRC = [
+  `\\b(?:d[ií]game|me\\s+confirma|conf[ií]rmeme|necesito\\s+saber|quisiera\\s+saber|quer[ií]a\\s+saber|av[ií]seme|me\\s+avisa|me\\s+dice)\\s+si\\s+(?:${DIA_V494}\\s+)?`
+    + `(?:puede|podr[ií]a|le\\s+es\\s+posible|le\\s+ser[ií]a\\s+posible|alcanza|va\\s+a\\s+poder|podr[aá])(?![\\p{L}])`,
+  `\\bsi\\s+(?:${DIA_V494}\\s+)?(?:puede|podr[ií]a|le\\s+es\\s+posible)\\s+(?:${DIA_V494}\\s+)?(?:realizar|cubrir|pagar|hacer|dejar|poner|quedar|liquidar|depositar|abonar|completar|regularizar)`,
+  `¿\\s*(?:me\\s+)?(?:puede|podr[ií]a)\\s+(?:${DIA_V494}\\s+)?(?:realizar|cubrir|pagar|hacer|dejar|ponerse|liquidar|depositar)`,
+  '\\bcu[aá]ndo\\s+(?:me\\s+)?(?:puede|podr[ií]a|le\\s+(?:es\\s+posible|queda|acomoda))(?![\\p{L}])|\\bqu[eé]\\s+d[ií]a\\s+(?:me\\s+)?(?:puede|podr[ií]a|le\\s+(?:queda|acomoda))(?![\\p{L}])',
+  '\\bdependiendo\\s+de\\s+lo\\s+que\\s+me\\s+(?:confirme|diga)\\b|\\bde\\s+acuerdo\\s+(?:con|a)\\s+lo\\s+que\\s+me\\s+(?:diga|confirme)\\b|\\bseg[uú]n\\s+lo\\s+que\\s+me\\s+(?:diga|confirme)\\b',
+  '\\bdisponibilidad\\b',
+  '\\b(?:cuando|en\\s+cuanto)\\s+(?:pueda|tenga|le\\s+sea\\s+posible)\\s+(?:para\\s+)?(?:realizar|pagar|cubrir|hacer\\s+su\\s+pago|depositar|abonar|ponerse|el\\s+pago|su\\s+pago)',
+  // (Aquí el tramo también corta en «;»: «…el comprobante; si hoy no puede, no hay problema» sí se marca.)
+  sinYaPagoV494('.!?;'),
+].join('|');
 
 /**
  * El caso del prompt a partir de la entrada de armarCobranza (o de la del

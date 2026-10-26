@@ -630,7 +630,7 @@ if (E.IA_CON_EJEMPLOS) {
       'con «El viernes paso por su zona»: ninguno que anda por la zona ahora, el «hoy» de los demás dice «el viernes»');
     const todos = [...vistos.sugerido, ...vistos.hombre, ...vistos.mujer, ...vistos.sin, ...vistos.manana, ...vistos.noche.map(x => x.id), ...vistos.otroDia.map(x => x.id)];
     // (v466 · Sus 60 nuevos ya no traen «acomod»: p02 entra. La regla es la misma: ninguno con la palabra.)
-    ok(!todos.some(id => /acomod/i.test(P_(id).t)) && (B.PLANTILLAS === B.PLANTILLAS_V466 || B.PLANTILLAS === B.PLANTILLAS_V477 || !todos.includes('p02')),
+    ok(!todos.some(id => /acomod/i.test(P_(id).t)) && (B.PLANTILLAS === B.PLANTILLAS_V466 || B.PLANTILLAS === B.PLANTILLAS_V477 || B.PLANTILLAS === B.PLANTILLAS_V494 || !todos.includes('p02')),
       `ningún ejemplo con «acomod» (vetado; en la v465, p02 «Estoy acomodando mi recorrido») (${todos.length} ejemplos)`);
     ok(!vistos.hombre.some(id => P_(id).ej === 'ju') && !vistos.mujer.some(id => P_(id).ej === 'jh'), 'al señor, ninguno de los que él escribió a la señorita Judith; a la señorita, ninguno de los del señor Juan Humberto');
     // r3 · Sin nombre seguro: también los que él escribió con nombre (se arman
@@ -964,9 +964,12 @@ const criticos = gr => gr.criticos.map(r => r.id + ': ' + r.detalle.slice(0, 160
   const e0 = entradaCon();
   const g0 = conEjemplos(e0).gestor;
   // (v466 · Con PIDE_REQUERIDO, sin dónde anda y con su pago: «dígame si hoy puede realizar su pago de *$1,375*».)
-  const T0 = P.PIDE_REQUERIDO
+  // (v494 · Con SIN_PLAZO_V494, el obediente lo pide como petición: «le pido de favor que hoy realice…».)
+  const comoPide = (t, dia = 'hoy') => (P.SIN_PLAZO_V494 ? P.pideHoyV494(t, dia) : t);
+  const T0q = P.PIDE_REQUERIDO
     ? 'Buenas tardes, señor Francisco. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca. Le escribo para darle seguimiento a su cuenta *#01-01-09300-1774740*, que todavía me aparece con *$1,375 de atraso*. Si ya realizó su pago, envíeme el comprobante y lo reviso; si todavía no, dígame si hoy puede realizar su pago de *$1,375* y paso a su domicilio a recibirlo. Que tenga una excelente tarde.'
     : 'Buenas tardes, señor Francisco. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca. Hoy ando por su sector y su cuenta *#01-01-09300-1774740* todavía me aparece con *$1,375 de atraso*. Si ya realizó su pago, envíeme el comprobante y lo reviso; si todavía no, dígame qué posibilidad tiene y paso a su domicilio por su abono. Que tenga una excelente tarde.';
+  const T0 = comoPide(T0q);
   const pasa = (t, e = e0, g = g0) => { const gr = revisar(t, e, g); return gr.ok ? '' : criticos(gr).slice(0, 160); };
   ok(!pasa(T0), 'el mensaje de base de esta sección pasa', pasa(T0));
   // La despedida: la fórmula y nada más. Lo que se meta dentro o detrás se revisa.
@@ -1011,7 +1014,7 @@ const criticos = gr => gr.criticos.map(r => r.id + ': ' + r.detalle.slice(0, 160
   // Lo ya mandado: las cifras son datos, no palabras.
   const A1 = 'Buenas tardes, señor Francisco. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca. Hoy ando por su zona y reviso la cuenta *#01-01-09300-1774740* que me aparece con *$1,375 de atraso*. Dígame cómo va con eso. Que tenga una excelente tarde.';
   const B1 = 'Buenas tardes, señor Francisco. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca. Antes de pasar le escribo por la cuenta *#01-01-09300-1774740* que me aparece con *$1,375 de atraso*. Si ya realizó su pago, envíeme el comprobante; si no, '
-    + (P.PIDE_REQUERIDO ? 'dígame si hoy puede realizar su pago de *$1,375* y paso a su domicilio.' : 'dígame qué posibilidad tiene y paso a su domicilio.') + ' Que tenga una excelente tarde.';
+    + (P.PIDE_REQUERIDO ? comoPide('dígame si hoy puede realizar su pago de *$1,375* y paso a su domicilio.') : 'dígame qué posibilidad tiene y paso a su domicilio.') + ' Que tenga una excelente tarde.';
   const memC = { misMensajes: '[MENSAJES QUE ESTA MISMA PERSONA YA TE LEYÓ]\n· "' + A1 + '"' };
   const eC = entradaCon({}, {}, memC);
   const gC = conEjemplos(eC).gestor;
@@ -1023,7 +1026,7 @@ const criticos = gr => gr.criticos.map(r => r.id + ': ' + r.detalle.slice(0, 160
   // De noche: tu paso es mañana.
   const NOCHE = new Date('2026-10-02T02:00:00Z');
   const gN = conEjemplos(e0, NOCHE).gestor;
-  const TN = T0.replace('Buenas tardes', 'Buenas noches').replace('una excelente tarde', 'una excelente noche').replace('Hoy ando por su sector y su', 'Su').replace('dígame si hoy puede', 'dígame si puede').replace('y paso a su domicilio', 'y mañana paso a su domicilio');
+  const TN = comoPide(T0q.replace('Buenas tardes', 'Buenas noches').replace('una excelente tarde', 'una excelente noche').replace('Hoy ando por su sector y su', 'Su').replace('dígame si hoy puede', 'dígame si puede').replace('y paso a su domicilio', 'y mañana paso a su domicilio'), 'mañana');
   ok(!pasa(TN, e0, gN), 'de noche, «mañana paso a su domicilio» pasa', pasa(TN, e0, gN));
   negativa(!!pasa(TN.replace('mañana paso', 'hoy mismo paso'), e0, gN) && !!pasa(TN.replace('mañana paso', 'al rato paso'), e0, gN), 'de noche, «hoy mismo paso» o «al rato paso» → crítico');
   // El pago sugerido no es su atraso; la oferta del PAX con sus cifras; Presión Alta sin la pregunta ni la salida; la hora de la nota con su preposición.

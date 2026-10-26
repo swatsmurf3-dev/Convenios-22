@@ -86,9 +86,13 @@ for (const tono of ['suave', 'media', 'alta']) for (const [id, hoja, dia, hora] 
 // v466 · PIDE_REQUERIDO del módulo que se cargó (en la v461 de la historia no
 // existe: false). Arriba de --matriz y --handler, que corren antes que el resto.
 let PR = false;
+// v494 · SIN_PLAZO_V494 del módulo que se cargó: el modelo obediente pide su pago
+// como petición («le pido de favor que hoy realice…»), no como pregunta.
+let PZ = false;
 async function cargar(raiz) {
   const P = await import(de(raiz, 'netlify/lib/prompt-gestor.mjs'));
   PR = !!P.PIDE_REQUERIDO;
+  PZ = !!P.SIN_PLAZO_V494;
   return {
     P,
     G: await import(de(raiz, 'www/ia-guardrail.js')),
@@ -121,8 +125,8 @@ if (process.argv[2] === '--matriz') {
 let MODO = 'bien', llamadas = 0, vuelta = 0;
 // v466 · Con PIDE_REQUERIDO (PR, de cargar) no dice dónde anda ni pide «con qué abono»: es de fondo.
 const DP_HOY = () => PR ? 'Hoy es su día de pago y le escribo para darle seguimiento.' : 'Hoy es su día de pago y ando por su zona.';
-const PIDE = () => PR ? 'dígame si hoy puede' : 'dígame con qué abono';
-const conPide = (t, antes) => t.replace(PIDE(), PIDE().replace(/^dígame /, 'dígame ' + antes + ' '));
+const PIDE = () => PR ? (PZ ? 'le pido de favor que hoy' : 'dígame si hoy puede') : 'dígame con qué abono';
+const conPide = (t, antes) => t.replace(PIDE(), PIDE().replace(/^(dígame|le pido de favor que) /, (m, x) => x + ' ' + antes + ' '));
 const RELLENO = ['Con lo que me diga dejo todo en orden.', 'Por aquí mismo me puede contestar cuando lo vea.', 'Así sé cómo organizar el resto del día.',
   'Con su respuesta dejo anotado lo que corresponde.', 'En cuanto me conteste lo reviso con calma.', 'Con eso tengo todo claro.'];
 const palabras = x => String(x).split(/\s+/).filter(Boolean).length;
@@ -139,7 +143,7 @@ function mensajeDe(sys) {
   const fue = (sys.match(/\n- Su día de pago fue el (\S+): dilo/) || [])[1];
   const dp = /\n- Hoy es su día de pago \(/.test(sys) ? DP_HOY() : fue ? `Su día de pago fue el ${fue} y no veo su abono.` : '';
   const o = [entrada, ...(dp ? [dp] : []), `Su cuenta *${cuenta}* me aparece con *${monto}* de atraso.`,
-             PR ? `Si ya pagó, mándeme su comprobante; si no, ${PIDE()} realizar su pago de *${monto}*${oferta ? '' : ' y paso a su domicilio a recibirlo'}.`
+             PR ? `Si ya pagó, mándeme su comprobante; si no, ${PIDE()} ${PZ ? 'realice' : 'realizar'} su pago de *${monto}*${oferta ? '' : ' y paso a su domicilio a recibirlo'}.`
                 : 'Si ya pagó, mándeme su comprobante; si no, dígame con qué abono puede hoy y paso a su domicilio a recibirlo.'];
   let k = 0;
   while (lg.length === 2 && k < RELLENO.length && palabras(o.join(' ') + ' ' + desp) < lg[0] + 3) o.splice(o.length - 1, 0, RELLENO[k++]);
@@ -252,8 +256,9 @@ if (P.REPARAR_ANGEL) {
   const conForma = r => [...(gBase.prohibir || []), ...(gBase.exigir || [])].filter(x => x.forma === true).map(x => String(x.txt));
   const formas = conForma();
   // (v477 · y la visita fuera de la oferta: el código la quita.)
-  ok(formas.length >= 4 && formas.every(t => /^palabras que él no usa|quedo pendiente|^Presión (suave|media|alta)|^Largo: pasa de|^el largo: de|día de pago|^la visita va una sola vez|^no le preguntes cómo está/.test(t)),
-    `en la revisión (Media), «forma» solo en sus palabras, «quedo pendiente», el tono, el largo y su día de pago${P.CIERRE_V477 ? ' (y la visita fuera de la oferta)' : ''} (${formas.length})`, formas.join(' / '));
+  // (v494 · y lo que pide como pregunta: el código la cambia por la petición.)
+  ok(formas.length >= 4 && formas.every(t => /^palabras que él no usa|quedo pendiente|^Presión (suave|media|alta)|^Largo: pasa de|^el largo: de|día de pago|^la visita va una sola vez|^no le preguntes cómo está|^lo que pides va como petición/.test(t)),
+    `en la revisión (Media), «forma» solo en sus palabras, «quedo pendiente», el tono, el largo y su día de pago${P.CIERRE_V477 ? ' (y la visita fuera de la oferta)' : ''}${P.SIN_PLAZO_V494 ? ' (y lo que pide como pregunta)' : ''} (${formas.length})`, formas.join(' / '));
   const alta = await soloPrompt(AP, crudoDe({ hoja: { tono: 'alta' } }));
   const formasAlta = [...(alta.gestor.prohibir || []), ...(alta.gestor.exigir || [])].filter(x => x.forma).map(x => x.txt);
   ok(formasAlta.some(t => /^Presión alta: que se note/.test(t)) && formasAlta.some(t => /^Presión alta: no le preguntas/.test(t)), 'con Alta, la firmeza y la salida también son de forma');
