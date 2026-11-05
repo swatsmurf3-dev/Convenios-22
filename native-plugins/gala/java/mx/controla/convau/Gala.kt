@@ -441,6 +441,15 @@ object Gala {
      */
     const val PAX_LENTO = true
 
+    /**
+     * v494 · «Mandar a la PAX» regresa el foco al campo antes de borrar (un 0, una
+     * pausa y luego los retrocesos): la Bluebird SP60 deja el foco en la lista de
+     * resultados después de buscar, y ahí los retrocesos no borraban; el número
+     * nuevo se pegaba al viejo o el Enter abría el cliente de la lista. false = el
+     * borrado de la v493. PLAN-GALA §45.
+     */
+    const val PAX_FOCO = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */

@@ -339,7 +339,13 @@ class TecladoBluetooth(contexto: Context, private val oyente: Oyente) {
         // v491 · Primero se borra lo que tenga el campo (la búsqueda anterior), luego los números y Enter.
         // v493 · Con Gala.PAX_LENTO (una PAX que se come teclas, Bluebird SP60): borrado a los dos lados
         // (sin Ctrl+A ni Fin) y paso lento entre teclas.
-        val reportes = if (Gala.PAX_LENTO) TecladoPax.reportesMandarRobusto(digitos) else TecladoPax.reportesMandar(digitos)
+        // v494 · Con Gala.PAX_FOCO, antes de borrar se regresa el foco al campo con un 0: la Bluebird lo
+        // deja en la lista de resultados y ahí los retrocesos no borraban.
+        val reportes = when {
+            Gala.PAX_FOCO -> TecladoPax.reportesMandarConFoco(digitos)
+            Gala.PAX_LENTO -> TecladoPax.reportesMandarRobusto(digitos)
+            else -> TecladoPax.reportesMandar(digitos)
+        }
         val pausa = if (Gala.PAX_LENTO) TecladoPax.PAUSA_TECLA_LENTA_MS else TecladoPax.PAUSA_TECLA_MS
         val paso = object : Runnable {
             var i = 0
