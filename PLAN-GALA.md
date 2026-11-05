@@ -2183,6 +2183,16 @@ cursor quedó en medio; después los números y Enter (`reportesMandarConFoco`).
 ciegas podrían mover el foco a la flecha de atrás y el Enter regresaría de pantalla. El paso lento de la v493
 se queda. Interruptor: `Gala.PAX_FOCO` en false = el borrado de la v493.
 
+**v495 · Borrar hacia los dos lados, con el cursor donde quede** (Angel, 5-nov, con la v494: «Quedó peor,
+borra los primeros números y luego escribe de nuevo»). Los 0 sí trajeron el foco: ahora las teclas de borrar
+le llegan a la caja. Pero al darle el foco, la Bluebird deja el **cursor al principio**: los 0 se escribían
+al principio, los retrocesos (que borran hacia atrás) solo se llevaban esos 0, los 10 supr de la v494 (que
+borran hacia adelante) se comían el principio del número viejo, y el número nuevo quedaba al frente de lo
+que sobraba. Ahora van tantos supr como retrocesos, **40 y 40** (`SUPR_FOCO`, `RETROCESOS_FOCO`): con el
+cursor al final borran los retrocesos; al principio, los supr; en medio, los dos. Alcanzan para la caja de
+la foto (33 caracteres) y los 0. La prueba lo simula con el cursor en cada lugar de la caja. Cada envío
+tarda unos 10 s con el número más largo.
+
 **Cuando no se puede**, un aviso con la causa (CLAUDE.md §8), con el ícono de alerta y más tiempo en
 pantalla que los de «listo»:
 - Bluetooth apagado: Android pide prenderlo; si no se prende, «Prende el Bluetooth de tu celular para
@@ -2508,6 +2518,10 @@ Además, la primera vez:
 - **v492 · Se suelta a los 10 minutos sin mandar.** No se queda conectado todo el día por si acaso: 10
   minutos cubren pasar de un cliente a otro con la pantalla prendida, y con la pantalla apagada Android lo
   suelta antes.
+- **v495 · Tantos supr como retrocesos, sin Inicio ni Fin.** No sabemos dónde deja el cursor la caja (la
+  Bluebird, al principio; otra PAX, quizá al final) y Fin no se ha visto funcionar en esa caja: borrar 40
+  hacia cada lado la limpia esté donde esté. Cuesta unos segundos por envío; se puede acortar cuando se
+  confirme que funciona.
 - **v494 · El foco se trae con un número, no con flechas ni Tab.** Que los números del envío se pegaran al
   número viejo prueba que un número sí regresa al campo en esa PAX. Las flechas o Tab mueven el foco según
   cómo esté armada la pantalla, que no vemos: podrían dejarlo en la flecha de atrás, y el Enter cambiaría de

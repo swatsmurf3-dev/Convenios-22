@@ -96,9 +96,25 @@ class TecladoPaxTest {
         assertTrue(teclas.take(TecladoPax.RETROCESOS_FOCO).all { it == TecladoPax.BORRAR.toByte() })
         assertTrue(teclas.drop(TecladoPax.RETROCESOS_FOCO).all { it == TecladoPax.SUPR.toByte() })
         assertTrue(resto.filterIndexed { i, _ -> i % 2 == 1 }.all { it.contentEquals(ByteArray(8)) })
-        // Los retrocesos alcanzan para lo que había en la caja de la foto de Angel (33), los 0 y otro número
-        // pegado de un envío fallido.
-        assertTrue(TecladoPax.RETROCESOS_FOCO >= "01-08-62400-639550101086240063955".length + TecladoPax.CEROS_FOCO)
+        // Borra la caja entera esté donde esté el cursor: con el cursor al final, los retrocesos se llevan la caja
+        // de la foto de Angel (33) y los 0; con el cursor al principio (v495: así lo deja la Bluebird), los
+        // retrocesos se llevan los 0 y los supr la caja entera.
+        val caja = "01-08-62400-639550101086240063955".length
+        assertTrue(TecladoPax.RETROCESOS_FOCO >= caja + TecladoPax.CEROS_FOCO)
+        assertTrue(TecladoPax.SUPR_FOCO >= caja)
+        // Y simulado: una caja con el número viejo, el cursor en cualquier lugar, y las teclas en orden.
+        for (cursor in 0..caja) {
+            val texto = StringBuilder("x".repeat(caja))
+            var c = cursor
+            for (r in b) {
+                when (r[2].toInt()) {
+                    0x27 -> { texto.insert(c, '0'); c++ }
+                    TecladoPax.BORRAR -> if (c > 0) { texto.deleteCharAt(c - 1); c-- }
+                    TecladoPax.SUPR -> if (c < texto.length) texto.deleteCharAt(c)
+                }
+            }
+            assertEquals("cursor en $cursor", "", texto.toString())
+        }
         // Mandar con foco: traer el foco y borrar, luego los números y Enter.
         val m = TecladoPax.reportesMandarConFoco("019")
         assertEquals(b.size + 8, m.size)

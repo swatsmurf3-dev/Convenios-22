@@ -204,14 +204,21 @@ object TecladoPax {
     const val CEROS_FOCO = 2
 
     /**
-     * v494 · Retrocesos después de tomar el foco: el número viejo con guiones (19),
-     * los 0 y lo que se haya pegado en envíos que fallaron (en la foto de Angel ya
-     * había 33 caracteres).
+     * v494 · Retrocesos después de tomar el foco: borran lo que haya antes del
+     * cursor (los 0 y, si el cursor quedó al final, todo). Alcanzan para la caja de
+     * la foto de Angel (33 caracteres) y los 0.
      */
-    const val RETROCESOS_FOCO = 50
+    const val RETROCESOS_FOCO = 40
 
-    /** v494 · Supr después de los retrocesos, por si el cursor quedó en medio. */
-    const val SUPR_FOCO = 10
+    /**
+     * v495 · Supr después de los retrocesos: borran lo que haya después del cursor.
+     * La Bluebird deja el cursor al PRINCIPIO de la caja al darle el foco (con la
+     * v494: «borra los primeros números y luego escribe de nuevo»): los retrocesos
+     * no tenían qué borrar y los 10 supr de antes solo se comían el principio del
+     * número viejo. Tantos como los retrocesos, para borrar la caja entera esté
+     * donde esté el cursor.
+     */
+    const val SUPR_FOCO = 40
 
     /**
      * v494 · Borrar trayendo antes el foco al campo: CEROS_FOCO veces un 0 con su
