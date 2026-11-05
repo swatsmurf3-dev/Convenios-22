@@ -52,9 +52,12 @@ object TecladoPax {
     /**
      * v493 · El paso lento (Gala.PAX_LENTO), para una PAX que se come teclas al
      * ritmo normal: la Bluebird SP60 (Android 12) mandaba el número a medias y se
-     * saltaba el borrado. Entre tecla y tecla, y antes de la primera.
+     * saltaba el borrado. Entre tecla y tecla, y antes de la primera. v497: 40 → 30
+     * ms, porque lo que se perdía era lo que seguía al primer número (v496), no las
+     * teclas a media escritura; las pausas largas se cuentan en reportes y se
+     * subieron para durar lo mismo que con 40.
      */
-    const val PAUSA_TECLA_LENTA_MS = 40L
+    const val PAUSA_TECLA_LENTA_MS = 30L
     const val ANTES_DE_ESCRIBIR_LENTO_MS = 800L
 
     /**
@@ -193,8 +196,11 @@ object TecladoPax {
      */
     const val TOMAR_FOCO = 0x27
 
-    /** v494 · Reportes vacíos (todo suelto) después de cada 0: la pausa para que el campo tome el foco. */
-    const val PAUSA_FOCO_REPORTES = 10
+    /**
+     * v494 · Reportes vacíos (todo suelto) después de cada 0: la pausa para que el
+     * campo tome el foco. v497: 13 a 30 ms, unos 0.4 s, lo mismo que 10 a 40 ms.
+     */
+    const val PAUSA_FOCO_REPORTES = 13
 
     /**
      * v494 · Cuántos 0 se mandan, cada uno con su pausa: la Bluebird se come las
@@ -205,10 +211,11 @@ object TecladoPax {
 
     /**
      * v494 · Retrocesos después de tomar el foco: borran lo que haya antes del
-     * cursor (los 0 y, si el cursor quedó al final, todo). Alcanzan para la caja de
-     * la foto de Angel (33 caracteres) y los 0.
+     * cursor (los 0 y, si el cursor quedó al final, todo). v497: 40 → 30, que
+     * alcanzan para un número con guiones (19) y los 0 esté donde esté el cursor;
+     * los 40 eran para lo que se pegaba cuando el borrado no llegaba a la caja.
      */
-    const val RETROCESOS_FOCO = 40
+    const val RETROCESOS_FOCO = 30
 
     /**
      * v495 · Supr después de los retrocesos: borran lo que haya después del cursor.
@@ -216,9 +223,9 @@ object TecladoPax {
      * v494: «borra los primeros números y luego escribe de nuevo»): los retrocesos
      * no tenían qué borrar y los 10 supr de antes solo se comían el principio del
      * número viejo. Tantos como los retrocesos, para borrar la caja entera esté
-     * donde esté el cursor.
+     * donde esté el cursor. v497: 40 → 30, como los retrocesos.
      */
-    const val SUPR_FOCO = 40
+    const val SUPR_FOCO = 30
 
     /**
      * v494 · Borrar trayendo antes el foco al campo: CEROS_FOCO veces un 0 con su
@@ -229,8 +236,11 @@ object TecladoPax {
         (1..CEROS_FOCO).flatMap { reportes(listOf(TOMAR_FOCO)) + List(PAUSA_FOCO_REPORTES) { reporte(0) } } +
             reportes(List(RETROCESOS_FOCO) { BORRAR } + List(SUPR_FOCO) { SUPR })
 
-    /** v496 · Reportes vacíos entre el borrado y el primer número: la caja vacía se acomoda. */
-    const val PAUSA_ANTES_DE_NUMEROS = 10
+    /**
+     * v496 · Reportes vacíos entre el borrado y el primer número: la caja vacía se
+     * acomoda. v497: 13 a 30 ms, unos 0.4 s, lo mismo que 10 a 40 ms.
+     */
+    const val PAUSA_ANTES_DE_NUMEROS = 13
 
     /**
      * v496 · Reportes vacíos después del PRIMER número. Con la caja vacía, al llegar
@@ -238,9 +248,9 @@ object TecladoPax {
      * y la tecla que llega en ese momento se pierde: en la foto de Angel con la v495
      * faltaba solo el segundo dígito (0101002590029558 → 00-10-02590-029558), y en la
      * de la v493 faltaban los dos que seguían al primero. Una persona tampoco teclea
-     * el segundo tan rápido.
+     * el segundo tan rápido. v497: 20 a 30 ms, unos 0.6 s, lo mismo que 15 a 40 ms.
      */
-    const val PAUSA_PRIMER_NUMERO = 15
+    const val PAUSA_PRIMER_NUMERO = 20
 
     private fun pausa(reportesVacios: Int): List<ByteArray> = List(reportesVacios) { reporte(0) }
 
