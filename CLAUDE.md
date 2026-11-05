@@ -473,6 +473,20 @@ diseño en Figma: `https://www.figma.com/design/dn9JYPgwRKATf1YM7HDQ7p`.
 - Tarjetas por cliente.
 - Encabezados de zona que gastan alto (lo escaso es el alto).
 - Maquetas con el teléfono dibujado dentro de la página.
+- «Mandar a la PAX» desde la ruta del banco: los del clúster ya se ven completos en la PAX; por
+  número solo se buscan los de fuera del clúster (Angel, v492).
+- Foto del «Resumen del cliente» de la PAX para llenar los montos de un cliente que ya está: son
+  pantallas distintas y a mano es más rápido (Angel, v492).
+- Que la app vuelva a leer los archivos del banco: Angel prefiere mandarlos y que se carguen
+  fuera de la app, con su OK (v492; el proceso está en `herramientas/archivos-del-banco.md`).
+- Que el teclado de la PAX aguante con la pantalla apagada (notificación fija) o se conecte solo al
+  abrir la app (Angel, v492).
+- Un «seguimiento de otro día» en los mensajes (retomar el anterior, con ejemplos nuevos): «así
+  déjalo» (Angel, v492).
+- Que la app sepa sola lo que contestó cada cliente (WhatsApp Web en un segundo celular, leer
+  notificaciones o la pantalla, o abrir WhatsApp Web en un navegador propio de la app): leer
+  WhatsApp con un programa —un WebView propio incluido— va contra sus reglas, vuelve la app un
+  cliente no oficial y arriesga el número; la captura a mano no le sirve en campo (Angel, v492).
 
 ---
 

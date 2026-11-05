@@ -50,6 +50,14 @@ object TecladoPax {
     const val PAUSA_TECLA_MS = 20L
 
     /**
+     * v493 · El paso lento (Gala.PAX_LENTO), para una PAX que se come teclas al
+     * ritmo normal: la Bluebird SP60 (Android 12) mandaba el número a medias y se
+     * saltaba el borrado. Entre tecla y tecla, y antes de la primera.
+     */
+    const val PAUSA_TECLA_LENTA_MS = 40L
+    const val ANTES_DE_ESCRIBIR_LENTO_MS = 800L
+
+    /**
      * v490 · La primera vez, después de vincularse: lo que se le da a la PAX para
      * que conecte el teclado sola antes de pedirlo desde el celular (si los dos lo
      * piden a la vez, las dos conexiones chocan y no queda ninguna).
@@ -79,6 +87,9 @@ object TecladoPax {
     /** v491 · Retroceso (Backspace) y Fin, en la página de teclas. */
     const val BORRAR = 0x2A
     const val FIN = 0x4D
+
+    /** v493 · Suprimir (Delete hacia adelante): borrar sin depender de Ctrl+A ni Fin. */
+    const val SUPR = 0x4C
 
     /** La A, para Ctrl+A (seleccionar todo). */
     private const val TECLA_A = 0x04
@@ -159,6 +170,19 @@ object TecladoPax {
 
     /** Todo lo que se manda a la PAX: borrar el campo, los números y Enter. */
     fun reportesMandar(digitos: String): List<ByteArray> = reportesBorrar() + reportes(teclas(digitos))
+
+    /**
+     * v493 · Borrar sin Ctrl+A ni Fin: una PAX nueva (Bluebird SP60) no los
+     * respetaba y el número viejo se quedaba. RETROCESOS retrocesos y RETROCESOS
+     * supr borran hacia los dos lados, caiga donde caiga el cursor. En un campo
+     * vacío no hacen nada.
+     */
+    fun reportesBorrarRobusto(): List<ByteArray> =
+        reportes(List(RETROCESOS) { BORRAR } + List(RETROCESOS) { SUPR })
+
+    /** v493 · Robusto: borrar a los dos lados, los números y Enter. */
+    fun reportesMandarRobusto(digitos: String): List<ByteArray> =
+        reportesBorrarRobusto() + reportes(teclas(digitos))
 
     // ── Los textos ───────────────────────────────────────────────────
 

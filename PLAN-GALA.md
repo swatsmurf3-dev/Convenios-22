@@ -2155,6 +2155,18 @@ siempre). Después de soltarse, el siguiente envío tarda como antes. Si el env�
 cerrada, el número llega a la PAX pero no hay aviso. Interruptor: `Gala.PAX_CONECTADA` en false = se
 desconecta después de cada envío y de vincular, como en la v491.
 
+**v493 · Más tolerante con una PAX que se come teclas** (Angel, 5-nov: cambió de PAX, ahora una Bluebird
+SP60 con Android 12; «en lugar de borrar presiona enter o entra a ese cliente viejo, también a veces se
+traba y no manda el número completo, lo manda a medias»). Dos cosas, la misma causa: esa PAX procesa las
+teclas más despacio y, al ritmo de antes, se le caían. Al caerse las del número, llegaba a medias; al
+caerse las del borrado, el número viejo se quedaba y el Enter abría ese cliente. Ahora, con
+`Gala.PAX_LENTO`: (1) se teclea más despacio (`TecladoPax.PAUSA_TECLA_LENTA_MS`, y
+`ANTES_DE_ESCRIBIR_LENTO_MS` antes de la primera tecla) para que no se le caigan; (2) el borrado ya no usa
+Ctrl+A ni Fin —que esa PAX no respetaba—, sino retrocesos y supr hacia los dos lados
+(`TecladoPax.reportesBorrarRobusto`), que borran el campo caiga donde caiga el cursor. Es más lento por
+cliente, pero llega completo y limpio. Interruptor: `Gala.PAX_LENTO` en false = el ritmo y el borrado de la
+v492. El ritmo exacto se afina con la PAX en la mano (aquí no hay Bluetooth).
+
 **Cuando no se puede**, un aviso con la causa (CLAUDE.md §8), con el ícono de alerta y más tiempo en
 pantalla que los de «listo»:
 - Bluetooth apagado: Android pide prenderlo; si no se prende, «Prende el Bluetooth de tu celular para
@@ -2480,7 +2492,13 @@ Además, la primera vez:
 - **v492 · Se suelta a los 10 minutos sin mandar.** No se queda conectado todo el día por si acaso: 10
   minutos cubren pasar de un cliente a otro con la pantalla prendida, y con la pantalla apagada Android lo
   suelta antes.
+- **v493 · Despacio y borrando a los dos lados para la PAX nueva.** Una Bluebird SP60 (Android 12) se comía
+  teclas al ritmo de la PAX vieja: el número llegaba a medias y el borrado (Ctrl+A/Fin) se perdía, así que
+  el Enter abría el cliente viejo. Teclear más lento evita que se caigan; borrar con retrocesos y supr a los
+  dos lados no depende de Ctrl+A ni Fin, que esa PAX no respeta. Se prefirió la fiabilidad a la velocidad, con
+  `Gala.PAX_LENTO` para volver a lo de la v492. El valor de la pausa se afina con la PAX real: aquí no hay
+  Bluetooth que probar.
 - **v492 · Sin notificación fija.** Android suelta el teclado de una app que no está al frente; las apps
   de teclado lo evitan con un servicio con notificación fija. Esta versión no lo trae: primero se
-  comprueba en la PAX que el teclado de esta app, conectado, no estorba; que aguante con la pantalla
-  apagada sería el paso siguiente.
+  comprueba en la PAX que el teclado de esta app, conectado, no estorba. Angel (26-oct) no quiere que
+  aguante con la pantalla apagada ni que se conecte solo al abrir la app: se queda así.
