@@ -115,16 +115,27 @@ class TecladoPaxTest {
             }
             assertEquals("cursor en $cursor", "", texto.toString())
         }
-        // Mandar con foco: traer el foco y borrar, luego los números y Enter.
+        // Mandar con foco: traer el foco y borrar, una pausa, el primer número, otra pausa (v496: la tecla que
+        // le sigue al primero se perdía), los demás números y Enter.
         val m = TecladoPax.reportesMandarConFoco("019")
-        assertEquals(b.size + 8, m.size)
+        val antes = TecladoPax.PAUSA_ANTES_DE_NUMEROS
+        val tras = TecladoPax.PAUSA_PRIMER_NUMERO
+        assertEquals(b.size + antes + 2 + tras + 6, m.size)
         for (i in b.indices) assertArrayEquals(b[i], m[i])
-        assertArrayEquals(byteArrayOf(0, 0, 0x27, 0, 0, 0, 0, 0), m[b.size])
+        for (i in 0 until antes) assertArrayEquals(ByteArray(8), m[b.size + i])
+        assertArrayEquals(byteArrayOf(0, 0, 0x27, 0, 0, 0, 0, 0), m[b.size + antes])
+        for (i in 1..tras) assertArrayEquals(ByteArray(8), m[b.size + antes + 1 + i])
+        assertArrayEquals(byteArrayOf(0, 0, 0x1E, 0, 0, 0, 0, 0), m[b.size + antes + 2 + tras])
         assertArrayEquals(byteArrayOf(0, 0, TecladoPax.ENTER.toByte(), 0, 0, 0, 0, 0), m[m.size - 2])
         assertArrayEquals(ByteArray(8), m.last())
-        // Con el paso lento, el número más largo tarda menos de 10 s.
+        // La pausa tras el primer número dura más que la tecla que se perdía (dos teclas en la v493).
+        assertTrue(tras * TecladoPax.PAUSA_TECLA_LENTA_MS >= 4 * 2 * TecladoPax.PAUSA_TECLA_LENTA_MS)
+        // Y los números llegan todos, en orden: solo cambian las pausas.
+        val teclasM = m.drop(b.size).filter { it[2] != 0.toByte() }.map { it[2].toInt() }
+        assertEquals(TecladoPax.teclas("019"), teclasM)
+        // Con el paso lento, el número más largo tarda menos de 12 s.
         val ms = TecladoPax.ANTES_DE_ESCRIBIR_LENTO_MS + TecladoPax.reportesMandarConFoco("0".repeat(20)).size * TecladoPax.PAUSA_TECLA_LENTA_MS
-        assertTrue("tarda $ms ms", ms < 10_000L)
+        assertTrue("tarda $ms ms", ms < 12_000L)
     }
 
     /** v493 · Para la PAX nueva (Bluebird SP60): borrar a los dos lados, sin Ctrl+A ni Fin, y paso lento. */

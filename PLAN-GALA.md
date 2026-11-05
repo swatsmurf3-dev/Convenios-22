@@ -2193,6 +2193,15 @@ cursor al final borran los retrocesos; al principio, los supr; en medio, los dos
 la foto (33 caracteres) y los 0. La prueba lo simula con el cursor en cada lugar de la caja. Cada envío
 tarda unos 10 s con el número más largo.
 
+**v496 · Una pausa después del primer número** (Angel, 5-nov, con la v495: «Sigue fallando», con foto). El
+borrado ya funcionó: no quedó nada del número anterior. Pero el cliente 0101002590029558 llegó como
+`00-10-02590-029558`: faltaba **solo el segundo dígito**. En la foto de la v493 también faltaban los que
+seguían al primero. Con la caja vacía, al llegar el primer número la app del banco se pone a trabajar (empieza
+a buscar, pone los guiones) y la tecla que llega en ese momento se pierde; las demás entran bien. Ahora, entre
+el borrado y el primer número van 10 reportes vacíos (`PAUSA_ANTES_DE_NUMEROS`, unos 0.4 s) y, después del
+primer número, 15 (`PAUSA_PRIMER_NUMERO`, unos 0.6 s), lo que tarda alguien que teclea a mano. Unos 10.5 s por
+envío con un número de 16 dígitos; se acorta cuando se confirme que funciona.
+
 **Cuando no se puede**, un aviso con la causa (CLAUDE.md §8), con el ícono de alerta y más tiempo en
 pantalla que los de «listo»:
 - Bluetooth apagado: Android pide prenderlo; si no se prende, «Prende el Bluetooth de tu celular para
@@ -2518,6 +2527,9 @@ Además, la primera vez:
 - **v492 · Se suelta a los 10 minutos sin mandar.** No se queda conectado todo el día por si acaso: 10
   minutos cubren pasar de un cliente a otro con la pantalla prendida, y con la pantalla apagada Android lo
   suelta antes.
+- **v496 · Pausa después del primer número, no más lento todo.** En las fotos solo se perdía lo que seguía al
+  primer número; el resto del número llegaba completo al mismo ritmo. Una pausa en ese punto arregla lo que
+  falla sin alargar cada tecla.
 - **v495 · Tantos supr como retrocesos, sin Inicio ni Fin.** No sabemos dónde deja el cursor la caja (la
   Bluebird, al principio; otra PAX, quizá al final) y Fin no se ha visto funcionar en esa caja: borrar 40
   hacia cada lado la limpia esté donde esté. Cuesta unos segundos por envío; se puede acortar cuando se
