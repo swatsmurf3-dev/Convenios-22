@@ -184,6 +184,40 @@ object TecladoPax {
     fun reportesMandarRobusto(digitos: String): List<ByteArray> =
         reportesBorrarRobusto() + reportes(teclas(digitos))
 
+    /**
+     * v494 · La tecla que regresa el foco al campo (el 0). Después de buscar, la
+     * Bluebird SP60 deja el foco en la lista de resultados: los retrocesos caían ahí
+     * y no borraban nada, los números volvían al campo pegados al final del número
+     * viejo y el Enter abría el cliente de la lista. Un número sí vuelve al campo
+     * (eso era lo que se pegaba), con el cursor al final; después se borra todo.
+     */
+    const val TOMAR_FOCO = 0x27
+
+    /** v494 · Reportes vacíos (todo suelto) después del 0: la pausa para que el campo tome el foco. */
+    const val PAUSA_FOCO_REPORTES = 10
+
+    /**
+     * v494 · Retrocesos después de tomar el foco: el número viejo con guiones (19),
+     * el 0 y lo que se haya pegado en un envío anterior que falló.
+     */
+    const val RETROCESOS_FOCO = 40
+
+    /** v494 · Supr después de los retrocesos, por si el cursor quedó en medio. */
+    const val SUPR_FOCO = 20
+
+    /**
+     * v494 · Borrar trayendo antes el foco al campo: el 0, una pausa, RETROCESOS_FOCO
+     * retrocesos y SUPR_FOCO supr. Sin Ctrl+A ni Fin. En un campo que ya tenía el
+     * foco, el 0 se agrega y se borra con lo demás.
+     */
+    fun reportesBorrarConFoco(): List<ByteArray> =
+        reportes(listOf(TOMAR_FOCO)) + List(PAUSA_FOCO_REPORTES) { reporte(0) } +
+            reportes(List(RETROCESOS_FOCO) { BORRAR } + List(SUPR_FOCO) { SUPR })
+
+    /** v494 · Con foco: traer el foco, borrar, los números y Enter. */
+    fun reportesMandarConFoco(digitos: String): List<ByteArray> =
+        reportesBorrarConFoco() + reportes(teclas(digitos))
+
     // ── Los textos ───────────────────────────────────────────────────
 
     const val BOTON = "Mandar a la PAX"

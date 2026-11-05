@@ -2167,6 +2167,19 @@ Ctrl+A ni Fin —que esa PAX no respetaba—, sino retrocesos y supr hacia los d
 cliente, pero llega completo y limpio. Interruptor: `Gala.PAX_LENTO` en false = el ritmo y el borrado de la
 v492. El ritmo exacto se afina con la PAX en la mano (aquí no hay Bluetooth).
 
+**v494 · Antes de borrar, el foco vuelve al campo** (Angel, 5-nov, con la v493 instalada: «Sigue haciendo lo
+mismo, o entra al cliente o escribe el número enseguida del anterior»). El paso lento no lo arregló, así que
+no eran solo teclas perdidas. Que el número nuevo saliera **pegado al final** del viejo dice que los
+retrocesos no le llegaban al campo: después de buscar, la Bluebird deja el foco en la **lista de
+resultados**. Ahí los retrocesos no borran nada, los números regresan al campo (con el cursor al final) y el
+Enter, si cae en la lista, abre al cliente que estaba ahí. La PAX anterior dejaba el foco en el campo. Ahora,
+con `Gala.PAX_FOCO`, lo primero que se manda es un **0** (`TecladoPax.TOMAR_FOCO`): como cualquier número,
+vuelve al campo y deja el cursor al final; luego una pausa corta (reportes vacíos), **40 retrocesos** (el
+número viejo con guiones, el 0 y lo que se haya pegado en un envío fallido) y 20 supr por si el cursor quedó
+en medio; después los números y Enter (`reportesMandarConFoco`). Sin Ctrl+A ni Fin, y sin flechas ni Tab: a
+ciegas podrían mover el foco a la flecha de atrás y el Enter regresaría de pantalla. El paso lento de la v493
+se queda. Interruptor: `Gala.PAX_FOCO` en false = el borrado de la v493.
+
 **Cuando no se puede**, un aviso con la causa (CLAUDE.md §8), con el ícono de alerta y más tiempo en
 pantalla que los de «listo»:
 - Bluetooth apagado: Android pide prenderlo; si no se prende, «Prende el Bluetooth de tu celular para
@@ -2492,6 +2505,10 @@ Además, la primera vez:
 - **v492 · Se suelta a los 10 minutos sin mandar.** No se queda conectado todo el día por si acaso: 10
   minutos cubren pasar de un cliente a otro con la pantalla prendida, y con la pantalla apagada Android lo
   suelta antes.
+- **v494 · El foco se trae con un número, no con flechas ni Tab.** Que los números del envío se pegaran al
+  número viejo prueba que un número sí regresa al campo en esa PAX. Las flechas o Tab mueven el foco según
+  cómo esté armada la pantalla, que no vemos: podrían dejarlo en la flecha de atrás, y el Enter cambiaría de
+  pantalla. El 0 que se agrega se borra con lo demás.
 - **v493 · Despacio y borrando a los dos lados para la PAX nueva.** Una Bluebird SP60 (Android 12) se comía
   teclas al ritmo de la PAX vieja: el número llegaba a medias y el borrado (Ctrl+A/Fin) se perdía, así que
   el Enter abría el cliente viejo. Teclear más lento evita que se caigan; borrar con retrocesos y supr a los
