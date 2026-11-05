@@ -229,9 +229,30 @@ object TecladoPax {
         (1..CEROS_FOCO).flatMap { reportes(listOf(TOMAR_FOCO)) + List(PAUSA_FOCO_REPORTES) { reporte(0) } } +
             reportes(List(RETROCESOS_FOCO) { BORRAR } + List(SUPR_FOCO) { SUPR })
 
-    /** v494 · Con foco: traer el foco, borrar, los números y Enter. */
-    fun reportesMandarConFoco(digitos: String): List<ByteArray> =
-        reportesBorrarConFoco() + reportes(teclas(digitos))
+    /** v496 · Reportes vacíos entre el borrado y el primer número: la caja vacía se acomoda. */
+    const val PAUSA_ANTES_DE_NUMEROS = 10
+
+    /**
+     * v496 · Reportes vacíos después del PRIMER número. Con la caja vacía, al llegar
+     * el primer número la app del banco se pone a trabajar (busca, pone los guiones)
+     * y la tecla que llega en ese momento se pierde: en la foto de Angel con la v495
+     * faltaba solo el segundo dígito (0101002590029558 → 00-10-02590-029558), y en la
+     * de la v493 faltaban los dos que seguían al primero. Una persona tampoco teclea
+     * el segundo tan rápido.
+     */
+    const val PAUSA_PRIMER_NUMERO = 15
+
+    private fun pausa(reportesVacios: Int): List<ByteArray> = List(reportesVacios) { reporte(0) }
+
+    /**
+     * v494 · Con foco: traer el foco, borrar, los números y Enter. v496: una pausa
+     * antes del primer número y otra más larga después de él.
+     */
+    fun reportesMandarConFoco(digitos: String): List<ByteArray> {
+        val t = teclas(digitos)
+        return reportesBorrarConFoco() + pausa(PAUSA_ANTES_DE_NUMEROS) +
+            reportes(t.take(1)) + pausa(PAUSA_PRIMER_NUMERO) + reportes(t.drop(1))
+    }
 
     // ── Los textos ───────────────────────────────────────────────────
 
