@@ -193,25 +193,33 @@ object TecladoPax {
      */
     const val TOMAR_FOCO = 0x27
 
-    /** v494 · Reportes vacíos (todo suelto) después del 0: la pausa para que el campo tome el foco. */
+    /** v494 · Reportes vacíos (todo suelto) después de cada 0: la pausa para que el campo tome el foco. */
     const val PAUSA_FOCO_REPORTES = 10
 
     /**
-     * v494 · Retrocesos después de tomar el foco: el número viejo con guiones (19),
-     * el 0 y lo que se haya pegado en un envío anterior que falló.
+     * v494 · Cuántos 0 se mandan, cada uno con su pausa: la Bluebird se come las
+     * primeras teclas de un envío (en la foto de Angel faltaba el «01» del
+     * principio); si se come el primer 0, el segundo trae el foco igual.
      */
-    const val RETROCESOS_FOCO = 40
-
-    /** v494 · Supr después de los retrocesos, por si el cursor quedó en medio. */
-    const val SUPR_FOCO = 20
+    const val CEROS_FOCO = 2
 
     /**
-     * v494 · Borrar trayendo antes el foco al campo: el 0, una pausa, RETROCESOS_FOCO
-     * retrocesos y SUPR_FOCO supr. Sin Ctrl+A ni Fin. En un campo que ya tenía el
-     * foco, el 0 se agrega y se borra con lo demás.
+     * v494 · Retrocesos después de tomar el foco: el número viejo con guiones (19),
+     * los 0 y lo que se haya pegado en envíos que fallaron (en la foto de Angel ya
+     * había 33 caracteres).
+     */
+    const val RETROCESOS_FOCO = 50
+
+    /** v494 · Supr después de los retrocesos, por si el cursor quedó en medio. */
+    const val SUPR_FOCO = 10
+
+    /**
+     * v494 · Borrar trayendo antes el foco al campo: CEROS_FOCO veces un 0 con su
+     * pausa, luego RETROCESOS_FOCO retrocesos y SUPR_FOCO supr. Sin Ctrl+A ni Fin. En
+     * un campo que ya tenía el foco, los 0 se agregan y se borran con lo demás.
      */
     fun reportesBorrarConFoco(): List<ByteArray> =
-        reportes(listOf(TOMAR_FOCO)) + List(PAUSA_FOCO_REPORTES) { reporte(0) } +
+        (1..CEROS_FOCO).flatMap { reportes(listOf(TOMAR_FOCO)) + List(PAUSA_FOCO_REPORTES) { reporte(0) } } +
             reportes(List(RETROCESOS_FOCO) { BORRAR } + List(SUPR_FOCO) { SUPR })
 
     /** v494 · Con foco: traer el foco, borrar, los números y Enter. */

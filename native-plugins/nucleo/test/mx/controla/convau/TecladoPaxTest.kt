@@ -79,22 +79,26 @@ class TecladoPaxTest {
     /** v494 · Antes de borrar, un 0 regresa el foco al campo (la Bluebird lo deja en la lista de resultados). */
     @Test fun traeElFocoAntesDeBorrar() {
         val b = TecladoPax.reportesBorrarConFoco()
-        // Primero el 0 (apretado y suelto): es un número, así que vuelve al campo.
+        // Primero los 0 (apretado y suelto), cada uno con su pausa de reportes vacíos: un número vuelve al
+        // campo, y el segundo cubre que la Bluebird se coma la primera tecla.
         assertEquals(TecladoPax.tecla('0'), TecladoPax.TOMAR_FOCO)
-        assertArrayEquals(byteArrayOf(0, 0, 0x27, 0, 0, 0, 0, 0), b[0])
-        assertArrayEquals(ByteArray(8), b[1])
-        // Luego la pausa: solo reportes vacíos.
-        for (i in 2 until 2 + TecladoPax.PAUSA_FOCO_REPORTES) assertArrayEquals(ByteArray(8), b[i])
+        assertTrue(TecladoPax.CEROS_FOCO >= 2)
+        val bloque = 2 + TecladoPax.PAUSA_FOCO_REPORTES
+        for (k in 0 until TecladoPax.CEROS_FOCO) {
+            assertArrayEquals(byteArrayOf(0, 0, 0x27, 0, 0, 0, 0, 0), b[k * bloque])
+            for (i in 1 until bloque) assertArrayEquals(ByteArray(8), b[k * bloque + i])
+        }
         // Luego los retrocesos y los supr, apretados y sueltos, sin Ctrl.
-        val resto = b.drop(2 + TecladoPax.PAUSA_FOCO_REPORTES)
+        val resto = b.drop(TecladoPax.CEROS_FOCO * bloque)
         assertTrue(b.all { it[0] == 0.toByte() })
         val teclas = resto.filterIndexed { i, _ -> i % 2 == 0 }.map { it[2] }
         assertEquals(TecladoPax.RETROCESOS_FOCO + TecladoPax.SUPR_FOCO, teclas.size)
         assertTrue(teclas.take(TecladoPax.RETROCESOS_FOCO).all { it == TecladoPax.BORRAR.toByte() })
         assertTrue(teclas.drop(TecladoPax.RETROCESOS_FOCO).all { it == TecladoPax.SUPR.toByte() })
         assertTrue(resto.filterIndexed { i, _ -> i % 2 == 1 }.all { it.contentEquals(ByteArray(8)) })
-        // Los retrocesos alcanzan para el número viejo con guiones, el 0 y un número pegado de un envío fallido.
-        assertTrue(TecladoPax.RETROCESOS_FOCO >= "01-01-00259-0068982".length + 1 + 20)
+        // Los retrocesos alcanzan para lo que había en la caja de la foto de Angel (33), los 0 y otro número
+        // pegado de un envío fallido.
+        assertTrue(TecladoPax.RETROCESOS_FOCO >= "01-08-62400-639550101086240063955".length + TecladoPax.CEROS_FOCO)
         // Mandar con foco: traer el foco y borrar, luego los números y Enter.
         val m = TecladoPax.reportesMandarConFoco("019")
         assertEquals(b.size + 8, m.size)

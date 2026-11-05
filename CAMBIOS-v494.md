@@ -1,7 +1,9 @@
 # v494 · «Mandar a la PAX» trae el foco al campo antes de borrar
 
 Angel instaló la v493 en su Bluebird SP60 (Android 12) el 5-nov: «Sigue haciendo lo mismo, o entra al
-cliente o escribe el número enseguida del anterior». La especificación está en `PLAN-GALA.md` §45 (v494);
+cliente o escribe el número enseguida del anterior». Cambió el teclado de fábrica por Gboard y siguió
+fallando: su foto traía en la caja `01-08-62400-63955` y, pegado, `0101086240063955` (al primer envío le
+faltaba el «01» del principio y el segundo no borró). La especificación está en `PLAN-GALA.md` §45 (v494);
 la decisión, en §46.
 
 ## Qué pasaba
@@ -18,10 +20,13 @@ La PAX anterior dejaba el foco en la caja; por eso allá funcionaba.
 ## Qué cambia para el gestor
 
 - Antes de borrar, la app manda un **0**. Como cualquier número, regresa el foco a la caja de búsqueda y deja
-  el cursor al final. Tras una pausa corta, borra todo (40 retrocesos y 20 supr) y escribe el número nuevo
-  con Enter.
-- El 0 no se queda: se borra con lo demás.
-- Sigue con el paso lento de la v493. Cada envío tarda unos 7 segundos con el número más largo.
+  el cursor al final. Van dos, cada uno con una pausa corta, porque la Bluebird se come las primeras teclas:
+  si se come el primero, el segundo trae el foco igual.
+- Luego borra todo (50 retrocesos y 10 supr: alcanza para limpiar de un jalón lo que se pegó en los intentos
+  fallidos) y escribe el número nuevo con Enter.
+- Los 0 no se quedan: se borran con lo demás. Como lo que se come la PAX al principio son los 0, el número ya
+  no llega mocho.
+- Sigue con el paso lento de la v493. Cada envío tarda unos 8 segundos con el número más largo.
 
 ## Interruptores
 
@@ -32,8 +37,8 @@ En `native-plugins/gala/java/mx/controla/convau/Gala.kt`:
 ## Cómo se comprobó
 
 - JUnit, `TecladoPaxTest.traeElFocoAntesDeBorrar` (nueva): primero el 0 apretado y suelto, luego la pausa
-  (solo reportes vacíos), luego 40 retrocesos y 20 supr sin Ctrl; los retrocesos alcanzan para el número
-  viejo con guiones, el 0 y un número pegado de un envío fallido; mandar con foco es traer el foco y borrar,
+  (solo reportes vacíos), dos veces; luego 50 retrocesos y 10 supr sin Ctrl; los retrocesos alcanzan para lo
+  que había en la caja de la foto (33 caracteres) y los 0; mandar con foco es traer el foco y borrar,
   los números y Enter; con el paso lento, el número más largo tarda menos de 10 s.
 - `herramientas/compilar-local.py`: ver abajo.
 - Validadores en verde: `balance-kotlin`, `referencias-kotlin`, `override-en-clase`, `miembros-fuera`,
@@ -49,7 +54,7 @@ En `native-plugins/gala/java/mx/controla/convau/Gala.kt`:
 
 | Archivo | Cambio |
 |---|---|
-| `native-plugins/nucleo/java/…/TecladoPax.kt` | `TOMAR_FOCO`, `PAUSA_FOCO_REPORTES`, `RETROCESOS_FOCO`, `SUPR_FOCO`, `reportesBorrarConFoco`, `reportesMandarConFoco` |
+| `native-plugins/nucleo/java/…/TecladoPax.kt` | `TOMAR_FOCO`, `CEROS_FOCO`, `PAUSA_FOCO_REPORTES`, `RETROCESOS_FOCO`, `SUPR_FOCO`, `reportesBorrarConFoco`, `reportesMandarConFoco` |
 | `native-plugins/nucleo/test/…/TecladoPaxTest.kt` | `traeElFocoAntesDeBorrar` |
 | `native-plugins/nativesheet/java/…/TecladoBluetooth.kt` | Con `Gala.PAX_FOCO`, manda `reportesMandarConFoco` |
 | `native-plugins/gala/java/…/Gala.kt` | `PAX_FOCO` |

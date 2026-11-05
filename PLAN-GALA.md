@@ -2168,15 +2168,18 @@ cliente, pero llega completo y limpio. Interruptor: `Gala.PAX_LENTO` en false = 
 v492. El ritmo exacto se afina con la PAX en la mano (aquí no hay Bluetooth).
 
 **v494 · Antes de borrar, el foco vuelve al campo** (Angel, 5-nov, con la v493 instalada: «Sigue haciendo lo
-mismo, o entra al cliente o escribe el número enseguida del anterior»). El paso lento no lo arregló, así que
+mismo, o entra al cliente o escribe el número enseguida del anterior»; y con Gboard en lugar del teclado de
+fábrica, igual). El paso lento no lo arregló, así que
 no eran solo teclas perdidas. Que el número nuevo saliera **pegado al final** del viejo dice que los
 retrocesos no le llegaban al campo: después de buscar, la Bluebird deja el foco en la **lista de
 resultados**. Ahí los retrocesos no borran nada, los números regresan al campo (con el cursor al final) y el
 Enter, si cae en la lista, abre al cliente que estaba ahí. La PAX anterior dejaba el foco en el campo. Ahora,
 con `Gala.PAX_FOCO`, lo primero que se manda es un **0** (`TecladoPax.TOMAR_FOCO`): como cualquier número,
-vuelve al campo y deja el cursor al final; luego una pausa corta (reportes vacíos), **40 retrocesos** (el
-número viejo con guiones, el 0 y lo que se haya pegado en un envío fallido) y 20 supr por si el cursor quedó
-en medio; después los números y Enter (`reportesMandarConFoco`). Sin Ctrl+A ni Fin, y sin flechas ni Tab: a
+vuelve al campo y deja el cursor al final. Van **dos** (`CEROS_FOCO`), cada uno con una pausa corta de
+reportes vacíos, porque esa PAX se come las primeras teclas: en la foto de Angel (con Gboard) faltaba el «01»
+del principio y el número siguiente se había pegado al final (33 caracteres en la caja). Luego **50
+retrocesos** (`RETROCESOS_FOCO`: lo pegado de envíos fallidos, los 0 y el número viejo) y 10 supr por si el
+cursor quedó en medio; después los números y Enter (`reportesMandarConFoco`). Sin Ctrl+A ni Fin, y sin flechas ni Tab: a
 ciegas podrían mover el foco a la flecha de atrás y el Enter regresaría de pantalla. El paso lento de la v493
 se queda. Interruptor: `Gala.PAX_FOCO` en false = el borrado de la v493.
 
