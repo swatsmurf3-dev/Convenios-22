@@ -2202,6 +2202,14 @@ el borrado y el primer número van 10 reportes vacíos (`PAUSA_ANTES_DE_NUMEROS`
 primer número, 15 (`PAUSA_PRIMER_NUMERO`, unos 0.6 s), lo que tarda alguien que teclea a mano. Unos 10.5 s por
 envío con un número de 16 dígitos; se acorta cuando se confirme que funciona.
 
+**v497 · Más rápido, sin tocar las pausas que lo arreglaron** (Angel, 5-nov, con la v496: «Funciona, puedes
+hacerlo un poco más rápido»). Cada tecla pasa de 40 a 30 ms (`PAUSA_TECLA_LENTA_MS`): lo que se perdía era lo
+que seguía al primer número, no las teclas a media escritura. Las pausas largas se cuentan en reportes vacíos,
+así que se subieron para durar lo mismo que en la v496: 13 después de cada 0 y antes de los números (unos
+0.4 s) y 20 después del primer número (unos 0.6 s). El borrado baja de 40 a 30 hacia cada lado: alcanza para un
+número con guiones (19) y los 0 esté donde esté el cursor; los 40 eran para lo que se pegaba cuando el borrado
+no llegaba a la caja, y eso ya no pasa. Unos 6.5 s por envío con un número de 16 dígitos (antes casi 10).
+
 **Cuando no se puede**, un aviso con la causa (CLAUDE.md §8), con el ícono de alerta y más tiempo en
 pantalla que los de «listo»:
 - Bluetooth apagado: Android pide prenderlo; si no se prende, «Prende el Bluetooth de tu celular para
@@ -2527,6 +2535,9 @@ Además, la primera vez:
 - **v492 · Se suelta a los 10 minutos sin mandar.** No se queda conectado todo el día por si acaso: 10
   minutos cubren pasar de un cliente a otro con la pantalla prendida, y con la pantalla apagada Android lo
   suelta antes.
+- **v497 · Se acorta lo que no arregló nada.** De lo que se fue agregando, lo que arregló la falla fueron los 0
+  con su pausa, borrar hacia los dos lados y la pausa tras el primer número. Esas se quedan con su duración;
+  se acortan el paso entre teclas y la cantidad de teclas para borrar.
 - **v496 · Pausa después del primer número, no más lento todo.** En las fotos solo se perdía lo que seguía al
   primer número; el resto del número llegaba completo al mismo ritmo. Una pausa en ese punto arregla lo que
   falla sin alargar cada tecla.

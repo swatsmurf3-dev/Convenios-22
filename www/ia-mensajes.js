@@ -1018,7 +1018,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 5-nov-D · v496 · PAX nueva: pausa después del primer número';
+const BUILD_IA = 'build 5-nov-E · v497 · Mandar a la PAX más rápido (6.5 s)';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)

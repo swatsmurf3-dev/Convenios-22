@@ -96,10 +96,11 @@ class TecladoPaxTest {
         assertTrue(teclas.take(TecladoPax.RETROCESOS_FOCO).all { it == TecladoPax.BORRAR.toByte() })
         assertTrue(teclas.drop(TecladoPax.RETROCESOS_FOCO).all { it == TecladoPax.SUPR.toByte() })
         assertTrue(resto.filterIndexed { i, _ -> i % 2 == 1 }.all { it.contentEquals(ByteArray(8)) })
-        // Borra la caja entera esté donde esté el cursor: con el cursor al final, los retrocesos se llevan la caja
-        // de la foto de Angel (33) y los 0; con el cursor al principio (v495: así lo deja la Bluebird), los
-        // retrocesos se llevan los 0 y los supr la caja entera.
-        val caja = "01-08-62400-639550101086240063955".length
+        // Borra la caja entera esté donde esté el cursor: con el cursor al final, los retrocesos se llevan el
+        // número viejo con guiones y los 0; con el cursor al principio (v495: así lo deja la Bluebird), los
+        // retrocesos se llevan los 0 y los supr el número entero. v497: con un número, ya no con la basura que
+        // se pegaba cuando el borrado no llegaba a la caja (33).
+        val caja = "01-01-00259-0029558".length
         assertTrue(TecladoPax.RETROCESOS_FOCO >= caja + TecladoPax.CEROS_FOCO)
         assertTrue(TecladoPax.SUPR_FOCO >= caja)
         // Y simulado: una caja con el número viejo, el cursor en cualquier lugar, y las teclas en orden.
@@ -133,9 +134,17 @@ class TecladoPaxTest {
         // Y los números llegan todos, en orden: solo cambian las pausas.
         val teclasM = m.drop(b.size).filter { it[2] != 0.toByte() }.map { it[2].toInt() }
         assertEquals(TecladoPax.teclas("019"), teclasM)
-        // Con el paso lento, el número más largo tarda menos de 12 s.
+        // v497 · Las pausas que lo arreglaron duran lo mismo que en la v496 (a 40 ms): la del foco y la de antes
+        // de los números, 0.4 s o más; la del primer número, 0.6 s o más.
+        assertTrue(TecladoPax.PAUSA_FOCO_REPORTES * TecladoPax.PAUSA_TECLA_LENTA_MS >= 10 * 40L - 15)
+        assertTrue(TecladoPax.PAUSA_ANTES_DE_NUMEROS * TecladoPax.PAUSA_TECLA_LENTA_MS >= 10 * 40L - 15)
+        assertTrue(TecladoPax.PAUSA_PRIMER_NUMERO * TecladoPax.PAUSA_TECLA_LENTA_MS >= 15 * 40L)
+        // Con el paso lento, un número de 16 dígitos ya conectado tarda menos de 7 s (v496: casi 10) y el más
+        // largo, recién conectado, menos de 8 s.
+        val ms16 = TecladoPax.reportesMandarConFoco("0".repeat(16)).size * TecladoPax.PAUSA_TECLA_LENTA_MS
+        assertTrue("tarda $ms16 ms", ms16 < 7_000L)
         val ms = TecladoPax.ANTES_DE_ESCRIBIR_LENTO_MS + TecladoPax.reportesMandarConFoco("0".repeat(20)).size * TecladoPax.PAUSA_TECLA_LENTA_MS
-        assertTrue("tarda $ms ms", ms < 12_000L)
+        assertTrue("tarda $ms ms", ms < 8_000L)
     }
 
     /** v493 · Para la PAX nueva (Bluebird SP60): borrar a los dos lados, sin Ctrl+A ni Fin, y paso lento. */
