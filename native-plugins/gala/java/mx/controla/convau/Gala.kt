@@ -433,6 +433,14 @@ object Gala {
      */
     const val PAX_CONECTADA = true
 
+    /**
+     * v493 · «Mandar a la PAX» teclea más despacio y borra el campo sin Ctrl+A ni
+     * Fin (retrocesos y supr a los dos lados): una PAX nueva (Bluebird SP60,
+     * Android 12) se comía teclas y dejaba el número viejo, así que el Enter abría
+     * ese cliente. false = el ritmo y el borrado de la v492. PLAN-GALA §45.
+     */
+    const val PAX_LENTO = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */

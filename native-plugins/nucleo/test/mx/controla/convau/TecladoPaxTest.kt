@@ -76,6 +76,34 @@ class TecladoPaxTest {
         assertTrue(TecladoPax.FIN <= 0x65 && TecladoPax.BORRAR <= 0x65)
     }
 
+    /** v493 · Para la PAX nueva (Bluebird SP60): borrar a los dos lados, sin Ctrl+A ni Fin, y paso lento. */
+    @Test fun borraEnLosDosLados() {
+        val b = TecladoPax.reportesBorrarRobusto()
+        // Ninguno lleva Ctrl ni es la A (nada de Ctrl+A) ni Fin.
+        assertTrue(b.all { it[0] == 0.toByte() })
+        val teclas = b.filterIndexed { i, _ -> i % 2 == 0 }.map { it[2] }
+        assertTrue(teclas.none { it == TecladoPax.FIN.toByte() })
+        // Mitad retrocesos, mitad supr; tantos de cada uno como RETROCESOS.
+        val retro = teclas.count { it == TecladoPax.BORRAR.toByte() }
+        val supr = teclas.count { it == TecladoPax.SUPR.toByte() }
+        assertEquals(TecladoPax.RETROCESOS, retro)
+        assertEquals(TecladoPax.RETROCESOS, supr)
+        assertEquals(retro + supr, teclas.size)
+        // Lo que se manda robusto: primero borrar a los dos lados, luego los números y Enter.
+        val m = TecladoPax.reportesMandarRobusto("019")
+        assertEquals(b.size + 8, m.size)
+        for (i in b.indices) assertArrayEquals(b[i], m[i])
+        assertArrayEquals(byteArrayOf(0, 0, TecladoPax.ENTER.toByte(), 0, 0, 0, 0, 0), m[m.size - 2])
+        assertArrayEquals(ByteArray(8), m.last())
+        // Supr cabe en el descriptor (hasta la 101).
+        assertTrue(TecladoPax.SUPR <= 0x65)
+        // El paso lento es más lento que el normal, pero no absurdo.
+        assertTrue(TecladoPax.PAUSA_TECLA_LENTA_MS > TecladoPax.PAUSA_TECLA_MS)
+        assertTrue(TecladoPax.PAUSA_TECLA_LENTA_MS in 25L..120L)
+        assertTrue(TecladoPax.ANTES_DE_ESCRIBIR_LENTO_MS >= TecladoPax.ANTES_DE_ESCRIBIR_MS)
+        assertTrue(TecladoPax.ANTES_DE_ESCRIBIR_LENTO_MS in 400L..2000L)
+    }
+
     @Test fun esRapido() {
         // El número más largo (20 cifras), con el campo borrado antes y Enter: recién conectada la PAX (y,
         // con Gala.PAX_CONECTADA en false, hasta soltarla), menos de 3.5 s.

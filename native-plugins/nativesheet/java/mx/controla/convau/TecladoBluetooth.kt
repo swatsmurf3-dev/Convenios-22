@@ -288,7 +288,8 @@ class TecladoBluetooth(contexto: Context, private val oyente: Oyente) {
                 atendida = true
                 manos.removeCallbacks(sinRespuesta)
                 val mia = sesion
-                manos.postDelayed({ if (mia == sesion) escribir(device) }, if (recien) TecladoPax.ANTES_DE_ESCRIBIR_MS else 0L)
+                val antes = if (recien) (if (Gala.PAX_LENTO) TecladoPax.ANTES_DE_ESCRIBIR_LENTO_MS else TecladoPax.ANTES_DE_ESCRIBIR_MS) else 0L
+                manos.postDelayed({ if (mia == sesion) escribir(device) }, antes)
             }
             Modo.ESPERAR -> {
                 atendida = true
@@ -336,7 +337,10 @@ class TecladoBluetooth(contexto: Context, private val oyente: Oyente) {
         if (h == null || modo != Modo.MANDAR) return
         val mia = sesion
         // v491 · Primero se borra lo que tenga el campo (la búsqueda anterior), luego los números y Enter.
-        val reportes = TecladoPax.reportesMandar(digitos)
+        // v493 · Con Gala.PAX_LENTO (una PAX que se come teclas, Bluebird SP60): borrado a los dos lados
+        // (sin Ctrl+A ni Fin) y paso lento entre teclas.
+        val reportes = if (Gala.PAX_LENTO) TecladoPax.reportesMandarRobusto(digitos) else TecladoPax.reportesMandar(digitos)
+        val pausa = if (Gala.PAX_LENTO) TecladoPax.PAUSA_TECLA_LENTA_MS else TecladoPax.PAUSA_TECLA_MS
         val paso = object : Runnable {
             var i = 0
             override fun run() {
@@ -363,7 +367,7 @@ class TecladoBluetooth(contexto: Context, private val oyente: Oyente) {
                     return
                 }
                 i++
-                manos.postDelayed(this, TecladoPax.PAUSA_TECLA_MS)
+                manos.postDelayed(this, pausa)
             }
         }
         manos.post(paso)
