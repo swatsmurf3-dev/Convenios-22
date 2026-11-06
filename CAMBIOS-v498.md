@@ -46,7 +46,8 @@ En `native-plugins/gala/java/mx/controla/convau/Gala.kt`:
     escribió en WhatsApp; el de otro teléfono sigue diciendo lo de antes.
   - `ClientesGalaTest.laSemanaDeLosEscritosEnWhatsApp`: el globo toma solo los escritos del botón verde de los
     últimos siete días, y al otro día dice «ayer».
-- `herramientas/compilar-local.py`: ver abajo.
+- `herramientas/compilar-local.py` completo **en verde** (6 min): los pasos del CI que corren aquí, con las
+  pruebas JUnit, hasta el APK y su verificación.
 - Validadores en verde y `node --check`.
 
 ## Qué cambió
