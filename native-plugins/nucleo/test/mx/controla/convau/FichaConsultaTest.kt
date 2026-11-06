@@ -162,4 +162,58 @@ class FichaConsultaTest {
         assertEquals(FichaConsulta.SIN_TEXTO_AQUI, FichaConsulta.notaSinTexto(emptyList(), ms(3, 10)))
         assertTrue(FichaConsulta.SIN_TEXTO_WHATSAPP.isNotBlank())
     }
+
+    // ── v499 · La edad de las cifras y el renglón de Clientes ────────
+
+    @Test fun laEdadDeLasCifras() {
+        val hoy = ms(22, 18, 30)
+        // fechaDato manda sobre pagoFecha, como en banco(); los dos formatos.
+        assertEquals(9, FichaConsulta.edadCifras(mapOf("fechaDato" to "13/10/2026", "pagoFecha" to "2026-10-22"), hoy, zona))
+        assertEquals(0, FichaConsulta.edadCifras(mapOf("pagoFecha" to "2026-10-22"), hoy, zona))
+        assertEquals(1, FichaConsulta.edadCifras(mapOf("pagoFecha" to "2026-10-21"), hoy, zona))
+        // Recién pasada la medianoche ya es otro día.
+        assertEquals(1, FichaConsulta.edadCifras(mapOf("pagoFecha" to "2026-10-21"), ms(22, 0, 5), zona))
+        // Una fecha futura cuenta como de hoy; sin fecha o una que no sirve, null.
+        assertEquals(0, FichaConsulta.edadCifras(mapOf("pagoFecha" to "2026-10-25"), hoy, zona))
+        assertNull(FichaConsulta.edadCifras(mapOf("pagoRequerido" to 500), hoy, zona))
+        assertNull(FichaConsulta.edadCifras(mapOf("pagoFecha" to "ayer"), hoy, zona))
+        assertNull(FichaConsulta.edadCifras(mapOf("fechaDato" to "40/13/2026"), hoy, zona))
+
+        assertEquals("datos del 13 oct · hace 9 días", FichaConsulta.fechaConEdad("datos del 13 oct", 9))
+        assertEquals("datos del 22 oct · hoy", FichaConsulta.fechaConEdad("datos del 22 oct", 0))
+        assertEquals("datos del 21 oct · ayer", FichaConsulta.fechaConEdad("datos del 21 oct", 1))
+        assertEquals("sin fecha", FichaConsulta.fechaConEdad("sin fecha", null))
+
+        // El aviso, desde una semana (Angel: «de al menos 1 semana»).
+        assertNull(FichaConsulta.avisoCifras(6))
+        assertTrue(FichaConsulta.avisoCifras(FichaConsulta.CIFRAS_VIEJAS_DIAS)!!.isNotBlank())
+        assertTrue(FichaConsulta.avisoCifras(30)!!.contains("PAX"))
+        assertNull(FichaConsulta.avisoCifras(null))
+    }
+
+    @Test fun lasCifrasEnElRenglon() {
+        val hoy = ms(22, 18, 30)
+        // Recientes: solo las cifras, sin aviso.
+        val r = FichaConsulta.renglon(mapOf("pagoRequerido" to 1250L, "diasAtraso" to 23.0, "pagoFecha" to "2026-10-20"), hoy, zona)!!
+        assertEquals("$1,250 · 23 días", r.cifras)
+        assertNull(r.aviso)
+        assertEquals("pago requerido $1,250, 23 días de atraso, cifras de hace 2 días", r.leer)
+        // De una semana o más: «hace N d» en ámbar.
+        val v = FichaConsulta.renglon(mapOf("pagoRequerido" to "12345", "diasAtraso" to 120, "fechaDato" to "15/10/2026"), hoy, zona)!!
+        assertEquals("$12,345 · 120 días", v.cifras)
+        assertEquals("hace 7 d", v.aviso)
+        assertEquals("pago requerido $12,345, 120 días de atraso, cifras de hace 7 días", v.leer)
+        // Sin fecha: lo dice (nunca un silencio).
+        val s = FichaConsulta.renglon(mapOf("diasAtraso" to 1), hoy, zona)!!
+        assertEquals("1 día", s.cifras)
+        assertEquals("sin fecha", s.aviso)
+        assertEquals("1 día de atraso, cifras sin fecha", s.leer)
+        // Solo el requerido; 0 días sí es una cifra.
+        assertEquals("$900", FichaConsulta.renglon(mapOf("pagoRequerido" to 900, "pagoFecha" to "2026-10-22"), hoy, zona)!!.cifras)
+        assertEquals("0 días", FichaConsulta.renglon(mapOf("diasAtraso" to 0, "pagoFecha" to "2026-10-22"), hoy, zona)!!.cifras)
+        // Sin requerido ni días (o solo el sugerido): nada, el renglón queda como antes.
+        assertNull(FichaConsulta.renglon(mapOf("pagoSugerido" to 650, "pagoFecha" to "2026-10-22"), hoy, zona))
+        assertNull(FichaConsulta.renglon(mapOf("pagoRequerido" to 0, "nombre" to "Ana"), hoy, zona))
+        assertNull(FichaConsulta.renglon(emptyMap(), hoy, zona))
+    }
 }

@@ -209,7 +209,33 @@ class CarteraGala(private val act: CarteraSheet) {
         sinDeuda = { c -> sinDeudaDe(c) },
         nota = { c -> notaDe(c) },
         alQuitarTodos = { pedirQuitarTodos() },
+        cifras = { c -> cifrasDe(c) },
     )
+
+    // ── v499 · Lo del banco en el renglón (Gala.CIFRAS_EN_RENGLON) ───
+    //
+    // De la cartera cruda, la misma que lee la ficha (FichaConsulta.banco):
+    // el mapa por cliente se arma una vez por cada cartera nueva; la cuenta
+    // (FichaConsulta.renglon) es de unas cuantas llaves y se hace al pintar.
+
+    private var crudosCifras: Any? = null
+    private var crudoPorId: Map<String, Map<String, Any?>> = emptyMap()
+
+    private fun cifrasDe(c: ClientesGala.Cli): FichaConsulta.Renglon? {
+        if (!Gala.CIFRAS_EN_RENGLON) return null
+        return try {
+            val crudos = FirebaseNativeBridge.clientesCrudosParaEspejo() ?: return null
+            if (crudos !== crudosCifras) {
+                crudoPorId = crudos.toMap()
+                crudosCifras = crudos
+            }
+            val crudo = crudoPorId[c.clienteId] ?: return null
+            FichaConsulta.renglon(crudo, relojFijo ?: System.currentTimeMillis(), zonaHoraria)
+        } catch (err: Throwable) {
+            Traza.anota("CarteraGala.cifras", err)
+            null
+        }
+    }
 
     // ── v469 · Lo que piden los filtros por contacto ─────────────────
     //

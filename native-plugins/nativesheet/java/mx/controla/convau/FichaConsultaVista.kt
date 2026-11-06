@@ -233,7 +233,9 @@ internal class FichaConsultaVista(
 
         // v487 · Con Gala.ULTIMO_ABONO, también el último abono (PLAN-GALA §43).
         FichaConsulta.banco(crudo, if (Gala.ULTIMO_ABONO) ahora else null, zona)?.let { b ->
-            arriba.addView(encabezado("Del banco", b.fecha))
+            // v499 · De hace cuántos días son y, con una semana o más, el aviso en ámbar (Gala.CIFRAS_EN_RENGLON).
+            val edad = if (Gala.CIFRAS_EN_RENGLON) FichaConsulta.edadCifras(crudo, ahora, zona) else null
+            arriba.addView(encabezado("Del banco", FichaConsulta.fechaConEdad(b.fecha, edad)))
             val t = tarjeta()
             val fila = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
             for ((valor, rotulo) in b.cifras) {
@@ -258,6 +260,11 @@ internal class FichaConsultaVista(
             if (Gala.ULTIMO_ABONO) {
                 t.addView(texto(R.style.TextAppearance_Gala_Texto, b.abono ?: FichaConsulta.SIN_ABONO,
                     if (b.abono != null) cTinta else cTenue, arriba = if (b.cifras.isEmpty()) 0f else 12f))
+            }
+            FichaConsulta.avisoCifras(edad)?.let {
+                t.addView(texto(R.style.TextAppearance_Gala_Texto, it, color(R.color.gala_ambar), arriba = 12f).apply {
+                    typeface = Gala.sansSemi(ctx)
+                })
             }
             arriba.addView(t)
         }
