@@ -54,7 +54,8 @@ En la tabla de interruptores de `MAPA-DE-LA-APP.md` también entra `WHATSAPP_ES_
   - La prueba del último abono sigue en verde: ahora usa el mismo cálculo de días.
 - Los anchos se midieron con las fuentes del repo: el número de cliente mide 159 dp y cabe solo en su línea aun en
   un teléfono de 360 dp (190 dp para el texto).
-- `herramientas/compilar-local.py`: ver abajo.
+- `herramientas/compilar-local.py` completo **en verde** (5.3 min): los pasos del CI que corren aquí, con las
+  pruebas JUnit, hasta el APK y su verificación.
 - Validadores en verde y `node --check`.
 
 ## Límites
