@@ -126,4 +126,25 @@ class ContactoTest {
             Contacto.Renglon("jue 24", "Vista 12:30", V),
         ), h)
     }
+
+    /**
+     * v498 · El botón verde de WhatsApp anota un ESCRITO con detalle
+     * DE_WHATSAPP: cuenta como contactado, pone a descansar 3 días, entra al
+     * «Este mes» y en el historial dice «Escrito en WhatsApp».
+     */
+    @Test fun elEscritoDelBotonVerdeCuentaComoEscrito() {
+        val w = Contacto.Intento(E, ms(5, 10, 42), Contacto.DE_WHATSAPP)
+        assertEquals("Escrito en WhatsApp 10:42", Contacto.textoIntento(w, zona))
+        assertTrue(Contacto.contactadoHoy(listOf(w), ms(5, 18), zona))
+        assertFalse(Contacto.puedeContactar(listOf(w), ms(7, 18), zona))
+        assertTrue(Contacto.puedeContactar(listOf(w), ms(8, 8), zona))
+        assertEquals("Este mes: 1 mensaje", Contacto.esteMes(listOf(w), ms(5, 18), zona))
+        assertEquals(listOf(Contacto.Renglon("lun 5", "Escrito en WhatsApp 10:42", E)), Contacto.historial(listOf(w), zona))
+        // Se guarda y se lee con su detalle.
+        val l = Contacto.leer(Contacto.anotar(null, "a", E, ms(5, 10, 42), Contacto.DE_WHATSAPP))
+        assertEquals(Contacto.DE_WHATSAPP, l.getValue("a").single().detalle)
+        // Los otros escritos no cambian.
+        assertEquals("Escrito 10:42", Contacto.textoIntento(Contacto.Intento(E, ms(5, 10, 42)), zona))
+        assertEquals("WhatsApp 10:42 · sin mensaje", Contacto.textoIntento(Contacto.Intento(W, ms(5, 10, 42)), zona))
+    }
 }

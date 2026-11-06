@@ -161,6 +161,17 @@ object Gala {
     const val ELEGIR_WHATSAPP = true
 
     /**
+     * v498 · El botón verde de WhatsApp (renglón de Clientes, Hoy y la ruta
+     * del banco) cuenta como Escrito: Angel escribe él mismo el mensaje y
+     * solo está unos segundos en WhatsApp («que marque como si le mandé
+     * mensaje»). El renglón se apaga, entra a «Escritos hoy», descansa sus 3
+     * días y al otro día sale el globo con el día; en la ficha, «Escrito en
+     * WhatsApp». false = la marca gris «WhatsApp» de la v452, que no contaba
+     * como hecho (un número sin WhatsApp quedaba como escrito).
+     */
+    const val WHATSAPP_ES_ESCRITO = true
+
+    /**
      * v445 · Lo que el gestor ya hizo hoy, en Clientes: las marcas Vista,
      * Escrito y WhatsApp con su hora en cada renglón (los escritos se
      * apagan), las pestañas «Todos · Por escribir · Escritos hoy», la cuenta

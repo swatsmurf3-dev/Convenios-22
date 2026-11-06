@@ -75,6 +75,8 @@ object GalaWhatsApp {
         avisadoFueraDeHorario = null
         val fallo = abrirEn(act, tel, null)
         if (fallo != null) Traza.avisa("gala.whatsapp", fallo)
+        // v498 · Angel escribe él mismo en WhatsApp: abrirlo cuenta como Escrito (Gala.WHATSAPP_ES_ESCRITO).
+        else if (Gala.WHATSAPP_ES_ESCRITO) GalaEstado.anotarMarca(act, clave, MarcasHoy.Tipo.ESCRITO, Contacto.DE_WHATSAPP)
         // v445 · Abrió su WhatsApp: la marca de hoy (la app no sabe qué mandó).
         else GalaEstado.anotarMarca(act, clave, MarcasHoy.Tipo.WHATSAPP)
     }

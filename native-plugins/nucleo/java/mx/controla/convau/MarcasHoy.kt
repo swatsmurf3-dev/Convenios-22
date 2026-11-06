@@ -21,6 +21,10 @@ import java.util.TimeZone
  * una vista. Solo Escrito cuenta como «hecho» (el renglón se apaga y sale de
  * «Por escribir»); la vista y WhatsApp no (v452: abrir WhatsApp no es
  * mandar, y el número puede ni tener WhatsApp).
+ * v498: Angel escribe él mismo en WhatsApp, así que con
+ * Gala.WHATSAPP_ES_ESCRITO el botón verde anota ESCRITO (GalaWhatsApp), no
+ * WHATSAPP. La marca WHATSAPP queda para el interruptor apagado y para las
+ * marcas guardadas de antes.
  *
  * DÓNDE IBAS: el último lugar desde el que abrió una ficha (o un WhatsApp)
  * en una lista de Clientes: la lista, sus filtros y el cliente. Con eso la

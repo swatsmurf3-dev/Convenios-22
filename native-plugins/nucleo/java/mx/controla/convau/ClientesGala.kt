@@ -694,6 +694,20 @@ object ClientesGala {
         return dias
     }
 
+    /**
+     * v498 · Los días de la semana con un escrito del botón verde de WhatsApp
+     * (Contacto.DE_WHATSAPP): no dejan texto en la memoria, así que el globo
+     * con el día («ayer», «jue») los toma de los intentos. [0] hace seis días … [6] hoy.
+     */
+    fun semanaDeWhatsApp(intentos: List<Contacto.Intento>, ahoraMs: Long, zona: TimeZone): BooleanArray {
+        val dias = BooleanArray(7)
+        for (i in intentos) {
+            if (i.tipo != Contacto.Tipo.ESCRITO || i.detalle != Contacto.DE_WHATSAPP) continue
+            indiceDelDia(i.ms, ahoraMs, zona)?.let { dias[it] = true }
+        }
+        return dias
+    }
+
     /** `smsProgreso_<D/M/AAAA>` de cada uno de los siete días: [0] hace seis días … [6] hoy. */
     fun clavesCentro(ahoraMs: Long, zona: TimeZone): List<String> = (6 downTo 0).map { atras ->
         val c = calendario(ahoraMs, zona)
