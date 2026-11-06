@@ -172,6 +172,18 @@ object Gala {
     const val WHATSAPP_ES_ESCRITO = true
 
     /**
+     * v499 · El renglón de Clientes en tres líneas: el nombre; el número de
+     * cliente completo, solo (la marca a su lado lo cortaba: «a veces no se
+     * ve la información completa»); y la marca a la izquierda con lo del
+     * banco a la derecha, en columna: «$1,250 · 23 días» y, si las cifras
+     * tienen una semana o más, «hace 9 d» en ámbar (FichaConsulta.renglon).
+     * En la ficha, «Del banco» dice de hace cuántos días son y, con una
+     * semana o más, avisa en ámbar. false = el renglón de 64 dp de la v498
+     * (la marca junto al número) y la fecha de la ficha sin su edad.
+     */
+    const val CIFRAS_EN_RENGLON = true
+
+    /**
      * v445 · Lo que el gestor ya hizo hoy, en Clientes: las marcas Vista,
      * Escrito y WhatsApp con su hora en cada renglón (los escritos se
      * apagan), las pestañas «Todos · Por escribir · Escritos hoy», la cuenta

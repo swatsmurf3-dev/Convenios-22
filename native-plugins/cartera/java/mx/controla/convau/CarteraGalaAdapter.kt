@@ -43,6 +43,8 @@ class CarteraGalaAdapter(
     private val nota: (ClientesGala.Cli) -> MarcasHoy.Linea? = { null },
     /** v479 · El botón «Quitar a todos los de hoy» del pie de «Escribir hoy» (Gala.ESCRIBIR_MANANA). */
     private val alQuitarTodos: () -> Unit = {},
+    /** v499 · Lo del banco en la tercera línea (Gala.CIFRAS_EN_RENGLON); null = sin cifras. */
+    private val cifras: (ClientesGala.Cli) -> FichaConsulta.Renglon? = { null },
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     private companion object {
@@ -239,6 +241,25 @@ class CarteraGalaAdapter(
         private val whats = v.findViewById<View>(R.id.crgfWhats)
         private val whatsIcono = v.findViewById<android.widget.ImageView>(R.id.crgfWhatsIcono)
         private var forma: Pair<Boolean, Boolean>? = null
+        /** v499 · La tercera línea: la marca a la izquierda y lo del banco a la derecha. */
+        private val tercera = v.findViewById<View>(R.id.crgfTercera)
+        private val cifrasVista = v.findViewById<TextView>(R.id.crgfCifras)
+
+        init {
+            // v499 · La marca baja a la tercera línea y el número queda solo, completo
+            // (Gala.CIFRAS_EN_RENGLON). En su caja, la marca se recorta si no cabe; lo
+            // del banco, a su derecha, no.
+            if (Gala.CIFRAS_EN_RENGLON) {
+                (mensaje.parent as? ViewGroup)?.removeView(mensaje)
+                v.findViewById<android.widget.FrameLayout>(R.id.crgfNotaCaja).addView(mensaje,
+                    android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.START or Gravity.CENTER_VERTICAL))
+                mensaje.ellipsize = android.text.TextUtils.TruncateAt.END
+                val alto = Gala.dp(v.context, 9f)
+                v.setPaddingRelative(v.paddingStart, alto, v.paddingEnd, alto)
+                cifrasVista.typeface = Gala.sansSemi(v.context)
+            }
+        }
 
         fun pintar(r: ClientesGala.Item.Renglon) {
             val ctx = fila.context
@@ -322,9 +343,16 @@ class CarteraGalaAdapter(
                 cornerRadius = Gala.dpF(ctx, 16f)
                 setStroke(Gala.dp(ctx, 2f), ContextCompat.getColor(ctx, R.color.gala_oro))
             } else if (sd != null) GalaSinDeuda.tinte(ctx, 16f) else null
+            // v499 · Lo del banco a la derecha de la tercera línea. Con «Sin deuda» vigente
+            // o liquidado no: lo del banco ya no es lo que debe.
+            val cf = if (Gala.CIFRAS_EN_RENGLON && sd == null && c.estado != "liquidado") cifras(c) else null
+            pintarCifras(cf)
+            if (Gala.CIFRAS_EN_RENGLON) {
+                tercera.visibility = if (mensaje.visibility == View.VISIBLE || cf != null) View.VISIBLE else View.GONE
+            }
             fila.contentDescription = listOf(
                 if (aqui) "Aquí ibas" else "", r.nombre, "número " + r.numero, r.zona, r.etiqueta.lowercase(),
-                sd?.lowercase() ?: textoHoy ?: notaDe?.leer ?: "", texto
+                sd?.lowercase() ?: textoHoy ?: notaDe?.leer ?: "", cf?.leer ?: "", texto
             ).filter { it.isNotBlank() }.joinToString(", ")
             fila.setOnClickListener {
                 it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
@@ -333,6 +361,24 @@ class CarteraGalaAdapter(
             pintarWhats(c, r.nombre)
             val g = fila as ViewGroup
             for (i in 0 until g.childCount) g.getChildAt(i).alpha = alfa
+        }
+
+        /** v499 · «$1,250 · 23 días» en tinta y, si no son recientes, « · hace 9 d» en ámbar (el texto lo dice). */
+        private fun pintarCifras(cf: FichaConsulta.Renglon?) {
+            if (cf == null) {
+                cifrasVista.visibility = View.GONE
+                return
+            }
+            cifrasVista.visibility = View.VISIBLE
+            val aviso = cf.aviso
+            if (aviso == null) {
+                cifrasVista.text = cf.cifras
+                return
+            }
+            val s = android.text.SpannableString(cf.cifras + " · " + aviso)
+            s.setSpan(android.text.style.ForegroundColorSpan(ContextCompat.getColor(cifrasVista.context, R.color.gala_ambar)),
+                cf.cifras.length, s.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            cifrasVista.text = s
         }
 
         /** v442 · El botón de WhatsApp (GalaWhatsApp), en el mismo lugar en todos los renglones. */

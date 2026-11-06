@@ -2539,6 +2539,19 @@ Además, la primera vez:
 - **v492 · Se suelta a los 10 minutos sin mandar.** No se queda conectado todo el día por si acaso: 10
   minutos cubren pasar de un cliente a otro con la pantalla prendida, y con la pantalla apagada Android lo
   suelta antes.
+- **v499 · El número de cliente, solo en su línea.** Medido con las fuentes de la app, el número (159 dp) y
+  la marca «Escrito 10:42» con su ícono (unos 94 dp) no caben juntos en la columna de texto de ningún teléfono
+  común (190 dp en uno de 360 dp, 223 dp en uno de 393 dp): el número se cortaba en casi todos los renglones con
+  marca, y con la v498 hay más. Por eso la marca baja a una tercera línea y el renglón crece de 64 a unos 78 dp
+  solo cuando tiene algo que poner ahí.
+- **v499 · Lo del banco a la derecha y sin recortarse; la marca se recorta.** El dinero va a la derecha y en
+  columna (CLAUDE.md §12). Si no caben las dos cosas en la tercera línea (cifras viejas con su aviso y una marca
+  larga), se recorta la marca: el renglón apagado y el filtro «Escritos hoy» ya dicen que se le escribió; lo que
+  Angel pidió ver sin abrir la ficha son las cifras.
+- **v499 · «hace 9 d» y no la fecha.** Angel preguntó si las cifras son «recientes o de al menos 1 semana»: la
+  edad lo contesta sin sacar la cuenta. La fecha completa sigue en la ficha («datos del 13 oct · hace 9 días»).
+- **v499 · Sin cifras con «Sin deuda» vigente ni en liquidados.** Lo del banco es de antes de que el gestor lo
+  revisara en la PAX o de que liquidara: enseñarlo junto a «Sin deuda» se contradice.
 - **v498 · El botón verde cuenta como escrito, sin medir el tiempo en WhatsApp.** Se propuso contarlo solo
   si el gestor tardaba 20 s o más en regresar (para no repetir lo de la v452, el número sin WhatsApp), pero
   Angel solo está unos segundos en WhatsApp: «desde que presiono el botón de WhatsApp directo, que marque como
@@ -2601,3 +2614,36 @@ Desde la v452 el botón verde dejaba la marca gris «WhatsApp 10:05», que no co
 **Cómo se comprueba:** `ContactoTest.elEscritoDelBotonVerdeCuentaComoEscrito`,
 `FichaConsultaTest.elUltimoEscritoEnWhatsAppLoDice`, `ClientesGalaTest.laSemanaDeLosEscritosEnWhatsApp`;
 `compilar-local.py` completo.
+
+## 48. v499 · Lo del banco en el renglón de Clientes (`Gala.CIFRAS_EN_RENGLON`)
+
+Angel (6-nov): «Que me recomiendas en la app para saber mejor a qué cliente ya le escribí o ver más rápidamente
+cuánto tenía de atraso y sus días de atraso si las cifras son recientes o de al menos 1 semana». Con la v498
+instalada: «Lo quería en general y a veces no se ve la información completa» (en Clientes).
+
+**El renglón de Clientes, en tres líneas** (`cr_gala_fila.xml`, `CarteraGalaAdapter`):
+1. El nombre, con su etiqueta o su zona, como antes.
+2. El número de cliente, solo y completo. Antes la marca («Escrito 10:42», «Hace 4 días», «Descansa hasta…»)
+   iba a su lado y lo cortaba (§46).
+3. A la izquierda, la marca (la misma vista, `crgfMensaje`, que el adaptador pasa a `crgfNotaCaja`); se
+   recorta con «…» si no cabe. A la derecha, en columna, lo del banco (`crgfCifras`): «$1,250 · 23 días».
+   Si las cifras tienen 7 días o más, sigue « · hace 9 d» en ámbar; sin fecha, « · sin fecha» en ámbar.
+   Nunca se recorta.
+
+- La tercera línea solo sale si tiene marca o cifras; sin ninguna, el renglón mide 64 dp como antes. Con ella,
+  unos 78 dp.
+- Las cifras salen de la cartera cruda, la misma que lee la ficha: `pagoRequerido` y `diasAtraso`; su fecha,
+  `fechaDato` o `pagoFecha`, como en «Del banco» (`FichaConsulta.renglon`). Sin requerido ni días (o solo con el
+  sugerido), no hay cifras. Vale para todos los clientes que las tengan, de ruta o de convenio.
+- Con «Sin deuda» vigente o liquidado, sin cifras.
+- TalkBack lee «pago requerido $1,250, 23 días de atraso, cifras de hace 9 días».
+
+**En la ficha, «Del banco»** (`FichaConsultaVista`): la fecha con su edad, «datos del 13 oct · hace 9 días»
+(«· hoy», «· ayer»; `FichaConsulta.fechaConEdad`). Con 7 días o más, al final de la tarjeta y en ámbar: «Ya
+tienen una semana o más: revísalas en la PAX.» (`FichaConsulta.avisoCifras`).
+
+**Interruptor:** `Gala.CIFRAS_EN_RENGLON = false` regresa al renglón de 64 dp de la v498 (la marca junto al
+número) y a la fecha de la ficha sin su edad.
+
+**Cómo se comprueba:** `FichaConsultaTest.laEdadDeLasCifras` y `lasCifrasEnElRenglon`; `FichaConsultaTest`
+del último abono, que ahora usa el mismo cálculo de días; `compilar-local.py` completo.

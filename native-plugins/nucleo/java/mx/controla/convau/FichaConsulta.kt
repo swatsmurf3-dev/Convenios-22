@@ -103,13 +103,8 @@ object FichaConsulta {
         val f = fechaDe(c["fechaUltAbono"]) ?: return null
         val importe = numero(c["importeUltAbono"])?.takeIf { it > 0 } ?: return null
         if (f.second !in 0..11 || f.first !in 1..31) return null
-        val utc = TimeZone.getTimeZone("UTC")
-        val dia = Calendar.getInstance(utc).apply { clear(); set(f.third, f.second, f.first) }
-        val hoy = Calendar.getInstance(zona).apply { timeInMillis = ahoraMs }
-        val hoyUtc = Calendar.getInstance(utc).apply {
-            clear(); set(hoy.get(Calendar.YEAR), hoy.get(Calendar.MONTH), hoy.get(Calendar.DAY_OF_MONTH))
-        }
-        val hace = Math.round((hoyUtc.timeInMillis - dia.timeInMillis) / 86_400_000.0).toInt()
+        val dia = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { clear(); set(f.third, f.second, f.first) }
+        val hace = diasDesde(f, ahoraMs, zona)
         val cuando = when {
             hace < 0 -> ""
             hace == 0 -> " (hoy)"
@@ -118,6 +113,76 @@ object FichaConsulta {
         }
         return "Último abono: " + pesos(importe) + ", el " + DIAS[dia.get(Calendar.DAY_OF_WEEK) - 1] + " " +
             dia.get(Calendar.DAY_OF_MONTH) + " " + MESES[dia.get(Calendar.MONTH)] + cuando
+    }
+
+    /** Días de la fecha (día, mes 0-11, año) a hoy, en días de calendario (negativo si es futura). */
+    private fun diasDesde(f: Triple<Int, Int, Int>, ahoraMs: Long, zona: TimeZone): Int {
+        val utc = TimeZone.getTimeZone("UTC")
+        val dia = Calendar.getInstance(utc).apply { clear(); set(f.third, f.second, f.first) }
+        val hoy = Calendar.getInstance(zona).apply { timeInMillis = ahoraMs }
+        val hoyUtc = Calendar.getInstance(utc).apply {
+            clear(); set(hoy.get(Calendar.YEAR), hoy.get(Calendar.MONTH), hoy.get(Calendar.DAY_OF_MONTH))
+        }
+        return Math.round((hoyUtc.timeInMillis - dia.timeInMillis) / 86_400_000.0).toInt()
+    }
+
+    // ── v499 · Qué tan viejas son las cifras, y el renglón de Clientes ──
+
+    /** Desde cuántos días las cifras ya no son recientes (Angel: «de al menos 1 semana»). */
+    const val CIFRAS_VIEJAS_DIAS = 7
+
+    /**
+     * Cuántos días tienen las cifras del banco: de `fechaDato` o `pagoFecha`
+     * (la misma fecha que banco()) a hoy. null sin fecha o con una que no
+     * sirve; una fecha futura cuenta como de hoy.
+     */
+    fun edadCifras(c: Map<String, Any?>, ahoraMs: Long, zona: TimeZone): Int? {
+        val f = fechaDe(c["fechaDato"]) ?: fechaDe(c["pagoFecha"]) ?: return null
+        if (f.second !in 0..11 || f.first !in 1..31) return null
+        return diasDesde(f, ahoraMs, zona).coerceAtLeast(0)
+    }
+
+    /** La fecha de «Del banco» con su edad: «datos del 28 oct · hace 9 días». Sin edad, la fecha tal cual. */
+    fun fechaConEdad(fecha: String, edad: Int?): String = when (edad) {
+        null -> fecha
+        0 -> "$fecha · hoy"
+        1 -> "$fecha · ayer"
+        else -> "$fecha · hace $edad días"
+    }
+
+    /** La nota en ámbar de «Del banco» con cifras de una semana o más; null si son recientes o sin fecha. */
+    fun avisoCifras(edad: Int?): String? =
+        if (edad != null && edad >= CIFRAS_VIEJAS_DIAS) "Ya tienen una semana o más: revísalas en la PAX." else null
+
+    /**
+     * Lo del banco en el renglón de Clientes: `cifras` («$1,250 · 23 días»),
+     * `aviso` en ámbar si no son recientes («hace 9 d» o «sin fecha»; null si
+     * son de menos de una semana) y lo que lee TalkBack.
+     */
+    data class Renglon(val cifras: String, val aviso: String?, val leer: String)
+
+    /** null sin pago requerido ni días de atraso: el renglón queda como antes. */
+    fun renglon(c: Map<String, Any?>, ahoraMs: Long, zona: TimeZone): Renglon? {
+        val req = numero(c["pagoRequerido"])?.takeIf { it > 0 }
+        val dias = numero(c["diasAtraso"])?.takeIf { it >= 0 }?.toInt()
+        if (req == null && dias == null) return null
+        val diasTxt = dias?.let { ClientesGala.miles(it) + if (it == 1) " día" else " días" }
+        val cifras = listOfNotNull(req?.let { pesos(it) }, diasTxt).joinToString(" · ")
+        val edad = edadCifras(c, ahoraMs, zona)
+        val aviso = when {
+            edad == null -> "sin fecha"
+            edad >= CIFRAS_VIEJAS_DIAS -> "hace $edad d"
+            else -> null
+        }
+        val cuando = when (edad) {
+            null -> "cifras sin fecha"
+            0 -> "cifras de hoy"
+            1 -> "cifras de ayer"
+            else -> "cifras de hace $edad días"
+        }
+        val leer = (listOfNotNull(req?.let { "pago requerido " + pesos(it) }, diasTxt?.let { "$it de atraso" }) + cuando)
+            .joinToString(", ")
+        return Renglon(cifras, aviso, leer)
     }
 
     // ── Lo que sabes ─────────────────────────────────────────────────

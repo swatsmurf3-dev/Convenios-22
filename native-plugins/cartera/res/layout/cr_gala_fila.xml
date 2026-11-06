@@ -8,12 +8,18 @@
   Tocarlo abre la ficha; el botón de la derecha (v442, crgfWhats, 48 dp de
   ancho y todo el alto) abre WhatsApp. El vidrio del grupo (esquinas y
   rayas) lo pone el adaptador.
+  v499 (Gala.CIFRAS_EN_RENGLON): la tercera línea, crgfTercera. El adaptador
+  pasa crgfMensaje a crgfNotaCaja (la marca, a la izquierda, se recorta si
+  no cabe) y pinta crgfCifras a la derecha (lo del banco, nunca se recorta);
+  el número queda solo en su línea. El renglón crece a unos 78 dp; sin
+  tercera línea, 64 dp como antes.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/crgfFila"
     android:layout_width="match_parent"
-    android:layout_height="64dp"
+    android:layout_height="wrap_content"
+    android:minHeight="64dp"
     android:layout_marginStart="20dp"
     android:layout_marginEnd="20dp"
     android:gravity="center_vertical"
@@ -118,6 +124,37 @@
                 android:textSize="11.5sp"
                 android:visibility="gone"
                 tools:text="hoy" />
+        </LinearLayout>
+
+        <!-- v499 · La marca (crgfMensaje llega aquí desde el adaptador) y lo del banco. -->
+        <LinearLayout
+            android:id="@+id/crgfTercera"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <FrameLayout
+                android:id="@+id/crgfNotaCaja"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1" />
+
+            <TextView
+                android:id="@+id/crgfCifras"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:importantForAccessibility="no"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:textAppearance="@style/TextAppearance.Gala.Nota"
+                android:textColor="@color/gala_tinta"
+                android:textSize="12sp"
+                android:visibility="gone"
+                tools:text="$1,250 · 23 días" />
         </LinearLayout>
     </LinearLayout>
 
