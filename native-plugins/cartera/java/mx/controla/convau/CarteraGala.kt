@@ -1786,7 +1786,10 @@ class CarteraGala(private val act: CarteraSheet) {
 
         fun de(c: ClientesGala.Cli): BooleanArray = porCliente.getOrPut(c.clienteId) {
             val clave = MensajeCrudo.claveHistorial(mapOf("telefono" to c.telefono), c.clienteId)
-            ClientesGala.unir(porClave[AjustesContrato.PREFIJO_HISTORIAL + clave]?.second, centro[c.clienteId])
+            val semana = ClientesGala.unir(porClave[AjustesContrato.PREFIJO_HISTORIAL + clave]?.second, centro[c.clienteId])
+            // v498 · Los escritos del botón verde no dejan texto en la memoria: salen de los intentos.
+            if (!Gala.WHATSAPP_ES_ESCRITO) semana
+            else ClientesGala.unir(semana, ClientesGala.semanaDeWhatsApp(intentosDe(c), System.currentTimeMillis(), zonaHoraria))
         }
 
         /** v445 · La marca de hoy del cliente: la guardada, la memoria de mensajes y el Centro de envío. */

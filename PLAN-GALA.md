@@ -1021,6 +1021,9 @@ como hecho; antes de la v445 el botón verde no marcaba nada.
 **Cómo se comprueba:** `MarcasHoyTest` (WhatsApp ya no es hecho);
 `compilar-local.py` completo.
 
+**v498:** el botón verde vuelve a contar como escrito, con `Gala.WHATSAPP_ES_ESCRITO`: Angel escribe él
+mismo el mensaje (§47).
+
 ## 25. v453 en detalle · La hoja Mensaje paso a paso con la oferta rápida (`Gala.MENSAJE_PASOS`)
 
 Lo pidió Angel después de probar la v450: quiere el paso a paso del lienzo
@@ -2361,7 +2364,8 @@ Además, la primera vez:
 - **«WhatsApp» como marca propia y no como «Escrito».** La app solo sabe
   que abrió la conversación; llamarlo escrito prometería algo que no se sabe.
   (v452: por lo mismo ya no cuenta como hecho: el número puede ni tener
-  WhatsApp.)
+  WhatsApp. v498: vuelve a contar, como «Escrito en WhatsApp»: Angel ya
+  escribe él mismo el mensaje y lo pidió así, §47.)
 - **Hoja Mensaje: se esconde lo que se elige, no lo que se teclea.** Los
   chips siempre traen valor y se pueden resumir en palabras; un campo de
   texto vacío no dice nada en un resumen y hay que verlo para llenarlo.
@@ -2535,6 +2539,15 @@ Además, la primera vez:
 - **v492 · Se suelta a los 10 minutos sin mandar.** No se queda conectado todo el día por si acaso: 10
   minutos cubren pasar de un cliente a otro con la pantalla prendida, y con la pantalla apagada Android lo
   suelta antes.
+- **v498 · El botón verde cuenta como escrito, sin medir el tiempo en WhatsApp.** Se propuso contarlo solo
+  si el gestor tardaba 20 s o más en regresar (para no repetir lo de la v452, el número sin WhatsApp), pero
+  Angel solo está unos segundos en WhatsApp: «desde que presiono el botón de WhatsApp directo, que marque como
+  si le mandé mensaje». Un número sin WhatsApp vuelve a quedar como escrito; es el costo aceptado.
+  `Gala.WHATSAPP_ES_ESCRITO` regresa a lo de la v452.
+- **v498 · Escrito con su detalle, no una marca nueva.** Todo lo que ya cuenta un escrito (apagar el renglón,
+  «Escritos hoy», los 3 días, «Este mes», los otros teléfonos) lo cuenta sin tocarlo. El detalle
+  `Contacto.DE_WHATSAPP` solo cambia lo que dice el historial y la nota del último mensaje (la app no tiene su
+  texto) y deja que el globo con el día lo tome de los intentos, porque no hay texto en la memoria.
 - **v497 · Se acorta lo que no arregló nada.** De lo que se fue agregando, lo que arregló la falla fueron los 0
   con su pausa, borrar hacia los dos lados y la pausa tras el primer número. Esas se quedan con su duración;
   se acortan el paso entre teclas y la cantidad de teclas para borrar.
@@ -2559,3 +2572,32 @@ Además, la primera vez:
   de teclado lo evitan con un servicio con notificación fija. Esta versión no lo trae: primero se
   comprueba en la PAX que el teclado de esta app, conectado, no estorba. Angel (26-oct) no quiere que
   aguante con la pantalla apagada ni que se conecte solo al abrir la app: se queda así.
+
+## 47. v498 · El botón verde de WhatsApp cuenta como escrito (`Gala.WHATSAPP_ES_ESCRITO`)
+
+Angel (6-nov): «últimamente yo escribo el mensaje, así que solo presiono el botón de WhatsApp directo en la
+ficha, así no aparece que le escribí»; y luego: «En WhatsApp solo estoy unos segundos, así que desde que
+presiono el botón de WhatsApp directo, que marque como si le mandé mensaje».
+
+Desde la v452 el botón verde dejaba la marca gris «WhatsApp 10:05», que no contaba como hecho (§24).
+
+- **El botón verde anota Escrito** (`GalaWhatsApp.abrir`), en cuanto WhatsApp abre: el renglón de Clientes,
+  la zona de Hoy y cada parada de la ruta del banco, que pasan todos por ahí. En el renglón, «Escrito 10:42»
+  en oro con la palomita, como un mensaje de la hoja; el renglón se apaga, sale de «Por escribir» y entra a
+  «Escritos hoy».
+- **Como intento, un ESCRITO con el detalle `Contacto.DE_WHATSAPP`**: cuenta para los 3 días de descanso,
+  «Para volver a escribir», «Este mes» y los otros teléfonos del gestor (el detalle viaja en
+  `intentosContacto`).
+- **En la ficha**, el historial dice «Escrito en WhatsApp 10:42». Si es el último mensaje, «Último mensaje ·
+  hoy, 10:42» con la nota «Lo escribiste en WhatsApp: la app no guarda su texto.» (`FichaConsulta.notaSinTexto`)
+  en lugar de «El texto de ese mensaje no está en este teléfono».
+- **Al otro día**, el globo con el día («ayer», «jue») del renglón de Clientes también sale para estos
+  escritos: no dejan texto en la memoria de mensajes, así que salen de los intentos
+  (`ClientesGala.semanaDeWhatsApp`).
+- **No cambia:** la hoja Mensaje y el Centro de envío siguen anotando Escrito como antes; la memoria del
+  generador de mensajes solo guarda los textos que arma la app (no sabe qué escribió el gestor en WhatsApp).
+- **Interruptor:** `Gala.WHATSAPP_ES_ESCRITO = false` regresa a la marca gris de la v452.
+
+**Cómo se comprueba:** `ContactoTest.elEscritoDelBotonVerdeCuentaComoEscrito`,
+`FichaConsultaTest.elUltimoEscritoEnWhatsAppLoDice`, `ClientesGalaTest.laSemanaDeLosEscritosEnWhatsApp`;
+`compilar-local.py` completo.

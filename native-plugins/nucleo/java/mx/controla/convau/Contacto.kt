@@ -15,7 +15,9 @@ import java.util.TimeZone
  *
  * QUÉ SE GUARDA, por gestor, 30 días (GalaEstado guarda el texto):
  *  · ESCRITO  — le mandó un mensaje (la hoja Mensaje o el Centro de envío).
- *               Es lo único que cuenta como «contactado».
+ *               Es lo único que cuenta como «contactado». v498: también el
+ *               botón verde de WhatsApp (Gala.WHATSAPP_ES_ESCRITO), con el
+ *               detalle DE_WHATSAPP: Angel escribe él mismo el mensaje.
  *  · WHATSAPP — abrió su conversación con el botón verde (puede que el
  *               número ni tenga WhatsApp).
  *  · VISTA    — abrió su ficha.
@@ -127,6 +129,12 @@ object Contacto {
 
     /** El detalle de un escrito del Centro de envío de antes de la v455: se sabe el día, no la hora. */
     const val DEL_CENTRO = "centro"
+
+    /**
+     * v498 · El detalle de un escrito con el botón verde de WhatsApp: el
+     * gestor escribió él mismo en WhatsApp; la app sabe la hora, no el texto.
+     */
+    const val DE_WHATSAPP = "whatsapp"
 
     /**
      * Suma los días en que el Centro de envío le mandó mensaje (sin hora) a
@@ -243,7 +251,11 @@ object Contacto {
     fun textoIntento(i: Intento, zona: TimeZone): String {
         val h = hora(i.ms, zona)
         return when (i.tipo) {
-            Tipo.ESCRITO -> if (i.detalle == DEL_CENTRO) "Escrito desde el Centro de envío" else "Escrito $h"
+            Tipo.ESCRITO -> when (i.detalle) {
+                DEL_CENTRO -> "Escrito desde el Centro de envío"
+                DE_WHATSAPP -> "Escrito en WhatsApp $h"
+                else -> "Escrito $h"
+            }
             Tipo.WHATSAPP -> "WhatsApp $h · sin mensaje"
             Tipo.VISTA -> "Vista $h"
             Tipo.RECADO -> if (i.detalle.isBlank()) "Recado a su referencia $h" else "Recado a su referencia · ${i.detalle}"

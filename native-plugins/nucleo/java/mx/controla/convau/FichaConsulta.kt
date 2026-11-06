@@ -241,6 +241,19 @@ object FichaConsulta {
     /** v465 · Lo que dice la ficha debajo de un último mensaje sin su texto. */
     const val SIN_TEXTO_AQUI = "El texto de ese mensaje no está en este teléfono."
 
+    /** v498 · …y si ese último lo escribió él mismo con el botón verde de WhatsApp. */
+    const val SIN_TEXTO_WHATSAPP = "Lo escribiste en WhatsApp: la app no guarda su texto."
+
+    /**
+     * v498 · La nota debajo del último mensaje sin texto que dio
+     * `ultimoSinTexto` (su hora, `ms`): si fue un escrito con el botón verde
+     * (Contacto.DE_WHATSAPP), lo dice; si no, SIN_TEXTO_AQUI. Nunca vacía.
+     */
+    fun notaSinTexto(intentos: List<Contacto.Intento>, ms: Long): String {
+        val deWhatsApp = intentos.any { it.tipo == Contacto.Tipo.ESCRITO && it.ms == ms && it.detalle == Contacto.DE_WHATSAPP }
+        return if (deWhatsApp) SIN_TEXTO_WHATSAPP else SIN_TEXTO_AQUI
+    }
+
     /** «Último mensaje · lunes 5, 10:42». */
     fun tituloUltimo(ms: Long, ahoraMs: Long, zona: TimeZone): String =
         "Último mensaje · " + Contacto.dia(ms, ahoraMs, zona) + ", " + Contacto.hora(ms, zona)

@@ -148,4 +148,18 @@ class FichaConsultaTest {
         assertNull(FichaConsulta.ultimoSinTexto(listOf(Contacto.Intento(E, ms(5, 0, 1), Contacto.DEL_CENTRO)), null))
         assertTrue(FichaConsulta.SIN_TEXTO_AQUI.isNotBlank())
     }
+
+    @Test fun elUltimoEscritoEnWhatsAppLoDice() {
+        // v498 · Lo escribió él mismo con el botón verde: la memoria no tiene su texto.
+        val E = Contacto.Tipo.ESCRITO
+        val w = Contacto.Intento(E, ms(5, 10, 42), Contacto.DE_WHATSAPP)
+        val intentos = listOf(Contacto.Intento(E, ms(3, 10)), w)
+        val sinTexto = FichaConsulta.ultimoSinTexto(intentos, memoriaMs = ms(3, 10))
+        assertEquals(ms(5, 10, 42), sinTexto)
+        assertEquals(FichaConsulta.SIN_TEXTO_WHATSAPP, FichaConsulta.notaSinTexto(intentos, sinTexto!!))
+        // Uno de otro teléfono sigue diciendo lo de antes.
+        assertEquals(FichaConsulta.SIN_TEXTO_AQUI, FichaConsulta.notaSinTexto(intentos, ms(3, 10)))
+        assertEquals(FichaConsulta.SIN_TEXTO_AQUI, FichaConsulta.notaSinTexto(emptyList(), ms(3, 10)))
+        assertTrue(FichaConsulta.SIN_TEXTO_WHATSAPP.isNotBlank())
+    }
 }

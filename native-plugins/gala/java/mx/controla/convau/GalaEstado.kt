@@ -106,14 +106,15 @@ object GalaEstado {
     /**
      * Anota una marca de hoy (vista, escrito o WhatsApp) con la hora de
      * ahora, y borra las de otros días de este gestor: solo vale el día.
+     * `detalle` va al intento (v498: Contacto.DE_WHATSAPP, el escrito del botón verde).
      */
-    fun anotarMarca(ctx: Context, clienteId: String, tipo: MarcasHoy.Tipo) {
+    fun anotarMarca(ctx: Context, clienteId: String, tipo: MarcasHoy.Tipo, detalle: String = "") {
         // v455 · Cada marca es también un intento de contacto (30 días, Contacto).
         anotarIntento(ctx, clienteId, when (tipo) {
             MarcasHoy.Tipo.VISTA -> Contacto.Tipo.VISTA
             MarcasHoy.Tipo.ESCRITO -> Contacto.Tipo.ESCRITO
             MarcasHoy.Tipo.WHATSAPP -> Contacto.Tipo.WHATSAPP
-        })
+        }, detalle)
         if (!Gala.MARCAS_HOY || clienteId.isBlank()) return
         try {
             val p = prefs(ctx)

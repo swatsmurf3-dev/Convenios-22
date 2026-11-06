@@ -211,7 +211,7 @@ internal class FichaConsultaVista(
             c.addView(texto(R.style.TextAppearance_Gala_Texto, FichaConsulta.tituloUltimo(sinTexto, ahora, zona), cTinta).apply {
                 typeface = Gala.sansSemi(ctx)
             })
-            c.addView(texto(R.style.TextAppearance_Gala_Nota, FichaConsulta.SIN_TEXTO_AQUI, arriba = 4f))
+            c.addView(texto(R.style.TextAppearance_Gala_Nota, FichaConsulta.notaSinTexto(intentos, sinTexto), arriba = 4f))
         } else if (ultimo != null) {
             c.addView(texto(R.style.TextAppearance_Gala_Texto, FichaConsulta.tituloUltimo(ultimo.first, ahora, zona), cTinta).apply {
                 typeface = Gala.sansSemi(ctx)

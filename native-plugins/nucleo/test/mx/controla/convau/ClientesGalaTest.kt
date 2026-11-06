@@ -317,6 +317,25 @@ class ClientesGalaTest {
         assertArrayEquals(booleanArrayOf(true, false, false, false, false, true, true), d)
     }
 
+    @Test fun laSemanaDeLosEscritosEnWhatsApp() {
+        // v498 · Solo los escritos del botón verde: los demás ya salen de la memoria o no son mensaje.
+        val E = Contacto.Tipo.ESCRITO
+        val intentos = listOf(
+            Contacto.Intento(E, ms(2026, 10, 5, 9, 0), Contacto.DE_WHATSAPP),     // hoy
+            Contacto.Intento(E, ms(2026, 10, 3, 10, 0)),                           // escrito de la hoja: no
+            Contacto.Intento(Contacto.Tipo.WHATSAPP, ms(2026, 10, 2, 10, 0)),      // la marca gris de antes: no
+            Contacto.Intento(Contacto.Tipo.VISTA, ms(2026, 10, 1, 10, 0)),         // vista: no
+            Contacto.Intento(E, ms(2026, 9, 29, 0, 5), Contacto.DE_WHATSAPP),     // hace seis días
+            Contacto.Intento(E, ms(2026, 9, 28, 23, 59), Contacto.DE_WHATSAPP),   // hace siete: fuera
+        )
+        assertArrayEquals(booleanArrayOf(true, false, false, false, false, false, true),
+            ClientesGala.semanaDeWhatsApp(intentos, ahora, zona))
+        assertArrayEquals(BooleanArray(7), ClientesGala.semanaDeWhatsApp(emptyList(), ahora, zona))
+        // Con el globo: el último día con mensaje sale aunque no haya texto en la memoria.
+        val ayer = listOf(Contacto.Intento(E, ms(2026, 10, 4, 18, 0), Contacto.DE_WHATSAPP))
+        assertEquals("ayer", ClientesGala.diaDelUltimoMensaje(ClientesGala.semanaDeWhatsApp(ayer, ahora, zona), ahora, zona))
+    }
+
     @Test fun unHistorialRotoNoMarcaNada() {
         for (s in listOf(null, "", "no es json", "{}", "[1,2]", "[{\"quien\":\"gestor\"}]", "[{\"quien\":\"gestor\",\"fecha\":\"ayer\"}]"))
             assertArrayEquals(BooleanArray(7), ClientesGala.semanaDeHistorial(s, ahora, zona))
