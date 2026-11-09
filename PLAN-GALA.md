@@ -2647,3 +2647,35 @@ número) y a la fecha de la ficha sin su edad.
 
 **Cómo se comprueba:** `FichaConsultaTest.laEdadDeLasCifras` y `lasCifrasEnElRenglon`; `FichaConsultaTest`
 del último abono, que ahora usa el mismo cálculo de días; `compilar-local.py` completo.
+
+## 49. v500 · «Cifras nuevas» en Clientes (`Gala.CIFRAS_NUEVAS`)
+
+Angel (9-nov), después de que se cargaron en su app las cifras del 8-nov de 324 clientes desde la lista impresa
+«Iniciales Sem 46»: «¿Hay forma para ver o saber qué clientes son los actualizados en la app?» y luego «Puedes
+hacer ese filtro en la app pero que también esté separado por zonas». Aceptó la propuesta: «Sí, hazlo así».
+
+**El filtro** (`ClientesGala.Filtro.CIFRAS_NUEVAS`, al final de la fila: Todos · Escribir hoy · Para volver a
+escribir · Pagan hoy · Escritos hoy · Sin deuda · Convenios · **Cifras nuevas**), con su número como los demás.
+
+- **Quién sale:** los clientes con cifras del banco de hoy, ayer o anteayer
+  (`FichaConsulta.cifrasNuevas`, `CIFRAS_NUEVAS_DIAS = 2`). La fecha es la misma que la de «Del banco» y la del
+  renglón: `fechaDato` o `pagoFecha`. Solo cuentan los que el renglón enseña con cifras (pago requerido o días
+  de atraso); sin fecha, no, porque no se sabe si son nuevas. Como en el renglón (§48), sin «Sin deuda» vigente
+  ni liquidados. Se recorre solo: mañana salen los de mañana, ayer y anteayer.
+- **Cómo se ve:** por zona, A–Z y «Sin zona» al final, con el número de cada zona (como «Para volver a escribir»,
+  «Pagan hoy» y «Escribir hoy»). Buscando, todos juntos A–Z, como los demás filtros.
+- **El renglón:** en la tercera línea, a la izquierda y con el reloj, de cuándo son: «Datos del 8 nov · ayer»
+  (`FichaConsulta.notaCifrasNuevas`); a la derecha, lo del banco de §48. TalkBack: «Cifras del banco: datos del
+  8 nov · ayer».
+- **Vacía:** «Nadie con cifras nuevas» · «Aquí salen los clientes con cifras del banco de hoy, ayer o anteayer.»
+
+**Por qué «los últimos 3 días» y no «los del PDF»:** un filtro de una carga se queda viejo al otro día. Así
+siempre dice a quién le llegó cifra nueva, venga de la ruta, del Backup o de una lista como la del 8-nov, sin que
+el gestor configure nada (CLAUDE.md §3).
+
+**Interruptor:** `Gala.CIFRAS_NUEVAS = false` quita el botón de la fila; la lista queda como en la v499.
+
+**Cómo se comprueba:** `FichaConsultaTest.lasCifrasNuevas` (hoy, ayer y anteayer sí; hace 3 días no;
+`fechaDato` manda; sin fecha o sin cifras, no; la nota) y `ClientesGalaTest.cifrasNuevas` (al final de la fila,
+su número, por zona con «Sin zona» al final, buscando y vacía); `compilar-local.py` completo.
+

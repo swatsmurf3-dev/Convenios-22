@@ -142,6 +142,29 @@ object FichaConsulta {
         return diasDesde(f, ahoraMs, zona).coerceAtLeast(0)
     }
 
+    /** v500 · Hasta cuántos días cuentan como «Cifras nuevas»: hoy, ayer y anteayer. */
+    const val CIFRAS_NUEVAS_DIAS = 2
+
+    /**
+     * v500 · ¿Va en «Cifras nuevas»? Con cifras que el renglón enseña (pago
+     * requerido o días de atraso, renglon()) y con fecha de hace
+     * CIFRAS_NUEVAS_DIAS días o menos. Sin fecha, no: no se sabe si son nuevas.
+     */
+    fun cifrasNuevas(c: Map<String, Any?>, ahoraMs: Long, zona: TimeZone): Boolean {
+        val edad = edadCifras(c, ahoraMs, zona) ?: return false
+        return edad <= CIFRAS_NUEVAS_DIAS && renglon(c, ahoraMs, zona) != null
+    }
+
+    /**
+     * v500 · La nota del renglón en «Cifras nuevas»: «Datos del 8 nov · hoy»,
+     * «· ayer» o «· hace 2 días». null sin cifras o sin fecha.
+     */
+    fun notaCifrasNuevas(c: Map<String, Any?>, ahoraMs: Long, zona: TimeZone): String? {
+        val b = banco(c) ?: return null
+        val edad = edadCifras(c, ahoraMs, zona) ?: return null
+        return fechaConEdad(b.fecha.replaceFirstChar { it.uppercase() }, edad)
+    }
+
     /** La fecha de «Del banco» con su edad: «datos del 28 oct · hace 9 días». Sin edad, la fecha tal cual. */
     fun fechaConEdad(fecha: String, edad: Int?): String = when (edad) {
         null -> fecha

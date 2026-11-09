@@ -1,6 +1,7 @@
 package mx.controla.convau
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -189,6 +190,29 @@ class FichaConsultaTest {
         assertTrue(FichaConsulta.avisoCifras(FichaConsulta.CIFRAS_VIEJAS_DIAS)!!.isNotBlank())
         assertTrue(FichaConsulta.avisoCifras(30)!!.contains("PAX"))
         assertNull(FichaConsulta.avisoCifras(null))
+    }
+
+    /** v500 · «Cifras nuevas»: con cifras del banco de hoy, ayer o anteayer. */
+    @Test fun lasCifrasNuevas() {
+        val hoy = ms(22, 18, 30)
+        val con = { f: String -> mapOf("pagoRequerido" to 1250L, "diasAtraso" to 23.0, "pagoFecha" to f) }
+        assertTrue(FichaConsulta.cifrasNuevas(con("2026-10-22"), hoy, zona))
+        assertTrue(FichaConsulta.cifrasNuevas(con("2026-10-21"), hoy, zona))
+        assertTrue(FichaConsulta.cifrasNuevas(con("2026-10-20"), hoy, zona))
+        assertFalse(FichaConsulta.cifrasNuevas(con("2026-10-19"), hoy, zona))
+        // fechaDato manda, como en banco(): cifras viejas aunque pagoFecha sea de hoy.
+        assertFalse(FichaConsulta.cifrasNuevas(con("2026-10-22") + ("fechaDato" to "13/10/2026"), hoy, zona))
+        // Sin fecha no se sabe si son nuevas; sin requerido ni días no hay nada que ver.
+        assertFalse(FichaConsulta.cifrasNuevas(mapOf("pagoRequerido" to 500L), hoy, zona))
+        assertFalse(FichaConsulta.cifrasNuevas(mapOf("pagoSugerido" to 800L, "pagoFecha" to "2026-10-22"), hoy, zona))
+        // Solo los días de atraso también cuentan (el renglón los enseña).
+        assertTrue(FichaConsulta.cifrasNuevas(mapOf("diasAtraso" to 0L, "pagoFecha" to "2026-10-21"), hoy, zona))
+
+        assertEquals("Datos del 22 oct · hoy", FichaConsulta.notaCifrasNuevas(con("2026-10-22"), hoy, zona))
+        assertEquals("Datos del 21 oct · ayer", FichaConsulta.notaCifrasNuevas(con("2026-10-21"), hoy, zona))
+        assertEquals("Datos del 20 oct · hace 2 días", FichaConsulta.notaCifrasNuevas(con("2026-10-20"), hoy, zona))
+        assertNull(FichaConsulta.notaCifrasNuevas(mapOf("pagoRequerido" to 500L), hoy, zona))
+        assertNull(FichaConsulta.notaCifrasNuevas(mapOf("pagoFecha" to "2026-10-22"), hoy, zona))
     }
 
     @Test fun lasCifrasEnElRenglon() {
