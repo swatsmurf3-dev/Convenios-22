@@ -224,16 +224,36 @@ class CarteraGala(private val act: CarteraSheet) {
     private fun cifrasDe(c: ClientesGala.Cli): FichaConsulta.Renglon? {
         if (!Gala.CIFRAS_EN_RENGLON) return null
         return try {
-            val crudos = FirebaseNativeBridge.clientesCrudosParaEspejo() ?: return null
-            if (crudos !== crudosCifras) {
-                crudoPorId = crudos.toMap()
-                crudosCifras = crudos
-            }
-            val crudo = crudoPorId[c.clienteId] ?: return null
+            val crudo = crudoDe(c) ?: return null
             FichaConsulta.renglon(crudo, relojFijo ?: System.currentTimeMillis(), zonaHoraria)
         } catch (err: Throwable) {
             Traza.anota("CarteraGala.cifras", err)
             null
+        }
+    }
+
+    /** El cliente de la cartera cruda (el mapa se arma una vez por cartera nueva). */
+    private fun crudoDe(c: ClientesGala.Cli): Map<String, Any?>? {
+        val crudos = FirebaseNativeBridge.clientesCrudosParaEspejo() ?: return null
+        if (crudos !== crudosCifras) {
+            crudoPorId = crudos.toMap()
+            crudosCifras = crudos
+        }
+        return crudoPorId[c.clienteId]
+    }
+
+    /**
+     * v500 · ¿Va en «Cifras nuevas»? (Gala.CIFRAS_NUEVAS). Como el renglón,
+     * sin «Sin deuda» vigente ni liquidado: ahí lo del banco ya no es lo que debe.
+     */
+    private fun cifrasNuevasDe(c: ClientesGala.Cli, ahora: Long): Boolean {
+        if (!Gala.CIFRAS_NUEVAS || c.estado == "liquidado") return false
+        return try {
+            val crudo = crudoDe(c) ?: return false
+            FichaConsulta.cifrasNuevas(crudo, ahora, zonaHoraria) && sinDeudaDe(c) == null
+        } catch (err: Throwable) {
+            Traza.anota("CarteraGala.cifrasNuevas", err)
+            false
         }
     }
 
@@ -293,6 +313,7 @@ class CarteraGala(private val act: CarteraSheet) {
             sinDeuda = { c -> sinDeudaDe(c) != null },
             convenio = { c -> ClientesGala.esConvenio(datoFiltro(c)?.tipo) },
             apartado = { c -> apartadoDe(c, ahora) },
+            cifrasNuevas = { c -> cifrasNuevasDe(c, ahora) },
         )
     }
 
@@ -397,9 +418,20 @@ class CarteraGala(private val act: CarteraSheet) {
     /** v469 · En «Para volver a escribir», cada renglón dice cuándo fue su último intento. */
     private fun notaDe(c: ClientesGala.Cli): MarcasHoy.Linea? {
         if (Gala.FILTROS_CONTACTO && filtro == ClientesGala.Filtro.ESCRIBIR_HOY && modo == Modo.LISTA) return notaEscribir(c)
+        if (Gala.FILTROS_CONTACTO && filtro == ClientesGala.Filtro.CIFRAS_NUEVAS && modo == Modo.LISTA) return notaCifras(c)
         if (!Gala.FILTROS_CONTACTO || filtro != ClientesGala.Filtro.VOLVER || modo != Modo.LISTA) return null
         val (corto, leer) = ClientesGala.notaVolver(intentosDe(c), relojFijo ?: System.currentTimeMillis(), zonaHoraria) ?: return null
         return MarcasHoy.Linea(corto, MarcasHoy.Icono.RELOJ, false, leer)
+    }
+
+    /** v500 · En «Cifras nuevas», cada renglón dice de cuándo son: «Datos del 8 nov · ayer». */
+    private fun notaCifras(c: ClientesGala.Cli): MarcasHoy.Linea? = try {
+        val crudo = crudoDe(c)
+        val t = if (crudo == null) null else FichaConsulta.notaCifrasNuevas(crudo, relojFijo ?: System.currentTimeMillis(), zonaHoraria)
+        if (t == null) null else MarcasHoy.Linea(t, MarcasHoy.Icono.RELOJ, false, "Cifras del banco: " + t.lowercase())
+    } catch (err: Throwable) {
+        Traza.anota("CarteraGala.notaCifras", err)
+        null
     }
 
     /**
@@ -1366,6 +1398,7 @@ class CarteraGala(private val act: CarteraSheet) {
         if (!Gala.FILTROS_CONTACTO) return
         for (f in ClientesGala.Filtro.values()) {
             if (f == ClientesGala.Filtro.ESCRIBIR_HOY && !Gala.ESCRIBIR_MANANA) continue
+            if (f == ClientesGala.Filtro.CIFRAS_NUEVAS && !Gala.CIFRAS_NUEVAS) continue
             val v = TextView(ctx).apply {
                 setTextAppearance(R.style.TextAppearance_Gala_NombreChico)
                 textSize = 13f

@@ -432,10 +432,51 @@ class ClientesGalaTest {
 
     /** Criterios de prueba: cada filtro deja a los que se le digan por id. */
     private fun criterios(volver: Set<String> = emptySet(), paganHoy: Set<String> = emptySet(), escrito: Set<String> = emptySet(),
-                          sinDeuda: Set<String> = emptySet(), convenio: Set<String> = emptySet()) = ClientesGala.Criterios(
+                          sinDeuda: Set<String> = emptySet(), convenio: Set<String> = emptySet(),
+                          cifrasNuevas: Set<String> = emptySet()) = ClientesGala.Criterios(
         volver = { it.clienteId in volver }, paganHoy = { it.clienteId in paganHoy }, escrito = { it.clienteId in escrito },
         sinDeuda = { it.clienteId in sinDeuda }, convenio = { it.clienteId in convenio },
+        cifrasNuevas = { it.clienteId in cifrasNuevas },
     )
+
+    /** v500 · «Cifras nuevas»: al final de la fila, con su número, y la lista por zona. */
+    @Test fun cifrasNuevas() {
+        val cs = listOf(
+            cli("a", "Ana Ruiz", zona = "Mainero", estado = "ruta"),
+            cli("b", "Beto Salas", zona = "Centro", estado = "ruta"),
+            cli("c", "Caro Lima", zona = "Centro", estado = "vencido"),
+            cli("d", "Dora Paz", zona = "", estado = "ruta"),
+            cli("e", "Eva Mar", zona = "Centro", estado = "ruta"),
+        )
+        val k = criterios(cifrasNuevas = setOf("a", "b", "c", "d"))
+        assertEquals(ClientesGala.Filtro.CIFRAS_NUEVAS, ClientesGala.Filtro.values().last())
+        assertEquals("Cifras nuevas", ClientesGala.nombreFiltro(ClientesGala.Filtro.CIFRAS_NUEVAS))
+        assertEquals(4, ClientesGala.cuentaFiltros(ClientesGala.Lista.TODOS, cs, k)[ClientesGala.Filtro.CIFRAS_NUEVAS])
+        assertFalse(ClientesGala.deja(ClientesGala.Filtro.CIFRAS_NUEVAS, cs[4], k))
+        // Sin criterio (el interruptor apagado deja el de fábrica), nadie.
+        assertEquals(0, ClientesGala.cuentaFiltros(ClientesGala.Lista.TODOS, cs, criterios())[ClientesGala.Filtro.CIFRAS_NUEVAS])
+
+        val r = ClientesGala.armar(ClientesGala.Lista.TODOS, cs, null, null, "", "", ClientesGala.Mensajes.TODOS, nadie, cs.size,
+            filtro = ClientesGala.Filtro.CIFRAS_NUEVAS, criterios = k)
+        assertEquals("Cifras nuevas", r.titulo)
+        // Por zona, A–Z, «Sin zona» al final; cada grupo con su número.
+        assertEquals(listOf("Centro", "Mainero", "Sin zona"), grupos(r).map { it.titulo })
+        assertTrue(grupos(r).all { it.tipo == ClientesGala.Cabeza.ZONA })
+        assertEquals("2 clientes", grupos(r)[0].cuenta)
+        assertEquals(listOf("b", "c", "a", "d"), renglones(r).map { it.cli.clienteId })
+
+        // Buscando (lo que coincide lo filtra quien llama), todos juntos y sin cabeceras de zona, como los demás filtros.
+        val b = ClientesGala.armar(ClientesGala.Lista.TODOS, cs, null, null, "", "a", ClientesGala.Mensajes.TODOS, nadie, cs.size,
+            filtro = ClientesGala.Filtro.CIFRAS_NUEVAS, criterios = k)
+        assertTrue(grupos(b).none { it.tipo == ClientesGala.Cabeza.ZONA })
+        assertEquals(setOf("a", "b", "c", "d"), renglones(b).map { it.cli.clienteId }.toSet())
+
+        // Vacía: lo que dice.
+        val v = ClientesGala.armar(ClientesGala.Lista.TODOS, cs, null, null, "", "", ClientesGala.Mensajes.TODOS, nadie, cs.size,
+            filtro = ClientesGala.Filtro.CIFRAS_NUEVAS, criterios = criterios())
+        assertEquals("Nadie con cifras nuevas", v.vacioTitulo)
+        assertTrue(v.vacioTexto.contains("hoy, ayer o anteayer"))
+    }
 
     // ── v479 · «Escribir hoy» ──────────────────────────────────────
 

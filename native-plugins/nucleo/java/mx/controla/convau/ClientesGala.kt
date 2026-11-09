@@ -90,8 +90,10 @@ object ClientesGala {
      * PLAN-GALA.md §33. Reemplazan Estado, Mensajes y las pestañas de hoy.
      * v479 · ESCRIBIR_HOY: «Escribirle mañana» (EscribirManana, §38), después
      * de Todos. El lugar guardado lo lee por nombre: agregarlo no mueve nada.
+     * v500 · CIFRAS_NUEVAS: cifras del banco de hoy, ayer o anteayer
+     * (FichaConsulta.cifrasNuevas, Gala.CIFRAS_NUEVAS), al final de la fila.
      */
-    enum class Filtro { TODOS, ESCRIBIR_HOY, VOLVER, PAGAN_HOY, ESCRITOS, SIN_DEUDA, CONVENIOS }
+    enum class Filtro { TODOS, ESCRIBIR_HOY, VOLVER, PAGAN_HOY, ESCRITOS, SIN_DEUDA, CONVENIOS, CIFRAS_NUEVAS }
 
     /**
      * v469 · Lo que el teléfono sabe de cada cliente para los filtros. Lo arma
@@ -109,6 +111,8 @@ object ClientesGala {
         val apartado: (Cli) -> EscribirManana.Estado? = { null },
         /** v480 · Los apartados se quedan hasta quitarlos, escritos o no (EscribirManana.HASTA_QUITARLO). */
         val hastaQuitarlo: Boolean = EscribirManana.HASTA_QUITARLO,
+        /** v500 · Sus cifras del banco son de hoy, ayer o anteayer (FichaConsulta.cifrasNuevas). */
+        val cifrasNuevas: (Cli) -> Boolean = { false },
     )
 
     /** Cómo se ve la cabecera de un grupo. */
@@ -228,6 +232,7 @@ object ClientesGala {
         Filtro.ESCRITOS -> "Escritos hoy"
         Filtro.SIN_DEUDA -> "Sin deuda"
         Filtro.CONVENIOS -> "Convenios"
+        Filtro.CIFRAS_NUEVAS -> "Cifras nuevas"
     }
 
     /** El título de la lista de un filtro: el nombre del botón, menos «Escribir hoy» → «Para escribir hoy». */
@@ -242,6 +247,7 @@ object ClientesGala {
         Filtro.ESCRITOS -> k.escrito(c)
         Filtro.SIN_DEUDA -> k.sinDeuda(c)
         Filtro.CONVENIOS -> k.convenio(c)
+        Filtro.CIFRAS_NUEVAS -> k.cifrasNuevas(c)
     }
 
     /**
@@ -403,7 +409,9 @@ object ClientesGala {
             deManana = emptyList()
         }
         // v469 · «Para volver a escribir» y «Pagan hoy» van por zona: así se trabaja la calle. v479: «Escribir hoy» también.
-        val porZona = (f == Filtro.VOLVER || f == Filtro.PAGAN_HOY || f == Filtro.ESCRIBIR_HOY) && lista == Lista.TODOS
+        // v500: «Cifras nuevas» también (Angel: «que también esté separado por zonas»).
+        val porZona = (f == Filtro.VOLVER || f == Filtro.PAGAN_HOY || f == Filtro.ESCRIBIR_HOY || f == Filtro.CIFRAS_NUEVAS) &&
+            lista == Lista.TODOS
         val ordenados = ordenar(cs)
 
         val grupos = ArrayList<Triple<Item.Grupo, List<Pair<Cli, CarteraTodos.Renglon>>, Boolean>>()
@@ -571,6 +579,7 @@ object ClientesGala {
             f == Filtro.ESCRITOS -> "Todavía nadie hoy"
             f == Filtro.SIN_DEUDA -> "Nadie sin deuda"
             f == Filtro.CONVENIOS -> "Sin convenios"
+            f == Filtro.CIFRAS_NUEVAS -> "Nadie con cifras nuevas"
             filtros.isEmpty() && hoy == Hoy.ESCRITOS -> "Todavía nadie hoy"
             filtros.isEmpty() && hoy == Hoy.POR_ESCRIBIR -> "Ya no falta nadie"
             filtros.isNotEmpty() -> "Nadie con esos filtros"
@@ -587,6 +596,7 @@ object ClientesGala {
             f == Filtro.ESCRITOS -> "Aquí salen los clientes a los que hoy les mandes un mensaje."
             f == Filtro.SIN_DEUDA -> "Aquí salen los que marcas «Sin deuda» en su ficha, hasta su día de pago."
             f == Filtro.CONVENIOS -> "Aquí salen los clientes que no son de la ruta del banco."
+            f == Filtro.CIFRAS_NUEVAS -> "Aquí salen los clientes con cifras del banco de hoy, ayer o anteayer."
             buscando && filtros.isNotEmpty() ->
                 "Nadie coincide con «$b» con el filtro $filtros. Quita los filtros con la ✕."
             buscando ->

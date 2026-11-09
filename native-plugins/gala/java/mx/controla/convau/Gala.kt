@@ -184,6 +184,14 @@ object Gala {
     const val CIFRAS_EN_RENGLON = true
 
     /**
+     * v500 · «Cifras nuevas» en la fila de filtros de Clientes (PLAN-GALA
+     * §49): los clientes con cifras del banco de hoy, ayer o anteayer
+     * (FichaConsulta.cifrasNuevas), por zona, y en cada renglón «Datos del
+     * 8 nov · ayer». false = la fila de la v499, sin el filtro.
+     */
+    const val CIFRAS_NUEVAS = true
+
+    /**
      * v445 · Lo que el gestor ya hizo hoy, en Clientes: las marcas Vista,
      * Escrito y WhatsApp con su hora en cada renglón (los escritos se
      * apagan), las pestañas «Todos · Por escribir · Escritos hoy», la cuenta
