@@ -48,7 +48,8 @@ En `native-plugins/gala/java/mx/controla/convau/Gala.kt`:
   - toda tecla se suelta en el reporte siguiente y nunca pasan más de 100 ms sin reporte;
   - 16 dígitos ya conectada: menos de 10.5 s; el número más largo recién conectada: menos de 12 s.
 - Las pruebas de la v491 a la v501 siguen en verde.
-- `herramientas/compilar-local.py`: ver abajo.
+- `herramientas/compilar-local.py` completo **en verde** (6.4 min): los pasos del CI que corren aquí, con las
+  pruebas JUnit (`TecladoPaxTest`: 12 de 12), hasta el APK y su verificación.
 - Validadores en verde y `node --check`.
 
 ## Límites
