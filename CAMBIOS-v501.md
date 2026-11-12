@@ -50,7 +50,8 @@ En `native-plugins/gala/java/mx/controla/convau/Gala.kt`:
   - con el interruptor en false salen los reportes de la v497 tal cual, a 30 ms;
   - el aviso de fallo cuenta teclas («tecla 37 de 79»), no reportes.
 - Las pruebas de la v491 a la v497 siguen en verde: lo de antes no se tocó.
-- `herramientas/compilar-local.py`: ver abajo.
+- `herramientas/compilar-local.py` completo **en verde** (7.5 min): los pasos del CI que corren aquí, con las
+  pruebas JUnit (`TecladoPaxTest`: 11 de 11), hasta el APK y su verificación.
 - Validadores en verde y `node --check`.
 
 ## Límites
