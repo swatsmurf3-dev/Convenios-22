@@ -264,6 +264,94 @@ object TecladoPax {
             reportes(t.take(1)) + pausa(PAUSA_PRIMER_NUMERO) + reportes(t.drop(1))
     }
 
+    // ── v501 · Pausas que dejan pasar lo que va en camino (Gala.PAX_PAUSADO) ──
+    //
+    // Angel (12-nov), con la v497: «después de varios clientes, pone números
+    // incompletos, o a veces solo 2 números». Con la v496 (40 ms por reporte)
+    // dijo «Funciona»; la v497 bajó a 30 ms y desde entonces se pierden números a
+    // media escritura, sobre todo con la PAX ya conectada desde el envío anterior.
+    //
+    // Por qué: sendReport() da true cuando Android forma el reporte, no cuando le
+    // llega a la PAX. Si la conexión va más lenta que el envío (con la PAX ya
+    // conectada y quieta un rato, Android la pone en ahorro y tarda en volver), los
+    // reportes se amontonan y, al llenarse la fila, Android los tira sin avisar:
+    // se pierden de corrido, por eso a veces llegan solo dos. Hasta la v497 las
+    // pausas eran reportes vacíos al mismo paso que las teclas: la fila nunca se
+    // vaciaba antes de los números.
+    //
+    // Ahora cada reporte lleva su propia espera (Paso): las pausas son un reporte
+    // vacío cada LATIDO_MS (la fila se vacía y la conexión no se duerme), los
+    // números van a PAUSA_NUMERO_MS y cada envío empieza despertando la conexión,
+    // también con la PAX ya conectada (antes empezaba en el acto). Las teclas son
+    // las mismas de la v497.
+
+    /** v501 · Un reporte y lo que se espera antes del siguiente. */
+    class Paso(val reporte: ByteArray, val despuesMs: Long)
+
+    /**
+     * v501 · Entre reporte y reporte de los números y el Enter: como teclea una
+     * persona rápida. Con la v496 (40 ms) llegaban; con la v497 (30 ms) se perdían.
+     */
+    const val PAUSA_NUMERO_MS = 50L
+
+    /**
+     * v501 · El latido de las pausas: un reporte vacío (todo suelto) cada LATIDO_MS.
+     * Más lento que las teclas, para que lo que va en camino alcance a llegar; nunca
+     * pasan más de LATIDO_MS sin reporte, y si se perdió el «soltar» de una tecla, el
+     * siguiente latido la suelta antes de que la PAX la repita (a los 500 ms).
+     */
+    const val LATIDO_MS = 100L
+
+    /** v501 · Antes de la primera tecla de cada envío, también con la PAX ya conectada: la conexión despierta. */
+    const val LATIDOS_DESPERTAR = 6
+
+    /** v501 · Después de cada 0 que trae el foco (0.4 s, como en la v497). */
+    const val LATIDOS_FOCO = 4
+
+    /** v501 · Entre el borrado y el primer número (0.4 s, como en la v497). */
+    const val LATIDOS_ANTES_DE_NUMEROS = 4
+
+    /** v501 · Después del primer número (0.6 s, como en la v497). */
+    const val LATIDOS_PRIMER_NUMERO = 6
+
+    /** v501 · Después del Enter: si se perdió su «soltar», la PAX no lo repite. */
+    const val LATIDOS_AL_FINAL = 3
+
+    private fun pulsar(teclas: List<Int>, ms: Long): List<Paso> =
+        teclas.flatMap { listOf(Paso(reporte(it), ms), Paso(reporte(0), ms)) }
+
+    private fun latidos(n: Int): List<Paso> = List(n) { Paso(reporte(0), LATIDO_MS) }
+
+    /**
+     * v501 · Todo lo que se manda, con su espera: despertar, los dos 0 que traen el
+     * foco con su pausa, el borrado a los dos lados (al paso lento), una pausa, el
+     * primer número, otra pausa, los demás números y Enter a PAUSA_NUMERO_MS, y los
+     * latidos del final.
+     */
+    fun pasosMandar(digitos: String): List<Paso> {
+        val t = teclas(digitos)
+        return latidos(LATIDOS_DESPERTAR) +
+            (1..CEROS_FOCO).flatMap { pulsar(listOf(TOMAR_FOCO), PAUSA_TECLA_LENTA_MS) + latidos(LATIDOS_FOCO) } +
+            pulsar(List(RETROCESOS_FOCO) { BORRAR } + List(SUPR_FOCO) { SUPR }, PAUSA_TECLA_LENTA_MS) +
+            latidos(LATIDOS_ANTES_DE_NUMEROS) +
+            pulsar(t.take(1), PAUSA_NUMERO_MS) + latidos(LATIDOS_PRIMER_NUMERO) +
+            pulsar(t.drop(1), PAUSA_NUMERO_MS) + latidos(LATIDOS_AL_FINAL)
+    }
+
+    /** v501 · Con Gala.PAX_PAUSADO en false: los reportes de antes, todos a la misma distancia (como en la v497). */
+    fun pasosParejos(reportes: List<ByteArray>, ms: Long): List<Paso> = reportes.map { Paso(it, ms) }
+
+    /** v501 · Cuánto tarda en mandarse todo. */
+    fun duracionMs(pasos: List<Paso>): Long = pasos.sumOf { it.despuesMs }
+
+    private fun esTecla(p: Paso): Boolean = p.reporte[2] != 0.toByte()
+
+    /** v501 · Para el aviso de fallo: en qué tecla iba el paso `i` (1 si aún no iba ninguna). */
+    fun teclaEn(pasos: List<Paso>, i: Int): Int = max(1, pasos.take(i + 1).count { esTecla(it) })
+
+    /** v501 · Cuántas teclas lleva el envío (1 como mínimo, para el aviso). */
+    fun teclasEn(pasos: List<Paso>): Int = max(1, pasos.count { esTecla(it) })
+
     // ── Los textos ───────────────────────────────────────────────────
 
     const val BOTON = "Mandar a la PAX"
