@@ -349,7 +349,10 @@ class TecladoBluetooth(contexto: Context, private val oyente: Oyente) {
         // v501 · Con Gala.PAX_PAUSADO, cada reporte lleva su propia espera (TecladoPax.pasosMandar): las pausas
         // son latidos que dejan pasar lo que va en camino (Android tira sin avisar los reportes que no caben en
         // su fila), los números van más despacio y cada envío empieza despertando la conexión.
-        val pasos = if (Gala.PAX_PAUSADO) TecladoPax.pasosMandar(digitos) else {
+        // v502 · Con Gala.PAX_ESPERA_TECLADO, después del primer número se espera a que salga el teclado de la
+        // PAX (al aparecer a medio número se comía los que llegaban) y antes del Enter, a que la caja termine.
+        val pasos = if (Gala.PAX_PAUSADO && Gala.PAX_ESPERA_TECLADO) TecladoPax.pasosMandarConTeclado(digitos)
+        else if (Gala.PAX_PAUSADO) TecladoPax.pasosMandar(digitos) else {
             val reportes = when {
                 Gala.PAX_FOCO -> TecladoPax.reportesMandarConFoco(digitos)
                 Gala.PAX_LENTO -> TecladoPax.reportesMandarRobusto(digitos)

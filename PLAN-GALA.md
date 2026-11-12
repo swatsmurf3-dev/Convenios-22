@@ -2234,6 +2234,20 @@ acto, sin la espera de la primera conexión. Ahora cada reporte lleva su espera 
 Las teclas son las mismas de la v497, en el mismo orden. Unos 8 s por envío con un número de 16 dígitos (antes
 6.5). Interruptor: `Gala.PAX_PAUSADO` en false = el ritmo de la v497.
 
+**v502 · Esperar a que salga el teclado de la PAX** (Angel, 12-nov, con la v501: «Sigue fallando, pone números
+incompletos, primero escribe siempre dos 00 los borra y luego escribe a veces bien a veces incompleto», con un
+video de la PAX). Lo de la v501 no era la causa: en el video la app del banco sale negra (no deja grabarse),
+pero se ve el teclado en pantalla de la PAX. Al empezar cada envío está **escondido** (la búsqueda anterior lo
+esconde) y **aparece a medio número**, como 1.5 s antes de la consulta; las dos veces que consultó, «No se encontró
+información con los datos proporcionados». Al aparecer, la PAX vuelve a conectar la caja con su teclado y acomoda
+la pantalla, y los números que llegan en ese momento se pierden. Si el teclado ya estaba en pantalla (el gestor
+tocó la caja antes), no pasa nada: por eso «a veces bien» y «después de varios clientes». Lo hace aparecer el
+primer número en la caja vacía (v496: ahí «la app se pone a trabajar»; los 00 llegan con el número viejo todavía
+en la caja). Ahora (`TecladoPax.pasosMandarConTeclado`), después del primer número se esperan **2 s**
+(`LATIDOS_TECLADO`; la v501 esperaba 0.6) y antes del Enter **0.5 s** (`LATIDOS_ANTES_DE_ENTER`). Las teclas y lo
+demás, como en la v501. Unos 10 s por envío con un número de 16 dígitos. Interruptor: `Gala.PAX_ESPERA_TECLADO`
+en false = el envío de la v501.
+
 **Cuando no se puede**, un aviso con la causa (CLAUDE.md §8), con el ícono de alerta y más tiempo en
 pantalla que los de «listo»:
 - Bluetooth apagado: Android pide prenderlo; si no se prende, «Prende el Bluetooth de tu celular para
@@ -2560,6 +2574,12 @@ Además, la primera vez:
 - **v492 · Se suelta a los 10 minutos sin mandar.** No se queda conectado todo el día por si acaso: 10
   minutos cubren pasar de un cliente a otro con la pantalla prendida, y con la pantalla apagada Android lo
   suelta antes.
+- **v502 · Esperar al teclado de la PAX y no teclear todo más lento.** El video mostró el momento: el teclado
+  de la PAX aparece a medio número. Una espera larga en ese punto basta; el resto del número sigue al paso de la
+  v501. No se le pide a Angel que toque la caja antes ni que cambie ajustes de la PAX: tiene que salir solo.
+- **v502 · La espera va después del primer número, sin un número de sacrificio.** El primer número es el que
+  hace salir el teclado y siempre ha llegado (la foto de la v496); escribir uno de más y borrarlo agregaría otra
+  caja vacía y otro momento en que la app se pone a trabajar.
 - **v501 · Más despacio donde se perdía y pausas que no llenan la fila, no un acuse de recibo.** El perfil de
   teclado de Android no dice si un reporte llegó (sendReport da true al formarlo). Se pensó en usar Bloq Mayús
   como acuse (la PAX contesta prendiendo su luz), pero depende de que la PAX la mande y no hay cómo probarlo

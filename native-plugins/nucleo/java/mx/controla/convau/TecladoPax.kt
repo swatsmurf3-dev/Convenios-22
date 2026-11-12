@@ -330,12 +330,52 @@ object TecladoPax {
      */
     fun pasosMandar(digitos: String): List<Paso> {
         val t = teclas(digitos)
-        return latidos(LATIDOS_DESPERTAR) +
-            (1..CEROS_FOCO).flatMap { pulsar(listOf(TOMAR_FOCO), PAUSA_TECLA_LENTA_MS) + latidos(LATIDOS_FOCO) } +
-            pulsar(List(RETROCESOS_FOCO) { BORRAR } + List(SUPR_FOCO) { SUPR }, PAUSA_TECLA_LENTA_MS) +
-            latidos(LATIDOS_ANTES_DE_NUMEROS) +
+        return latidos(LATIDOS_DESPERTAR) + focoYBorrado() + latidos(LATIDOS_ANTES_DE_NUMEROS) +
             pulsar(t.take(1), PAUSA_NUMERO_MS) + latidos(LATIDOS_PRIMER_NUMERO) +
             pulsar(t.drop(1), PAUSA_NUMERO_MS) + latidos(LATIDOS_AL_FINAL)
+    }
+
+    /** v501 · Los dos 0 que traen el foco con su pausa y el borrado a los dos lados, al paso lento. */
+    private fun focoYBorrado(): List<Paso> =
+        (1..CEROS_FOCO).flatMap { pulsar(listOf(TOMAR_FOCO), PAUSA_TECLA_LENTA_MS) + latidos(LATIDOS_FOCO) } +
+            pulsar(List(RETROCESOS_FOCO) { BORRAR } + List(SUPR_FOCO) { SUPR }, PAUSA_TECLA_LENTA_MS)
+
+    // ── v502 · Esperar a que salga el teclado de la PAX (Gala.PAX_ESPERA_TECLADO) ──
+    //
+    // Angel (12-nov), con la v501: «Sigue fallando, pone números incompletos,
+    // primero escribe siempre dos 00 los borra y luego escribe a veces bien a veces
+    // incompleto», con un video de la PAX. En el video la app del banco sale negra
+    // (no deja grabarse), pero se ve el teclado de la PAX: al empezar cada envío
+    // está escondido (la búsqueda anterior lo esconde) y aparece A MEDIO NÚMERO,
+    // como 1.5 s antes de la consulta; las dos veces que consultó, «No se encontró
+    // información con los datos proporcionados». Al aparecer, la PAX vuelve a
+    // conectar la caja con su teclado y acomoda la pantalla: los números que llegan
+    // en ese momento se pierden. Si el teclado ya estaba en pantalla (el gestor tocó
+    // la caja antes), no pasa nada: por eso «a veces bien».
+    //
+    // Lo que lo hace aparecer es el primer número en la caja vacía (v496: ahí «la
+    // app se pone a trabajar»). Ahora, después del primer número se esperan
+    // LATIDOS_TECLADO latidos (2 s) para que el teclado salga y la pantalla se
+    // acomode, y antes del Enter LATIDOS_ANTES_DE_ENTER (la caja termina de poner los
+    // guiones antes de buscar). Lo demás, como en la v501.
+
+    /** v502 · Después del primer número: el teclado de la PAX sale y la pantalla se acomoda (2 s; la v501 esperaba 0.6). */
+    const val LATIDOS_TECLADO = 20
+
+    /** v502 · Antes del Enter: la caja termina con el último número antes de buscar (0.5 s). */
+    const val LATIDOS_ANTES_DE_ENTER = 5
+
+    /**
+     * v502 · Todo lo que se manda: como pasosMandar, pero después del primer número
+     * se espera a que salga el teclado de la PAX y antes del Enter, a que la caja
+     * termine. Las teclas son las mismas, en el mismo orden.
+     */
+    fun pasosMandarConTeclado(digitos: String): List<Paso> {
+        val t = teclas(digitos, enter = false)
+        return latidos(LATIDOS_DESPERTAR) + focoYBorrado() + latidos(LATIDOS_ANTES_DE_NUMEROS) +
+            pulsar(t.take(1), PAUSA_NUMERO_MS) + latidos(LATIDOS_TECLADO) +
+            pulsar(t.drop(1), PAUSA_NUMERO_MS) + latidos(LATIDOS_ANTES_DE_ENTER) +
+            pulsar(listOf(ENTER), PAUSA_NUMERO_MS) + latidos(LATIDOS_AL_FINAL)
     }
 
     /** v501 · Con Gala.PAX_PAUSADO en false: los reportes de antes, todos a la misma distancia (como en la v497). */
