@@ -481,6 +481,16 @@ object Gala {
      */
     const val PAX_FOCO = true
 
+    /**
+     * v501 · «Mandar a la PAX» con pausas que dejan pasar lo que va en camino
+     * (TecladoPax.pasosMandar): las pausas son un reporte vacío cada 100 ms, los
+     * números van a 50 ms por reporte y cada envío empieza despertando la
+     * conexión, también con la PAX ya conectada. Con la v497, después de varios
+     * clientes llegaban números incompletos o solo dos. false = el ritmo de la
+     * v497 (todos los reportes a 30 ms). PLAN-GALA §45.
+     */
+    const val PAX_PAUSADO = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */

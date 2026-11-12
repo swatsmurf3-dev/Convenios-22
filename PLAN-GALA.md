@@ -2213,6 +2213,27 @@ así que se subieron para durar lo mismo que en la v496: 13 después de cada 0 y
 número con guiones (19) y los 0 esté donde esté el cursor; los 40 eran para lo que se pegaba cuando el borrado
 no llegaba a la caja, y eso ya no pasa. Unos 6.5 s por envío con un número de 16 dígitos (antes casi 10).
 
+**v501 · Pausas que dejan pasar lo que va en camino** (Angel, 12-nov, con la v497: «Sigue fallando mucho el
+mandar a Pax, después de varios clientes, pone números incompletos, o a veces solo 2 números»). Con la v496 (40 ms
+por reporte) había dicho «Funciona»; la v497 bajó a 30 ms y desde entonces se pierden números a media escritura,
+sobre todo con la PAX ya conectada desde el envío anterior. `sendReport()` da true cuando Android forma el reporte,
+no cuando le llega a la PAX: si la conexión va más lenta que el envío (ya conectada y quieta un rato, Android la
+pone en ahorro y tarda en volver), los reportes se amontonan y, al llenarse la fila, Android los tira sin avisar.
+Se pierden de corrido: por eso a veces llegan solo dos. Hasta la v497 las pausas eran reportes vacíos al mismo paso
+que las teclas, así que la fila no se vaciaba antes de los números; y con la PAX ya conectada se empezaba en el
+acto, sin la espera de la primera conexión. Ahora cada reporte lleva su espera (`TecladoPax.pasosMandar`):
+- **las pausas son latidos**: un reporte vacío cada 100 ms (`LATIDO_MS`), con la misma duración que en la v497
+  (0.4 s tras cada 0 y antes de los números, 0.6 s tras el primer número). Lo que va en camino alcanza a llegar,
+  la conexión no se duerme y, si se perdió el «soltar» de una tecla, el siguiente latido la suelta antes de que la
+  PAX la repita (a los 500 ms);
+- **los números y el Enter van a 50 ms por reporte** (`PAUSA_NUMERO_MS`), como teclea una persona rápida; el
+  borrado sigue a 30 ms (ahí nunca faltó nada y sobran teclas);
+- **cada envío empieza despertando la conexión**: 0.6 s de latidos (`LATIDOS_DESPERTAR`), también con la PAX ya
+  conectada;
+- **después del Enter, tres latidos** (`LATIDOS_AL_FINAL`): si se perdió su «soltar», la PAX no repite el Enter.
+Las teclas son las mismas de la v497, en el mismo orden. Unos 8 s por envío con un número de 16 dígitos (antes
+6.5). Interruptor: `Gala.PAX_PAUSADO` en false = el ritmo de la v497.
+
 **Cuando no se puede**, un aviso con la causa (CLAUDE.md §8), con el ícono de alerta y más tiempo en
 pantalla que los de «listo»:
 - Bluetooth apagado: Android pide prenderlo; si no se prende, «Prende el Bluetooth de tu celular para
@@ -2539,6 +2560,13 @@ Además, la primera vez:
 - **v492 · Se suelta a los 10 minutos sin mandar.** No se queda conectado todo el día por si acaso: 10
   minutos cubren pasar de un cliente a otro con la pantalla prendida, y con la pantalla apagada Android lo
   suelta antes.
+- **v501 · Más despacio donde se perdía y pausas que no llenan la fila, no un acuse de recibo.** El perfil de
+  teclado de Android no dice si un reporte llegó (sendReport da true al formarlo). Se pensó en usar Bloq Mayús
+  como acuse (la PAX contesta prendiendo su luz), pero depende de que la PAX la mande y no hay cómo probarlo
+  aquí. El ritmo sí tiene evidencia: a 40 ms llegaba (v496) y a 30 se perdía (v497). Los números van a 50 ms; el
+  borrado se queda a 30 ms y con sus 30 teclas por lado, porque ahí nunca faltó nada.
+- **v501 · Despertar también con la PAX ya conectada.** Hasta la v497, el primer envío esperaba 0.8 s tras
+  conectarse y los siguientes empezaban en el acto: justo los que fallaban «después de varios clientes».
 - **v499 · El número de cliente, solo en su línea.** Medido con las fuentes de la app, el número (159 dp) y
   la marca «Escrito 10:42» con su ícono (unos 94 dp) no caben juntos en la columna de texto de ningún teléfono
   común (190 dp en uno de 360 dp, 223 dp en uno de 393 dp): el número se cortaba en casi todos los renglones con

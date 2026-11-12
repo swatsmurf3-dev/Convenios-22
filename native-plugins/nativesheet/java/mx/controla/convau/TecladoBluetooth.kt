@@ -59,6 +59,11 @@ import androidx.core.content.ContextCompat
  * (una app de teclado instalada) sigue registrada, registerApp da false y
  * el aviso lo dice (TecladoPax.NO_REGISTRA).
  *
+ * NO HAY ACUSE DE RECIBO (v501): sendReport() da true cuando Android forma el
+ * reporte, no cuando le llega a la PAX; si la fila de Bluetooth se llena, los
+ * que siguen se tiran sin avisar. Por eso el ritmo lo pone TecladoPax
+ * (pasosMandar, con Gala.PAX_PAUSADO) y no hay otra forma de saber si llegó.
+ *
  * QUÉ SE ESCRIBE y los textos: TecladoPax (nucleo, JUnit). Aquí solo el
  * Bluetooth. Todo corre en el hilo principal: las llamadas del perfil
  * llegan con el ejecutor principal y las pausas con un Handler.
@@ -341,17 +346,23 @@ class TecladoBluetooth(contexto: Context, private val oyente: Oyente) {
         // (sin Ctrl+A ni Fin) y paso lento entre teclas.
         // v494 · Con Gala.PAX_FOCO, antes de borrar se regresa el foco al campo con un 0: la Bluebird lo
         // deja en la lista de resultados y ahí los retrocesos no borraban.
-        val reportes = when {
-            Gala.PAX_FOCO -> TecladoPax.reportesMandarConFoco(digitos)
-            Gala.PAX_LENTO -> TecladoPax.reportesMandarRobusto(digitos)
-            else -> TecladoPax.reportesMandar(digitos)
+        // v501 · Con Gala.PAX_PAUSADO, cada reporte lleva su propia espera (TecladoPax.pasosMandar): las pausas
+        // son latidos que dejan pasar lo que va en camino (Android tira sin avisar los reportes que no caben en
+        // su fila), los números van más despacio y cada envío empieza despertando la conexión.
+        val pasos = if (Gala.PAX_PAUSADO) TecladoPax.pasosMandar(digitos) else {
+            val reportes = when {
+                Gala.PAX_FOCO -> TecladoPax.reportesMandarConFoco(digitos)
+                Gala.PAX_LENTO -> TecladoPax.reportesMandarRobusto(digitos)
+                else -> TecladoPax.reportesMandar(digitos)
+            }
+            val pausa = if (Gala.PAX_LENTO) TecladoPax.PAUSA_TECLA_LENTA_MS else TecladoPax.PAUSA_TECLA_MS
+            TecladoPax.pasosParejos(reportes, pausa)
         }
-        val pausa = if (Gala.PAX_LENTO) TecladoPax.PAUSA_TECLA_LENTA_MS else TecladoPax.PAUSA_TECLA_MS
         val paso = object : Runnable {
             var i = 0
             override fun run() {
                 if (mia != sesion || modo != Modo.MANDAR) return
-                if (i >= reportes.size) {
+                if (i >= pasos.size) {
                     if (Gala.PAX_CONECTADA) {
                         // v492 · Ya no se desconecta: queda lista para el siguiente número.
                         quedarLista()
@@ -362,18 +373,19 @@ class TecladoBluetooth(contexto: Context, private val oyente: Oyente) {
                     }
                     return
                 }
+                val p = pasos[i]
                 val ok = try {
-                    h.sendReport(device, TecladoPax.REPORTE, reportes[i])
+                    h.sendReport(device, TecladoPax.REPORTE, p.reporte)
                 } catch (err: Throwable) {
                     Traza.anota("TecladoBluetooth.reporte", err)
                     false
                 }
                 if (!ok) {
-                    terminarConFallo(TecladoPax.falloAlEscribir(i / 2 + 1, reportes.size / 2))
+                    terminarConFallo(TecladoPax.falloAlEscribir(TecladoPax.teclaEn(pasos, i), TecladoPax.teclasEn(pasos)))
                     return
                 }
                 i++
-                manos.postDelayed(this, pausa)
+                manos.postDelayed(this, p.despuesMs)
             }
         }
         manos.post(paso)

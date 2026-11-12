@@ -147,6 +147,92 @@ class TecladoPaxTest {
         assertTrue("tarda $ms ms", ms < 8_000L)
     }
 
+    /**
+     * v501 · Con la v497, después de varios clientes llegaban números incompletos o solo dos: los reportes se
+     * amontonaban en la fila de Bluetooth y Android los tiraba sin avisar. Las pausas ahora son latidos, los
+     * números van más despacio y cada envío empieza despertando la conexión.
+     */
+    @Test fun lasPausasDejanPasar() {
+        val vacio = ByteArray(8)
+        val num = "0101002590029558"
+        val p = TecladoPax.pasosMandar(num)
+        for (x in p) assertEquals(8, x.reporte.size)
+        // Las teclas son las mismas de la v497, en el mismo orden: solo cambian las esperas.
+        val teclas = p.map { it.reporte[2].toInt() }.filter { it != 0 }
+        val antes = TecladoPax.reportesMandarConFoco(num).map { it[2].toInt() }.filter { it != 0 }
+        assertEquals(antes, teclas)
+        assertTrue(p.all { it.reporte[0] == 0.toByte() })
+        // Toda tecla se suelta en el reporte siguiente: ninguna espera con una tecla apretada, y dos iguales
+        // seguidas (el «00» de este número) llevan su «soltar» en medio.
+        for (k in p.indices) if (p[k].reporte[2] != 0.toByte()) assertArrayEquals("tecla en $k", vacio, p[k + 1].reporte)
+        // Nunca pasan más de LATIDO_MS sin un reporte: la conexión no se duerme y un «soltar» perdido se corrige
+        // antes de que la PAX repita la tecla (500 ms).
+        assertTrue(p.all { it.despuesMs in 1L..TecladoPax.LATIDO_MS })
+        assertTrue(TecladoPax.LATIDO_MS < 500L)
+        // Las pausas van más lentas que las teclas: lo que va en camino alcanza a llegar.
+        assertTrue(TecladoPax.LATIDO_MS >= 3 * TecladoPax.PAUSA_TECLA_LENTA_MS)
+        // Despertar: lo primero son latidos (solo reportes vacíos), medio segundo o más, también con la PAX
+        // ya conectada (hasta la v497 se empezaba en el acto).
+        val despertar = p.takeWhile { it.reporte[2] == 0.toByte() }
+        assertEquals(TecladoPax.LATIDOS_DESPERTAR, despertar.size)
+        assertTrue(TecladoPax.duracionMs(despertar) >= 500L)
+        // Los números y el Enter, a PAUSA_NUMERO_MS o más (v496: a 40 ms llegaban; v497: a 30 se perdían).
+        assertTrue(TecladoPax.PAUSA_NUMERO_MS > 40L)
+        val ultimoSupr = p.indexOfLast { it.reporte[2] == TecladoPax.SUPR.toByte() }
+        val numeros = p.drop(ultimoSupr + 2).dropWhile { it.reporte[2] == 0.toByte() }
+        assertTrue(numeros.all { it.despuesMs >= TecladoPax.PAUSA_NUMERO_MS })
+        assertEquals(TecladoPax.teclas(num), numeros.map { it.reporte[2].toInt() }.filter { it != 0 })
+        // Las pausas que lo arreglaron duran lo mismo que en la v497: desde cada 0 del foco hasta la tecla que
+        // sigue, 0.4 s o más; del último supr al primer número, 0.4 s o más; del primer número al segundo, 0.6 s.
+        fun desde(i: Int): Long {
+            val j = (i + 1 until p.size).first { p[it].reporte[2] != 0.toByte() }
+            return TecladoPax.duracionMs(p.subList(i, j))
+        }
+        val ceros = p.indices.filter { p[it].reporte[2] == TecladoPax.TOMAR_FOCO.toByte() }.take(TecladoPax.CEROS_FOCO)
+        for (c in ceros) assertTrue("tras el 0 en $c: ${desde(c)} ms", desde(c) >= 390L)
+        assertTrue(desde(ultimoSupr) >= 390L)
+        val iPrimero = p.indexOf(numeros.first())
+        assertTrue(desde(iPrimero) >= 600L)
+        // Al final, después del Enter suelto, latidos: si se perdió su «soltar», la PAX no repite el Enter.
+        val iEnter = p.indexOfLast { it.reporte[2] == TecladoPax.ENTER.toByte() }
+        val tras = p.drop(iEnter + 1)
+        assertTrue(tras.all { it.reporte.contentEquals(vacio) })
+        assertEquals(1 + TecladoPax.LATIDOS_AL_FINAL, tras.size)
+        // La caja queda vacía con estas teclas, esté donde esté el cursor (como en la v495).
+        val caja = "01-01-00259-0029558".length
+        for (cursor in 0..caja) {
+            val texto = StringBuilder("x".repeat(caja))
+            var c = cursor
+            for (x in p.take(ultimoSupr + 1)) {
+                when (x.reporte[2].toInt()) {
+                    0x27 -> { texto.insert(c, '0'); c++ }
+                    TecladoPax.BORRAR -> if (c > 0) { texto.deleteCharAt(c - 1); c-- }
+                    TecladoPax.SUPR -> if (c < texto.length) texto.deleteCharAt(c)
+                }
+            }
+            assertEquals("cursor en $cursor", "", texto.toString())
+        }
+        // Lo que tarda: un número de 16 dígitos ya conectado, menos de 8.5 s; el más largo, recién conectado,
+        // menos de 10 s.
+        val ms16 = TecladoPax.duracionMs(p)
+        assertTrue("tarda $ms16 ms", ms16 < 8_500L)
+        val ms = TecladoPax.ANTES_DE_ESCRIBIR_LENTO_MS + TecladoPax.duracionMs(TecladoPax.pasosMandar("0".repeat(20)))
+        assertTrue("tarda $ms ms", ms < 10_000L)
+        // Con Gala.PAX_PAUSADO en false, los reportes de la v497, todos a la misma distancia.
+        val v497 = TecladoPax.reportesMandarConFoco(num)
+        val parejos = TecladoPax.pasosParejos(v497, TecladoPax.PAUSA_TECLA_LENTA_MS)
+        assertEquals(v497.size, parejos.size)
+        for (i in v497.indices) assertArrayEquals(v497[i], parejos[i].reporte)
+        assertEquals(v497.size * TecladoPax.PAUSA_TECLA_LENTA_MS, TecladoPax.duracionMs(parejos))
+        // El aviso de fallo cuenta teclas, no reportes: en el despertar va en la 1; al final, en la última.
+        val total = TecladoPax.teclasEn(p)
+        assertEquals(TecladoPax.CEROS_FOCO + TecladoPax.RETROCESOS_FOCO + TecladoPax.SUPR_FOCO + num.length + 1, total)
+        assertEquals(1, TecladoPax.teclaEn(p, 0))
+        assertEquals(1, TecladoPax.teclaEn(p, TecladoPax.LATIDOS_DESPERTAR))
+        assertEquals(total, TecladoPax.teclaEn(p, p.size - 1))
+        assertEquals(1, TecladoPax.teclasEn(emptyList()))
+    }
+
     /** v493 · Para la PAX nueva (Bluebird SP60): borrar a los dos lados, sin Ctrl+A ni Fin, y paso lento. */
     @Test fun borraEnLosDosLados() {
         val b = TecladoPax.reportesBorrarRobusto()
