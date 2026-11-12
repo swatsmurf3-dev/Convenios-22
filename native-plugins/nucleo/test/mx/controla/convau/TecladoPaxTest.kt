@@ -233,6 +233,60 @@ class TecladoPaxTest {
         assertEquals(1, TecladoPax.teclasEn(emptyList()))
     }
 
+    /**
+     * v502 · En el video de Angel el teclado de la PAX aparecía a medio número y se comía los que llegaban:
+     * después del primer número se espera a que salga, y antes del Enter a que la caja termine.
+     */
+    @Test fun esperaAlTecladoDeLaPax() {
+        val vacio = ByteArray(8)
+        val num = "0101002590029558"
+        val p = TecladoPax.pasosMandarConTeclado(num)
+        val v501 = TecladoPax.pasosMandar(num)
+        fun teclasDe(x: List<TecladoPax.Paso>) = x.map { it.reporte[2].toInt() }.filter { it != 0 }
+        // Las mismas teclas de la v501 (y de la v497), en el mismo orden: solo cambian dos esperas.
+        assertEquals(teclasDe(v501), teclasDe(p))
+        assertEquals(teclasDe(TecladoPax.pasosParejos(TecladoPax.reportesMandarConFoco(num), 30L)), teclasDe(p))
+        assertTrue(p.all { it.reporte.size == 8 && it.reporte[0] == 0.toByte() })
+        // Lo de la v501 sigue: toda tecla se suelta en el reporte siguiente y nunca pasan más de LATIDO_MS sin reporte.
+        for (k in p.indices) if (p[k].reporte[2] != 0.toByte()) assertArrayEquals("tecla en $k", vacio, p[k + 1].reporte)
+        assertTrue(p.all { it.despuesMs in 1L..TecladoPax.LATIDO_MS })
+        // Hasta el primer número, igual que la v501 (despertar, foco, borrado y la pausa de antes de los números).
+        val ultimoSupr = p.indexOfLast { it.reporte[2] == TecladoPax.SUPR.toByte() }
+        val iPrimero = (ultimoSupr + 1 until p.size).first { p[it].reporte[2] != 0.toByte() }
+        for (k in 0..iPrimero) {
+            assertArrayEquals("paso $k", v501[k].reporte, p[k].reporte)
+            assertEquals("paso $k", v501[k].despuesMs, p[k].despuesMs)
+        }
+        // Del primer número al segundo, 2 s o más: el teclado de la PAX sale y la pantalla se acomoda.
+        fun hastaLaSiguiente(i: Int): Long {
+            val j = (i + 1 until p.size).first { p[it].reporte[2] != 0.toByte() }
+            return TecladoPax.duracionMs(p.subList(i, j))
+        }
+        assertTrue("tras el primero: ${hastaLaSiguiente(iPrimero)} ms", hastaLaSiguiente(iPrimero) >= 2_000L)
+        // Más que la pausa de la v501, que no alcanzaba.
+        assertTrue(TecladoPax.LATIDOS_TECLADO > TecladoPax.LATIDOS_PRIMER_NUMERO)
+        // Los demás números, al paso de la v501 (PAUSA_NUMERO_MS por reporte).
+        val iEnter = p.indexOfLast { it.reporte[2] == TecladoPax.ENTER.toByte() }
+        val iUltimo = (iEnter - 1 downTo 0).first { p[it].reporte[2] != 0.toByte() }
+        val segundo = (iPrimero + 1 until p.size).first { p[it].reporte[2] != 0.toByte() }
+        assertTrue(p.subList(segundo, iUltimo + 2).all { it.despuesMs == TecladoPax.PAUSA_NUMERO_MS })
+        // Del último número al Enter, medio segundo o más: la caja termina antes de buscar.
+        assertTrue("antes del Enter: ${hastaLaSiguiente(iUltimo)} ms", hastaLaSiguiente(iUltimo) >= 500L)
+        // Después del Enter suelto, solo latidos (como en la v501).
+        val tras = p.drop(iEnter + 1)
+        assertTrue(tras.all { it.reporte.contentEquals(vacio) })
+        assertEquals(1 + TecladoPax.LATIDOS_AL_FINAL, tras.size)
+        // Un número de un dígito: el primero, la espera, y el Enter.
+        assertEquals(listOf(TecladoPax.tecla('7')!!, TecladoPax.ENTER), teclasDe(TecladoPax.pasosMandarConTeclado("7")).takeLast(2))
+        // Lo que tarda: 16 dígitos ya conectada, menos de 10.5 s; el más largo recién conectada, menos de 12 s.
+        val ms16 = TecladoPax.duracionMs(p)
+        assertTrue("tarda $ms16 ms", ms16 < 10_500L)
+        val ms = TecladoPax.ANTES_DE_ESCRIBIR_LENTO_MS + TecladoPax.duracionMs(TecladoPax.pasosMandarConTeclado("0".repeat(20)))
+        assertTrue("tarda $ms ms", ms < 12_000L)
+        // El aviso de fallo cuenta las mismas teclas que la v501.
+        assertEquals(TecladoPax.teclasEn(v501), TecladoPax.teclasEn(p))
+    }
+
     /** v493 · Para la PAX nueva (Bluebird SP60): borrar a los dos lados, sin Ctrl+A ni Fin, y paso lento. */
     @Test fun borraEnLosDosLados() {
         val b = TecladoPax.reportesBorrarRobusto()

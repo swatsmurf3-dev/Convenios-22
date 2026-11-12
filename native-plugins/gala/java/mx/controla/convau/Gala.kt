@@ -491,6 +491,16 @@ object Gala {
      */
     const val PAX_PAUSADO = true
 
+    /**
+     * v502 · «Mandar a la PAX» espera a que salga el teclado de la PAX: 2 s
+     * después del primer número y 0.5 s antes del Enter
+     * (TecladoPax.pasosMandarConTeclado). En el video de Angel el teclado de la
+     * PAX aparecía a medio número y los números de ese momento se perdían.
+     * false = el envío de la v501. Va sobre PAX_PAUSADO: con ese en false,
+     * tampoco aplica. PLAN-GALA §45.
+     */
+    const val PAX_ESPERA_TECLADO = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */
