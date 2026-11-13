@@ -805,8 +805,13 @@ object FirebaseNativeBridge {
     //   intentosContacto    v465 · los intentos de contacto de todos los
     //                       teléfonos del gestor (ContactoCompartido). Este no
     //                       lo escucha JS. Necesita su regla en Firebase.
+    //   lecturaPax          v503 · lo que el lector del Bluebird leyó de la app
+    //                       del banco y la sesión de lectura de la ficha
+    //                       (LecturaPax, LecturaPaxNube). Tampoco lo escucha JS.
+    //                       Necesita su regla en Firebase.
     private val NODOS_OBSERVADOS = listOf("compromisos", "plantillasMensajes", "zonas", "fotosMini") +
-        (if (Gala.INTENTOS_COMPARTIDOS) listOf(ContactoCompartido.NODO) else emptyList())
+        (if (Gala.INTENTOS_COMPARTIDOS) listOf(ContactoCompartido.NODO) else emptyList()) +
+        (if (Gala.LECTOR_BANCO) listOf(LecturaPax.NODO) else emptyList())
 
     /** Una lectura de un nodo: el valor crudo (null = el nodo no existe) y cuándo llegó. */
     class Lectura(val valor: Any?, val ms: Long, val hijos: Int)

@@ -149,6 +149,9 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
     /** v489 · «Mandar a la PAX» (Gala.MANDAR_PAX): el botón de la tarjeta y su panel. */
     private var pax: FichaPaxGala? = null
 
+    /** v503 · «Leer de la PAX» (Gala.LECTOR_BANCO): lo que el Bluebird lee de la app del banco, debajo de la tarjeta. */
+    private var lectura: FichaLecturaGala? = null
+
     private fun dp(v: Float) = Gala.dp(ctx, v)
 
     // ═════════════════════════════════════════════════════════════════
@@ -275,15 +278,26 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
 
         if (Gala.FICHA_CONSULTA) montarConsulta()
         if (Gala.MANDAR_PAX) montarPax()
+        if (Gala.LECTOR_BANCO) montarLectura()
     }
 
     /** v489 · El botón «Mandar a la PAX» y el panel de la primera vez (FichaPaxGala). */
     private fun montarPax() {
         try {
-            pax = FichaPaxGala(hoja, raiz) { texto, error -> mostrarAviso(texto, error) }.also { it.montar() }
+            pax = FichaPaxGala(hoja, raiz, { texto, error -> mostrarAviso(texto, error) }, { lectura?.empezar() }).also { it.montar() }
         } catch (err: Throwable) {
             Traza.anota("FichaHojaGala.pax", err)
             pax = null
+        }
+    }
+
+    /** v503 · «Leer de la PAX» y lo que el Bluebird leyó (FichaLecturaGala). */
+    private fun montarLectura() {
+        try {
+            lectura = FichaLecturaGala(raiz) { texto, error -> mostrarAviso(texto, error) }.also { it.montar() }
+        } catch (err: Throwable) {
+            Traza.anota("FichaHojaGala.lectura", err)
+            lectura = null
         }
     }
 
@@ -387,6 +401,11 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
         pintarNumero(numCliente)
         pax?.let {
             try { it.pintar(numCliente) } catch (err: Throwable) { Traza.anota("FichaHojaGala.paxPintar", err) }
+        }
+        lectura?.let {
+            try { it.pintar(clienteId, nombreVisible, TecladoPax.digitos(numCliente).isNotEmpty()) } catch (err: Throwable) {
+                Traza.anota("FichaHojaGala.lecturaPintar", err)
+            }
         }
         pintarAcciones(nombreVisible, telefono, mostrarWhatsapp, domicilio)
 
@@ -847,6 +866,7 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
     /** Con la hoja a la vista: el anillo gira y el brillo cruza la tarjeta. */
     fun alArrancar() {
         pax?.alArrancar()
+        lectura?.alArrancar()
         if (animGiro == null) {
             animGiro = ValueAnimator.ofFloat(0f, 360f).apply {
                 duration = 14000L
@@ -887,6 +907,7 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
         brillo.visibility = View.INVISIBLE
         aviso.removeCallbacks(quitarAviso)
         pax?.alParar()
+        lectura?.alParar()
     }
 }
 
