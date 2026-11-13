@@ -52,6 +52,106 @@ class LecturaPaxTest {
         "Plazo", "0 semanas", "Total a pagar con el plan", "$1,033", "Formalizar plan",
     )
 
+    // v506 · Lo que leyó el Bluebird de la app del banco de verdad (13-nov, «Copiar lo leído»): sin la
+    // barra de pasos, que esa app no deja ver a la accesibilidad. Solo cifras, sin datos del cliente.
+    private val realSugerido = listOf("Pago sugerido", "Pago sugerido", "$242", "Atraso", "Moratorios", "$0", "$0", "Cobrar",
+        "Pago requerido Cobra $0", "Pago para liquidar $8,400")
+    private val realRequerido = listOf("Pago requerido", "Pago requerido", "$0", "Atraso", "Moratorios", "$0", "$0", "Cobrar",
+        "Ir a Pago de otra cantidad", "Pago para liquidar $8,400")
+    private val realSinPlanes = listOf("Atención", "Lo sentimos! El cliente no tiene planes de pago disponibles", "Cancelar", "Reintentar")
+
+    @Test fun laAppDelBancoDeVerdad() {
+        // De la barra solo sale el «Cobra» de «Pago requerido Cobra $0»: no basta, la reconocen sus etiquetas.
+        assertEquals(1, LecturaPax.pasosEn(realSugerido))
+        assertFalse(LecturaPax.esLaAppDelBanco(realSugerido))
+        val s = LecturaPax.leerTextos(realSugerido)!!
+        assertEquals(LecturaPax.Pantalla.SUGERIDO, s.pantalla)
+        assertEquals(
+            mapOf(LecturaPax.SUGERIDO to 242L, LecturaPax.ATRASO to 0L, LecturaPax.MORATORIOS to 0L,
+                LecturaPax.REQUERIDO to 0L, LecturaPax.LIQUIDAR to 8400L),
+            s.cifras,
+        )
+        val r = LecturaPax.leerTextos(realRequerido)!!
+        assertEquals(LecturaPax.Pantalla.REQUERIDO, r.pantalla)
+        assertEquals(mapOf(LecturaPax.REQUERIDO to 0L, LecturaPax.ATRASO to 0L, LecturaPax.MORATORIOS to 0L, LecturaPax.LIQUIDAR to 8400L), r.cifras)
+        // El aviso de que no tiene campaña es una pantalla (ya no sale como «no reconocida»).
+        val sp = LecturaPax.leerTextos(realSinPlanes)!!
+        assertEquals(LecturaPax.Pantalla.SIN_PLANES, sp.pantalla)
+        assertTrue(sp.cifras.isEmpty())
+        assertNull(sp.plan)
+        assertEquals("sinplanes", LecturaPax.clave(sp))
+        // Las tres juntas en la ficha.
+        val valor = mapOf(
+            "sesion" to mapOf("c" to "k1", "ms" to 1000L),
+            "pantallas" to mapOf(
+                "sugerido" to LecturaPax.aMapa(s) + ("ms" to 1500L),
+                "requerido" to LecturaPax.aMapa(r) + ("ms" to 1600L),
+                "sinplanes" to LecturaPax.aMapa(sp) + ("ms" to 1700L),
+            ),
+        )
+        val j = LecturaPax.juntar(valor, "k1", 5000L)!!
+        assertEquals(listOf(LecturaPax.Pantalla.SUGERIDO, LecturaPax.Pantalla.REQUERIDO, LecturaPax.Pantalla.SIN_PLANES), j.pantallas)
+        assertEquals(listOf("Requerido $0 · Sugerido $242", "Atraso $0 · Moratorios $0", "Liquidar $8,400"), LecturaPax.renglones(j))
+        assertTrue(j.planes.isEmpty())
+        assertEquals("Leído: Pago sugerido · Pago requerido · Sin planes de pago. " + LecturaPax.GUARDADO,
+            LecturaPax.estado(j, false, TimeZone.getTimeZone("UTC"), LecturaPax.GUARDADO))
+    }
+
+    /** v506 · Lo que se escribe en el cliente con lo leído. */
+    @Test fun loLeidoSeGuardaEnElCliente() {
+        val hoy = "2026-11-13"
+        fun j(vararg c: Pair<String, Long>) = LecturaPax.Juntada(1000L, mapOf(*c), emptyList(), listOf(LecturaPax.Pantalla.SUGERIDO), 2000L, "")
+        val alCorriente = j(LecturaPax.REQUERIDO to 0L, LecturaPax.SUGERIDO to 242L, LecturaPax.ATRASO to 0L, LecturaPax.MORATORIOS to 0L)
+        // Cifras de antes y días: con Atraso $0 va al corriente; la fecha es la de hoy y fechaDato (de cargas viejas) se quita.
+        val antes = mapOf("pagoRequerido" to 971L, "pagoSugerido" to 1339.0, "pagoFecha" to "2026-11-04", "diasAtraso" to 23L, "fechaDato" to "4/11/2026")
+        assertEquals(
+            mapOf("pagoRequerido" to 0L, "pagoSugerido" to 242L, "pagoFecha" to hoy, "fechaDato" to null, "diasAtraso" to 0L),
+            LecturaPax.aGuardar(antes, alCorriente, hoy),
+        )
+        // Ya guardado (Firebase da los números como Double): nada que escribir.
+        assertNull(LecturaPax.aGuardar(mapOf("pagoRequerido" to 0L, "pagoSugerido" to 242.0, "pagoFecha" to hoy, "diasAtraso" to 0.0), alCorriente, hoy))
+        // Con atraso, los días se quedan y dicen de qué fecha son.
+        val debe = j(LecturaPax.REQUERIDO to 971L, LecturaPax.SUGERIDO to 1339L, LecturaPax.ATRASO to 948L)
+        val conDias = mapOf("pagoRequerido" to 900L, "pagoSugerido" to "1250", "pagoFecha" to "2026-11-04", "diasAtraso" to 23L)
+        val g = LecturaPax.aGuardar(conDias, debe, hoy)!!
+        assertEquals(mapOf("pagoRequerido" to 971L, "pagoSugerido" to 1339L, "pagoFecha" to hoy, "diasFecha" to "2026-11-04"), g)
+        // Otra lectura el mismo día: los días siguen siendo del 4, nada que escribir.
+        assertNull(LecturaPax.aGuardar(conDias + g, debe, hoy))
+        // La fecha de los días también sale de fechaDato (D/M/AAAA).
+        assertEquals("2026-11-04", LecturaPax.aGuardar(mapOf("diasAtraso" to 23L, "fechaDato" to "4/11/2026"), debe, hoy)!!["diasFecha"])
+        // Debe y no tenía días (o tenía 0): se quitan; no se sabe cuántos.
+        assertEquals(
+            mapOf("pagoRequerido" to 971L, "pagoSugerido" to 1339L, "pagoFecha" to hoy, "diasAtraso" to null),
+            LecturaPax.aGuardar(mapOf("pagoRequerido" to 0L, "pagoSugerido" to 242L, "pagoFecha" to "2026-11-04", "diasAtraso" to 0L), debe, hoy),
+        )
+        // Los días de hoy (la carga de hoy): sin fecha aparte.
+        assertEquals(mapOf("pagoSugerido" to 1339L), LecturaPax.aGuardar(mapOf("pagoRequerido" to 971L, "pagoSugerido" to 1300L, "pagoFecha" to hoy, "diasAtraso" to 23L), debe, hoy))
+        // Sin el Atraso leído, los días no se tocan.
+        assertEquals(mapOf("pagoRequerido" to 971L, "pagoSugerido" to 1339L, "pagoFecha" to hoy),
+            LecturaPax.aGuardar(mapOf("diasAtraso" to 23L), j(LecturaPax.REQUERIDO to 971L, LecturaPax.SUGERIDO to 1339L), hoy))
+        // Sin el requerido o sin el sugerido no se guarda, y el estado dice qué falta.
+        val soloRequerido = LecturaPax.Juntada(1000L, mapOf(LecturaPax.REQUERIDO to 971L), emptyList(), listOf(LecturaPax.Pantalla.REQUERIDO), 2000L, "")
+        assertNull(LecturaPax.aGuardar(antes, soloRequerido, hoy))
+        assertEquals(LecturaPax.FALTA_SUGERIDO, LecturaPax.faltaParaGuardar(soloRequerido))
+        assertNull(LecturaPax.faltaParaGuardar(alCorriente))
+        assertNull(LecturaPax.faltaParaGuardar(soloRequerido.copy(pantallas = emptyList())))
+        // Los textos.
+        val utc = TimeZone.getTimeZone("UTC")
+        assertEquals("Leído: Pago sugerido. Guardado en el cliente.", LecturaPax.estado(alCorriente, false, utc, LecturaPax.GUARDADO))
+        assertEquals("Leído: Pago sugerido. " + LecturaPax.PRUEBA, LecturaPax.estado(alCorriente, false, utc))
+        assertEquals("No se pudo guardar en el cliente (sin sesión nativa).", LecturaPax.noGuardo("sin sesión nativa"))
+        assertTrue(LecturaPax.noGuardo(" ").contains("sin detalle"))
+        for (t in listOf(LecturaPax.GUARDADO, LecturaPax.FALTA_SUGERIDO, LecturaPax.SIN_CAMPANA)) assertTrue("vacío: «$t»", t.isNotBlank())
+        // Las fechas, a mano.
+        val c = java.util.Calendar.getInstance(utc).apply { clear(); set(2026, 10, 13, 23, 59) }
+        assertEquals(hoy, LecturaPax.hoyISO(c.timeInMillis, utc))
+        assertEquals("2026-11-14", LecturaPax.hoyISO(c.timeInMillis + 60_000L, utc))
+        assertEquals(hoy, LecturaPax.iso("13/11/2026"))
+        assertEquals("2026-01-05", LecturaPax.iso("2026-1-5"))
+        assertNull(LecturaPax.iso("ayer"))
+        assertNull(LecturaPax.iso(null))
+    }
+
     @Test fun reconoceLasPantallas() {
         assertEquals(LecturaPax.Pantalla.SUGERIDO, LecturaPax.pantalla(sugeridoEnColumnas))
         assertEquals(LecturaPax.Pantalla.SUGERIDO, LecturaPax.pantalla(sugeridoEnRenglones))

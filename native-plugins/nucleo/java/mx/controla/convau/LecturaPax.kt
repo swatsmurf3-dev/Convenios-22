@@ -47,7 +47,14 @@ import kotlin.math.min
  * NO SE GUARDA: la promoción (lo que se ahorra; CLAUDE.md §11: nunca en los
  * mensajes) ni «Pagos atrasados» (los mensajes van en días, no en periodos). El
  * nombre que sale en el plan solo sirve para avisar si no coincide con el
- * cliente. En la v503 nada de esto se guarda en el cliente: solo se ve.
+ * cliente. En la v503 nada de esto se guardaba en el cliente: solo se veía.
+ * v506 (Gala.GUARDAR_LECTURA): el requerido y el sugerido se guardan en el
+ * cliente con la fecha de hoy (aGuardar); la campaña, todavía no.
+ *
+ * v506 · LA APP DEL BANCO REAL (com.bancoazteca.cobranzamovil, 13-nov) no deja
+ * ver su barra de pasos a la accesibilidad: el lector la reconoce por sus
+ * etiquetas (firmaSinBarra). Su aviso «El cliente no tiene planes de pago
+ * disponibles» es la pantalla SIN_PLANES (sin campaña).
  *
  * Kotlin PURO (CLAUDE.md §1). Lo prueba LecturaPaxTest. Ningún texto sale vacío
  * (CLAUDE.md §8).
@@ -76,8 +83,11 @@ object LecturaPax {
     /** v505 · El lector cuenta lo que ve (`lector`) cada tanto, aunque no reconozca nada. */
     const val LATIDO_MS = 15_000L
 
-    /** v505 · La versión del lector: si el Bluebird trae otra, la ficha pide instalarle el APK nuevo. */
-    const val BUILD_LECTOR = "v505"
+    /**
+     * v505 · La versión del lector: si el Bluebird trae otra, la ficha pide instalarle el APK nuevo.
+     * v506: el aviso «no tiene planes de pago» lo reconoce el lector.
+     */
+    const val BUILD_LECTOR = "v506"
 
     /** Topes al recorrer una pantalla: textos que se toman y nodos que se visitan. */
     const val MAX_TEXTOS = 300
@@ -109,7 +119,13 @@ object LecturaPax {
         REQUERIDO("requerido", "Pago requerido"),
         ATRASO("atraso", "Explica el atraso"),
         PLAN("plan", "Plan de campaña"),
+
+        /** v506 · El aviso «El cliente no tiene planes de pago disponibles»: sin campaña. */
+        SIN_PLANES("sinplanes", "Sin planes de pago"),
     }
+
+    /** v506 · Lo que dice el aviso de la app del banco cuando el cliente no tiene campaña. */
+    private const val SIN_PLANES_FRASE = "no tiene planes de pago"
 
     // Las cifras: claves en Firebase y en lo juntado.
     const val REQUERIDO = "requerido"
@@ -179,7 +195,8 @@ object LecturaPax {
     private fun firmaSinBarra(n: List<String>): Boolean {
         fun hay(et: String) = n.any { empiezaCon(it, et) }
         return (hay("moratorios") && (hay("pago sugerido") || hay("pago requerido") || hay("saldo atrasado"))) ||
-            hay("explica el problema del atraso") || hay("total a pagar con el plan")
+            hay("explica el problema del atraso") || hay("total a pagar con el plan") ||
+            n.any { it.contains(SIN_PLANES_FRASE) }
     }
 
     /** ¿Es una pantalla de la app del banco? Con su barra de pasos o, sin ella, con sus etiquetas. */
@@ -211,6 +228,7 @@ object LecturaPax {
     fun pantalla(textos: List<String>): Pantalla? {
         if (!esDelBanco(textos)) return null
         val todo = textos.joinToString(" | ") { normal(it) }
+        if (todo.contains(SIN_PLANES_FRASE)) return Pantalla.SIN_PLANES
         if (todo.contains("explica el problema del atraso")) return Pantalla.ATRASO
         if (todo.contains("el mejor plan para") || todo.contains("total a pagar con el plan") || todo.contains("formalizar plan")) return Pantalla.PLAN
         if (Regex("pago sugerido(?! para hoy)").containsMatchIn(todo)) return Pantalla.SUGERIDO
@@ -263,6 +281,7 @@ object LecturaPax {
             "total a pagar con el plan" to PLAN_TOTAL,
             "plazo" to PLAZO,
         ),
+        Pantalla.SIN_PLANES to emptyList(),
     ).mapValues { (_, v) -> v.sortedByDescending { it.first.length } }
 
     private class Item(val i: Int, val x: Texto, val n: String)
@@ -729,9 +748,9 @@ object LecturaPax {
      * por qué: el Bluebird trae otra versión, vio una pantalla con cifras y no la reconoció, sigue
      * en la que leyó antes de tocar «Leer de la PAX», o qué fue lo último que vio.
      */
-    fun estado(j: Juntada, sinRegla: Boolean, zona: TimeZone): String {
+    fun estado(j: Juntada, sinRegla: Boolean, zona: TimeZone, guardado: String? = null): String {
         if (sinRegla) return SIN_REGLA
-        if (j.pantallas.isNotEmpty()) return "Leído: " + j.pantallas.joinToString(" · ") { it.nombre } + ". " + PRUEBA
+        if (j.pantallas.isNotEmpty()) return "Leído: " + j.pantallas.joinToString(" · ") { it.nombre } + ". " + (guardado ?: PRUEBA)
         val l = j.lector ?: return SIN_LECTOR
         if (l.build != BUILD_LECTOR) return otraVersion(l.build)
         j.visto?.let {
@@ -772,6 +791,99 @@ object LecturaPax {
     fun otraVersion(build: String): String =
         "En el Bluebird está " + (build.trim().takeIf { it.isNotEmpty() }?.let { "la $it" } ?: "una versión anterior") +
             " de Conv·AU: instálale el APK nuevo para que lea."
+
+    // ── v506 · Lo leído se guarda en el cliente (Gala.GUARDAR_LECTURA) ──
+
+    const val GUARDADO = "Guardado en el cliente."
+    const val FALTA_SUGERIDO = "Para guardarlo en el cliente, abre también Pago sugerido en el Bluebird."
+    const val SIN_CAMPANA = "Sin campaña: el banco dice que no tiene planes de pago."
+
+    /** Cuando no se pudo guardar, con el motivo (CLAUDE.md §8). */
+    fun noGuardo(motivo: String?): String =
+        "No se pudo guardar en el cliente (" + (motivo?.trim()?.takeIf { it.isNotEmpty() } ?: "sin detalle") + ")."
+
+    /** Qué falta para guardar: null si ya hay requerido y sugerido (la pantalla Pago sugerido trae los dos) o si no llegó nada. */
+    fun faltaParaGuardar(j: Juntada): String? =
+        if (j.pantallas.isEmpty() || (j.cifras[REQUERIDO] != null && j.cifras[SUGERIDO] != null)) null else FALTA_SUGERIDO
+
+    /** «2026-11-13», a mano (CLAUDE.md §7), como `pagoFecha` de la hoja Mensaje y de la carga del banco. */
+    fun hoyISO(ms: Long, zona: TimeZone): String {
+        val c = Calendar.getInstance(zona).apply { timeInMillis = ms }
+        return c.get(Calendar.YEAR).toString() + "-" + (c.get(Calendar.MONTH) + 1).toString().padStart(2, '0') + "-" +
+            c.get(Calendar.DAY_OF_MONTH).toString().padStart(2, '0')
+    }
+
+    /** Una fecha guardada («2026-11-13» o «13/11/2026») como «2026-11-13»; null si no se entiende. */
+    fun iso(v: Any?): String? {
+        val t = (v as? String)?.trim().orEmpty()
+        Regex("^(\\d{4})-(\\d{1,2})-(\\d{1,2})").find(t)?.let {
+            return it.groupValues[1] + "-" + it.groupValues[2].padStart(2, '0') + "-" + it.groupValues[3].padStart(2, '0')
+        }
+        Regex("^(\\d{1,2})/(\\d{1,2})/(\\d{4})").find(t)?.let {
+            return it.groupValues[3] + "-" + it.groupValues[2].padStart(2, '0') + "-" + it.groupValues[1].padStart(2, '0')
+        }
+        return null
+    }
+
+    /** Lo guardado y lo nuevo valen lo mismo (Firebase da los números como Long, Double o texto). */
+    private fun igual(a: Any?, b: Any?): Boolean {
+        if (a == null || b == null) return a == null && b == null
+        if (a !is String || b !is String) {
+            val na = if (a is Number) Math.round(a.toDouble()) else (a as? String)?.trim()?.toLongOrNull()
+            val nb = if (b is Number) Math.round(b.toDouble()) else (b as? String)?.trim()?.toLongOrNull()
+            if (na != null && nb != null) return na == nb
+        }
+        return a.toString() == b.toString()
+    }
+
+    /**
+     * v506 · Lo que se escribe en el cliente (`clientes/<k>`, update) con lo que leyó el Bluebird
+     * para él: el requerido, el sugerido y `pagoFecha` = hoy, la fecha de las cifras, como la escriben
+     * la carga del banco y la hoja Mensaje (herramientas/archivos-del-banco.md: «Va siempre junto con
+     * requerido, sugerido y atraso»). Así las toman la hoja Mensaje, «Del banco», el renglón de
+     * Clientes y el resumen. Hacen falta los dos (la pantalla Pago sugerido trae los dos): null si
+     * falta uno.
+     *
+     * LOS DÍAS DE ATRASO no salen en el Bluebird (su «Atraso» es dinero):
+     *   · Atraso $0: va al corriente, `diasAtraso` = 0.
+     *   · Atraso de más de $0 y el cliente con días: se quedan, y `diasFecha` dice de qué fecha son
+     *     (la de las cifras de antes; FichaConsulta.fechaDias lo dice en la ficha y el resumen).
+     *   · Atraso de más de $0 y el cliente sin días (o en 0): se quitan; debe, pero no se sabe cuántos.
+     * `fechaDato` (de cargas viejas) se quita: manda sobre `pagoFecha` y dejaría la fecha vieja.
+     *
+     * Solo lo que cambia; null si ya está todo igual (no se escribe dos veces lo mismo). Un valor
+     * null en el mapa borra el campo (updateChildren).
+     */
+    fun aGuardar(cliente: Map<String, Any?>, j: Juntada, hoyISO: String): Map<String, Any?>? {
+        val req = j.cifras[REQUERIDO] ?: return null
+        val sug = j.cifras[SUGERIDO] ?: return null
+        val cambios = LinkedHashMap<String, Any?>()
+        cambios["pagoRequerido"] = req
+        cambios["pagoSugerido"] = sug
+        cambios["pagoFecha"] = hoyISO
+        cambios["fechaDato"] = null
+        val atraso = j.cifras[ATRASO]
+        if (atraso != null) {
+            val dias = numero(cliente["diasAtraso"])
+            when {
+                atraso <= 0L -> {
+                    cambios["diasAtraso"] = 0L
+                    cambios["diasFecha"] = null
+                }
+                dias == null || dias <= 0L -> {
+                    cambios["diasAtraso"] = null
+                    cambios["diasFecha"] = null
+                }
+                else -> {
+                    // Se quedan los días: de la fecha que ya decían o de la de las cifras de antes.
+                    val deCuando = iso(cliente["diasFecha"]) ?: iso(cliente["fechaDato"]) ?: iso(cliente["pagoFecha"])
+                    cambios["diasFecha"] = deCuando?.takeIf { it < hoyISO }
+                }
+            }
+        }
+        val reales = cambios.filter { (k, v) -> !igual(cliente[k], v) }
+        return if (reales.isEmpty()) null else LinkedHashMap(reales)
+    }
 
     /** Cuando no se pudo copiar lo leído, con lo que dijo Android (CLAUDE.md §8). */
     fun noCopio(detalle: String?): String =

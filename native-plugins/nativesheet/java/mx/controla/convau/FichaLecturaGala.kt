@@ -41,6 +41,13 @@ import java.util.TimeZone
  * sugerido, el requerido y la campaña si la hay. Lo de este cliente que acaba
  * de leer el Bluebird manda; si no, lo del cliente. El texto: ResumenCliente
  * (nucleo, JUnit). PLAN-GALA.md §51.
+ *
+ * v506 · LO LEÍDO SE GUARDA EN EL CLIENTE (Gala.GUARDAR_LECTURA): con el
+ * requerido y el sugerido de esta sesión, cada vez que se pinta la caja se
+ * escribe en `clientes/<k>` lo que cambió (LecturaPax.aGuardar: el requerido, el
+ * sugerido, `pagoFecha` = hoy y los días de atraso según el Atraso leído). El
+ * estado dice «Guardado en el cliente.», qué falta o por qué no se pudo. Lo
+ * escribe el celular, nunca el Bluebird. PLAN-GALA.md §53.
  */
 class FichaLecturaGala(
     private val raiz: View,
@@ -67,6 +74,9 @@ class FichaLecturaGala(
     private var nombre = ""
     private var mostrar = false
     private var crudo = ""
+
+    /** v506 · La última escritura en el cliente falló (el estado va en ámbar). */
+    private var guardadoFallo = false
 
     /** El fondo de los dos botones: borde de oro con su toque. */
     private fun fondoBoton(): RippleDrawable {
@@ -177,9 +187,12 @@ class FichaLecturaGala(
             cifras.visibility = if (renglones.isEmpty()) View.GONE else View.VISIBLE
             pintarCampana(j)
             val sinRegla = LecturaPaxNube.sinRegla()
+            // v506 · Lo leído, al cliente; el estado lo dice.
+            val guardado = guardar(j)
             // v505 · Mientras no llega nada, el estado dice por qué (y en ámbar si hay algo que hacer).
-            estado.text = LecturaPax.estado(j, sinRegla, TimeZone.getDefault())
-            estado.setTextColor(ContextCompat.getColor(ctx, if (LecturaPax.estadoEsAviso(j, sinRegla)) R.color.gala_ambar else R.color.gala_tenue))
+            estado.text = LecturaPax.estado(j, sinRegla, TimeZone.getDefault(), guardado)
+            val enAmbar = LecturaPax.estadoEsAviso(j, sinRegla) || (guardado != null && guardadoFallo)
+            estado.setTextColor(ContextCompat.getColor(ctx, if (enAmbar) R.color.gala_ambar else R.color.gala_tenue))
             crudo = j.crudo
             copiar.visibility = if (crudo.isBlank()) View.GONE else View.VISIBLE
         } catch (err: Throwable) {
@@ -187,10 +200,53 @@ class FichaLecturaGala(
         }
     }
 
-    /** Cada plan en su bloque; el «Ojo: …» (otro nombre) en ámbar. */
+    /**
+     * v506 · Escribe en el cliente lo leído en esta sesión (solo lo que cambió). Devuelve el texto
+     * del estado: guardado, qué falta o por qué no se pudo; null con el interruptor apagado o si
+     * todavía no llegó nada (el estado de la v505 lo dice).
+     */
+    private fun guardar(j: LecturaPax.Juntada): String? {
+        guardadoFallo = false
+        if (!Gala.GUARDAR_LECTURA || j.pantallas.isEmpty()) return null
+        LecturaPax.faltaParaGuardar(j)?.let { return it }
+        return try {
+            val crudos = FirebaseNativeBridge.clientesCrudosParaEspejo()
+            val c = crudos?.firstOrNull { it.first == clienteId }?.second
+            if (c == null) {
+                guardadoFallo = true
+                return LecturaPax.noGuardo(if (crudos == null) "sin cartera nativa" else "el cliente no está en la cartera nativa")
+            }
+            val cambios = LecturaPax.aGuardar(c, j, LecturaPax.hoyISO(System.currentTimeMillis(), TimeZone.getDefault()))
+                ?: return LecturaPax.GUARDADO
+            val id = clienteId
+            val e = FirebaseNativeBridge.escribir("update", "clientes/$id", cambios) { error ->
+                if (error != null) {
+                    Traza.anota("FichaLecturaGala.guardar", error)
+                    manos.post { avisar(LecturaPax.noGuardo(error), true) }
+                }
+            }
+            if (e.motivo != null) {
+                guardadoFallo = true
+                LecturaPax.noGuardo(e.motivo)
+            } else {
+                LecturaPax.GUARDADO
+            }
+        } catch (err: Throwable) {
+            Traza.anota("FichaLecturaGala.guardar", err)
+            guardadoFallo = true
+            LecturaPax.noGuardo(err.javaClass.simpleName + ": " + (err.message ?: ""))
+        }
+    }
+
+    /** Cada plan en su bloque; el «Ojo: …» (otro nombre) en ámbar. v506: sin planes, lo dice. */
     private fun pintarCampana(j: LecturaPax.Juntada) {
         if (j.planes.isEmpty()) {
-            campana.visibility = View.GONE
+            if (LecturaPax.Pantalla.SIN_PLANES in j.pantallas) {
+                campana.text = LecturaPax.SIN_CAMPANA
+                campana.visibility = View.VISIBLE
+            } else {
+                campana.visibility = View.GONE
+            }
             return
         }
         val ambar = ContextCompat.getColor(ctx, R.color.gala_ambar)

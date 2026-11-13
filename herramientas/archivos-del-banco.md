@@ -66,7 +66,12 @@ clientes y se arreglaron el 7.
 requerido, sugerido y `pagoFecha` = hoy cuando el gestor captura las cifras
 del PAX en la hoja Mensaje (`pagosAGuardarIA`). Por cliente: si la fecha
 del dato es **mayor** que su `pagoFecha`, se escriben las cifras; si es
-igual o menor, no se tocan. `sinDeudaHasta` (v458) lo escribe la ficha y
+igual o menor, no se tocan. **v506:** el lector del Bluebird también escribe
+requerido, sugerido y `pagoFecha` = hoy desde la ficha (`LecturaPax.aGuardar`);
+con Atraso $0 deja `diasAtraso` en 0 y, si debe, deja los días que había con
+`diasFecha` = la fecha de la que son. **Al escribir `diasAtraso`, se borra
+`diasFecha`**: si se queda, la ficha diría que los días son de antes.
+`sinDeudaHasta` (v458) lo escribe la ficha y
 no se toca nunca.
 
 - **El último abono no retrocede.** Si el banco trae una `fechaUltAbono`

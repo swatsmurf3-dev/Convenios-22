@@ -19,6 +19,21 @@ class FichaConsultaTest {
         clear(); set(2026, 9, d, h, min, 0)
     }.timeInMillis
 
+    /** v506 · El Bluebird guardó las cifras de hoy y los días son de antes: se dice de cuándo. */
+    @Test fun losDiasDeAntes() {
+        val c = mapOf("pagoRequerido" to 971L, "diasAtraso" to 23L, "pagoFecha" to "2026-11-13", "diasFecha" to "2026-11-04")
+        assertEquals("4 nov", FichaConsulta.fechaDias(c))
+        assertEquals("Los días de atraso son del 4 nov: el Bluebird no los trae.", FichaConsulta.banco(c)!!.notaDias)
+        assertEquals("datos del 13 nov", FichaConsulta.banco(c)!!.fecha)
+        assertEquals("4 nov", FichaConsulta.fechaDias(c + ("diasFecha" to "4/11/2026")))
+        // De la misma fecha que las cifras, sin días o sin su fecha: nada.
+        assertNull(FichaConsulta.fechaDias(c + ("diasFecha" to "2026-11-13")))
+        assertNull(FichaConsulta.fechaDias(c - "diasFecha"))
+        assertNull(FichaConsulta.fechaDias(c - "diasAtraso"))
+        assertNull(FichaConsulta.fechaDias(c + ("diasFecha" to "ayer")))
+        assertNull(FichaConsulta.banco(c - "diasFecha")!!.notaDias)
+    }
+
     @Test fun banco() {
         val b = FichaConsulta.banco(mapOf("pagoRequerido" to 1100L, "pagoSugerido" to "650", "diasAtraso" to 52.0, "pagoFecha" to "2026-10-03"))!!
         assertEquals(listOf("$1,100" to "pago requerido", "$650" to "pago sugerido", "52" to "días de atraso"), b.cifras)
