@@ -71,6 +71,14 @@ requerido, sugerido y `pagoFecha` = hoy desde la ficha (`LecturaPax.aGuardar`);
 con Atraso $0 deja `diasAtraso` en 0 y, si debe, deja los días que había con
 `diasFecha` = la fecha de la que son. **Al escribir `diasAtraso`, se borra
 `diasFecha`**: si se queda, la ficha diría que los días son de antes.
+**v507:** con atraso, el Bluebird calcula los días (sugerido − requerido =
+pago semanal; atraso ÷ pago semanal = pagos atrasados; con el día de pago) y
+deja `diasCalculados` = true. **Al escribir `diasAtraso`, también se borra
+`diasCalculados`.** Antes, si el cliente tiene `diasCalculados` y su
+`pagoFecha` es la fecha del dato, **se comparan los días calculados con los
+del banco y se le avisan a Angel las diferencias**: así se comprueba el
+cálculo (un cliente con más de un crédito puede dar menos días). Con requerido
+y atraso en $0 también marca `sinDeudaHasta` (como la ficha).
 `sinDeudaHasta` (v458) lo escribe la ficha y
 no se toca nunca.
 

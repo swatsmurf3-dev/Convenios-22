@@ -85,9 +85,14 @@ object FichaConsulta {
         if (cifras.isEmpty() && abono == null) return null
         val f = fechaDe(c["fechaDato"]) ?: fechaDe(c["pagoFecha"])
         val fecha = if (f == null || f.second !in 0..11) "sin fecha" else "datos del " + f.first + " " + MESES[f.second]
+        // v507 · O los calculó la app con lo del Bluebird (LecturaPax.diasCalculados).
         val notaDias = fechaDias(c)?.let { "Los días de atraso son del $it: el Bluebird no los trae." }
+            ?: NOTA_DIAS_CALCULADOS.takeIf { c["diasCalculados"] == true && numero(c["diasAtraso"]) != null }
         return Banco(cifras, fecha, abono, notaDias)
     }
+
+    /** v507 · Debajo de «Del banco» cuando los días de atraso los calculó la app. */
+    const val NOTA_DIAS_CALCULADOS = "Días de atraso calculados con el atraso y el pago semanal que leyó el Bluebird."
 
     /**
      * v506 · De qué fecha son los días de atraso («4 nov») cuando son más viejos que las cifras: el
