@@ -35,6 +35,12 @@ import java.util.TimeZone
  * En la v503 solo se ve: no se guarda en el cliente (LecturaPax.PRUEBA).
  * Se repinta con cada cambio del nodo mientras la ficha se ve (alArrancar /
  * alParar). Qué se dice: LecturaPax (nucleo, JUnit).
+ *
+ * v504 · «GENERAR RESUMEN» (Gala.RESUMEN_FICHA), a su lado: copia al
+ * portapapeles el nombre, el número de cliente, los días de atraso, el
+ * sugerido, el requerido y la campaña si la hay. Lo de este cliente que acaba
+ * de leer el Bluebird manda; si no, lo del cliente. El texto: ResumenCliente
+ * (nucleo, JUnit). PLAN-GALA.md §51.
  */
 class FichaLecturaGala(
     private val raiz: View,
@@ -46,6 +52,7 @@ class FichaLecturaGala(
 
     private val zona: View = v(R.id.fgLectura)
     private val boton: TextView = v(R.id.fgLeerPax)
+    private val resumen: TextView = v(R.id.fgResumen)
     private val caja: View = v(R.id.fgLecturaCaja)
     private val rotulo: TextView = v(R.id.fgLecturaRotulo)
     private val cifras: TextView = v(R.id.fgLecturaCifras)
@@ -61,7 +68,8 @@ class FichaLecturaGala(
     private var mostrar = false
     private var crudo = ""
 
-    fun montar() {
+    /** El fondo de los dos botones: borde de oro con su toque. */
+    private fun fondoBoton(): RippleDrawable {
         val radio = dp(24f).toFloat()
         val borde = GradientDrawable().apply {
             cornerRadius = radio
@@ -72,7 +80,18 @@ class FichaLecturaGala(
             cornerRadius = radio
             setColor(ContextCompat.getColor(ctx, R.color.gala_tinta))
         }
-        boton.background = RippleDrawable(ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.gala_toque_oro)), borde, mascara)
+        return RippleDrawable(ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.gala_toque_oro)), borde, mascara)
+    }
+
+    fun montar() {
+        resumen.background = fondoBoton()
+        resumen.text = ResumenCliente.BOTON
+        resumen.contentDescription = ResumenCliente.LEER_BOTON
+        resumen.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            generarResumen()
+        }
+        boton.background = fondoBoton()
         boton.text = LecturaPax.BOTON
         boton.contentDescription = LecturaPax.LEER_BOTON
         boton.setOnClickListener {
@@ -127,11 +146,24 @@ class FichaLecturaGala(
 
     private fun pintarLectura() {
         try {
-            if (!Gala.LECTOR_BANCO || !mostrar || clienteId.isBlank()) {
-                zona.visibility = View.GONE
+            val leer = Gala.LECTOR_BANCO && mostrar && clienteId.isNotBlank()
+            val conResumen = Gala.RESUMEN_FICHA && clienteId.isNotBlank()
+            zona.visibility = if (leer || conResumen) View.VISIBLE else View.GONE
+            boton.visibility = if (leer) View.VISIBLE else View.GONE
+            resumen.visibility = if (conResumen) View.VISIBLE else View.GONE
+            // Solo, el resumen va a lo ancho; junto a «Leer de la PAX», con su espacio.
+            (resumen.layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.let {
+                val m = if (leer) dp(10f) else 0
+                if (it.marginStart != m) {
+                    it.marginStart = m
+                    resumen.layoutParams = it
+                }
+            }
+            if (!leer) {
+                caja.visibility = View.GONE
+                crudo = ""
                 return
             }
-            zona.visibility = View.VISIBLE
             val j = LecturaPaxNube.juntada(clienteId)
             if (j == null) {
                 caja.visibility = View.GONE
@@ -173,6 +205,32 @@ class FichaLecturaGala(
         }
         campana.text = texto
         campana.visibility = View.VISIBLE
+    }
+
+    /** v504 · El resumen de este cliente, al portapapeles. */
+    private fun generarResumen() {
+        if (!Gala.RESUMEN_FICHA || clienteId.isBlank()) return
+        try {
+            val crudos = FirebaseNativeBridge.clientesCrudosParaEspejo()
+            val c = crudos?.firstOrNull { it.first == clienteId }?.second
+            if (c == null) {
+                avisar(ResumenCliente.noSalio(if (crudos == null) "sin cartera nativa" else "el cliente no está en la cartera nativa"), true)
+                return
+            }
+            val lectura = if (Gala.LECTOR_BANCO) LecturaPaxNube.juntada(clienteId) else null
+            val oferta = GalaEstado.ofertaRecordada(ctx, clienteId)
+            val texto = ResumenCliente.texto(c, lectura, oferta, System.currentTimeMillis(), TimeZone.getDefault())
+            val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            if (cm == null) {
+                avisar(ResumenCliente.noSalio("sin portapapeles"), true)
+                return
+            }
+            cm.setPrimaryClip(ClipData.newPlainText(ResumenCliente.BOTON, texto))
+            avisar(ResumenCliente.COPIADO, false)
+        } catch (err: Throwable) {
+            Traza.anota("FichaLecturaGala.resumen", err)
+            avisar(ResumenCliente.noSalio(err.message ?: err.javaClass.simpleName), true)
+        }
     }
 
     private fun copiarLoLeido() {

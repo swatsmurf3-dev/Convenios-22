@@ -2574,6 +2574,12 @@ Además, la primera vez:
 - **v492 · Se suelta a los 10 minutos sin mandar.** No se queda conectado todo el día por si acaso: 10
   minutos cubren pasar de un cliente a otro con la pantalla prendida, y con la pantalla apagada Android lo
   suelta antes.
+- **v504 · El resumen va al portapapeles, no al menú de Compartir.** Lo pidió así («directamente al portapapeles») y
+  «Compartir» ya existe con otro texto (teléfono, domicilio, notas, referencias). Un toque y un aviso.
+- **v504 · Lo más nuevo manda.** Si el Bluebird acaba de leer el sugerido o el requerido de este cliente, esas
+  cifras van en el resumen; la campaña también. Lo que el gestor no tiene a la mano dice «sin dato».
+- **v504 · Junto a «Leer de la PAX», en el mismo renglón.** Lo escaso es el alto (§12): dos botones del mismo tamaño
+  debajo de la tarjeta, sin una fila nueva.
 - **v503 · El lector va en Conv·AU, instalada también en el Bluebird, y no en una app aparte.** Android solo deja
   leer apps del mismo equipo; con el mismo APK no hay otro proyecto que compilar ni otra instalación que aprender.
   El gestor sigue usando su celular; el Bluebird solo lee.
@@ -2804,7 +2810,7 @@ tal cual, para revisar la prueba). Si falta la regla de Firebase o el Bluebird n
 (`LecturaPax.estado`).
 
 **En la v503 solo se ve: no se guarda en el cliente.** Es la prueba de que la app del banco no bloquea el lector y
-de que lee bien cada pantalla. La v504 guarda (requerido y sugerido donde los guarda hoy la hoja Mensaje, y la
+de que lee bien cada pantalla. Una versión siguiente (la v505) guarda (requerido y sugerido donde los guarda hoy la hoja Mensaje, y la
 campaña en el cliente, como pidió Angel) cuando la prueba salga bien.
 
 **El nodo** `lecturaPax` necesita su regla en Firebase (`REGLAS-FIREBASE.txt`); solo hace falta en el proyecto del
@@ -2816,3 +2822,40 @@ renglones; con las cajas de las fotos y en cualquier orden; sin la barra no se l
 se guarda; juntar solo lo de la sesión de ese cliente, la más nueva gana; lo que se sube se lee igual; los textos de
 la ficha y el nombre del plan en los dos órdenes); `compilar-local.py` completo. En el Bluebird: que la app del
 banco abra con el lector prendido y que la ficha muestre lo que se ve en la pantalla del banco.
+
+## 51. v504 · «Generar resumen» en la ficha (`Gala.RESUMEN_FICHA`)
+
+Angel (13-nov): «en cada ficha de cliente una opción que diga generar resumen, para que me copie o genere un texto
+directamente al portapapeles con el nombre del cliente, número del cliente (el número de la cuenta no de teléfono),
+días de atraso, sugerido, requerido y la información de la campaña (si tiene la información solamente)».
+
+**Dónde:** debajo de la tarjeta del número, junto a «Leer de la PAX» y del mismo tamaño (borde de oro, 48 dp). Sin
+«Leer de la PAX» (cliente sin número o `LECTOR_BANCO` apagado), va solo y a lo ancho. Al tocarlo, el texto queda en
+el portapapeles y la ficha avisa «Resumen copiado: pégalo donde lo necesites.».
+
+**El texto** (`ResumenCliente.texto`), en el orden que lo pidió y un dato por renglón:
+
+```
+EDGAR JARDIEL BAN RODRIGUEZ ZAVALA
+Número de cliente: #01-33-09546-1880974
+Días de atraso: 23
+Pago sugerido: $1,339
+Pago requerido: $971
+Campaña: Regularizacion Legendaria · Total $1,033 · Inicial $1,033 · 0 semanas
+```
+
+**De dónde sale cada dato:**
+- Nombre y número: el cliente; el número como sale en la tarjeta (el de la cuenta, nunca el teléfono).
+- Días de atraso: `diasAtraso` (los archivos del banco).
+- Sugerido y requerido: lo que el Bluebird acaba de leer para este cliente (§50), si lo hay, porque es lo más nuevo;
+  si no, `pagoSugerido` y `pagoRequerido` del cliente.
+- **Campaña, solo si hay:** los planes que leyó el Bluebird para este cliente (sin el que dice otro nombre), un
+  renglón por plan, sin la promoción; si no, la oferta de la PAX anotada en la hoja de Cobrar en los últimos 7 días
+  («Campaña: regulariza con $1,033 (oferta de la PAX, la de ayer, lunes 10)»). Sin ninguna, no hay renglón.
+- Lo que falta de los demás datos dice «sin dato»: el renglón no desaparece.
+
+**Interruptor:** `Gala.RESUMEN_FICHA` en false = la ficha sin el botón, como en la v503.
+
+**Cómo se comprueba:** `ResumenClienteTest` (el orden y el formato; el número y no el teléfono; «sin dato»; cero días
+sí es un dato; lo del Bluebird manda sobre lo del cliente; la campaña solo si hay, la del Bluebird antes que la
+oferta, el plan con otro nombre no entra); `compilar-local.py` completo.

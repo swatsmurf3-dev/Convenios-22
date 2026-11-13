@@ -257,18 +257,47 @@
                 android:visibility="gone"
                 tools:visibility="visible">
 
-                <TextView
-                    android:id="@+id/fgLeerPax"
+                <!-- v504 · «Generar resumen» (Gala.RESUMEN_FICHA, PLAN-GALA §51) junto a «Leer de la PAX». -->
+                <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="48dp"
-                    android:contentDescription="Leer de la PAX las cifras de este cliente"
-                    android:fontFamily="@font/gala_sans_semi"
-                    android:gravity="center"
-                    android:maxLines="1"
-                    android:stateListAnimator="@animator/gala_toque"
-                    android:text="Leer de la PAX"
-                    android:textColor="@color/gala_oro"
-                    android:textSize="15sp" />
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/fgLeerPax"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_weight="1"
+                        android:contentDescription="Leer de la PAX las cifras de este cliente"
+                        android:ellipsize="end"
+                        android:fontFamily="@font/gala_sans_semi"
+                        android:gravity="center"
+                        android:maxLines="1"
+                        android:paddingStart="8dp"
+                        android:paddingEnd="8dp"
+                        android:stateListAnimator="@animator/gala_toque"
+                        android:text="Leer de la PAX"
+                        android:textColor="@color/gala_oro"
+                        android:textSize="15sp" />
+
+                    <TextView
+                        android:id="@+id/fgResumen"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_marginStart="10dp"
+                        android:layout_weight="1"
+                        android:contentDescription="Generar resumen del cliente y copiarlo"
+                        android:ellipsize="end"
+                        android:fontFamily="@font/gala_sans_semi"
+                        android:gravity="center"
+                        android:maxLines="1"
+                        android:paddingStart="8dp"
+                        android:paddingEnd="8dp"
+                        android:stateListAnimator="@animator/gala_toque"
+                        android:text="Generar resumen"
+                        android:textColor="@color/gala_oro"
+                        android:textSize="15sp" />
+                </LinearLayout>
 
                 <LinearLayout
                     android:id="@+id/fgLecturaCaja"

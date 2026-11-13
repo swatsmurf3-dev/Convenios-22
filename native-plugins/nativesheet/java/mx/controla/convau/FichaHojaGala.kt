@@ -149,7 +149,10 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
     /** v489 · «Mandar a la PAX» (Gala.MANDAR_PAX): el botón de la tarjeta y su panel. */
     private var pax: FichaPaxGala? = null
 
-    /** v503 · «Leer de la PAX» (Gala.LECTOR_BANCO): lo que el Bluebird lee de la app del banco, debajo de la tarjeta. */
+    /**
+     * v503 · «Leer de la PAX» (Gala.LECTOR_BANCO): lo que el Bluebird lee de la app del banco, debajo de la tarjeta.
+     * v504 · Y a su lado «Generar resumen» (Gala.RESUMEN_FICHA).
+     */
     private var lectura: FichaLecturaGala? = null
 
     private fun dp(v: Float) = Gala.dp(ctx, v)
@@ -278,7 +281,7 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
 
         if (Gala.FICHA_CONSULTA) montarConsulta()
         if (Gala.MANDAR_PAX) montarPax()
-        if (Gala.LECTOR_BANCO) montarLectura()
+        if (Gala.LECTOR_BANCO || Gala.RESUMEN_FICHA) montarLectura()
     }
 
     /** v489 · El botón «Mandar a la PAX» y el panel de la primera vez (FichaPaxGala). */

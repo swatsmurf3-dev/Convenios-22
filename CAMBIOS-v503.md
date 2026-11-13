@@ -41,7 +41,7 @@ Contacta · Cobra). No lee WhatsApp ni ninguna otra app, y nunca toca ni escribe
 
 **Esta versión es la prueba: lo leído solo se ve, no se guarda en el cliente.** Sirve para confirmar dos cosas con
 la app del banco de verdad: que no reclama con el lector prendido, y que cada pantalla se lee bien. Cuando eso
-salga, la v504 lo guarda (el requerido y el sugerido donde los guarda hoy la hoja Mensaje, y la campaña en el
+salga, la v505 lo guarda (el requerido y el sugerido donde los guarda hoy la hoja Mensaje, y la campaña en el
 cliente).
 
 **No se toman:** la promoción (lo que se ahorra; nunca va en los mensajes) ni «Pagos atrasados» (los mensajes

@@ -512,6 +512,15 @@ object Gala {
      */
     const val LECTOR_BANCO = true
 
+    /**
+     * v504 · «Generar resumen» en la ficha, junto a «Leer de la PAX»: copia al
+     * portapapeles el nombre, el número de cliente, los días de atraso, el
+     * sugerido, el requerido y la campaña si la hay (ResumenCliente,
+     * FichaLecturaGala). false = la ficha sin el botón, como en la v503.
+     * PLAN-GALA §51.
+     */
+    const val RESUMEN_FICHA = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */
