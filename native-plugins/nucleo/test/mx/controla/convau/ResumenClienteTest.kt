@@ -1,0 +1,101 @@
+package mx.controla.convau
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.TimeZone
+
+/** v504 · «Generar resumen» en la ficha (ResumenCliente). */
+class ResumenClienteTest {
+
+    private val utc = TimeZone.getTimeZone("UTC")
+    private val dia = 86_400_000L
+    private val ahora = 20_000 * dia + 12 * 3_600_000L
+
+    private val cliente = mapOf<String, Any?>(
+        "nombre" to "EDGAR JARDIEL BAN RODRIGUEZ ZAVALA",
+        "numCliente" to "#01-33-09546-1880974",
+        "telefono" to "8341234567",
+        "diasAtraso" to 23L,
+        "pagoSugerido" to 1250L,
+        "pagoRequerido" to "$900",
+    )
+
+    private val plan = LecturaPax.Plan("Regularizacion Legendaria", 1033L, 0L, 1033L, "0 semanas", "Edgar Jardiel")
+
+    private fun lectura(cifras: Map<String, Long>, planes: List<LecturaPax.Plan> = emptyList()) =
+        LecturaPax.Juntada(0L, cifras, planes, emptyList(), null, "")
+
+    @Test fun losDatosEnSuOrden() {
+        val t = ResumenCliente.texto(cliente, null, null, ahora, utc)
+        assertEquals(
+            listOf(
+                "EDGAR JARDIEL BAN RODRIGUEZ ZAVALA",
+                "Número de cliente: #01-33-09546-1880974",
+                "Días de atraso: 23",
+                "Pago sugerido: $1,250",
+                "Pago requerido: $900",
+            ).joinToString("\n"),
+            t,
+        )
+        // El número de la cuenta, nunca el teléfono.
+        assertFalse(t.contains("8341234567"))
+    }
+
+    @Test fun loQueFaltaDiceSinDato() {
+        val t = ResumenCliente.texto(mapOf("nombre" to "ANA LOPEZ"), null, null, ahora, utc).split("\n")
+        assertEquals("ANA LOPEZ", t[0])
+        assertEquals("Número de cliente: sin número", t[1])
+        assertEquals("Días de atraso: sin dato", t[2])
+        assertEquals("Pago sugerido: sin dato", t[3])
+        assertEquals("Pago requerido: sin dato", t[4])
+        assertEquals(5, t.size)
+        // Cero días de atraso sí es un dato; un pago en 0 no.
+        val cero = ResumenCliente.texto(mapOf("diasAtraso" to 0, "pagoSugerido" to 0), null, null, ahora, utc)
+        assertTrue(cero.contains("Días de atraso: 0"))
+        assertTrue(cero.contains("Pago sugerido: sin dato"))
+    }
+
+    @Test fun loDelBluebirdEsLoMasNuevo() {
+        val t = ResumenCliente.texto(cliente, lectura(mapOf("sugerido" to 1339L, "requerido" to 971L)), null, ahora, utc)
+        assertTrue(t.contains("Pago sugerido: $1,339"))
+        assertTrue(t.contains("Pago requerido: $971"))
+        // Solo lo que leyó: lo demás, del cliente.
+        val solo = ResumenCliente.texto(cliente, lectura(mapOf("requerido" to 971L)), null, ahora, utc)
+        assertTrue(solo.contains("Pago sugerido: $1,250"))
+        assertTrue(solo.contains("Pago requerido: $971"))
+    }
+
+    @Test fun laCampanaSoloSiHay() {
+        assertFalse(ResumenCliente.texto(cliente, null, null, ahora, utc).contains("Campaña"))
+        assertFalse(ResumenCliente.texto(cliente, lectura(mapOf("sugerido" to 1L)), null, ahora, utc).contains("Campaña"))
+        // La que leyó el Bluebird, en un renglón por plan, sin la promoción.
+        val t = ResumenCliente.texto(cliente, lectura(emptyMap(), listOf(plan)), null, ahora, utc)
+        assertTrue(t, t.endsWith("\nCampaña: Regularizacion Legendaria · Total $1,033 · Inicial $1,033 · 0 semanas"))
+        // Un plan que dice otro nombre no entra.
+        val otro = plan.copy(para = "Lucia Nereyda")
+        assertFalse(ResumenCliente.texto(cliente, lectura(emptyMap(), listOf(otro)), null, ahora, utc).contains("Campaña"))
+        // Sin lo del Bluebird, la oferta de la PAX que se anotó en la hoja de Cobrar.
+        val oferta = OfertaRapida.Recordada("1033", ahora - dia)
+        val conOferta = ResumenCliente.texto(cliente, null, oferta, ahora, utc)
+        assertTrue(conOferta, conOferta.endsWith("\nCampaña: regulariza con $1,033 (oferta de la PAX, " + OfertaRapida.etiqueta(ahora - dia, ahora, utc) + ")"))
+        assertTrue(conOferta.contains("la de ayer"))
+        // Con las dos, gana lo que leyó el Bluebird.
+        val ambas = ResumenCliente.campana(lectura(emptyMap(), listOf(plan)), oferta, "EDGAR JARDIEL", ahora, utc)
+        assertEquals(1, ambas.size)
+        assertTrue(ambas[0].startsWith("Campaña: Regularizacion Legendaria"))
+        // Semanal solo si es más de 0; sin nombre, «plan sin nombre».
+        val sem = ResumenCliente.campana(lectura(emptyMap(), listOf(LecturaPax.Plan(null, null, 250L, 3000L, "12 semanas", null))), null, "X", ahora, utc)
+        assertEquals(listOf("Campaña: plan sin nombre · Total $3,000 · Semanal $250 · 12 semanas"), sem)
+    }
+
+    @Test fun losTextos() {
+        assertEquals("No se pudo generar el resumen (sin cartera nativa).", ResumenCliente.noSalio("sin cartera nativa"))
+        assertEquals("No se pudo generar el resumen (sin detalle).", ResumenCliente.noSalio(null))
+        for (s in listOf(ResumenCliente.BOTON, ResumenCliente.LEER_BOTON, ResumenCliente.COPIADO, ResumenCliente.SIN_DATO)) {
+            assertTrue("vacío: «$s»", s.isNotBlank())
+        }
+        assertTrue(ResumenCliente.texto(emptyMap(), null, null, ahora, utc).isNotBlank())
+    }
+}

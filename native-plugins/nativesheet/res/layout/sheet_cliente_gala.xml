@@ -243,6 +243,134 @@
                 </LinearLayout>
             </FrameLayout>
 
+            <!--
+              v503 · «Leer de la PAX» (Gala.LECTOR_BANCO, PLAN-GALA §50): lo que el
+              lector del Bluebird lee de la app del banco, juntado entre pantallas,
+              para este cliente. Lo muestra FichaLecturaGala; los fondos van en el código.
+            -->
+            <LinearLayout
+                android:id="@+id/fgLectura"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:orientation="vertical"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <!-- v504 · «Generar resumen» (Gala.RESUMEN_FICHA, PLAN-GALA §51) junto a «Leer de la PAX». -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/fgLeerPax"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_weight="1"
+                        android:contentDescription="Leer de la PAX las cifras de este cliente"
+                        android:ellipsize="end"
+                        android:fontFamily="@font/gala_sans_semi"
+                        android:gravity="center"
+                        android:maxLines="1"
+                        android:paddingStart="8dp"
+                        android:paddingEnd="8dp"
+                        android:stateListAnimator="@animator/gala_toque"
+                        android:text="Leer de la PAX"
+                        android:textColor="@color/gala_oro"
+                        android:textSize="15sp" />
+
+                    <TextView
+                        android:id="@+id/fgResumen"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_marginStart="10dp"
+                        android:layout_weight="1"
+                        android:contentDescription="Generar resumen del cliente y copiarlo"
+                        android:ellipsize="end"
+                        android:fontFamily="@font/gala_sans_semi"
+                        android:gravity="center"
+                        android:maxLines="1"
+                        android:paddingStart="8dp"
+                        android:paddingEnd="8dp"
+                        android:stateListAnimator="@animator/gala_toque"
+                        android:text="Generar resumen"
+                        android:textColor="@color/gala_oro"
+                        android:textSize="15sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/fgLecturaCaja"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="vertical"
+                    android:paddingStart="18dp"
+                    android:paddingTop="16dp"
+                    android:paddingEnd="18dp"
+                    android:paddingBottom="6dp"
+                    android:visibility="gone"
+                    tools:visibility="visible">
+
+                    <TextView
+                        android:id="@+id/fgLecturaRotulo"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:letterSpacing="0.24"
+                        android:maxLines="1"
+                        android:textAppearance="@style/TextAppearance.Gala.Rotulo"
+                        android:textColor="@color/gala_oro"
+                        tools:text="Del Bluebird · 12:09" />
+
+                    <TextView
+                        android:id="@+id/fgLecturaCifras"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:fontFamily="@font/gala_sans_media"
+                        android:lineSpacingExtra="5dp"
+                        android:textColor="@color/gala_tinta"
+                        android:textSize="15sp"
+                        android:visibility="gone"
+                        tools:text="Requerido $971 · Sugerido $1,339\nAtraso $948 · Moratorios $23"
+                        tools:visibility="visible" />
+
+                    <TextView
+                        android:id="@+id/fgLecturaCampana"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:fontFamily="@font/gala_sans_media"
+                        android:lineSpacingExtra="5dp"
+                        android:textColor="@color/gala_tinta"
+                        android:textSize="15sp"
+                        android:visibility="gone"
+                        tools:text="Campaña · Regularizacion Legendaria\nTotal $1,033 · Inicial $1,033 · 0 semanas"
+                        tools:visibility="visible" />
+
+                    <TextView
+                        android:id="@+id/fgLecturaEstado"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:fontFamily="@font/gala_sans"
+                        android:textColor="@color/gala_tenue"
+                        android:textSize="13sp"
+                        tools:text="Leído: Pago sugerido. Prueba: todavía no se guarda en el cliente." />
+
+                    <TextView
+                        android:id="@+id/fgLecturaCopiar"
+                        android:layout_width="wrap_content"
+                        android:layout_height="48dp"
+                        android:fontFamily="@font/gala_sans_semi"
+                        android:gravity="center_vertical"
+                        android:stateListAnimator="@animator/gala_toque"
+                        android:text="Copiar lo leído"
+                        android:textColor="@color/gala_oro"
+                        android:textSize="14sp" />
+                </LinearLayout>
+            </LinearLayout>
+
             <!-- Llamar · Escribir · Cómo llegar. -->
             <LinearLayout
                 android:id="@+id/fgAcciones"

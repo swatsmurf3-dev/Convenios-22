@@ -46,6 +46,8 @@ class FichaPaxGala(
     private val hoja: ClienteSheet,
     private val raiz: View,
     private val avisar: (texto: String, error: Boolean) -> Unit,
+    /** v503 · Al empezar un envío a la PAX: la ficha empieza también la lectura de este cliente (FichaLecturaGala). */
+    private val alMandar: () -> Unit = {},
 ) : TecladoBluetooth.Oyente {
 
     private val ctx: Context = raiz.context
@@ -210,6 +212,7 @@ class FichaPaxGala(
         }
         mandando = true
         pintarBoton()
+        try { alMandar() } catch (err: Throwable) { Traza.anota("FichaPaxGala.alMandar", err) }
         t.mandar(digitos, direccion)
     }
 

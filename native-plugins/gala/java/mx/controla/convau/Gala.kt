@@ -501,6 +501,26 @@ object Gala {
      */
     const val PAX_ESPERA_TECLADO = true
 
+    /**
+     * v503 · El lector de la app del banco: Conv·AU, instalada también en el
+     * Bluebird y prendida en su Accesibilidad, lee Pago sugerido, Pago requerido
+     * y los planes de campaña (LectorBanco) y lo manda a la ficha del cliente en
+     * el celular, debajo de la tarjeta del número, con «Leer de la PAX»
+     * (FichaLecturaGala; LecturaPax, LecturaPaxNube). En la v503 solo se ve: no se
+     * guarda en el cliente. false = el lector no hace nada aunque esté prendido y
+     * la ficha queda como en la v502. PLAN-GALA §50.
+     */
+    const val LECTOR_BANCO = true
+
+    /**
+     * v504 · «Generar resumen» en la ficha, junto a «Leer de la PAX»: copia al
+     * portapapeles el nombre, el número de cliente, los días de atraso, el
+     * sugerido, el requerido y la campaña si la hay (ResumenCliente,
+     * FichaLecturaGala). false = la ficha sin el botón, como en la v503.
+     * PLAN-GALA §51.
+     */
+    const val RESUMEN_FICHA = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v503 · Lo que se ve en Ajustes → Accesibilidad del Bluebird (LectorBanco, PLAN-GALA §50). -->
+<resources>
+    <string name="lector_banco_nombre">Conv·AU · lector del banco</string>
+    <string name="lector_banco_descripcion">Lee las cifras de Pago sugerido, Pago requerido y Planes de pago de la app del banco y las manda a la ficha del cliente en tu celular. Solo lee: no toca nada ni lee otras apps. Préndelo solo en el Bluebird.</string>
+</resources>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  v503 · El lector de la app del banco (LectorBanco, Gala.LECTOR_BANCO; PLAN-GALA §50).
+  Sin packageNames aquí: no se sabe de antemano cuál es la app del banco. La
+  primera vez que la reconoce (por su barra de pasos), el servicio se limita a
+  ella desde el código (serviceInfo.packageNames).
+  flagIncludeNotImportantViews: los textos de la app del banco que no vienen
+  marcados como importantes para accesibilidad también se leen.
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagIncludeNotImportantViews"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/lector_banco_descripcion"
+    android:notificationTimeout="250" />

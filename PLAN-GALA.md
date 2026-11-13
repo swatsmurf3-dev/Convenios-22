@@ -2574,6 +2574,27 @@ Además, la primera vez:
 - **v492 · Se suelta a los 10 minutos sin mandar.** No se queda conectado todo el día por si acaso: 10
   minutos cubren pasar de un cliente a otro con la pantalla prendida, y con la pantalla apagada Android lo
   suelta antes.
+- **v504 · El resumen va al portapapeles, no al menú de Compartir.** Lo pidió así («directamente al portapapeles») y
+  «Compartir» ya existe con otro texto (teléfono, domicilio, notas, referencias). Un toque y un aviso.
+- **v504 · Lo más nuevo manda.** Si el Bluebird acaba de leer el sugerido o el requerido de este cliente, esas
+  cifras van en el resumen; la campaña también. Lo que el gestor no tiene a la mano dice «sin dato».
+- **v504 · Junto a «Leer de la PAX», en el mismo renglón.** Lo escaso es el alto (§12): dos botones del mismo tamaño
+  debajo de la tarjeta, sin una fila nueva.
+- **v503 · El lector va en Conv·AU, instalada también en el Bluebird, y no en una app aparte.** Android solo deja
+  leer apps del mismo equipo; con el mismo APK no hay otro proyecto que compilar ni otra instalación que aprender.
+  El gestor sigue usando su celular; el Bluebird solo lee.
+- **v503 · Accesibilidad y no fotos, captura ni control remoto.** La app del banco sale negra en capturas, grabación
+  y control remoto (`FLAG_SECURE`); con fotos Angel tendría que «tome y tome». La accesibilidad lee el texto. El
+  riesgo de que la app del banco la detecte se prueba con la v503, que no guarda nada.
+- **v503 · La firma es la barra de pasos.** Las cinco etiquetas («Prepárate» … «Cobra») juntas no salen en un chat
+  ni en otra app: sin ellas no se lee nada, y con ellas se reconoce la app del banco sin preguntarle a Angel cuál es.
+- **v503 · Las cifras de una ficha se juntan desde que se toca en ella.** Ninguna pantalla trae el número de
+  cliente; lo de antes de tocar no se toma aunque parezca del mismo (puede ser del anterior). Si ya estaba en la
+  pantalla, abrirla otra vez es más seguro que adivinar.
+- **v503 · Una entrada por pantalla, no una lectura que se pisa.** Así ir y volver entre pantallas no borra lo que
+  ya llegó, y con dos planes de campaña se ven los dos.
+- **v503 · Primero ver, después guardar.** La lectura se arma con las fotos; hasta verla con la app del banco de
+  verdad no se guarda en el cliente («Copiar lo leído» trae el texto tal cual si algo sale mal).
 - **v502 · Esperar al teclado de la PAX y no teclear todo más lento.** El video mostró el momento: el teclado
   de la PAX aparece a medio número. Una espera larga en ese punto basta; el resto del número sigue al paso de la
   v501. No se le pide a Angel que toque la caja antes ni que cambie ajustes de la PAX: tiene que salir solo.
@@ -2727,3 +2748,114 @@ el gestor configure nada (CLAUDE.md §3).
 `fechaDato` manda; sin fecha o sin cifras, no; la nota) y `ClientesGalaTest.cifrasNuevas` (al final de la fila,
 su número, por zona con «Sin zona» al final, buscando y vacía); `compilar-local.py` completo.
 
+
+## 50. v503 · El lector de la app del banco: «Leer de la PAX» (`Gala.LECTOR_BANCO`)
+
+Angel (13-nov): teclear lo que dice la PAX «es muy tardado» y tampoco quiere «estar tome y tome fotos». La PAX ahora
+es una **Bluebird SP60** (Android 12) a la que sí le puede instalar apps. Pidió: «una opción dentro de la ficha del
+cliente así como la de mandar a Pax, así sabrá que las cifras son de ese cliente»; «instalarle la app en la Bluebird
+pero la que estaré usando es en mi celular»; «son varias pantallas a escanear, para que no haya fallas al escanear
+entre una y otra pantalla»; y que con campaña «también guarde la información». La app del banco no deja capturar
+su pantalla (`FLAG_SECURE`: sale negra en grabaciones, capturas y control remoto), pero un servicio de accesibilidad
+lee el **texto**, no la imagen.
+
+**Dos equipos, una app.** El mismo APK de Conv·AU va en los dos:
+- **En el Bluebird**, el **lector** (`LectorBanco`, carpeta `native-plugins/lector/`): un servicio de accesibilidad
+  que se prende una vez en Ajustes → Accesibilidad → «Conv·AU · lector del banco». Se queda leyendo solo, aunque la
+  app no esté abierta y aunque se reinicie el equipo. Conv·AU tiene que haber entrado una vez con el usuario del
+  gestor: el lector usa esa sesión nativa (`PrefsNativas.gestorActivo` → `FirebaseNativeBridge.activarGestor`).
+- **En el celular**, la ficha del cliente: «Leer de la PAX» debajo de la tarjeta del número y, debajo, lo leído.
+  En el celular el lector también viene en el APK, pero apagado: no hace nada.
+
+**Qué lee.** Solo pantallas con la barra de pasos de la app del banco («Prepárate · En ruta · Localiza · Contacta ·
+Cobra», `LecturaPax.PASOS`): sin ella no se lee nada, venga de la app que venga. Mientras no sabe cuál es la app del
+banco mira los cambios de pantalla de cualquier app (y, cada 1.5 s como mucho, los cambios dentro de una) y los
+suelta en el acto si no tienen la barra; la primera vez que la reconoce se queda con esa app (`packageNames`, y la
+recuerda) y Android ya no le avisa de ninguna otra. **Solo lee, nunca toca.** Las cuatro pantallas de las fotos:
+
+| Pantalla | Qué sale de ella |
+|---|---|
+| Pago sugerido | sugerido, atraso, moratorios, requerido («Pago requerido Cobra $971»), pago para liquidar |
+| Pago requerido | requerido, atraso, moratorios, pago para liquidar |
+| Planes de pago · «Explica el problema del atraso» (con campaña) | saldo atrasado (atraso), moratorios, pago semanal, «Pago sugerido para hoy» |
+| Planes de pago · «El mejor plan para …» (con campaña) | el nombre del plan, inicial, semanal, plazo, total a pagar con el plan; para quién es |
+
+No se toman: la **promoción** (lo que se ahorra; §11 de CLAUDE.md: nunca en los mensajes; se lee solo para no
+desacomodar las columnas) ni **«Pagos atrasados»** (los mensajes van en días, no en periodos). El nombre del plan
+solo sirve para avisar en ámbar si no coincide con el cliente («Ojo: el plan dice «…», no parece este cliente»).
+
+**Cada etiqueta con su cifra, sin depender del orden** en que Android da los textos: con la caja de cada texto en
+pantalla, la cifra a la derecha en el mismo renglón o justo debajo en la misma columna; gana la más cercana y cada
+cifra se usa una vez (así el título de arriba no le roba la cifra a la etiqueta verde). Sin cajas, en orden: cada
+cifra a la etiqueta más vieja que la espera (`LecturaPax.leer`).
+
+**De quién son las cifras.** Ninguna de las cuatro pantallas trae el número de cliente. Tocar «Leer de la PAX» en la
+ficha (o «Mandar a la PAX», que lo hace solo al empezar el envío) escribe `lecturaPax/sesion` = {cliente, hora del
+servidor}; lo que el Bluebird lea desde ese momento es de ese cliente. Lo de antes de tocar no cuenta (puede ser del
+anterior): si ya estabas en la pantalla, se abre otra vez en el Bluebird. La lectura dura 15 minutos o hasta que se
+toque en otro cliente.
+
+**Varias pantallas sin fallas entre una y otra.** Cada pantalla se guarda aparte en
+`lecturaPax/pantallas/<clave>` (una por pantalla y una por plan, con la hora del servidor) y el celular junta las
+que llegaron desde que empezó la sesión: la más nueva de cada cifra gana y nada se borra al ir y volver
+(`LecturaPax.juntar`). Las dos horas son del servidor (`ServerValue.TIMESTAMP`): se comparan aunque los relojes de
+los dos equipos no coincidan. La misma pantalla con lo mismo no se vuelve a subir antes de 30 s, salvo que se vuelva
+a abrir.
+
+**Lo que se ve en la ficha** (`FichaLecturaGala`): «Leer de la PAX» (borde de oro, 48 dp) y, con una sesión de este
+cliente, el bloque: «DEL BLUEBIRD · 12:09»; las cifras, tres por renglón («Requerido $971 · Sugerido $1,339» /
+«Atraso $948 · Moratorios $23» / «Liquidar $12,461 · Pago semanal $368»); la campaña («Campaña · Regularizacion
+Legendaria» / «Total $1,033 · Inicial $1,033 · 0 semanas»); qué pantallas llegaron; y «Copiar lo leído» (el texto
+tal cual, para revisar la prueba). Si falta la regla de Firebase o el Bluebird nunca dio señales, lo dice
+(`LecturaPax.estado`).
+
+**En la v503 solo se ve: no se guarda en el cliente.** Es la prueba de que la app del banco no bloquea el lector y
+de que lee bien cada pantalla. Una versión siguiente (la v505) guarda (requerido y sugerido donde los guarda hoy la hoja Mensaje, y la
+campaña en el cliente, como pidió Angel) cuando la prueba salga bien.
+
+**El nodo** `lecturaPax` necesita su regla en Firebase (`REGLAS-FIREBASE.txt`); solo hace falta en el proyecto del
+gestor que use el Bluebird. **Interruptor:** `Gala.LECTOR_BANCO` en false = el lector no hace nada aunque esté
+prendido y la ficha queda como en la v502.
+
+**Cómo se comprueba:** `LecturaPaxTest` (las cuatro pantallas con los textos de las fotos, en columnas y en
+renglones; con las cajas de las fotos y en cualquier orden; sin la barra no se lee; las cantidades; la promoción no
+se guarda; juntar solo lo de la sesión de ese cliente, la más nueva gana; lo que se sube se lee igual; los textos de
+la ficha y el nombre del plan en los dos órdenes); `compilar-local.py` completo. En el Bluebird: que la app del
+banco abra con el lector prendido y que la ficha muestre lo que se ve en la pantalla del banco.
+
+## 51. v504 · «Generar resumen» en la ficha (`Gala.RESUMEN_FICHA`)
+
+Angel (13-nov): «en cada ficha de cliente una opción que diga generar resumen, para que me copie o genere un texto
+directamente al portapapeles con el nombre del cliente, número del cliente (el número de la cuenta no de teléfono),
+días de atraso, sugerido, requerido y la información de la campaña (si tiene la información solamente)».
+
+**Dónde:** debajo de la tarjeta del número, junto a «Leer de la PAX» y del mismo tamaño (borde de oro, 48 dp). Sin
+«Leer de la PAX» (cliente sin número o `LECTOR_BANCO` apagado), va solo y a lo ancho. Al tocarlo, el texto queda en
+el portapapeles y la ficha avisa «Resumen copiado: pégalo donde lo necesites.».
+
+**El texto** (`ResumenCliente.texto`), en el orden que lo pidió y un dato por renglón:
+
+```
+EDGAR JARDIEL BAN RODRIGUEZ ZAVALA
+Número de cliente: #01-33-09546-1880974
+Días de atraso: 23
+Pago sugerido: $1,339
+Pago requerido: $971
+Campaña: Regularizacion Legendaria · Total $1,033 · Inicial $1,033 · 0 semanas
+```
+
+**De dónde sale cada dato:**
+- Nombre y número: el cliente; el número como sale en la tarjeta (el de la cuenta, nunca el teléfono).
+- Días de atraso: `diasAtraso` (los archivos del banco).
+- Sugerido y requerido: lo que el Bluebird acaba de leer para este cliente (§50), si lo hay, porque es lo más nuevo;
+  si no, `pagoSugerido` y `pagoRequerido` del cliente.
+- **Campaña, solo si hay:** los planes que leyó el Bluebird para este cliente (sin el que dice otro nombre), un
+  renglón por plan, sin la promoción; si no, la oferta de la PAX anotada en la hoja de Cobrar en los últimos 7 días
+  («Campaña: regulariza con $1,033 (oferta de la PAX, la de ayer, lunes 10)»). Sin ninguna, no hay renglón.
+- Lo que falta de los demás datos dice «sin dato»: el renglón no desaparece.
+
+**Interruptor:** `Gala.RESUMEN_FICHA` en false = la ficha sin el botón, como en la v503.
+
+**Cómo se comprueba:** `ResumenClienteTest` (el orden y el formato; el número y no el teléfono; «sin dato»; cero días
+sí es un dato; lo del Bluebird manda sobre lo del cliente; la campaña solo si hay, la del Bluebird antes que la
+oferta, el plan con otro nombre no entra); `compilar-local.py` completo.

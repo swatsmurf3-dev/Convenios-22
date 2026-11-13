@@ -2119,6 +2119,62 @@ jobs:
               sys.exit(1)
           PYEOF
 
+      # v503 · El lector de la app del banco (LectorBanco, Gala.LECTOR_BANCO;
+      # PLAN-GALA §50): un servicio de accesibilidad que se prende a mano en el
+      # Bluebird (Ajustes -> Accesibilidad). Sin esta declaracion no sale en esa
+      # lista. La permission BIND_ACCESSIBILITY_SERVICE solo la tiene el sistema:
+      # nadie mas puede conectarse al servicio aunque vaya exported.
+      - name: Declarar el lector del banco en el manifest
+        run: |
+          python3 << 'PYEOF'
+          import os
+          import sys
+          import xml.etree.ElementTree as ET
+
+          MANIFEST = 'android/app/src/main/AndroidManifest.xml'
+          MARCA = '<!-- [ConvAU] lector del banco (accesibilidad), ver build-apk.yml -->'
+          CLASE = 'mx.controla.convau.LectorBanco'
+          for recurso in ('android/app/src/main/res/xml/lector_banco.xml', 'android/app/src/main/res/values/strings_lector.xml'):
+              if not os.path.exists(recurso):
+                  print('::error::Lector del banco: falta ' + recurso + ' (lo copia el paso de las piezas nativas)')
+                  sys.exit(1)
+          s = open(MANIFEST, encoding='utf-8').read()
+          if MARCA in s:
+              print('Lector del banco: ya estaba declarado')
+          else:
+              bloque = (
+                  '        ' + MARCA + '\n'
+                  '        <service\n'
+                  '            android:name="' + CLASE + '"\n'
+                  '            android:exported="true"\n'
+                  '            android:label="@string/lector_banco_nombre"\n'
+                  '            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">\n'
+                  '            <intent-filter>\n'
+                  '                <action android:name="android.accessibilityservice.AccessibilityService" />\n'
+                  '            </intent-filter>\n'
+                  '            <meta-data\n'
+                  '                android:name="android.accessibilityservice"\n'
+                  '                android:resource="@xml/lector_banco" />\n'
+                  '        </service>\n'
+              )
+              idx = s.rfind('</application>')
+              if idx == -1:
+                  print('::error::Lector del banco: no se encontro </application> en el manifest')
+                  sys.exit(1)
+              nuevo = s[:idx] + bloque + s[idx:]
+              try:
+                  ET.fromstring(nuevo)
+              except Exception as e:
+                  print('::error::Lector del banco: el parche habria roto el XML ->', e)
+                  sys.exit(1)
+              open(MANIFEST, 'w', encoding='utf-8').write(nuevo)
+              print('Lector del banco: declarado')
+          s = open(MANIFEST, encoding='utf-8').read()
+          if 'android:name="' + CLASE + '"' not in s:
+              print('::error::Lector del banco sin declarar')
+              sys.exit(1)
+          PYEOF
+
       # ── LA RED QUE FALTABA ──────────────────────────────────────────
       # Kotlin es el único tipo de archivo del proyecto que no se puede
       # verificar antes de entregarlo: del JS se ejecuta todo, del
