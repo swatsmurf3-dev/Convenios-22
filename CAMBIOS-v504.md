@@ -42,7 +42,8 @@ En `native-plugins/gala/java/mx/controla/convau/Gala.kt`:
   «sin dato» en lo que falta (cero días de atraso sí es un dato); lo del Bluebird manda sobre lo del cliente; la
   campaña solo si la hay, la del Bluebird antes que la oferta de la PAX, y un plan con otro nombre no entra.
 - `LecturaPaxTest` y las demás siguen en verde.
-- `herramientas/compilar-local.py`: ver abajo.
+- `herramientas/compilar-local.py` completo **en verde** (6.3 min): los pasos del CI que corren aquí, con las 48
+  clases de pruebas JUnit, hasta el APK y su verificación.
 - Validadores en verde y `node --check`.
 
 ## Qué cambió
