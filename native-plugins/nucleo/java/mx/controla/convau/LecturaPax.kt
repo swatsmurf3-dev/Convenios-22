@@ -66,18 +66,43 @@ object LecturaPax {
     /** Después del último aviso de la pantalla, lo que se espera para leerla: los avisos llegan en ráfaga. */
     const val ESPERA_LEER_MS = 400L
 
-    /** La misma pantalla con lo mismo no se vuelve a subir antes de esto, salvo que se haya vuelto a abrir. */
-    const val REPETIR_MS = 30_000L
+    /**
+     * v505 · Pero sin esperar más que esto desde el primer aviso de la ráfaga: una pantalla que no
+     * deja de moverse también se lee, y la última versión de la pantalla siempre se lee (la v503
+     * tiraba los avisos que llegaban seguidos y podía quedarse con la pantalla a medio armar).
+     */
+    const val MAX_ESPERA_MS = 1500L
+
+    /** v505 · El lector cuenta lo que ve (`lector`) cada tanto, aunque no reconozca nada. */
+    const val LATIDO_MS = 15_000L
+
+    /** v505 · La versión del lector: si el Bluebird trae otra, la ficha pide instalarle el APK nuevo. */
+    const val BUILD_LECTOR = "v505"
 
     /** Topes al recorrer una pantalla: textos que se toman y nodos que se visitan. */
-    const val MAX_TEXTOS = 150
+    const val MAX_TEXTOS = 300
     const val MAX_NODOS = 3000
 
     /** Tope del texto crudo que se sube de cada pantalla (para «Copiar lo leído»). */
-    const val MAX_CRUDO = 3000
+    const val MAX_CRUDO = 4000
 
     /** La firma de la app del banco: la barra de pasos de arriba, en todas sus pantallas. */
     val PASOS = listOf("Prepárate", "En ruta", "Localiza", "Contacta", "Cobra")
+
+    /**
+     * v505 · Con cuántos pasos de la barra ya se sabe que es la app del banco: uno puede venir
+     * cortado o escrito distinto.
+     */
+    const val PASOS_FIRMA = 4
+
+    /** v505 · Apps que el lector no lee nunca, aunque digan las mismas palabras (los chats con los clientes). */
+    val NO_SE_LEEN = setOf(
+        "com.whatsapp", "com.whatsapp.w4b", "org.telegram.messenger", "com.facebook.orca",
+        "com.google.android.apps.messaging", "com.samsung.android.messaging", "com.android.mms",
+    )
+
+    /** v505 · Donde el lector deja lo último que vio de una pantalla que parece del banco y no reconoció. */
+    const val VISTO = "visto"
 
     enum class Pantalla(val clave: String, val nombre: String) {
         SUGERIDO("sugerido", "Pago sugerido"),
@@ -129,17 +154,67 @@ object LecturaPax {
 
     private val PASOS_N = PASOS.map { normal(it) }.toSet()
 
-    /** ¿Es una pantalla de la app del banco? Tiene los cinco pasos de la barra de arriba. */
-    fun esDelBanco(textos: List<String>): Boolean = textos.map { normal(it) }.toSet().containsAll(PASOS_N)
+    /** «La palabra (o frase) suelta», no dentro de otra: «semanal» no está en «semanales». */
+    private fun palabra(frase: String) = Regex("(?<![a-z0-9])" + Regex.escape(frase) + "(?![a-z0-9])")
 
-    /** Qué pantalla es, o null si no es una de las que se leen (o no es de la app del banco). */
+    private val PASOS_RE = PASOS_N.map { palabra(it) }
+
+    /**
+     * v505 · Cuántos de los cinco pasos de la barra salen en la pantalla: como palabras sueltas en
+     * cualquier texto, también si vienen juntos en uno solo («Prepárate En ruta Localiza…»). La v503
+     * pedía cada uno como texto aparte y exacto.
+     */
+    fun pasosEn(textos: List<String>): Int {
+        val todo = textos.joinToString(" | ") { normal(it) }
+        return PASOS_RE.count { it.containsMatchIn(todo) }
+    }
+
+    /** El texto es la etiqueta, o empieza con ella («Moratorios $23»). */
+    private fun empiezaCon(n: String, et: String): Boolean = n == et || n.startsWith("$et ")
+
+    /**
+     * v505 · Sin la barra de pasos: etiquetas que solo salen juntas en la app del banco, cada una al
+     * principio de su texto (una burbuja de chat no empieza con «Moratorios»).
+     */
+    private fun firmaSinBarra(n: List<String>): Boolean {
+        fun hay(et: String) = n.any { empiezaCon(it, et) }
+        return (hay("moratorios") && (hay("pago sugerido") || hay("pago requerido") || hay("saldo atrasado"))) ||
+            hay("explica el problema del atraso") || hay("total a pagar con el plan")
+    }
+
+    /** ¿Es una pantalla de la app del banco? Con su barra de pasos o, sin ella, con sus etiquetas. */
+    fun esDelBanco(textos: List<String>): Boolean = pasosEn(textos) >= PASOS_FIRMA || firmaSinBarra(textos.map { normal(it) })
+
+    /** v505 · Solo con la barra se sabe que la app es la del banco (para quedarse con ella). */
+    fun esLaAppDelBanco(textos: List<String>): Boolean = pasosEn(textos) >= PASOS_FIRMA
+
+    /**
+     * v505 · Las etiquetas de las pantallas con cifras. Una pantalla que trae alguna y no se
+     * reconoce se sube tal cual (`visto`) para revisarla; las del banco sin cifras (domicilio,
+     * teléfonos) no se suben nunca, aunque traigan la barra de pasos.
+     */
+    private val FRASES_CIFRAS = listOf(
+        "pago sugerido", "pago requerido", "moratorios", "pago para liquidar", "saldo atrasado",
+        "planes de pago", "explica el problema del atraso", "total a pagar con el plan",
+    ).map { palabra(it) }
+
+    /** v505 · ¿Es una pantalla con cifras aunque no se reconozca? (para subirla y revisarla). */
+    fun pareceDelBanco(textos: List<String>): Boolean {
+        val todo = textos.joinToString(" | ") { normal(it) }
+        return FRASES_CIFRAS.any { it.containsMatchIn(todo) }
+    }
+
+    /**
+     * Qué pantalla es, o null si no es una de las que se leen (o no es de la app del banco). v505:
+     * por frases en todo lo que se ve, también si vienen juntas con otros textos.
+     */
     fun pantalla(textos: List<String>): Pantalla? {
-        val n = textos.map { normal(it) }
-        if (!n.toSet().containsAll(PASOS_N)) return null
-        if (n.any { it == "explica el problema del atraso" }) return Pantalla.ATRASO
-        if (n.any { it.startsWith("el mejor plan para") || it == "total a pagar con el plan" || it == "formalizar plan" }) return Pantalla.PLAN
-        if (n.any { it == "pago sugerido" }) return Pantalla.SUGERIDO
-        if (n.any { it == "pago requerido" }) return Pantalla.REQUERIDO
+        if (!esDelBanco(textos)) return null
+        val todo = textos.joinToString(" | ") { normal(it) }
+        if (todo.contains("explica el problema del atraso")) return Pantalla.ATRASO
+        if (todo.contains("el mejor plan para") || todo.contains("total a pagar con el plan") || todo.contains("formalizar plan")) return Pantalla.PLAN
+        if (Regex("pago sugerido(?! para hoy)").containsMatchIn(todo)) return Pantalla.SUGERIDO
+        if (todo.contains("pago requerido")) return Pantalla.REQUERIDO
         return null
     }
 
@@ -161,7 +236,7 @@ object LecturaPax {
     private fun esCifra(n: String): Boolean = dinero(n) != null && sinDinero(n).length <= 12
 
     private val SEMANAS = Regex("^\\d+ semanas?$")
-    private val PLAZO_AL_INICIO = Regex("^plazo\\s*", RegexOption.IGNORE_CASE)
+    private val SEMANAS_EN = Regex("\\d+ semanas?")
 
     private val ETIQUETAS_PAGO = listOf(
         "pago sugerido" to SUGERIDO,
@@ -192,6 +267,45 @@ object LecturaPax {
 
     private class Item(val i: Int, val x: Texto, val n: String)
 
+    /** v505 · Una etiqueta dentro de un texto: dónde empieza y acaba, y su clave. */
+    private class Marca(val ini: Int, val fin: Int, val clave: String)
+
+    /**
+     * v505 · Dónde sale cada etiqueta dentro del texto: como palabras sueltas, la más larga
+     * primero y sin encimarse («pago sugerido para hoy» gana a «pago sugerido»).
+     */
+    private fun marcas(n: String, etiquetas: List<Pair<String, String>>): List<Marca> {
+        val salida = ArrayList<Marca>()
+        for ((et, clave) in etiquetas) {
+            var desde = 0
+            while (desde <= n.length - et.length) {
+                val i = n.indexOf(et, desde)
+                if (i < 0) break
+                val f = i + et.length
+                val suelta = (i == 0 || !n[i - 1].isLetterOrDigit()) && (f == n.length || !n[f].isLetterOrDigit())
+                if (suelta && salida.none { i < it.fin && f > it.ini }) salida.add(Marca(i, f, clave))
+                desde = i + max(1, et.length)
+            }
+        }
+        return salida.sortedBy { it.ini }
+    }
+
+    /** v505 · El texto no trae más que la etiqueta (quizá con «:»). */
+    private fun soloEtiqueta(n: String, m: Marca): Boolean = n.removeRange(m.ini, m.fin).none { it.isLetterOrDigit() }
+
+    /** v505 · Un pedazo de un texto: una etiqueta (clave), una cifra (valor) o un plazo (semanas). */
+    private class Pieza(val pos: Int, val clave: String? = null, val valor: Long? = null, val semanas: String? = null)
+
+    /** v505 · Las etiquetas, cifras y plazos de un texto, en el orden en que salen (las cifras fuera de una etiqueta). */
+    private fun piezas(n: String, ms: List<Marca>): List<Pieza> {
+        fun libre(r: IntRange) = ms.none { r.first < it.fin && r.last >= it.ini }
+        val salida = ArrayList<Pieza>()
+        for (m in ms) salida.add(Pieza(m.ini, clave = m.clave))
+        for (d in DINERO.findAll(n)) if (libre(d.range)) dinero(d.value)?.let { salida.add(Pieza(d.range.first, valor = it)) }
+        for (x in SEMANAS_EN.findAll(n)) if (libre(x.range)) salida.add(Pieza(x.range.first, semanas = x.value))
+        return salida.sortedBy { it.pos }
+    }
+
     /** Lee una pantalla con sus cajas. null si no es una de las que se leen. */
     fun leer(textos: List<Texto>): Lectura? {
         val limpios = textos.map { it.copy(t = it.t.replace(' ', ' ').trim()) }.filter { it.t.isNotEmpty() }.take(MAX_TEXTOS)
@@ -203,21 +317,46 @@ object LecturaPax {
         var plazo: String? = null
         fun poner(k: String, v: Long) { if (k !in cifras) cifras[k] = v }
 
-        // 1. Etiqueta y cifra en el mismo texto («Pago requerido Cobra $971»).
-        val sueltas = ArrayList<Pair<Item, String>>() // etiquetas solas, esperando su cifra
+        // 1. Las etiquetas dentro de cada texto. Con su cifra en el mismo texto («Pago requerido Cobra
+        //    $971», v505: también «Atraso $948 Moratorios $23» y «$948 Atraso») se toma ahí; las que
+        //    vienen solas esperan su cifra (2).
+        val sueltas = ArrayList<Pair<Item, String>>()
         val usados = HashSet<Int>()
         for (item in items) {
-            val e = etiquetas.firstOrNull { (et, _) -> item.n == et || item.n.startsWith("$et ") } ?: continue
+            val ms = marcas(item.n, etiquetas)
+            if (ms.isEmpty()) continue
             usados.add(item.i)
-            if (item.n == e.first) {
-                sueltas.add(item to e.second)
+            if (ms.size == 1 && soloEtiqueta(item.n, ms[0])) {
+                sueltas.add(item to ms[0].clave)
                 continue
             }
-            val resto = item.n.substring(e.first.length).trim()
-            if (e.second == PLAZO) {
-                if (SEMANAS.matches(resto)) plazo = item.x.t.replace(PLAZO_AL_INICIO, "").trim()
-            } else {
-                dinero(resto)?.let { v -> poner(e.second, v) }
+            val tramos = ms.mapIndexed { j, m -> item.n.substring(m.fin, if (j + 1 < ms.size) ms[j + 1].ini else item.n.length) }
+            if (tramos.any { t -> DINERO.findAll(t).count() >= 2 }) {
+                // v505 · Varias cifras seguidas tras una etiqueta: los dos renglones juntos en un texto
+                // («Atraso Moratorios $948 $23»). En orden: cada cifra a la etiqueta más vieja que la espera.
+                val esperando = ArrayList<String>()
+                for (pz in piezas(item.n, ms)) {
+                    val c = pz.clave
+                    if (c != null) {
+                        if (c !in esperando) esperando.add(c)
+                        continue
+                    }
+                    val k = if (pz.semanas != null) esperando.indexOf(PLAZO) else esperando.indexOfFirst { it != PLAZO }
+                    if (k < 0) continue
+                    val et = esperando.removeAt(k)
+                    if (pz.semanas != null) plazo = plazo ?: pz.semanas else pz.valor?.let { poner(et, it) }
+                }
+                continue
+            }
+            for ((j, m) in ms.withIndex()) {
+                val tramo = tramos[j]
+                if (m.clave == PLAZO) {
+                    SEMANAS_EN.find(tramo)?.let { plazo = plazo ?: it.value }
+                    continue
+                }
+                // La cifra después de la etiqueta; con una sola etiqueta, también antes («$948 Atraso»).
+                val v = dinero(tramo) ?: if (ms.size == 1) dinero(item.n.substring(0, m.ini)) else null
+                if (v != null) poner(m.clave, v)
             }
         }
         // 2. Las cifras sueltas («$1,339») y los plazos («0 semanas»).
@@ -398,6 +537,63 @@ object LecturaPax {
     /** Cuándo dio señales el lector del Bluebird por última vez (hora del servidor), o null. */
     fun lectorMs(valor: Any?): Long? = numero(mapa(mapa(valor)?.get(LECTOR))?.get("ms"))
 
+    // ── v505 · Lo que cuenta el lector de sí mismo ───────────────────
+
+    /**
+     * El latido del lector (`lecturaPax/lector`): su versión, cuántos avisos de pantalla le ha
+     * dado Android, cuántas pantallas leyó y lo último que vio (la app, cuántos textos, cuántos
+     * pasos de la barra y si reconoció la pantalla). Sin el texto de nada: eso solo va en `visto`.
+     */
+    data class Lector(
+        val ms: Long,
+        val paquete: String,
+        val build: String,
+        val eventos: Long,
+        val lecturas: Long,
+        val ultApp: String,
+        val ultTextos: Int,
+        val ultPasos: Int,
+        val ultPantalla: String,
+    )
+
+    fun lector(valor: Any?): Lector? {
+        val m = mapa(mapa(valor)?.get(LECTOR)) ?: return null
+        val ms = numero(m["ms"]) ?: return null
+        fun txt(k: String) = (m[k] as? String).orEmpty()
+        return Lector(
+            ms, txt("pk"), txt("b"), numero(m["ev"]) ?: 0L, numero(m["lec"]) ?: 0L,
+            txt("ua"), (numero(m["un"]) ?: 0L).toInt(), (numero(m["up"]) ?: 0L).toInt(), txt("us"),
+        )
+    }
+
+    /** Lo que se sube como latido (sin la hora: la pone el servidor). */
+    fun latido(
+        paquete: String?,
+        eventos: Long,
+        lecturas: Long,
+        ultApp: String?,
+        ultTextos: Int,
+        ultPasos: Int,
+        ultPantalla: String?,
+    ): Map<String, Any?> = linkedMapOf(
+        "pk" to paquete.orEmpty(), "b" to BUILD_LECTOR, "ev" to eventos, "lec" to lecturas,
+        "ua" to ultApp.orEmpty(), "un" to ultTextos.toLong(), "up" to ultPasos.toLong(), "us" to ultPantalla.orEmpty(),
+    )
+
+    /** Una pantalla que parece del banco y no se reconoció: su texto tal cual, para revisarla. */
+    data class Visto(val ms: Long, val paquete: String, val texto: String, val textos: Int, val pasos: Int)
+
+    fun visto(valor: Any?): Visto? {
+        val m = mapa(mapa(valor)?.get(VISTO)) ?: return null
+        val ms = numero(m["ms"]) ?: return null
+        return Visto(ms, (m["pk"] as? String).orEmpty(), (m["t"] as? String).orEmpty(), (numero(m["n"]) ?: 0L).toInt(), (numero(m["p"]) ?: 0L).toInt())
+    }
+
+    /** Lo que se sube de una pantalla sin reconocer (sin la hora: la pone el servidor). */
+    fun aVisto(paquete: String, textos: List<String>, pasos: Int): Map<String, Any?> = linkedMapOf(
+        "pk" to paquete, "t" to textos.joinToString("\n").take(MAX_CRUDO), "n" to textos.size.toLong(), "p" to pasos.toLong(),
+    )
+
     /** Las pantallas guardadas, de la más vieja a la más nueva. Las que no se entienden se saltan. */
     fun guardadas(valor: Any?): List<Guardada> {
         val ps = mapa(mapa(valor)?.get(PANTALLAS)) ?: return emptyList()
@@ -416,7 +612,11 @@ object LecturaPax {
         return salida.sortedBy { it.ms }
     }
 
-    /** Lo juntado de un cliente: las cifras (la más nueva de cada una), sus planes y qué pantallas llegaron. */
+    /**
+     * Lo juntado de un cliente: las cifras (la más nueva de cada una), sus planes y qué pantallas
+     * llegaron. v505: y para decir por qué no llega nada: la última pantalla que se leyó poco
+     * antes de empezar (`anterior`), lo que el Bluebird vio y no reconoció (`visto`) y su latido.
+     */
     data class Juntada(
         val desdeMs: Long,
         val cifras: Map<String, Long>,
@@ -424,7 +624,13 @@ object LecturaPax {
         val pantallas: List<Pantalla>,
         val ultimoMs: Long?,
         val crudo: String,
+        val anterior: Guardada? = null,
+        val visto: Visto? = null,
+        val lector: Lector? = null,
     )
+
+    /** v505 · Qué tanto antes de empezar la sesión cuenta una pantalla leída para avisar «se leyó antes». */
+    const val ANTES_MS = 10 * 60 * 1000L
 
     /**
      * Junta lo que leyó el Bluebird para `clienteId` desde que empezó su sesión.
@@ -442,8 +648,12 @@ object LecturaPax {
             g.plan?.let { planes[g.clave] = it }
             if (g.pantalla !in pantallas) pantallas.add(g.pantalla)
         }
-        val crudo = nuevas.joinToString("\n\n") { "— " + it.pantalla.nombre + " —\n" + it.crudo }
-        return Juntada(s.ms, cifras, planes.values.toList(), pantallas, nuevas.maxOfOrNull { it.ms }, crudo)
+        val visto = visto(valor)?.takeIf { it.ms >= s.ms }
+        val crudo = (nuevas.map { "— " + it.pantalla.nombre + " —\n" + it.crudo } +
+            listOfNotNull(visto?.let { "— Lo que vio el Bluebird sin reconocerlo (" + it.paquete + ", " + it.pasos + " de 5 pasos) —\n" + it.texto }))
+            .joinToString("\n\n")
+        val anterior = guardadas(valor).filter { it.ms < s.ms && s.ms - it.ms <= ANTES_MS }.maxByOrNull { it.ms }
+        return Juntada(s.ms, cifras, planes.values.toList(), pantallas, nuevas.maxOfOrNull { it.ms }, crudo, anterior, visto, lector(valor))
     }
 
     // ── Los textos de la ficha ───────────────────────────────────────
@@ -478,7 +688,7 @@ object LecturaPax {
     }
 
     /**
-     * ¿El nombre del plan («El mejor plan para Lucia Nereyda») es de este
+     * ¿El nombre del plan («El mejor plan para Maria Elena») es de este
      * cliente? Cada palabra del banco tiene que estar en su nombre, en el orden
      * que sea (CLAUDE.md §10: el nombre viene en dos órdenes). null si no hay nombre.
      */
@@ -514,12 +724,54 @@ object LecturaPax {
     const val SIN_LECTOR = "El Bluebird no ha mandado nada. En el Bluebird: entra a Conv·AU con tu usuario y préndela en Ajustes → Accesibilidad."
     const val ESPERANDO = "Esperando: abre en el Bluebird Pago sugerido, Pago requerido o los planes de este cliente."
 
-    /** El renglón de estado debajo de las cifras. Nunca vacío. */
-    fun estado(j: Juntada, sinRegla: Boolean, lectorMs: Long?): String {
+    /**
+     * El renglón de estado debajo de las cifras. Nunca vacío. v505: mientras no llega nada, dice
+     * por qué: el Bluebird trae otra versión, vio una pantalla con cifras y no la reconoció, sigue
+     * en la que leyó antes de tocar «Leer de la PAX», o qué fue lo último que vio.
+     */
+    fun estado(j: Juntada, sinRegla: Boolean, zona: TimeZone): String {
         if (sinRegla) return SIN_REGLA
-        if (j.pantallas.isEmpty()) return if (lectorMs == null) SIN_LECTOR else ESPERANDO
-        return "Leído: " + j.pantallas.joinToString(" · ") { it.nombre } + ". " + PRUEBA
+        if (j.pantallas.isNotEmpty()) return "Leído: " + j.pantallas.joinToString(" · ") { it.nombre } + ". " + PRUEBA
+        val l = j.lector ?: return SIN_LECTOR
+        if (l.build != BUILD_LECTOR) return otraVersion(l.build)
+        j.visto?.let {
+            return "El Bluebird ve la app del banco pero no reconoció la pantalla (" + hora(it.ms, zona) +
+                "). Toca «Copiar lo leído» y mándalo para revisarlo."
+        }
+        sigueEnLaDeAntes(j)?.let {
+            return "El Bluebird sigue en «" + it.pantalla.nombre + "», que leyó a las " + hora(it.ms, zona) +
+                ", antes de que tocaras «Leer de la PAX». Si es de este cliente, sal de esa pantalla y vuelve a entrar."
+        }
+        return ESPERANDO + "\n" + vistazo(l, zona)
     }
+
+    /**
+     * v505 · La pantalla que se leyó poco antes de empezar, si el Bluebird sigue en ella (lo último
+     * que leyó es esa misma). Si ya se movió a otra, no hay nada que avisar: se está esperando.
+     */
+    private fun sigueEnLaDeAntes(j: Juntada): Guardada? =
+        j.anterior?.takeIf { j.lector != null && it.pantalla.clave == j.lector.ultPantalla }
+
+    /** v505 · ¿El estado es un aviso (en ámbar) y no solo una espera? */
+    fun estadoEsAviso(j: Juntada, sinRegla: Boolean): Boolean =
+        sinRegla || (j.pantallas.isEmpty() && j.lector != null &&
+            (j.lector.build != BUILD_LECTOR || j.visto != null || sigueEnLaDeAntes(j) != null))
+
+    /** v505 · Lo último que vio el lector, para saber dónde se queda. */
+    fun vistazo(l: Lector, zona: TimeZone): String {
+        if (l.eventos == 0L && l.lecturas == 0L) {
+            return "El lector está prendido, pero Android no le ha avisado de ninguna pantalla (" + hora(l.ms, zona) +
+                "). En el Bluebird apágalo y préndelo otra vez en Accesibilidad."
+        }
+        val reconocio = Pantalla.values().firstOrNull { it.clave == l.ultPantalla }?.let { " · reconoció «" + it.nombre + "»" }.orEmpty()
+        return "Lo último que vio el Bluebird (" + hora(l.ms, zona) + "): " + l.ultApp.ifBlank { "sin app" } + " · " +
+            l.ultTextos + " textos · " + l.ultPasos + " de 5 pasos de la barra" + reconocio + "."
+    }
+
+    /** v505 · El Bluebird trae otra versión de Conv·AU. */
+    fun otraVersion(build: String): String =
+        "En el Bluebird está " + (build.trim().takeIf { it.isNotEmpty() }?.let { "la $it" } ?: "una versión anterior") +
+            " de Conv·AU: instálale el APK nuevo para que lea."
 
     /** Cuando no se pudo copiar lo leído, con lo que dijo Android (CLAUDE.md §8). */
     fun noCopio(detalle: String?): String =

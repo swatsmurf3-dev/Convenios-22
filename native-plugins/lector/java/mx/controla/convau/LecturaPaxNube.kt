@@ -17,8 +17,13 @@ import com.google.firebase.database.ServerValue
  *   lecturaPax/pantallas/<clave>   lo leído de cada pantalla (LecturaPax.aMapa)
  *                                  más `ms`, la hora del servidor. Lo escribe el
  *                                  lector del Bluebird (LectorBanco).
- *   lecturaPax/lector              {ms, pk, b}: el Bluebird dio señales (y con
- *                                  qué app del banco y qué versión de Conv·AU).
+ *   lecturaPax/lector              el latido del lector: {ms, pk (la app del banco),
+ *                                  b (su versión), ev, lec, ua, un, up, us (lo último
+ *                                  que vio: app, textos, pasos, pantalla)}. v505.
+ *   lecturaPax/visto               v505 · lo último que el Bluebird vio de una
+ *                                  pantalla con cifras que no reconoció (nunca las
+ *                                  del domicilio o los teléfonos): {ms, pk, t (el
+ *                                  texto tal cual), n, p}.
  *
  * Las dos horas son del servidor (ServerValue.TIMESTAMP): así el celular puede
  * comparar «leído después de empezar» aunque los relojes de los dos equipos no
@@ -57,9 +62,6 @@ object LecturaPaxNube {
         null
     }
 
-    /** Cuándo dio señales el lector del Bluebird (hora del servidor), o null si nunca. */
-    fun lectorMs(): Long? = try { LecturaPax.lectorMs(lectura()) } catch (_: Throwable) { null }
-
     /** ¿Firebase negó el nodo? (falta su regla). */
     fun sinRegla(): Boolean = FirebaseNativeBridge.errorDeNodo(LecturaPax.NODO)?.contains("ermission") == true
 
@@ -67,30 +69,27 @@ object LecturaPaxNube {
 
     /**
      * Al prenderse el lector: activa la sesión nativa del gestor que entró en la
-     * app (aunque la app no esté abierta) y avisa que el lector está listo.
+     * app (aunque la app no esté abierta). El lector avisa después con su latido.
      */
-    fun prepararLector(ctx: Context, paquete: String?) {
+    fun prepararLector(ctx: Context) {
         try {
             PrefsNativas.iniciar(ctx)
             val gestor = PrefsNativas.texto("gestorActivo")
             if (gestor.isNotBlank() && FirebaseNativeBridge.gestorActivo() != gestor) {
                 FirebaseNativeBridge.activarGestor(ctx.applicationContext, gestor)
             }
-            escribir(mapOf(LecturaPax.LECTOR to latido(paquete)), "latido")
         } catch (err: Throwable) {
             Traza.anota("LecturaPaxNube.prepararLector", err)
         }
     }
 
-    /** Sube lo leído de una pantalla, con la hora del servidor, y el latido del lector. */
-    fun subir(l: LecturaPax.Lectura, paquete: String?) {
+    /** Sube lo leído de una pantalla y el latido del lector, cada uno con la hora del servidor. */
+    fun subir(l: LecturaPax.Lectura, latido: Map<String, Any?>) {
         try {
-            val m = LinkedHashMap(LecturaPax.aMapa(l))
-            m["ms"] = ServerValue.TIMESTAMP
             escribir(
                 mapOf(
-                    LecturaPax.PANTALLAS + "/" + LecturaPax.clave(l) to m,
-                    LecturaPax.LECTOR to latido(paquete),
+                    LecturaPax.PANTALLAS + "/" + LecturaPax.clave(l) to conHora(LecturaPax.aMapa(l)),
+                    LecturaPax.LECTOR to conHora(latido),
                 ),
                 "subir",
             )
@@ -99,8 +98,25 @@ object LecturaPaxNube {
         }
     }
 
-    private fun latido(paquete: String?): Map<String, Any?> =
-        mapOf("ms" to ServerValue.TIMESTAMP, "pk" to (paquete ?: ""), "b" to "v503")
+    /** v505 · El latido del lector solo (LecturaPax.latido). */
+    fun latido(latido: Map<String, Any?>) {
+        try {
+            escribir(mapOf(LecturaPax.LECTOR to conHora(latido)), "latido")
+        } catch (err: Throwable) {
+            Traza.anota("LecturaPaxNube.latido", err)
+        }
+    }
+
+    /** v505 · Una pantalla que parece del banco y no se reconoció (LecturaPax.aVisto), con el latido. */
+    fun visto(visto: Map<String, Any?>, latido: Map<String, Any?>) {
+        try {
+            escribir(mapOf(LecturaPax.VISTO to conHora(visto), LecturaPax.LECTOR to conHora(latido)), "visto")
+        } catch (err: Throwable) {
+            Traza.anota("LecturaPaxNube.visto", err)
+        }
+    }
+
+    private fun conHora(m: Map<String, Any?>): Map<String, Any?> = LinkedHashMap(m).apply { put("ms", ServerValue.TIMESTAMP) }
 
     private fun escribir(cambios: Map<String, Any?>, paso: String) {
         val e = FirebaseNativeBridge.escribir("update", LecturaPax.NODO, cambios) { error ->

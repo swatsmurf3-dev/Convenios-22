@@ -177,8 +177,9 @@ class FichaLecturaGala(
             cifras.visibility = if (renglones.isEmpty()) View.GONE else View.VISIBLE
             pintarCampana(j)
             val sinRegla = LecturaPaxNube.sinRegla()
-            estado.text = LecturaPax.estado(j, sinRegla, LecturaPaxNube.lectorMs())
-            estado.setTextColor(ContextCompat.getColor(ctx, if (sinRegla) R.color.gala_ambar else R.color.gala_tenue))
+            // v505 · Mientras no llega nada, el estado dice por qué (y en ámbar si hay algo que hacer).
+            estado.text = LecturaPax.estado(j, sinRegla, TimeZone.getDefault())
+            estado.setTextColor(ContextCompat.getColor(ctx, if (LecturaPax.estadoEsAviso(j, sinRegla)) R.color.gala_ambar else R.color.gala_tenue))
             crudo = j.crudo
             copiar.visibility = if (crudo.isBlank()) View.GONE else View.VISIBLE
         } catch (err: Throwable) {
