@@ -32,6 +32,10 @@ class FichaConsultaTest {
         assertNull(FichaConsulta.fechaDias(c - "diasAtraso"))
         assertNull(FichaConsulta.fechaDias(c + ("diasFecha" to "ayer")))
         assertNull(FichaConsulta.banco(c - "diasFecha")!!.notaDias)
+        // v507 · Los que calculó la app con lo del Bluebird lo dicen.
+        val calc = mapOf("pagoRequerido" to 971L, "diasAtraso" to 16L, "pagoFecha" to "2026-11-13", "diasCalculados" to true)
+        assertEquals(FichaConsulta.NOTA_DIAS_CALCULADOS, FichaConsulta.banco(calc)!!.notaDias)
+        assertNull(FichaConsulta.banco(calc - "diasCalculados")!!.notaDias)
     }
 
     @Test fun banco() {

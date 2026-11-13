@@ -530,6 +530,22 @@ object Gala {
      */
     const val GUARDAR_LECTURA = true
 
+    /**
+     * v507 · Con atraso, los días de atraso se calculan con lo que lee el
+     * Bluebird (sugerido − requerido = pago semanal; atraso ÷ pago semanal =
+     * pagos atrasados) y el día de pago (LecturaPax.diasCalculados). false = como
+     * en la v506: se quedan los de antes diciendo de qué fecha son. PLAN-GALA §54.
+     */
+    const val DIAS_CALCULADOS = true
+
+    /**
+     * v507 · Con requerido $0 y atraso $0 en el Bluebird, el cliente queda «Sin
+     * deuda» hasta su próximo día de pago, como cuando lo marca el gestor al
+     * revisar la PAX; si debe, la marca se quita (LecturaPax.aGuardar). false =
+     * «Sin deuda» solo a mano, como en la v506. PLAN-GALA §54.
+     */
+    const val SIN_DEUDA_SOLO = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */

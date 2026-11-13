@@ -836,6 +836,40 @@ object LecturaPax {
         return a.toString() == b.toString()
     }
 
+    /** v507 · Más pagos atrasados que esto no cuadran (el pago semanal salió mal): no se calculan los días. */
+    const val MAX_PAGOS_ATRASADOS = 156L
+
+    /**
+     * v507 · Los días de atraso, con lo que trae la pantalla Pago sugerido (la tienen todos los
+     * clientes, con campaña o sin ella) y el día de pago del cliente. Los días no salen en ninguna
+     * pantalla del banco (Angel, 13-nov):
+     *   pago semanal      = sugerido − requerido (el sugerido es el requerido más el pago de la
+     *                       semana: $1,339 − $971 = $368, el «Pago semanal» que enseña el banco);
+     *   pagos atrasados   = atraso ÷ pago semanal, hacia arriba (un abono parcial va al pago más
+     *                       viejo: $948 ÷ $368 = 2.6 → 3, los «Pagos atrasados» del banco);
+     *   el pago más viejo = el último día de pago antes de hoy (el de hoy todavía no está atrasado),
+     *                       7 días antes por cada pago atrasado de más;
+     *   días de atraso    = de ese día a hoy, como el banco (la fecha del dato − el primer recibo
+     *                       atrasado, CLAUDE.md §10).
+     * Con atraso $0, 0. null si no se puede: sin el atraso, sin requerido o sugerido, sin día de
+     * pago, o con un pago semanal que no cuadra (0 o menos, o más de MAX_PAGOS_ATRASADOS pagos).
+     * Un cliente con más de un crédito puede dar menos días que el banco, que cuenta el más atrasado.
+     */
+    fun diasCalculados(requerido: Long?, sugerido: Long?, atraso: Long?, diaPago: Any?, ahoraMs: Long, zona: TimeZone): Long? {
+        if (atraso == null) return null
+        if (atraso <= 0L) return 0L
+        if (requerido == null || sugerido == null) return null
+        val semanal = sugerido - requerido
+        if (semanal <= 0L) return null
+        val pagos = (atraso + semanal - 1) / semanal
+        if (pagos < 1L || pagos > MAX_PAGOS_ATRASADOS) return null
+        val dia = Cartera.DIAS_SEMANA[(diaPago as? String)?.trim()] ?: return null
+        val hoy = Calendar.getInstance(zona).apply { timeInMillis = ahoraMs }.get(Calendar.DAY_OF_WEEK) - 1
+        var atras = (hoy - dia + 7) % 7
+        if (atras == 0) atras = 7
+        return atras + 7L * (pagos - 1)
+    }
+
     /**
      * v506 · Lo que se escribe en el cliente (`clientes/<k>`, update) con lo que leyó el Bluebird
      * para él: el requerido, el sugerido y `pagoFecha` = hoy, la fecha de las cifras, como la escriben
@@ -846,17 +880,31 @@ object LecturaPax {
      *
      * LOS DÍAS DE ATRASO no salen en el Bluebird (su «Atraso» es dinero):
      *   · Atraso $0: va al corriente, `diasAtraso` = 0.
-     *   · Atraso de más de $0 y el cliente con días: se quedan, y `diasFecha` dice de qué fecha son
-     *     (la de las cifras de antes; FichaConsulta.fechaDias lo dice en la ficha y el resumen).
-     *   · Atraso de más de $0 y el cliente sin días (o en 0): se quitan; debe, pero no se sabe cuántos.
+     *   · v507 (`calcularDias`, Gala.DIAS_CALCULADOS): con atraso, los calculados (diasCalculados) y
+     *     `diasCalculados` = true para decirlo en la ficha.
+     *   · Si no se pueden calcular (sin día de pago) o con `calcularDias` en false, como en la v506:
+     *     con días, se quedan y `diasFecha` dice de qué fecha son (FichaConsulta.fechaDias); sin días
+     *     (o en 0), se quitan: debe, pero no se sabe cuántos.
      * `fechaDato` (de cargas viejas) se quita: manda sobre `pagoFecha` y dejaría la fecha vieja.
+     *
+     * v507 · «SIN DEUDA» SOLO (`sinDeuda`, Gala.SIN_DEUDA_SOLO): con requerido $0 y atraso $0, si no
+     * está marcado, `sinDeudaHasta` = su próximo día de pago (SinDeuda.hasta), lo mismo que marca el
+     * gestor al revisar la PAX; si debe y está marcado, la marca se quita: la PAX dice que sí debe.
      *
      * Solo lo que cambia; null si ya está todo igual (no se escribe dos veces lo mismo). Un valor
      * null en el mapa borra el campo (updateChildren).
      */
-    fun aGuardar(cliente: Map<String, Any?>, j: Juntada, hoyISO: String): Map<String, Any?>? {
+    fun aGuardar(
+        cliente: Map<String, Any?>,
+        j: Juntada,
+        ahoraMs: Long,
+        zona: TimeZone,
+        calcularDias: Boolean = true,
+        sinDeuda: Boolean = true,
+    ): Map<String, Any?>? {
         val req = j.cifras[REQUERIDO] ?: return null
         val sug = j.cifras[SUGERIDO] ?: return null
+        val hoyISO = hoyISO(ahoraMs, zona)
         val cambios = LinkedHashMap<String, Any?>()
         cambios["pagoRequerido"] = req
         cambios["pagoSugerido"] = sug
@@ -864,15 +912,23 @@ object LecturaPax {
         cambios["fechaDato"] = null
         val atraso = j.cifras[ATRASO]
         if (atraso != null) {
+            val calculados = if (calcularDias) diasCalculados(req, sug, atraso, cliente["diaPago"], ahoraMs, zona) else null
             val dias = numero(cliente["diasAtraso"])
             when {
                 atraso <= 0L -> {
                     cambios["diasAtraso"] = 0L
                     cambios["diasFecha"] = null
+                    cambios["diasCalculados"] = null
+                }
+                calculados != null -> {
+                    cambios["diasAtraso"] = calculados
+                    cambios["diasFecha"] = null
+                    cambios["diasCalculados"] = true
                 }
                 dias == null || dias <= 0L -> {
                     cambios["diasAtraso"] = null
                     cambios["diasFecha"] = null
+                    cambios["diasCalculados"] = null
                 }
                 else -> {
                     // Se quedan los días: de la fecha que ya decían o de la de las cifras de antes.
@@ -880,9 +936,36 @@ object LecturaPax {
                     cambios["diasFecha"] = deCuando?.takeIf { it < hoyISO }
                 }
             }
+            if (sinDeuda) {
+                val marcado = SinDeuda.vigente(cliente["sinDeudaHasta"], ahoraMs, zona)
+                if (req <= 0L && atraso <= 0L) {
+                    if (!marcado) cambios["sinDeudaHasta"] = SinDeuda.hasta(cliente["diaPago"], ahoraMs, zona)
+                } else if (marcado) {
+                    cambios["sinDeudaHasta"] = null
+                }
+            }
         }
         val reales = cambios.filter { (k, v) -> !igual(cliente[k], v) }
         return if (reales.isEmpty()) null else LinkedHashMap(reales)
+    }
+
+    /**
+     * v507 · Lo que dice el estado de la caja al guardar: GUARDADO y, del cliente como quedó, lo que
+     * vale saber: «Sin deuda hasta el miércoles 18.», «16 días de atraso, calculados.» o, si debe y no
+     * se pudieron calcular los días, por qué. `cambios`: lo que se acaba de escribir (null: nada).
+     */
+    fun textoGuardado(cliente: Map<String, Any?>, cambios: Map<String, Any?>?, j: Juntada, ahoraMs: Long, zona: TimeZone): String {
+        val c = LinkedHashMap(cliente).apply { cambios?.let { putAll(it) } }
+        val atraso = j.cifras[ATRASO]
+        val extra = when {
+            SinDeuda.vigente(c["sinDeudaHasta"], ahoraMs, zona) && (j.cifras[REQUERIDO] ?: 1L) <= 0L && (atraso ?: 1L) <= 0L ->
+                SinDeuda.frase(c["sinDeudaHasta"], zona) + "."
+            atraso == null || atraso <= 0L -> null
+            c["diasCalculados"] == true -> numero(c["diasAtraso"])?.let { d -> ClientesGala.miles(d.toInt()) + (if (d == 1L) " día" else " días") + " de atraso, calculados." }
+            Cartera.DIAS_SEMANA[(c["diaPago"] as? String)?.trim()] == null -> "Sin día de pago: los días de atraso no se pudieron calcular."
+            else -> null
+        }
+        return if (extra == null) GUARDADO else "$GUARDADO $extra"
     }
 
     /** Cuando no se pudo copiar lo leído, con lo que dijo Android (CLAUDE.md §8). */

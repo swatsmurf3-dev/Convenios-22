@@ -48,6 +48,10 @@ import java.util.TimeZone
  * sugerido, `pagoFecha` = hoy y los días de atraso según el Atraso leído). El
  * estado dice «Guardado en el cliente.», qué falta o por qué no se pudo. Lo
  * escribe el celular, nunca el Bluebird. PLAN-GALA.md §53.
+ *
+ * v507 · Con atraso, los días se calculan (Gala.DIAS_CALCULADOS) y, con
+ * requerido y atraso en $0, queda «Sin deuda» (Gala.SIN_DEUDA_SOLO); el estado
+ * lo dice (LecturaPax.textoGuardado). PLAN-GALA.md §54.
  */
 class FichaLecturaGala(
     private val raiz: View,
@@ -216,8 +220,11 @@ class FichaLecturaGala(
                 guardadoFallo = true
                 return LecturaPax.noGuardo(if (crudos == null) "sin cartera nativa" else "el cliente no está en la cartera nativa")
             }
-            val cambios = LecturaPax.aGuardar(c, j, LecturaPax.hoyISO(System.currentTimeMillis(), TimeZone.getDefault()))
-                ?: return LecturaPax.GUARDADO
+            val ahora = System.currentTimeMillis()
+            val zonaHoy = TimeZone.getDefault()
+            // v507 · Con los días calculados y «Sin deuda» solo (sus interruptores).
+            val cambios = LecturaPax.aGuardar(c, j, ahora, zonaHoy, Gala.DIAS_CALCULADOS, Gala.SIN_DEUDA_SOLO)
+                ?: return LecturaPax.textoGuardado(c, null, j, ahora, zonaHoy)
             val id = clienteId
             val e = FirebaseNativeBridge.escribir("update", "clientes/$id", cambios) { error ->
                 if (error != null) {
@@ -229,7 +236,7 @@ class FichaLecturaGala(
                 guardadoFallo = true
                 LecturaPax.noGuardo(e.motivo)
             } else {
-                LecturaPax.GUARDADO
+                LecturaPax.textoGuardado(c, cambios, j, ahora, zonaHoy)
             }
         } catch (err: Throwable) {
             Traza.anota("FichaLecturaGala.guardar", err)

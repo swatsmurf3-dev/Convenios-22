@@ -2574,6 +2574,13 @@ Además, la primera vez:
 - **v492 · Se suelta a los 10 minutos sin mandar.** No se queda conectado todo el día por si acaso: 10
   minutos cubren pasar de un cliente a otro con la pantalla prendida, y con la pantalla apagada Android lo
   suelta antes.
+- **v507 · Los días de atraso se calculan con lo del banco, no se suman.** Angel (13-nov): que no se actualicen «es un
+  error grande», y no salen en ninguna pantalla del Bluebird. El sugerido es el requerido más el pago de la semana, y
+  con el atraso eso da los pagos atrasados: las dos cifras cuadraron exacto con el «Pago semanal $368» y los «Pagos
+  atrasados 3» que enseña el banco. Sumarle días a los de antes supondría que no pagó nada; esto sale de lo que dice
+  la PAX hoy. Se comprueba con la siguiente carga del banco (`herramientas/archivos-del-banco.md`).
+- **v507 · «Sin deuda» con lo mismo que lo marca el gestor.** Él lo marca al ver en la PAX que no debe: requerido
+  $0 y atraso $0 es eso. Si la PAX dice que debe, la marca se quita: lo que está mal es la marca.
 - **v506 · Se guarda solo, sin otro botón.** Tocar «Leer de la PAX» en la ficha ya dice de qué cliente es; un botón
   más sería otro paso de pie y con prisa. Lo de antes de tocar no cuenta (v503) y una lectura igual no escribe nada.
 - **v506 · Los mismos campos que la carga del banco y la hoja Mensaje.** `pagoFecha` es la fecha de las cifras para
@@ -3009,3 +3016,49 @@ pasa a v506: si el Bluebird se queda con la v505, la ficha lo dice mientras no l
 **Cómo se comprueba:** `LecturaPaxTest`, 14 pruebas, dos nuevas: `laAppDelBancoDeVerdad`, con lo que leyó el Bluebird
 de la app real, y `loLeidoSeGuardaEnElCliente`, cada caso de lo que se escribe. También `FichaConsultaTest.losDiasDeAntes`,
 `ResumenClienteTest.losDiasDeAntes` y `compilar-local.py` completo.
+
+## 54. v507 · Días de atraso calculados y «Sin deuda» solo (`Gala.DIAS_CALCULADOS`, `Gala.SIN_DEUDA_SOLO`)
+
+Angel (13-nov), con la v506: «actualmente también los días de atraso no se actualizan y eso es un error grande». En
+ninguna pantalla del Bluebird salen los días, y hay clientes sin campaña. Le gustaron dos de las ideas de después de
+la v506: «Sin deuda» automático y la campaña completa (esa espera a ver una campaña leída de verdad).
+
+**Los días de atraso** (`LecturaPax.diasCalculados`), con la pantalla Pago sugerido (la tienen todos, con campaña o
+sin ella) y el día de pago del cliente (`diaPago`, de los archivos del banco):
+- pago semanal = sugerido − requerido: el sugerido es el requerido más el pago de la semana. Con el cliente de las
+  fotos, $1,339 − $971 = $368, el «Pago semanal $368» que enseña el banco;
+- pagos atrasados = atraso ÷ pago semanal, hacia arriba (un abono parcial va al pago más viejo): $948 ÷ $368 = 2.6
+  → 3, los «Pagos atrasados 3» del banco;
+- el pago más viejo sin pagar = el último día de pago antes de hoy (el de hoy todavía no está atrasado), 7 días antes
+  por cada pago atrasado de más;
+- días de atraso = de ese día a hoy, como el banco (la fecha del dato − el primer recibo atrasado, CLAUDE.md §10).
+  Si paga los miércoles y debe 3 pagos, el viernes 13 son 16 días (desde el miércoles 28 de octubre).
+
+Con atraso $0, 0 (como en la v506). No se calcula sin día de pago, sin las tres cifras o con un pago semanal que no
+cuadra (0 o menos, o más de 156 pagos): entonces queda lo de la v506 (los días de antes con su fecha) y el estado
+dice «Sin día de pago: los días de atraso no se pudieron calcular.». Un cliente con más de un crédito puede dar
+menos días que el banco, que cuenta el más atrasado.
+
+Se guardan en `diasAtraso` con `diasCalculados` = true. «Del banco» dice «Días de atraso calculados con el atraso y
+el pago semanal que leyó el Bluebird.», y el estado de la caja «Guardado en el cliente. 16 días de atraso,
+calculados.». La hoja Mensaje, el renglón de Clientes y el resumen los toman como cualquier día de atraso.
+
+**Se comprueba con la siguiente carga del banco:** si un cliente tiene `diasCalculados` y su `pagoFecha` es la fecha
+del dato, se comparan los días calculados con los del banco y se le avisan a Angel las diferencias
+(`herramientas/archivos-del-banco.md`). Al escribir `diasAtraso`, la carga borra `diasCalculados` y `diasFecha`.
+
+**«Sin deuda» solo** (`LecturaPax.aGuardar`, `Gala.SIN_DEUDA_SOLO`): con requerido $0 y atraso $0, si no está
+marcado, `sinDeudaHasta` = su próximo día de pago (`SinDeuda.hasta`), lo mismo que marca el gestor al revisar la PAX
+(§29). Sale de «Para volver a escribir» y la ficha dice «Sin deuda hasta el miércoles 18 · Quitar». Si debe y estaba
+marcado, la marca se quita. Una marca ya vencida no se toca. El estado: «Guardado en el cliente. Sin deuda hasta el
+miércoles 18.».
+
+**APK nuevo solo en el celular:** el lector del Bluebird no cambió (`BUILD_LECTOR` sigue en v506).
+
+**Interruptores:** `Gala.DIAS_CALCULADOS` en false = los días de antes con su fecha, como en la v506;
+`Gala.SIN_DEUDA_SOLO` en false = «Sin deuda» solo a mano.
+
+**Cómo se comprueba:** `LecturaPaxTest.losDiasCalculadosYSinDeuda` (el cliente de las fotos, el día de pago, un pago
+justo y uno y un poco, los que no se pueden calcular, lo que se guarda, «Sin deuda» al corriente, ya marcado, con
+deuda y vencida, y los interruptores); `FichaConsultaTest.losDiasDeAntes` (la nota de los calculados);
+`compilar-local.py` completo.
