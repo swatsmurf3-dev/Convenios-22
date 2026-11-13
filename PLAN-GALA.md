@@ -2574,6 +2574,22 @@ Además, la primera vez:
 - **v492 · Se suelta a los 10 minutos sin mandar.** No se queda conectado todo el día por si acaso: 10
   minutos cubren pasar de un cliente a otro con la pantalla prendida, y con la pantalla apagada Android lo
   suelta antes.
+- **v505 · Que la ficha diga por qué, sin pedirle a Angel que lo averigüe.** La v503 se quedó en «Esperando» sin
+  dar razón y cada intento en campo cuesta. La ficha dice qué vio el Bluebird (la versión del lector, lo último que
+  vio, la pantalla con cifras que no reconoció) para que el siguiente intento ya traiga la causa. Pedirle capturas
+  con TalkBack o herramientas de desarrollo en el Bluebird no le sirve: con TalkBack batalló hasta para apagarlo.
+- **v505 · La barra sigue siendo la firma, pero no la única.** Cuatro de los cinco pasos como palabras sueltas, o
+  las etiquetas que solo trae el banco al principio de su texto. Un chat no se lee: las apps de mensajería no se leen
+  nunca y una burbuja no empieza con «Moratorios». Para quedarse con la app sigue haciendo falta la barra.
+- **v505 · De lo que no reconoce, solo salen las pantallas con cifras.** Para revisarlas hace falta el texto tal
+  cual; las del domicilio o los teléfonos no tienen nada que leer y no salen del Bluebird aunque traigan la barra.
+  Solo la última: `visto` se sobrescribe.
+- **v505 · Se sube cuando cambia, nunca por tiempo.** Volver a subir cada 30 s le podía dar al cliente nuevo la
+  pantalla del anterior que seguía a la vista. Si ya estaba en la pantalla, la ficha lo dice y pide salir y entrar.
+- **v505 · La app del banco se aprende cada vez que se prende el lector.** Recordarla para siempre ahorraba
+  buscarla al arrancar, pero si el banco cambia su app el lector se quedaba sordo sin decirlo.
+- **v505 · Sin interruptor nuevo.** Corrige el lector de la v503, que en el Bluebird no leía: dejar vivo el camino
+  anterior no es respaldo de nada. `Gala.LECTOR_BANCO` sigue apagando todo.
 - **v504 · El resumen va al portapapeles, no al menú de Compartir.** Lo pidió así («directamente al portapapeles») y
   «Compartir» ya existe con otro texto (teléfono, domicilio, notas, referencias). Un toque y un aviso.
 - **v504 · Lo más nuevo manda.** Si el Bluebird acaba de leer el sugerido o el requerido de este cliente, esas
@@ -2768,10 +2784,11 @@ lee el **texto**, no la imagen.
   En el celular el lector también viene en el APK, pero apagado: no hace nada.
 
 **Qué lee.** Solo pantallas con la barra de pasos de la app del banco («Prepárate · En ruta · Localiza · Contacta ·
-Cobra», `LecturaPax.PASOS`): sin ella no se lee nada, venga de la app que venga. Mientras no sabe cuál es la app del
-banco mira los cambios de pantalla de cualquier app (y, cada 1.5 s como mucho, los cambios dentro de una) y los
-suelta en el acto si no tienen la barra; la primera vez que la reconoce se queda con esa app (`packageNames`, y la
-recuerda) y Android ya no le avisa de ninguna otra. **Solo lee, nunca toca.** Las cuatro pantallas de las fotos:
+Cobra», `LecturaPax.PASOS`) o, desde la v505, con las etiquetas que solo trae el banco (§52); lo demás no se lee,
+venga de la app que venga, y las de mensajería no se leen nunca. Mientras no sabe cuál es la app del banco mira las
+pantallas de cualquier app cuando terminan de armarse y las suelta en el acto si no son del banco; la primera vez
+que la reconoce por la barra se queda con esa app (`packageNames`) hasta que el lector se apague, y Android ya no le
+avisa de ninguna otra. **Solo lee, nunca toca.** Las cuatro pantallas de las fotos:
 
 | Pantalla | Qué sale de ella |
 |---|---|
@@ -2799,18 +2816,18 @@ toque en otro cliente.
 `lecturaPax/pantallas/<clave>` (una por pantalla y una por plan, con la hora del servidor) y el celular junta las
 que llegaron desde que empezó la sesión: la más nueva de cada cifra gana y nada se borra al ir y volver
 (`LecturaPax.juntar`). Las dos horas son del servidor (`ServerValue.TIMESTAMP`): se comparan aunque los relojes de
-los dos equipos no coincidan. La misma pantalla con lo mismo no se vuelve a subir antes de 30 s, salvo que se vuelva
-a abrir.
+los dos equipos no coincidan. La misma pantalla con lo mismo no se vuelve a subir mientras siga a la vista, salvo
+que se vuelva a abrir (en la v503 se volvía a subir cada 30 s; §52).
 
 **Lo que se ve en la ficha** (`FichaLecturaGala`): «Leer de la PAX» (borde de oro, 48 dp) y, con una sesión de este
 cliente, el bloque: «DEL BLUEBIRD · 12:09»; las cifras, tres por renglón («Requerido $971 · Sugerido $1,339» /
 «Atraso $948 · Moratorios $23» / «Liquidar $12,461 · Pago semanal $368»); la campaña («Campaña · Regularizacion
 Legendaria» / «Total $1,033 · Inicial $1,033 · 0 semanas»); qué pantallas llegaron; y «Copiar lo leído» (el texto
 tal cual, para revisar la prueba). Si falta la regla de Firebase o el Bluebird nunca dio señales, lo dice
-(`LecturaPax.estado`).
+(`LecturaPax.estado`); desde la v505, mientras no llega nada, también dice por qué (§52).
 
 **En la v503 solo se ve: no se guarda en el cliente.** Es la prueba de que la app del banco no bloquea el lector y
-de que lee bien cada pantalla. Una versión siguiente (la v505) guarda (requerido y sugerido donde los guarda hoy la hoja Mensaje, y la
+de que lee bien cada pantalla. Una versión siguiente guarda (requerido y sugerido donde los guarda hoy la hoja Mensaje, y la
 campaña en el cliente, como pidió Angel) cuando la prueba salga bien.
 
 **El nodo** `lecturaPax` necesita su regla en Firebase (`REGLAS-FIREBASE.txt`); solo hace falta en el proyecto del
@@ -2836,8 +2853,8 @@ el portapapeles y la ficha avisa «Resumen copiado: pégalo donde lo necesites.�
 **El texto** (`ResumenCliente.texto`), en el orden que lo pidió y un dato por renglón:
 
 ```
-EDGAR JARDIEL BAN RODRIGUEZ ZAVALA
-Número de cliente: #01-33-09546-1880974
+JUAN CARLOS MENDEZ ORTIZ
+Número de cliente: #01-00-01234-0000001
 Días de atraso: 23
 Pago sugerido: $1,339
 Pago requerido: $971
@@ -2859,3 +2876,75 @@ Campaña: Regularizacion Legendaria · Total $1,033 · Inicial $1,033 · 0 seman
 **Cómo se comprueba:** `ResumenClienteTest` (el orden y el formato; el número y no el teléfono; «sin dato»; cero días
 sí es un dato; lo del Bluebird manda sobre lo del cliente; la campaña solo si hay, la del Bluebird antes que la
 oferta, el plan con otro nombre no entra); `compilar-local.py` completo.
+
+## 52. v505 · El lector dice qué ve el Bluebird (`Gala.LECTOR_BANCO`)
+
+Angel (13-nov), con la v503 y la v504 instaladas en los dos equipos: en el celular «presione leer pax Pero no sucede
+nada»; la ficha se quedaba en «Del Bluebird · Esperando». El latido sí llegaba (el lector estaba prendido y con la
+sesión del gestor), pero ninguna pantalla del banco se reconocía, y la ficha no tenía cómo decir por qué.
+
+**Reconoce más formas de pantalla** (`LecturaPax`):
+- La barra de pasos se busca como palabras sueltas en cualquier texto, también si vienen juntas en uno solo, y
+  bastan 4 de los 5 pasos (`PASOS_FIRMA`): uno puede venir cortado o escrito distinto. La v503 pedía los cinco, cada
+  uno como texto aparte y exacto.
+- Sin la barra, también: si salen las etiquetas que solo trae la app del banco, cada una al principio de su texto
+  («Moratorios» con «Pago sugerido», «Pago requerido» o «Saldo atrasado»; «Explica el problema del atraso»; «Total a
+  pagar con el plan»). Las apps de mensajería no se leen nunca (`NO_SE_LEEN`). Para quedarse con la app del banco
+  sigue haciendo falta la barra (`esLaAppDelBanco`).
+- La pantalla se reconoce por frases en todo lo que se ve, aunque vengan juntas con otros textos.
+- La etiqueta y su cifra en el mismo texto, de los dos lados: «Pago sugerido $1,339» en dos renglones, «Atraso
+  $948 Moratorios $23», «$948 Atraso», «Plazo 0 semanas». Los dos renglones juntos en un texto (las etiquetas y
+  luego sus cifras: «Atraso, Moratorios, $948, $23»), en orden: cada cifra a la etiqueta más vieja que la espera;
+  a una etiqueta sin su cifra no le toca la de la siguiente. Las etiquetas son palabras sueltas: «pagos semanales»
+  no es «Semanal».
+
+**Lee la pantalla ya armada** (`LectorBanco`): 400 ms sin avisos, sin pasar de 1.5 s desde el primero
+(`MAX_ESPERA_MS`; una pantalla que no deja de moverse también se lee). La v503 tiraba los avisos seguidos mientras
+no conocía la app y podía quedarse con la pantalla a medio cargar. Lee primero lo que se ve y, si así no la
+reconoce, todo lo de la pantalla, también lo que la app marca como no importante (`flagIncludeNotImportantViews`).
+
+**La ventana de una app que avisó:** la activa si es de una de ellas; si no, la ventana de app (no la del sistema ni
+el teclado) de una que avisó (`flagRetrieveInteractiveWindows`). Un aviso de la barra del sistema (el reloj) ya no
+hace leer esa barra en lugar del banco.
+
+**Sube cuando cambia lo que se ve o se vuelve a abrir la pantalla, nunca por tiempo.** La v503 volvía a subir la
+misma pantalla cada 30 s: si la del cliente anterior seguía a la vista cuando se tocaba «Leer de la PAX» en otro, se
+le daba al nuevo. «Se abrió» cuenta por app: una notificación del sistema no vuelve a subir lo del banco.
+
+**La app del banco se aprende cada vez que se prende el lector** (la v503 la recordaba para siempre): si el banco
+cambia su app, apagar y prender el lector la vuelve a buscar.
+
+**La ficha dice por qué no llega nada** (`LecturaPax.estado`), en este orden:
+1. Falta la regla de Firebase (como en la v503).
+2. «Leído: …» si ya llegó algo (como en la v503).
+3. El Bluebird no ha mandado nada (como en la v503).
+4. «En el Bluebird está la v503 de Conv·AU: instálale el APK nuevo para que lea.» El latido trae la versión del
+   lector (`BUILD_LECTOR`).
+5. «El Bluebird ve la app del banco pero no reconoció la pantalla (12:09). Toca «Copiar lo leído» y mándalo para
+   revisarlo.» Una pantalla con cifras que no reconoció llega tal cual a `lecturaPax/visto` y entra en «Copiar lo
+   leído».
+6. «El Bluebird sigue en «Pago sugerido», que leyó a las 12:09, antes de que tocaras «Leer de la PAX». Si es de este
+   cliente, sal de esa pantalla y vuelve a entrar.» Solo si lo último que leyó es esa pantalla y fue en los 10
+   minutos antes de empezar (`ANTES_MS`).
+7. Si no, «Esperando…» y lo último que vio: «Lo último que vio el Bluebird (12:09): <app> · 42 textos · 5 de 5
+   pasos de la barra · reconoció «Pago sugerido».», o que Android no le ha avisado de ninguna pantalla (apagarlo y
+   prenderlo en Accesibilidad).
+
+Los avisos 4, 5 y 6 van en ámbar (`estadoEsAviso`).
+
+**El latido** (`lecturaPax/lector`, cada 15 s como mucho y con cada subida): la versión del lector, cuántos avisos
+de pantalla y cuántas lecturas lleva y, de la última pantalla, la app, cuántos textos, cuántos pasos de la barra y
+si la reconoció. Sin el texto de la pantalla.
+
+**Qué sale del Bluebird.** Lo de las pantallas reconocidas, como en la v503. De las que no reconoce, solo las que
+traen etiquetas de cifras (`pareceDelBanco`), y solo la última: las del domicilio o los teléfonos no salen nunca,
+aunque traigan la barra de pasos.
+
+**Hace falta el APK nuevo en los dos equipos**: en el Bluebird lee el lector nuevo; en el celular la ficha dice lo
+nuevo. Si el Bluebird se queda con la v503, la ficha lo dice (aviso 4).
+
+**Interruptor:** el mismo `Gala.LECTOR_BANCO` (§46: corrige la v503, que no leía).
+
+**Cómo se comprueba:** `LecturaPaxTest`, 12 pruebas: dos nuevas (`losTextosJuntos` y `elLectorCuentaLoQueVe`),
+`reconoceLasPantallas` con la barra incompleta y sin barra, y el estado con la nueva firma; `compilar-local.py`
+completo. En el Bluebird: lo dice la ficha.

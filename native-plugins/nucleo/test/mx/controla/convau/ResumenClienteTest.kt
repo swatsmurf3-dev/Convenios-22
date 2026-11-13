@@ -14,15 +14,15 @@ class ResumenClienteTest {
     private val ahora = 20_000 * dia + 12 * 3_600_000L
 
     private val cliente = mapOf<String, Any?>(
-        "nombre" to "EDGAR JARDIEL BAN RODRIGUEZ ZAVALA",
-        "numCliente" to "#01-33-09546-1880974",
+        "nombre" to "JUAN CARLOS MENDEZ ORTIZ",
+        "numCliente" to "#01-00-01234-0000001",
         "telefono" to "8341234567",
         "diasAtraso" to 23L,
         "pagoSugerido" to 1250L,
         "pagoRequerido" to "$900",
     )
 
-    private val plan = LecturaPax.Plan("Regularizacion Legendaria", 1033L, 0L, 1033L, "0 semanas", "Edgar Jardiel")
+    private val plan = LecturaPax.Plan("Regularizacion Legendaria", 1033L, 0L, 1033L, "0 semanas", "Juan Carlos")
 
     private fun lectura(cifras: Map<String, Long>, planes: List<LecturaPax.Plan> = emptyList()) =
         LecturaPax.Juntada(0L, cifras, planes, emptyList(), null, "")
@@ -31,8 +31,8 @@ class ResumenClienteTest {
         val t = ResumenCliente.texto(cliente, null, null, ahora, utc)
         assertEquals(
             listOf(
-                "EDGAR JARDIEL BAN RODRIGUEZ ZAVALA",
-                "Número de cliente: #01-33-09546-1880974",
+                "JUAN CARLOS MENDEZ ORTIZ",
+                "Número de cliente: #01-00-01234-0000001",
                 "Días de atraso: 23",
                 "Pago sugerido: $1,250",
                 "Pago requerido: $900",
@@ -74,7 +74,7 @@ class ResumenClienteTest {
         val t = ResumenCliente.texto(cliente, lectura(emptyMap(), listOf(plan)), null, ahora, utc)
         assertTrue(t, t.endsWith("\nCampaña: Regularizacion Legendaria · Total $1,033 · Inicial $1,033 · 0 semanas"))
         // Un plan que dice otro nombre no entra.
-        val otro = plan.copy(para = "Lucia Nereyda")
+        val otro = plan.copy(para = "Maria Elena")
         assertFalse(ResumenCliente.texto(cliente, lectura(emptyMap(), listOf(otro)), null, ahora, utc).contains("Campaña"))
         // Sin lo del Bluebird, la oferta de la PAX que se anotó en la hoja de Cobrar.
         val oferta = OfertaRapida.Recordada("1033", ahora - dia)
@@ -82,7 +82,7 @@ class ResumenClienteTest {
         assertTrue(conOferta, conOferta.endsWith("\nCampaña: regulariza con $1,033 (oferta de la PAX, " + OfertaRapida.etiqueta(ahora - dia, ahora, utc) + ")"))
         assertTrue(conOferta.contains("la de ayer"))
         // Con las dos, gana lo que leyó el Bluebird.
-        val ambas = ResumenCliente.campana(lectura(emptyMap(), listOf(plan)), oferta, "EDGAR JARDIEL", ahora, utc)
+        val ambas = ResumenCliente.campana(lectura(emptyMap(), listOf(plan)), oferta, "JUAN CARLOS", ahora, utc)
         assertEquals(1, ambas.size)
         assertTrue(ambas[0].startsWith("Campaña: Regularizacion Legendaria"))
         // Semanal solo si es más de 0; sin nombre, «plan sin nombre».

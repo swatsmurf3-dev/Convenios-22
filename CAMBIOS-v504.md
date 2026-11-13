@@ -15,8 +15,8 @@ Va en la misma entrega que la v503 («Leer de la PAX»), que todavía no estaba 
   necesites.». Por ejemplo:
 
   ```
-  EDGAR JARDIEL BAN RODRIGUEZ ZAVALA
-  Número de cliente: #01-33-09546-1880974
+  JUAN CARLOS MENDEZ ORTIZ
+  Número de cliente: #01-00-01234-0000001
   Días de atraso: 23
   Pago sugerido: $1,339
   Pago requerido: $971
@@ -56,8 +56,8 @@ En `native-plugins/gala/java/mx/controla/convau/Gala.kt`:
 | `native-plugins/nativesheet/res/layout/sheet_cliente_gala.xml` | `fgResumen` junto a `fgLeerPax`, en un renglón |
 | `native-plugins/nativesheet/java/…/FichaHojaGala.kt` | Monta el renglón con cualquiera de los dos interruptores |
 | `native-plugins/gala/java/…/Gala.kt` | `RESUMEN_FICHA` |
-| `PLAN-GALA.md` | §51: la especificación; §46: las decisiones; §50: lo leído se guardará en la v505 |
-| `CAMBIOS-v503.md` | Lo leído se guardará en la v505 (esta versión es el resumen) |
+| `PLAN-GALA.md` | §51: la especificación; §46: las decisiones; §50: lo leído se guardará en una versión siguiente |
+| `CAMBIOS-v503.md` | Lo leído se guardará en una versión siguiente (esta versión es el resumen) |
 | `MAPA-DE-LA-APP.md` · `MIGRACION.md` | El botón, la pieza pura y el interruptor |
 | `www/ia-mensajes.js` · `www/sw.js` | `BUILD_IA` y `CACHE` a v504 |
 

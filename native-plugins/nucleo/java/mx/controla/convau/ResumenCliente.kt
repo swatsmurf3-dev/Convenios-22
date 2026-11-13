@@ -14,8 +14,8 @@ import java.util.TimeZone
  * campaña (si tiene la información solamente)». PLAN-GALA.md §51.
  *
  * EL TEXTO, en ese orden y un dato por renglón:
- *   EDGAR JARDIEL BAN RODRIGUEZ ZAVALA
- *   Número de cliente: #01-33-09546-1880974
+ *   JUAN CARLOS MENDEZ ORTIZ
+ *   Número de cliente: #01-00-01234-0000001
  *   Días de atraso: 23
  *   Pago sugerido: $1,339
  *   Pago requerido: $971
