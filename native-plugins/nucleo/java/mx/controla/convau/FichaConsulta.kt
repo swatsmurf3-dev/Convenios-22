@@ -54,7 +54,8 @@ object FichaConsulta {
      * Las cifras del banco: (valor, rótulo), de cuándo son y (v487, con `ahora`) el renglón del
      * último abono; null si no tiene abono.
      */
-    data class Banco(val cifras: List<Pair<String, String>>, val fecha: String, val abono: String? = null)
+    /** v506 · `notaDias`: de qué fecha son los días de atraso si son más viejos que las cifras (fechaDias). */
+    data class Banco(val cifras: List<Pair<String, String>>, val fecha: String, val abono: String? = null, val notaDias: String? = null)
 
     /** Una fecha D/M/AAAA o AAAA-MM-DD → (día, mes 0-11, año), o null. */
     private fun fechaDe(v: Any?): Triple<Int, Int, Int>? {
@@ -84,7 +85,23 @@ object FichaConsulta {
         if (cifras.isEmpty() && abono == null) return null
         val f = fechaDe(c["fechaDato"]) ?: fechaDe(c["pagoFecha"])
         val fecha = if (f == null || f.second !in 0..11) "sin fecha" else "datos del " + f.first + " " + MESES[f.second]
-        return Banco(cifras, fecha, abono)
+        val notaDias = fechaDias(c)?.let { "Los días de atraso son del $it: el Bluebird no los trae." }
+        return Banco(cifras, fecha, abono, notaDias)
+    }
+
+    /**
+     * v506 · De qué fecha son los días de atraso («4 nov») cuando son más viejos que las cifras: el
+     * Bluebird guardó el requerido y el sugerido de hoy pero no trae los días (LecturaPax.aGuardar
+     * deja `diasFecha`). null si no hay días, si son de la misma fecha que las cifras o no se sabe.
+     */
+    fun fechaDias(c: Map<String, Any?>): String? {
+        if (numero(c["diasAtraso"])?.takeIf { it >= 0 } == null) return null
+        val d = fechaDe(c["diasFecha"]) ?: return null
+        if (d.second !in 0..11) return null
+        val cifras = fechaDe(c["fechaDato"]) ?: fechaDe(c["pagoFecha"])
+        fun orden(t: Triple<Int, Int, Int>) = t.third * 10_000 + t.second * 100 + t.first
+        if (cifras != null && orden(d) >= orden(cifras)) return null
+        return "" + d.first + " " + MESES[d.second]
     }
 
     // ── v487 · El último abono (PLAN-GALA §43) ───────────────────────

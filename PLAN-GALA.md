@@ -2574,6 +2574,15 @@ Además, la primera vez:
 - **v492 · Se suelta a los 10 minutos sin mandar.** No se queda conectado todo el día por si acaso: 10
   minutos cubren pasar de un cliente a otro con la pantalla prendida, y con la pantalla apagada Android lo
   suelta antes.
+- **v506 · Se guarda solo, sin otro botón.** Tocar «Leer de la PAX» en la ficha ya dice de qué cliente es; un botón
+  más sería otro paso de pie y con prisa. Lo de antes de tocar no cuenta (v503) y una lectura igual no escribe nada.
+- **v506 · Los mismos campos que la carga del banco y la hoja Mensaje.** `pagoFecha` es la fecha de las cifras para
+  los tres; un campo aparte para el Bluebird obligaría a cada pantalla que enseña cifras a decidir cuál manda.
+- **v506 · Los días de atraso no se calculan.** El «Atraso» del Bluebird es dinero. Con $0 los días son 0 (es un
+  hecho); si debe, los días que había se quedan diciendo de qué fecha son, y si no había, se quitan. Sumarle los días
+  pasados supondría que no pagó nada (CLAUDE.md §10: nunca inventar).
+- **v506 · La campaña espera a verse leída de verdad.** Un plan mal leído guardado en el cliente se quedaría ahí:
+  primero un cliente con campaña y «Copiar lo leído».
 - **v505 · Que la ficha diga por qué, sin pedirle a Angel que lo averigüe.** La v503 se quedó en «Esperando» sin
   dar razón y cada intento en campo cuesta. La ficha dice qué vio el Bluebird (la versión del lector, lo último que
   vio, la pantalla con cifras que no reconoció) para que el siguiente intento ya traiga la causa. Pedirle capturas
@@ -2948,3 +2957,55 @@ nuevo. Si el Bluebird se queda con la v503, la ficha lo dice (aviso 4).
 **Cómo se comprueba:** `LecturaPaxTest`, 12 pruebas: dos nuevas (`losTextosJuntos` y `elLectorCuentaLoQueVe`),
 `reconoceLasPantallas` con la barra incompleta y sin barra, y el estado con la nueva firma; `compilar-local.py`
 completo. En el Bluebird: lo dice la ficha.
+
+## 53. v506 · Lo que lee el Bluebird se guarda en el cliente (`Gala.GUARDAR_LECTURA`)
+
+Angel (13-nov), con la v505: «Ya detecta Pero no actualiza las cifras en la app». El Bluebird ya leía Pago sugerido y
+Pago requerido de la app del banco (lo mandó con «Copiar lo leído»: sugerido $242, requerido $0, atraso $0,
+moratorios $0, para liquidar $8,400), pero lo leído solo se veía en la caja «Del Bluebird».
+
+**Qué se guarda** (`LecturaPax.aGuardar`; lo escribe `FichaLecturaGala` en `clientes/<k>` con `update`):
+- el requerido y el sugerido leídos, con `pagoFecha` = hoy: la fecha de las cifras, como la escriben la carga del
+  banco y la hoja Mensaje (`herramientas/archivos-del-banco.md`). Así los toman la hoja Mensaje (`reponerPagos`),
+  «Del banco», el renglón de Clientes, «Cifras nuevas» y el resumen;
+- los días de atraso, que el Bluebird no trae (su «Atraso» es dinero): con Atraso $0, `diasAtraso` = 0 (va al
+  corriente); si debe y el cliente tenía días, se quedan y `diasFecha` dice de qué fecha son; si debe y no tenía días
+  (o tenía 0), se quitan: debe, pero no se sabe cuántos;
+- `fechaDato` (de cargas viejas) se quita: manda sobre `pagoFecha` y dejaría la fecha vieja.
+
+Hacen falta el requerido y el sugerido de la misma sesión, y la pantalla Pago sugerido trae los dos. Si falta uno, el
+estado dice «Para guardarlo en el cliente, abre también Pago sugerido en el Bluebird.». Solo se escribe lo que cambió:
+otra lectura igual no escribe nada.
+
+**Quién lo escribe:** el celular, desde la ficha del cliente de la sesión (la que tocó «Leer de la PAX» o «Mandar a
+la PAX»), cada vez que se pinta la caja. El Bluebird nunca escribe en el cliente. Si la ficha se cierra antes de que
+llegue lo leído, se guarda al volver a abrirla dentro de los 15 minutos de la sesión.
+
+**Lo que se ve:**
+- el estado: «Leído: Pago sugerido · Pago requerido. Guardado en el cliente.»; o qué falta; o «No se pudo guardar en
+  el cliente (…)», en ámbar;
+- «Del banco» se repinta solo con las cifras y la fecha nuevas: `FichaHojaGala` escucha la cartera mientras la ficha
+  se ve y repinta si cambió ese cliente. Si los días de atraso son de antes: «Los días de atraso son del 4 nov: el
+  Bluebird no los trae.» (`FichaConsulta.fechaDias`);
+- el resumen, en ese caso: «Días de atraso: 23 (del 4 nov)».
+
+**Sin campaña.** El aviso de la app del banco «Lo sentimos! El cliente no tiene planes de pago disponibles» es la
+pantalla «Sin planes de pago» (`LecturaPax.Pantalla.SIN_PLANES`). Ya no sale como no reconocida, y la caja dice «Sin
+campaña: el banco dice que no tiene planes de pago.».
+
+**La campaña todavía no se guarda en el cliente:** las pantallas de los planes no se han visto leídas de la app real.
+Se ve en la caja y entra en el resumen mientras dura la sesión, como en la v505.
+
+**La app del banco real** (`com.bancoazteca.cobranzamovil`) no deja ver su barra de pasos a la accesibilidad (de la
+barra solo sale el «Cobra» de «Pago requerido Cobra $0»): la reconoce `firmaSinBarra`. Por eso la v503 nunca leía, y
+por eso el lector no aprende la app (`esLaAppDelBanco` pide la barra): sigue mirando las pantallas de cualquier app
+menos los chats.
+
+**APK nuevo en los dos equipos:** el celular guarda; el Bluebird reconoce el aviso de «sin planes» (`BUILD_LECTOR`
+pasa a v506: si el Bluebird se queda con la v505, la ficha lo dice mientras no llegue nada).
+
+**Interruptor:** `Gala.GUARDAR_LECTURA` en false = solo se ve, como en la v505.
+
+**Cómo se comprueba:** `LecturaPaxTest`, 14 pruebas, dos nuevas: `laAppDelBancoDeVerdad`, con lo que leyó el Bluebird
+de la app real, y `loLeidoSeGuardaEnElCliente`, cada caso de lo que se escribe. También `FichaConsultaTest.losDiasDeAntes`,
+`ResumenClienteTest.losDiasDeAntes` y `compilar-local.py` completo.

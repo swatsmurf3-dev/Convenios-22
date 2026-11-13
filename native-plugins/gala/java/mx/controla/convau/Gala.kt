@@ -521,6 +521,15 @@ object Gala {
      */
     const val RESUMEN_FICHA = true
 
+    /**
+     * v506 · Lo que lee el Bluebird se guarda en el cliente: el requerido, el
+     * sugerido y la fecha de hoy (`pagoFecha`), y los días de atraso en 0 si el
+     * banco dice Atraso $0 (LecturaPax.aGuardar, FichaLecturaGala). «Del banco» se
+     * repinta solo (FichaHojaGala). false = solo se ve, como en la v505.
+     * PLAN-GALA §53.
+     */
+    const val GUARDAR_LECTURA = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */

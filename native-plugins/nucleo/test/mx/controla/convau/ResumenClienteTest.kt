@@ -90,6 +90,13 @@ class ResumenClienteTest {
         assertEquals(listOf("Campaña: plan sin nombre · Total $3,000 · Semanal $250 · 12 semanas"), sem)
     }
 
+    /** v506 · Con las cifras de hoy que guardó el Bluebird, los días de antes dicen de cuándo son. */
+    @Test fun losDiasDeAntes() {
+        val conBluebird = cliente + mapOf("pagoFecha" to "2026-11-13", "diasFecha" to "2026-11-04")
+        assertTrue(ResumenCliente.texto(conBluebird, null, null, ahora, utc).contains("\nDías de atraso: 23 (del 4 nov)\n"))
+        assertTrue(ResumenCliente.texto(cliente, null, null, ahora, utc).contains("\nDías de atraso: 23\n"))
+    }
+
     @Test fun losTextos() {
         assertEquals("No se pudo generar el resumen (sin cartera nativa).", ResumenCliente.noSalio("sin cartera nativa"))
         assertEquals("No se pudo generar el resumen (sin detalle).", ResumenCliente.noSalio(null))

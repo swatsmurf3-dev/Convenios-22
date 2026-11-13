@@ -94,7 +94,8 @@ object ResumenCliente {
         val l = ArrayList<String>()
         l.add(nombre)
         l.add("Número de cliente: " + (if (num == ClientesGala.SIN_NUMERO) "sin número" else num))
-        l.add("Días de atraso: " + (dias ?: SIN_DATO))
+        // v506 · Si el Bluebird dejó las cifras de hoy y los días son de antes, se dice de cuándo.
+        l.add("Días de atraso: " + (dias?.let { d -> FichaConsulta.fechaDias(c)?.let { "$d (del $it)" } ?: d } ?: SIN_DATO))
         l.add("Pago sugerido: " + (cifra(lectura, LecturaPax.SUGERIDO, c["pagoSugerido"]) ?: SIN_DATO))
         l.add("Pago requerido: " + (cifra(lectura, LecturaPax.REQUERIDO, c["pagoRequerido"]) ?: SIN_DATO))
         l.addAll(campana(lectura, oferta, nombre, ahoraMs, zona))

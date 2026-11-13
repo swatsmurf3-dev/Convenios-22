@@ -15,6 +15,8 @@ import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
@@ -145,6 +147,15 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
     private val quitarAviso = Runnable { ocultarAviso() }
     /** v456 · Las secciones de la ficha para consultar (Gala.FICHA_CONSULTA); null = la ficha de la v455. */
     private var consulta: FichaConsultaVista? = null
+
+    /**
+     * v506 · Para repintar «Del banco» cuando cambia este cliente en Firebase (lo que guarda el
+     * Bluebird, Gala.GUARDAR_LECTURA): el teléfono con el que se pintó y el cliente tal como se pintó
+     * (solo se repinta si cambió el suyo, no por cualquier cliente de la cartera).
+     */
+    private var telefonoActual = ""
+    private var crudoPintado: Map<String, Any?>? = null
+    private val manosCartera = Handler(Looper.getMainLooper())
 
     /** v489 · «Mandar a la PAX» (Gala.MANDAR_PAX): el botón de la tarjeta y su panel. */
     private var pax: FichaPaxGala? = null
@@ -447,7 +458,9 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
 
         // v456 · Con la ficha para consultar, el historial y lo demás en lugar de la semana.
         val c = consulta
+        telefonoActual = telefono
         if (c != null) {
+            crudoPintado = crudoDelCliente()
             try { c.pintar(clienteId, telefono) } catch (err: Throwable) {
                 Traza.anota("FichaHojaGala.consultaPintar", err)
             }
@@ -866,10 +879,32 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
         for (i in 0 until minOf(datos.childCount, 4)) GalaMov.subir(datos.getChildAt(i), 860L + 60L * i, duracionMs = 700L)
     }
 
+    /** v506 · Este cliente como está ahora en la cartera nativa (null si no está). */
+    private fun crudoDelCliente(): Map<String, Any?>? = try {
+        FirebaseNativeBridge.clientesCrudosParaEspejo()?.firstOrNull { it.first == clienteId }?.second
+    } catch (err: Throwable) {
+        Traza.anota("FichaHojaGala.crudo", err)
+        null
+    }
+
+    /** v506 · Cambió la cartera: si cambió este cliente (lo que guardó el Bluebird), se repinta «Del banco». */
+    private fun alCambiarClientes() {
+        val c = consulta ?: return
+        val ahora = crudoDelCliente()
+        if (ahora == null || ahora == crudoPintado) return
+        crudoPintado = ahora
+        try { c.pintar(clienteId, telefonoActual) } catch (err: Throwable) {
+            Traza.anota("FichaHojaGala.consultaRepintar", err)
+        }
+    }
+
     /** Con la hoja a la vista: el anillo gira y el brillo cruza la tarjeta. */
     fun alArrancar() {
         pax?.alArrancar()
         lectura?.alArrancar()
+        if (Gala.GUARDAR_LECTURA && consulta != null) {
+            FirebaseNativeBridge.alCambiarNodo("clientes", QUIEN_CLIENTES) { manosCartera.post { alCambiarClientes() } }
+        }
         if (animGiro == null) {
             animGiro = ValueAnimator.ofFloat(0f, 360f).apply {
                 duration = 14000L
@@ -911,6 +946,15 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
         aviso.removeCallbacks(quitarAviso)
         pax?.alParar()
         lectura?.alParar()
+        if (Gala.GUARDAR_LECTURA) {
+            FirebaseNativeBridge.alCambiarNodo("clientes", QUIEN_CLIENTES) { }
+            manosCartera.removeCallbacksAndMessages(null)
+        }
+    }
+
+    private companion object {
+        /** v506 · Con qué nombre se engancha a los cambios de la cartera (la ficha que se ve). */
+        const val QUIEN_CLIENTES = "fichaGala"
     }
 }
 

@@ -257,6 +257,8 @@ internal class FichaConsultaVista(
                 }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             }
             if (b.cifras.isNotEmpty()) t.addView(fila)
+            // v506 · Los días de atraso son de antes que las cifras que guardó el Bluebird: se dice de cuándo.
+            b.notaDias?.let { t.addView(texto(R.style.TextAppearance_Gala_Nota, it, arriba = if (b.cifras.isEmpty()) 0f else 10f)) }
             if (Gala.ULTIMO_ABONO) {
                 t.addView(texto(R.style.TextAppearance_Gala_Texto, b.abono ?: FichaConsulta.SIN_ABONO,
                     if (b.abono != null) cTinta else cTenue, arriba = if (b.cifras.isEmpty()) 0f else 12f))
