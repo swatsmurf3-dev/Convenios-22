@@ -69,7 +69,9 @@ En `native-plugins/gala/java/mx/controla/convau/Gala.kt`:
   - lo que se sube a Firebase se lee igual;
   - los textos de la ficha (tres datos por renglón, el estado nunca vacío, el nombre del plan en los dos órdenes).
 - Las pruebas de la v489 a la v502 siguen en verde.
-- `herramientas/compilar-local.py`: ver abajo.
+- `herramientas/compilar-local.py` completo **en verde** (6.0 min): los pasos del CI que corren aquí, con el paso
+  nuevo del manifest y las 47 clases de pruebas JUnit, hasta el APK y su verificación. En el APK quedan el servicio
+  `LectorBanco` con su permiso, `xml/lector_banco` y sus textos.
 - Validadores en verde (`referencias-kotlin`, `referencias-xml`, `silencios`, `sol-gala`, `hilos`, `ciclo-de-vida`,
   `pasos-del-ci` y los demás) y `node --check`.
 
