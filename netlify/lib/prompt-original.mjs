@@ -104,10 +104,10 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
     recado ? 'No reveles a una referencia ninguna información financiera del titular. No digas urgente ni exijas respuesta, ni preguntes cuándo llamará el titular, pues la referencia no puede garantizarlo.' : '',
     c.forma === 'documento' ? 'Usa párrafos solo donde ayudan a leer la notificación. No agregues comprobantes ni peticiones secundarias si no están expresamente en la nota del gestor.' : 'Un mensaje de texto natural, de preferencia un párrafo.',
     visitaPermitida ? 'Si mencionas la visita, hazlo como una posibilidad condicionada a la decisión del cliente.' : 'Ni siquiera ofrezcas pasar a su domicilio.',
-    gestor ? (seguimiento && esCobro ? 'No repitas la presentación completa si ya hubo mensajes.' : 'Identifícate naturalmente como ' + gestor + ', gestor de cobranza de Banco Azteca, solo si el receptor es titular.') : ''
+    gestor ? (recado ? 'Solo puedes presentarte por tu nombre, ' + gestor + ', sin institución, motivo o cargo.' : seguimiento && esCobro ? 'No repitas la presentación completa si ya hubo mensajes.' : 'Identifícate naturalmente como ' + gestor + ', gestor de cobranza de Banco Azteca.') : ''
   ].filter(Boolean);
   const systemPrompt = [
-    'Eres un gestor de cobranza experto en conversaciones por WhatsApp en México.',
+    recado ? 'Redactas un recado privado y neutral para una persona de contacto. La persona no debe saber el motivo de la comunicación.' : 'Eres un gestor de cobranza experto en conversaciones por WhatsApp en México.',
     'Redactas con criterio propio y respeto. No estás reproduciendo una plantilla.',
     '## Datos verificados', ...datos,
     '## Propósito', objetivos[c.forma] || objetivos.cobro,
