@@ -44,14 +44,14 @@ function elegir(c, memoria, fecha) {
     'Dar una razón concreta para responder aunque no haya contestado mensajes anteriores.',
     'Una pregunta breve sobre la posibilidad de realizar el pago.',
     'No reprochar el silencio ni multiplicar los recordatorios.');
+  if (c.solucion === 'abono') return fijo('abono-permitido',
+    'Explorar solo el abono parcial permitido expresamente por el gestor.',
+    'Consultar si podría realizar un abono; sin concluir que quedará al corriente.',
+    'Distinguir entre el importe pendiente de la cuenta y el abono que podría realizar.');
   if (c.tipo === 'noPuede') return fijo('explorar-posibilidad',
     'Entender la disponibilidad real sin asumir el motivo de la dificultad.',
     'Solicitar una respuesta concreta sobre el importe requerido o la posibilidad real de atenderlo.',
     'Cercanía y flexibilidad para escuchar; sin prometer descuentos ni parciales no autorizados.');
-  if (c.solucion === 'abono') return fijo('abono-permitido',
-    'Proponer únicamente el abono parcial que el gestor decidió permitir.',
-    'Preguntar por la posibilidad de abonar, sin afirmar que ese abono regulariza.',
-    'Separar con claridad el atraso de cualquier abono parcial.');
   if (c.situacion === 'seguimiento') return fijo('resolver-estado',
     'Resolver el estado del pago sin suponer que continúa impago.',
     'Confirmar si ya pagó y, solo en ese caso, solicitar comprobante; de lo contrario preguntar si puede atender su pago.',
@@ -115,7 +115,7 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
     c.oferta && esCobro ? 'El pago autorizado para este mensaje está únicamente en la oferta PAX que se incluye abajo, no en el atraso habitual.' : monto > 0 ? 'IMPORTE autorizado para mencionar: ' + dinero(monto) + (c.sugerido ? ' (pago sugerido).' : ' (atraso/pago requerido).') : 'No hay importe autorizado para mencionar.',
     c.diaPago && esCobro ? 'Día de pago registrado: ' + c.diaPago + '. ' + (coincidePago ? (destacarDiaPago ? 'Hoy coincide con el día de pago; úsalo solo si ayuda a plantear la pregunta.' : 'Hoy coincide, pero no necesitas mencionarlo: prioriza la situación particular y la respuesta.') : 'NO coincide con hoy: prohibido afirmar que hoy es su día de pago.') : '',
     c.tipo === 'noContesta' ? 'La nota indica falta de respuesta: no se lo reclames.' : '',
-    c.tipo === 'molesto' ? 'Contacto delicado: no insistas. Es un DATO INTERNO, no digas al titular que sabes que se molestó; no supongas sus sentimientos.' : '',
+    c.tipo === 'molesto' ? 'Contacto delicado: evita insistir. Esta categoría es INTERNA; no reveles que la nota registra molestia, ni afirmes lo que sintió o si te comuniqué antes.' : '',
     c.tipo === 'noPuede' ? 'Le cuesta pagar: no presupongas sus causas.' : '',
     visitaPermitida ? 'Según la nota del gestor, se puede mencionar condicionalmente una visita ' + fechaVisita + '; nunca afirmes que está acordada.' : 'Prohibido anunciar u ofrecer visitas, recepción de pagos o recorrido en su domicilio.',
     parcial ? 'El gestor permitió hablar de un pago parcial; no inventes cifras.' : 'No ofrezcas parciales, cifras distintas ni pagos a convenir.',
@@ -141,12 +141,14 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
     'La estrategia la decide la información del cliente; modifica la apertura, el orden y el cierre de manera natural, no sustituyendo sinónimos.',
     'No repitas la misma petición dos veces. No presupongas el pago ni el motivo del atraso. No afirmes que ya conversaste, negociaste o quedaste con el cliente sin que conste en un acuerdo o nota explícita.',
     'No atribuyas al cliente sentimientos, excusas, dificultades concretas o decisiones que solo son suposiciones o anotaciones internas.',
+    'No des a entender que una conversación, acuerdo o visita ya sucedió salvo que esté explícitamente documentado; los perfiles internos de gestión nunca se mencionan al destinatario.',
     'No anuncies resultados automáticos: pagar una parte no garantiza regularizar, quedar al corriente o mantener beneficios.',
     'Un tono humano y profesional, de WhatsApp entre personas, sin lenguaje administrativo ni relleno corporativo. Habla sencillo y con tacto, sin frases largas sobre la posibilidad de tener la posibilidad de pagar.',
     'No te presentes con fórmulas de oficina ni expliques procesos internos. Una petición concreta y cálida es mejor que una introducción burocrática.',
     'Evita frases como estatus, actualizar su registro, para saber cómo proceder, conocer su postura, tomando en cuenta, considerando que, o le contacto en relación con. No reemplaces esas frases con otras igual de rebuscadas.',
     'No uses el día de la semana o la fecha como muletilla. Lo importante es el motivo de este contacto y la respuesta que buscas.',
     'Cuando solo necesitas confirmar el pago, evita desviar el texto a actualización del registro, sistemas internos, estatus o trámites no solicitados.',
+    'Haz que cada frase cambie el sentido del mensaje: identifica, explica lo necesario o pregunta; elimina todo lo que solo rellene o justifique la gestión.',
     'No solicites comprobante de un pago futuro: el comprobante solo corresponde si la persona dice que ya pagó o la nota lo solicita.',
     'Termina después de pedir la respuesta o el comprobante cuando baste; no añadas por inercia un cierre genérico como Quedo atento.',
     'No afirmes que ya hiciste una llamada, visita o dejaste un recado si el gestor no lo confirmó. Ante una referencia nunca digas que escribes de parte del titular ni pidas teléfonos personales nuevos.',
@@ -192,14 +194,16 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
     regla('\\b(?:orden\\s+judicial|embargo\\s+inmediato)\\b', 'sin amenazas inventadas')
   ];
   if (!visitaPermitida || !esCobro) prohibir.push(regla('\\b(?:pasar|paso|visitar|visito|acudir|recoger|recibir)\\b[^.!?]{0,70}\\b(?:domicilio|casa|abono|pago)\\b|\\b(?:domicilio|casa)\\b[^.!?]{0,55}\\b(?:pasar|visitar|recibir)\\b', 'no hay visita o recogida de pago autorizada'));
+  if (c.tipo === 'molesto') prohibir.push(regla('\\b(?:usted\\s+se\\s+molest[oó]|se\\s+molest[oó]\\s+con\\s+(?:mi|el)|tengo\\s+entendido\\s+que\\s+le\\s+molest[oó]|su\\s+molestia)\\b', 'no repetir al cliente anotaciones internas sobre su reacción'));
   if (esCobro && !parcial) prohibir.push(regla('\\bparcial(?:es)?\\b|\\bcualquier\\s+cantidad\\b|\\b(?:lo|algo)\\s+que\\s+pueda\\b|\\balg[uú]n\\s+abono\\b', 'no se autorizó ofrecer abonos parciales'));
   if (esCobro && !c.oferta) {
     prohibir.push(regla('\\b(?:campa[ñn]a|descuento|liquidaci[oó]n|reestructuraci[oó]n)\\b', 'sin PAX no hay promociones ni planes'));
     prohibir.push(regla('\\b(?:esquemas?\\s+(?:de\\s+pagos?|parcial)|planes?\\s+de\\s+pagos?)\\b', 'el abono parcial autorizado no permite ofrecer planes o esquemas'));
-    prohibir.push(regla('\\b(?:mantener|dejar|poner)\\s+(?:su\\s+)?cuenta\\s+al\\s+corriente\\b|\\b(?:mantener|dejar|poner|regularizar)\\b[^.!?]{0,50}\\bal\\s+corriente\\b|\\bregularizar\\s+su\\s+situaci[oó]n\\b', 'el pago requerido no garantiza la regularización total'));
+    prohibir.push(regla('\\b(?:mantener|dejar|poner)\\s+(?:su\\s+)?cuenta\\s+al\\s+corriente\\b|\\b(?:mantener|dejar|poner|regularizar)\\b[^.!?]{0,50}\\bal\\s+corriente\\b|\\b(?:poner(?:nos|se)?|quedar|dejar)\\s+(?:la\\s+cuenta\\s+)?al\\s+corriente\\b|\\bregularizar\\s+su\\s+situaci[oó]n\\b', 'el pago requerido o parcial no garantiza la regularización total'));
   }
   if (esCobro && c.oferta && !/pago\\s+[uú]nico|un\\s+solo\\s+pago/i.test(c.oferta)) prohibir.push(regla('\\bpago\\s+[uú]nico\\b', 'PAX no autoriza presentarlo como pago único'));
   if (esCobro && c.oferta && !/de\\s+inmediato|inmediata/i.test(c.oferta)) prohibir.push(regla('\\bde\\s+inmediato\\b', 'PAX no dice que se aplica inmediatamente'));
+  if (esCobro && c.oferta && !/saldo\\s+(?:pendiente|total)|cubre\\s+(?:la\\s+)?totalidad/i.test(c.oferta)) prohibir.push(regla('\\b(?:cubre|paga|liquida)\\s+(?:su|el|todo\\s+su)\\s+saldo\\s+(?:pendiente|total)\\b', 'no interpretar regularización como cubrir o liquidar todo el saldo'));
   if (c.forma === 'recado') {
     prohibir.push(regla('\\b(?:Banco\\s+Azteca|cr[eé]dito|cobranza|deuda|deudor|atraso|abono|pago|moratorios|bur[oó])\\b|\\$\\s*\\d', 'no revelar la deuda a la referencia'));
     prohibir.push(regla('\\b(?:dej[eé]\\s+(?:un\\s+)?recado|no\\s+(?:me\\s+)?fue\\s+posible\\s+localizarlo|me\\s+comuniqu[eé]\\s+(?:hoy|antes)|de\\s+parte\\s+del\\s+(?:se[ñn]or|titular)|facilitar(?:nos)?\\s+(?:alg[uú]n|un|la\\s+manera)\\s+(?:medio|n[uú]mero|de\\s+comunicarnos)|facilitar(?:nos)?\\s+la\\s+manera\\s+de\\s+comunicarnos)\\b', 'no inventar gestiones previas, actuar en nombre del titular ni pedir teléfonos nuevos a referencias'));
