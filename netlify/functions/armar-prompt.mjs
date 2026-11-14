@@ -880,7 +880,75 @@ export function armarSms(entrada) {
 // le queda contra un tope que ya no es el de la función.
 const RELOJ_GEMINI_MS = 8500;
 
-async function llamarGemini(systemPrompt, contenidos, apiKey, modeloPedido, tipo, relojMs) {
+const MODELO_OPENAI = 'gpt-6-luna';
+
+// El APK y el guardrail siguen leyendo la forma de respuesta de Gemini.
+async function llamarOpenAI(systemPrompt, contenidos, apiKey, relojMs) {
+  const limite = relojMs > 0 ? relojMs : RELOJ_GEMINI_MS;
+  const ctrl = new AbortController();
+  const reloj = setTimeout(() => ctrl.abort(), limite);
+  const error = (status, message, abortado = false) => ({
+    json: { error: { code: status, message } }, modelo: MODELO_OPENAI, status, abortado,
+  });
+
+  try {
+    const input = contenidos.map(turno => ({
+      role: turno.role === 'model' ? 'assistant' : 'user',
+      content: (turno.parts || []).map(parte => parte.text || '').join(''),
+    }));
+    const res = await fetch('https://api.openai.com/v1/responses', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiKey },
+      body: JSON.stringify({
+        model: MODELO_OPENAI,
+        ...(systemPrompt ? { instructions: systemPrompt } : {}),
+        input,
+        reasoning: { effort: 'low' },
+        max_output_tokens: 2048,
+        store: false,
+      }),
+      signal: ctrl.signal,
+    });
+    if (!res.ok) return error(res.status, 'OpenAI devolvió un error HTTP ' + res.status + '.');
+    const datos = await res.json();
+    const cortado = datos.status === 'incomplete' && datos.incomplete_details?.reason === 'max_output_tokens';
+    if (datos.status !== 'completed' && !cortado) {
+      return error(502, 'OpenAI no completó la redacción.');
+    }
+    const texto = (datos.output || [])
+      .filter(item => item.type === 'message')
+      .flatMap(item => item.content || [])
+      .filter(parte => parte.type === 'output_text')
+      .map(parte => parte.text)
+      .join('');
+    if (!texto.trim()) return error(502, 'OpenAI no devolvió texto.');
+    return {
+      json: {
+        candidates: [{ content: { role: 'model', parts: [{ text: texto }] }, finishReason: cortado ? 'MAX_TOKENS' : 'STOP' }],
+        modelVersion: datos.model || MODELO_OPENAI,
+      },
+      modelo: MODELO_OPENAI,
+      status: res.status,
+    };
+  } catch (e) {
+    if (ctrl.signal.aborted) return error(504, 'OpenAI tardó demasiado. Toca Generar otra vez.', true);
+    return error(502, 'No se pudo completar la llamada a OpenAI.');
+  } finally {
+    clearTimeout(reloj);
+  }
+}
+
+function usaOpenAICobranza(receta) {
+  return receta === 'ficha' && process.env.CONVAU_PROVEEDOR_COBRANZA === 'openai';
+}
+
+function credencialRedaccion(openai) {
+  const nombre = openai ? 'OPENAI_API_KEY' : 'GEMINI_API_KEY';
+  return { apiKey: process.env[nombre], mensaje: 'Falta configurar ' + nombre + ' en las variables de entorno de Netlify.' };
+}
+
+async function llamarGemini(systemPrompt, contenidos, apiKey, modeloPedido, tipo, relojMs, openai = false) {
+  if (openai) return llamarOpenAI(systemPrompt, contenidos, apiKey, relojMs);
   // El servidor solo hace redacción: los escaneos y las extracciones no
   // pasan por aquí. Así que su omisión es el modelo grande, no el Lite.
   const modelo = modeloPedido || MODELOS_REDACCION[0];
@@ -1219,7 +1287,7 @@ function cuerpoSegundaVuelta(receta, systemPrompt, userPrompt, bloqueCorreccion)
  * que aquí se sabe que falta una vuelta y se dice.
  */
 async function revisarComoElTelefono({ receta, opciones, textoCrudo, cortado, systemPrompt, userPrompt,
-                                       apiKey, modelo, t0, primeraMs, aparte, conRespaldo = false }) {
+                                       apiKey, modelo, t0, primeraMs, aparte, conRespaldo = false, openai = false }) {
   let aplazada = false, segundaError = '', segundaMs = 0;
   // v460 · `conRespaldo`: hay banco de respaldo. La segunda vuelta que no cabe
   // (o que el reloj corta) no se aplaza: se dice (`sinTiempo`) y responderFinal
@@ -1270,7 +1338,7 @@ async function revisarComoElTelefono({ receta, opciones, textoCrudo, cortado, sy
     const { sistema, contenidos } = cuerpoSegundaVuelta(receta, systemPrompt, userPrompt, bloqueCorreccion);
     const t1 = Date.now();
     const r = await llamarGemini(sistema, contenidos, apiKey, modelo,
-                                 SEGUNDA_VUELTA_POR_RECETA[receta].tipoGeneracion, reloj);
+                                 SEGUNDA_VUELTA_POR_RECETA[receta].tipoGeneracion, reloj, openai);
     ultimaMs = Date.now() - t1;
     segundaMs += ultimaMs;
     if (r.abortado && extra) return null;
@@ -1520,7 +1588,7 @@ function lineaEjemplosRecado(g) {
 const esGestorRecadoIA = g => !!g && typeof g === 'object' && g.forma === 'recado' && Number(g.v) >= 3 && Array.isArray(g.ejemplos);
 
 /** Primera petición del modo final: arma, genera y revisa. */
-async function responderFinal(entrada, prompts, apiKey, t0, delCrudo, banco = null, bancoError = '', recado = null, recadoAviso = '', planRecado = null) {
+async function responderFinal(entrada, prompts, apiKey, t0, delCrudo, banco = null, bancoError = '', recado = null, recadoAviso = '', planRecado = null, openai = false) {
   const receta = recetaDelTelefono(entrada);
   if (receta.error) return responder(400, { error: { message: receta.error } });
   // v432: el banco de Angel, sin modelo. v460: con los ejemplos de Angel el
@@ -1557,7 +1625,7 @@ async function responderFinal(entrada, prompts, apiKey, t0, delCrudo, banco = nu
   const contenidos = prompts.contents || [{ parts: [{ text: prompts.userPrompt }] }];
   const tG = Date.now();
   const relojPrimera = respaldo || respaldoRecado ? Math.max(1, RELOJ_GEMINI_MS - (Date.now() - t0)) : undefined;
-  const r1 = await llamarGemini(prompts.systemPrompt, contenidos, apiKey, entrada.modelo, entrada.tipo || 'cobranza', relojPrimera);
+  const r1 = await llamarGemini(prompts.systemPrompt, contenidos, apiKey, entrada.modelo, entrada.tipo || 'cobranza', relojPrimera, openai);
   const { json, modelo } = r1;
   const primeraMs = Date.now() - tG;
 
@@ -1579,7 +1647,7 @@ async function responderFinal(entrada, prompts, apiKey, t0, delCrudo, banco = nu
       receta: receta.nombre, opciones: receta.opciones,
       textoCrudo: lectura.texto, cortado: lectura.cortado,
       systemPrompt: prompts.systemPrompt, userPrompt: prompts.userPrompt,
-      apiKey, modelo, t0, primeraMs, aparte: false, conRespaldo: !!(respaldo || respaldoRecado),
+      apiKey, modelo, t0, primeraMs, aparte: false, openai, conRespaldo: !!(respaldo || respaldoRecado),
     });
     // v460: con respaldo, el texto que no pasó la revisión (tras las vueltas,
     // o sin tiempo para la segunda) no se entrega marcado: sale el banco. En el
@@ -1671,16 +1739,15 @@ async function responderCorreccion(paquete, t0) {
   if (problema) {
     return responder(400, { error: { message: 'No se pudo usar el paquete de corrección: ' + problema + '. Se manda tal cual lo devolvió el servidor en final.correccion.' } });
   }
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    return responder(500, { error: { message: 'Falta configurar GEMINI_API_KEY en las variables de entorno de Netlify.' } });
-  }
-  const modelo = paquete.modelo || MODELOS_REDACCION[0];
+  const openai = usaOpenAICobranza(paquete.receta) && paquete.modelo === MODELO_OPENAI;
+  const { apiKey, mensaje } = credencialRedaccion(openai);
+  if (!apiKey) return responder(500, { error: { message: mensaje } });
+  const modelo = openai ? MODELO_OPENAI : paquete.modelo === MODELO_OPENAI ? MODELOS_REDACCION[0] : paquete.modelo || MODELOS_REDACCION[0];
   const final = await revisarComoElTelefono({
     receta: paquete.receta, opciones: paquete.opciones,
     textoCrudo: paquete.textoCrudo, cortado: paquete.cortado,
     systemPrompt: paquete.systemPrompt, userPrompt: paquete.userPrompt,
-    apiKey, modelo, t0, primeraMs: 0, aparte: true,
+    apiKey, modelo, t0, primeraMs: 0, aparte: true, openai,
   });
   // v419: si el paquete lo pidió la hoja de Kotlin, trae la base del
   // diagnóstico: se rearma con el texto nuevo. El teléfono no la manda.
@@ -1905,17 +1972,13 @@ export const handler = async (event) => {
     return responder(200, bancoError || recadoAviso || banco || respRecado ? conAvisos : prompts);
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    return responder(500, {
-      error: { message: 'Falta configurar GEMINI_API_KEY en las variables de entorno de Netlify.' },
-      ...prompts,
-    });
-  }
+  const openai = entrada.final === true && usaOpenAICobranza(recetaDelTelefono(entrada).nombre);
+  const { apiKey, mensaje } = credencialRedaccion(openai);
+  if (!apiKey) return responder(500, { error: { message: mensaje }, ...prompts });
 
   // El modo final se desvía AQUÍ y no antes: todo lo de arriba (errores,
   // escaneo, solo_prompt, la llave) le aplica igual que al de siempre.
-  if (entrada.final === true) return await responderFinal(entrada, prompts, apiKey, t0, delCrudo, banco, bancoError, recado, recadoAviso, planRecado);
+  if (entrada.final === true) return await responderFinal(entrada, prompts, apiKey, t0, delCrudo, banco, bancoError, recado, recadoAviso, planRecado, openai);
 
   // Mensajes Directos manda una conversación de varios turnos; los otros
   // tres, un solo bloque de datos. Se respeta la forma que traiga cada uno.
