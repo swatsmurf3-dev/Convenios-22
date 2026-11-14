@@ -48,6 +48,9 @@ Todo como instrucciones del prompt, sin ejemplos:
   - «para que no tenga que trasladarse» y parecidas se corrigen: es la razón inventada que Angel retiró en la v483
     y volvió a salir en la prueba real.
 - Sin campaña, las secciones nuevas no hablan de campaña ni de ahorro.
+- **Con campaña, la activación y por qué sale en menos también van como datos** (hechos, no frases para copiar). Con
+  el prompt más largo se le olvidaban: en la prueba real, 5 de 8 mensajes de campaña salían con segunda vuelta por
+  eso; como datos, 1 de 8.
 
 ## Cómo se comprobó
 
@@ -58,7 +61,11 @@ Todo como instrucciones del prompt, sin ejemplos:
     marcan; el monto con su emoji solo en la petición pasa.
 - `herramientas/openai.mjs` (30) y los 39 validadores node del CI en verde. Los mensajes de muestra de las pruebas
   ahora cierran completo.
-- Con OpenAI de verdad: ver abajo.
+- **Con OpenAI de verdad** (`gpt-6-luna`), en la vista previa del PR, clientes inventados, la última versión:
+  - 8 de campaña: todos pasan la revisión, 1 con segunda vuelta, de 2.5 a 5 s; 💰 en la línea del monto en los 8,
+    🏠 en la de la visita en 6, 🌟 en el gancho y ninguno en el saludo; los cierres completos y distintos («Si tiene
+    alguna duda sobre la campaña, con gusto se la aclaro. Que tenga una buena tarde.»);
+  - 8 sin campaña (antes del último ajuste): todos pasan, 2 con segunda vuelta, ninguno con lo del traslado.
 
 ## Qué cambió
 
