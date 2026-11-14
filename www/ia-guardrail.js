@@ -738,7 +738,7 @@ function vGestor(texto, g) {
     const rx = rxDe(x.src, x.flags);
     if (rx && rx.test(libre)) { const q = caso(rx); fallos.push('Eso no va: ' + String(x.txt || '') + (q ? ` (en tu mensaje: ${q})` : '')); }
   }
-  const lista = g.lista === 'doc' ? NO_DECIR_DOC_IA
+  const lista = g.forma === 'luna' ? [] : g.lista === 'doc' ? NO_DECIR_DOC_IA
     : g.lista === 'recado' ? NO_DECIR_GESTOR_IA.filter(f => !f.recadoOk)
     : NO_DECIR_GESTOR_IA;
   // v466 · g.cambiosNoDecir: la corrección que va en lugar de la de siempre.
@@ -1146,8 +1146,9 @@ function vRecado(textoNorm, relacion) {
     : res('recado', 'critico', true, 'Recado sin revelar el asunto.');
 }
 
-function vCanales(textoNorm) {
-  const hits = CANALES_PROHIBIDOS.filter(c => textoNorm.includes(c));
+function vCanales(textoNorm, permiteTransferencia) {
+  const hits = CANALES_PROHIBIDOS.filter(c => textoNorm.includes(c) &&
+    !(permiteTransferencia && (c === 'transferencia' || c === 'transferir')));
   return hits.length
     ? res('canales', 'critico', false, 'Canal de pago no autorizado: ' + hits.join(', '))
     : res('canales', 'critico', true);
@@ -1514,7 +1515,7 @@ export function validarSalidaIA(texto, opciones) {
     resultados.push(vMontoUsado(cuerpo, o));
     resultados.push(vTerceros(n));
     resultados.push(vRecado(n, o.relacion));
-    resultados.push(vCanales(n));
+    resultados.push(vCanales(n, o.gestor?.forma === 'luna' && o.gestor.transferencia === true));
     resultados.push(vAmenazas(n));
     resultados.push(vPromesas(n));
     resultados.push(vReproche(n));
