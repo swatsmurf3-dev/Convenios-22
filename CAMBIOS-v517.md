@@ -18,7 +18,8 @@ lo cuenta: su atraso de $2,936 lleva los 8 pagos de $360 con el de hoy, y los 8 
 - JUnit `LecturaPaxTest.losDiasCalculadosYSinDeuda`: el caso de Angel (8 pagos en su día de pago, sábado: 49 días,
   con los pagos del banco y con la cuenta), el de la v507 en su día de pago (14, antes 21) y un solo pago en su día
   de pago (0).
-- `herramientas/compilar-local.py` completo (ver abajo) y los validadores node del CI.
+- `herramientas/compilar-local.py` completo **en verde** (7.5 min), con todas las clases de pruebas JUnit, hasta el APK.
+- Los 39 validadores node del CI en verde.
 
 ## Qué cambió
 
