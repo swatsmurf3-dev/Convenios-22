@@ -90,6 +90,13 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
     'Sé conciso desde el inicio; omite despedidas genéricas y termina con la respuesta que necesitas.'
   ][hash((c.semilla || c.nombre) + '|forma|' + t.fecha + '|' + e.id) % 4];
   const coincidePago = c.diaPago && sinAcentos(c.diaPago) === sinAcentos(t.dia);
+  // El dato de calendario no debe convertirse en el mismo argumento de todos los mensajes.
+  const destacarDiaPago = coincidePago && ['confirmar-pago', 'retomar-cuenta'].includes(e.id);
+  const tonoConversacion = (c.presionChip || c.presion) === 'alta'
+    ? 'Firme: una petición clara, sin ultimátums ni tono de amenaza.'
+    : (c.presionChip || c.presion) === 'suave'
+      ? 'Cercano y respetuoso: una respuesta fácil, sin dramatizar la situación.'
+      : 'Directo y natural: claro en lo que necesitas, sin lenguaje burocrático.';
   const lect = c.lectura || {};
   const esCobro = c.forma === 'cobro', recado = c.forma === 'recado';
   const seguimiento = c.situacion === 'seguimiento';
@@ -101,14 +108,14 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
   const tono = c.presionChip || c.presion || 'media';
   const gestor = texto(o.nombreGestor);
   const datos = [
-    'Fecha local: ' + t.fecha + ' (' + t.dia + ').',
+    'Fecha de referencia interna: ' + t.fecha + '. Esta fecha no es texto para el cliente; no anuncies el día de la semana salvo que aporte al caso.',
     'Modalidad: ' + c.forma + '; situación: ' + c.situacion + '; presión: ' + tono + '; extensión: ' + c.extension + '.',
     'Cliente: ' + (recado ? texto(c.aQuien || c.nombre) : texto(c.nombre)) + '. Trato: ' + [c.trato,c.saludo].filter(Boolean).join(' ') + '.',
     c.numCliente && !recado && c.forma !== 'comprobante' ? 'Cuenta: ' + c.numCliente + '.' : '',
     c.oferta && esCobro ? 'El pago autorizado para este mensaje está únicamente en la oferta PAX que se incluye abajo, no en el atraso habitual.' : monto > 0 ? 'IMPORTE autorizado para mencionar: ' + dinero(monto) + (c.sugerido ? ' (pago sugerido).' : ' (atraso/pago requerido).') : 'No hay importe autorizado para mencionar.',
-    c.diaPago && esCobro ? 'Día de pago registrado: ' + c.diaPago + '. ' + (coincidePago ? 'Coincide con hoy, si es relevante puedes decir que hoy toca el pago.' : 'NO coincide con hoy: prohibido afirmar que hoy es su día de pago.') + ' No menciones el día de la semana como relleno.' : '',
+    c.diaPago && esCobro ? 'Día de pago registrado: ' + c.diaPago + '. ' + (coincidePago ? (destacarDiaPago ? 'Hoy coincide con el día de pago; úsalo solo si ayuda a plantear la pregunta.' : 'Hoy coincide, pero no necesitas mencionarlo: prioriza la situación particular y la respuesta.') : 'NO coincide con hoy: prohibido afirmar que hoy es su día de pago.') : '',
     c.tipo === 'noContesta' ? 'La nota indica falta de respuesta: no se lo reclames.' : '',
-    c.tipo === 'molesto' ? 'Contacto delicado: no insistas.' : '',
+    c.tipo === 'molesto' ? 'Contacto delicado: no insistas. Es un DATO INTERNO, no digas al titular que sabes que se molestó; no supongas sus sentimientos.' : '',
     c.tipo === 'noPuede' ? 'Le cuesta pagar: no presupongas sus causas.' : '',
     visitaPermitida ? 'Según la nota del gestor, se puede mencionar condicionalmente una visita ' + fechaVisita + '; nunca afirmes que está acordada.' : 'Prohibido anunciar u ofrecer visitas, recepción de pagos o recorrido en su domicilio.',
     parcial ? 'El gestor permitió hablar de un pago parcial; no inventes cifras.' : 'No ofrezcas parciales, cifras distintas ni pagos a convenir.',
@@ -116,7 +123,7 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
     c.acuerdo && c.acuerdo.fechaTxt ? 'Acuerdo registrado: ' + c.acuerdo.fechaTxt + (c.acuerdo.montoTxt ? ', ' + c.acuerdo.montoTxt : '') + '.' : '',
     c.consecuencia && tono === 'alta' && !recado ? 'Consecuencia permitida por los datos: ' + ({ moratorios:'intereses moratorios', buro:'historial de buró', vencimiento:'vencimiento' }[c.consecuencia] || 'ninguna') + '. No agregues más.' : 'No menciones consecuencias sin evidencia.',
     c.oferta && esCobro ? documento('Oferta PAX, con sus condiciones y cifras literales; ES la cifra a solicitar, no el atraso habitual; no calcules ni completes', c.oferta) : '',
-    c.nota && !recado ? documento('Nota del gestor: úsala para orientar, no la pegues en el mensaje', c.nota) : '',
+    c.nota && !recado ? documento('Contexto interno del gestor: úsalo para decidir qué pedir, nunca para informar al cliente de una etiqueta o suposición sobre él', c.nota) : '',
     recado && c.notaRecado ? documento('Nota del recado, no divulgar datos de crédito', c.notaRecado) : ''
   ].filter(Boolean);
   const objetivos = {
@@ -133,8 +140,12 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
     'Escribe desde cero UN mensaje de WhatsApp para un cliente de México. No hay ejemplos, frases modelo ni estructura predeterminada que debas imitar.',
     'La estrategia la decide la información del cliente; modifica la apertura, el orden y el cierre de manera natural, no sustituyendo sinónimos.',
     'No repitas la misma petición dos veces. No presupongas el pago ni el motivo del atraso. No afirmes que ya conversaste, negociaste o quedaste con el cliente sin que conste en un acuerdo o nota explícita.',
+    'No atribuyas al cliente sentimientos, excusas, dificultades concretas o decisiones que solo son suposiciones o anotaciones internas.',
+    'No anuncies resultados automáticos: pagar una parte no garantiza regularizar, quedar al corriente o mantener beneficios.',
     'Un tono humano y profesional, de WhatsApp entre personas, sin lenguaje administrativo ni relleno corporativo. Habla sencillo y con tacto, sin frases largas sobre la posibilidad de tener la posibilidad de pagar.',
     'No te presentes con fórmulas de oficina ni expliques procesos internos. Una petición concreta y cálida es mejor que una introducción burocrática.',
+    'Evita frases como estatus, actualizar su registro, para saber cómo proceder, conocer su postura, tomando en cuenta, considerando que, o le contacto en relación con. No reemplaces esas frases con otras igual de rebuscadas.',
+    'No uses el día de la semana o la fecha como muletilla. Lo importante es el motivo de este contacto y la respuesta que buscas.',
     'Cuando solo necesitas confirmar el pago, evita desviar el texto a actualización del registro, sistemas internos, estatus o trámites no solicitados.',
     'No solicites comprobante de un pago futuro: el comprobante solo corresponde si la persona dice que ya pagó o la nota lo solicita.',
     'Termina después de pedir la respuesta o el comprobante cuando baste; no añadas por inercia un cierre genérico como Quedo atento.',
@@ -154,8 +165,11 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
     'Redactas con criterio propio y respeto. No estás reproduciendo una plantilla.',
     '## Datos verificados', ...datos,
     '## Propósito', objetivos[c.forma] || objetivos.cobro,
-    '## Enfoque de esta generación', e.objetivo,
-    '## Construcción diferente para este cliente (no es texto para copiar)', formaRedaccion,
+    '## Estrategia decidida para este caso', e.objetivo,
+    '## Respuesta que necesitas conseguir', e.respuesta,
+    '## Cómo plantearlo (no es una frase para copiar)', e.tactica,
+    '## Tono conversacional', tonoConversacion,
+    '## Forma de construcción (no es una plantilla)', formaRedaccion,
     '## Longitud', largos[c.extension] || largos.normal,
     '## Límites', ...instrucciones.map(x => '- ' + x),
     'Responde SOLO con el mensaje listo para enviar.'
@@ -199,7 +213,7 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
   const cifrasExtra = c.telefono ? [c.telefono, ...String(c.telefono).split(/\D+/).filter(Boolean)] : [];
   return {
     systemPrompt,
-    userPrompt: 'Redacta un mensaje nuevo y útil para este caso, con palabras propias y una petición clara. Omite cualquier dato que no esté confirmado.',
+    userPrompt: 'Redacta UN mensaje concreto y humano para este caso. Haz que una persona quiera responder porque entiende el motivo y la petición, no por presión. Antes de devolverlo, comprueba mentalmente que no inventaste hechos y que ninguna oración es relleno. Devuelve solo el mensaje.',
     palancas: ['original:' + e.id],
     gestor: {
       v: 2, original: true, forma: c.forma, angulo: e.id, tipo: c.tipo, fijas: [], cierre: '', clave: '', claveFlags: '', claveTxt: '',
