@@ -65,6 +65,12 @@ for (const c of casos) {
   if (c.id === 'parcial') assert(coincideRegla(local,'Con este abono parcial podrá ponernos al corriente.'),'parcial no regulariza');
   if (c.id === 'oferta') assert(coincideRegla(local,'Con un pago único de $410 liquida su cuenta.'),'pago único sin autorización');
   if (c.id === 'molesto') assert(coincideRegla(local,'Sé que usted se molestó con mi último mensaje.'),'no revelar notas internas');
+  if (c.id === 'acuerdo') {
+    assert(local.gestor.cifrasExtra.includes('$300'), 'el importe de acuerdo es una cifra autorizada aparte');
+    assert(local.gestor.exigir.some(x => x.digitos === '300'), 'la ruta del acuerdo exige el importe real');
+    assert(coincideRegla(local,'Le escribo de parte de Fincomún.'), 'no inventar institución financiera');
+  }
+  if (c.id === 'oferta') assert(coincideRegla(local,'PAX autorizó una campaña para su cuenta.'), 'no divulgar el sistema interno');
   if (c.id === 'no-es-dia-pago') assert(local.systemPrompt.includes('NO coincide con hoy'), 'día distinto de pago');
   if (c.id === 'primero') {
     const entradaConHistorial = entrada({...c, memoria:{palancasGastadas:local.palancas}});
