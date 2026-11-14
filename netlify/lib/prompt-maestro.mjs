@@ -215,7 +215,7 @@ export const DIMENSIONES = [
   { k: 'G', nombre: 'El gancho', ops: [
     { id: 'G1', txt: 'una pregunta con su nombre sobre lo que le conviene' },
     { id: 'G2', txt: 'una exclamación con el beneficio' },
-    { id: 'G3', txt: 'la cifra que más le conviene, al frente', si: d => d.pedir > 0 },
+    { id: 'G3', txt: d => (d.conCampana && d.ahorro > 0 ? 'el ahorro' : 'la cifra del MONTO A PEDIR') + ' al frente, dicho como dato (la pregunta va después)', si: d => d.pedir > 0 },
     { id: 'G4', txt: 'una frase cálida de oportunidad' },
   ] },
   { k: 'P', nombre: 'Cómo pides el pago', ops: [
@@ -516,6 +516,7 @@ export function armarMaestro(entrada, { crudo = null, ahora, porque = {} } = {})
       cifrasExtra: [...cifrasPermitidas(d), ...telGrupos],
       maestro: {
         gestor, pedir: d.pedir, conCampana: d.conCampana, ahorro: d.ahorro, cuandoManana: d.cuandoManana,
+        otras: [d.requerido, d.normal, d.conCampana ? d.campana.total : 0].filter(n => n > 0 && n !== d.pedir),
         segundo: d.segundo, comprobante: !d.conCampana && d.situacion === 'no sé si ya pagó',
         visita: d.visita, notaDondeAndas: /\b(sector|zona|colonia|recorrido|ruta|cerca|por\s+(?:su|la)\s+(?:casa|zona|calle))\b/i.test(d.nota),
         extension: d.segundo ? 'corto' : d.extension, emojis: ({ M1: [2, 3], M2: [4, 5], M3: [6, 7] })[plan.partes.M] || [2, 7],
@@ -552,7 +553,9 @@ export function sinFormulasMaestro(texto) {
     .replace(new RegExp(String.raw`\b(q)uedo\s+a\s+sus\s+[oó]rdenes\s+y\s+`, 'gi'), (x, q) => q + 'uedo ')
     .replace(new RegExp(INICIO_ORACION + A_SUS_ORDENES + String.raw`[^.!?\n]*[.!?]?[ \t]*`, 'giu'), '$1')
     .replace(new RegExp(String.raw`[ \t]*(?:[,;][ \t]*(?:y[ \t]+)?|[ \t]+y[ \t]+)` + A_SUS_ORDENES + String.raw`[^.!?\n]*`, 'gi'), '')
-    .replace(new RegExp(INICIO_ORACION + String.raw`recuerde\s+que\s+(\p{L})`, 'giu'), (x, a, b) => a + b.toUpperCase());
+    .replace(new RegExp(INICIO_ORACION + String.raw`recuerde\s+que\s+(\p{L})`, 'giu'), (x, a, b) => a + b.toUpperCase())
+    .replace(/\b(el|su|ese)\s+monto\s+a\s+pedir\b/gi, '$1 monto')
+    .replace(/\ben\s+un\s+solo\s+pago\s*:\s*/gi, 'en un solo pago, ');
 }
 
 export function limpiarMaestro(texto, g) {

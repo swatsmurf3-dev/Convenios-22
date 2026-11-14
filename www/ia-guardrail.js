@@ -723,6 +723,8 @@ const LIQUIDAR_MAESTRO_RX = /\bliquid(?:ar|arlo|arla|arse|amos|e|a|ado|ada|aci[o
 // De usted: «atenderme», no «atenderte» (en la prueba real lo copió del prompt).
 const TU_TE_MAESTRO_RX = /\b(?:atender|recibir|ver|visitar|ayudar|llamar|buscar|contactar|escribir|decir|avisar|confirmar|apoyar|marcar)te\b|\btu\s+equipo\b|\bla\s+activas\b/i;
 // La etiqueta del plan («C1», «P4») que se cuela al texto (limpiarMaestro quita la del principio del renglón).
+// Una pregunta que pide pagar (o tener listo, entregar…) otra cifra que no es la que se pide.
+const PETICION_VERBO_MAESTRO_RX = /\b(?:puede|podr[ií]a|podr[aá]|posible|confirma|list[oa]s?|entreg\w*|cubrir|realizar|hacer|tener|abonar|apoyar\w*|contar)\b/i;
 const HORA_AL_REVES_MAESTRO_RX = /\bpuedo\s+recibir(?:me|le)\b|\brecibir\s+su\s+(?:amable\s+)?visita\b|\bpuedo\s+recibir\s+su\s+confirmaci[oó]n\b/i;
 const ETIQUETA_PLAN_MAESTRO_RX = /(?:^|\s)[HEAGPVLMC][1-7](?=[\s:.,)]|$)/m;
 const EMOJI_MAESTRO_RX = /\p{Extended_Pictographic}/gu;
@@ -739,6 +741,11 @@ function vGestorMaestro(texto, g) {
   const conMonto = (s, n) => digitosDe(s).includes(String(n));
   if (pedir > 0 && !segmentos.some(s => s.includes('?') && conMonto(s, pedir))) {
     fallos.push(`La petición tiene que ser UNA pregunta que lleve en la misma frase el monto a pedir (*$${pedir.toLocaleString('es-MX')}*) y el cuándo`);
+  }
+  const otras = (Array.isArray(m.otras) ? m.otras : []).map(n => Math.round(Number(n) || 0)).filter(n => n > 0 && n !== pedir);
+  if (pedir > 0 && otras.length) {
+    const otra = segmentos.find(s => s.includes('?') && PETICION_VERBO_MAESTRO_RX.test(s) && otras.some(n => conMonto(s, n)) && !conMonto(s, pedir));
+    if (otra) fallos.push(`Pides otra cifra («${otra.slice(0, 70)}»): la única petición es por *$${pedir.toLocaleString('es-MX')}*; las demás cifras, si van, como dato`);
   }
   if (m.visita && !/\bqu[eé]\s+hora\b|\bhorario\b|\ba\s+la\s+hora\s+que\b/i.test(plano)) fallos.push('Falta la pregunta de a qué hora te puede recibir en su domicilio, escrita de usted («¿A qué hora me puede recibir?»)');
   const alReves = plano.match(HORA_AL_REVES_MAESTRO_RX);
