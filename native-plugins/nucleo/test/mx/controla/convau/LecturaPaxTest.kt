@@ -543,7 +543,11 @@ class LecturaPaxTest {
         assertEquals("339", LecturaPax.ofertaDeLaCampana(j(listOf(unPago)), "RAMON ALBERTO CRUZ PEÑA"))
         // Sin el total leído, el inicial; sin plazo ni semanal leídos, cuenta como un solo pago.
         assertEquals("339", LecturaPax.ofertaDeLaCampana(j(listOf(unPago.copy(total = null))), "RAMON ALBERTO CRUZ PEÑA"))
-        assertEquals("339", LecturaPax.ofertaDeLaCampana(j(listOf(unPago.copy(semanal = null, plazo = null))), null))
+        assertEquals("339", LecturaPax.ofertaDeLaCampana(j(listOf(unPago.copy(semanal = null, plazo = null))), "RAMON ALBERTO CRUZ PEÑA"))
+        // Sin el nombre del cliente no se puede comprobar que el plan es suyo: no.
+        assertNull(LecturaPax.ofertaDeLaCampana(j(listOf(unPago)), null))
+        // Un plan sin nombre de cliente sí.
+        assertEquals("339", LecturaPax.ofertaDeLaCampana(j(listOf(unPago.copy(para = null))), null))
         // Un plan en semanas no; si también viene el de un solo pago, ese.
         val enSemanas = LecturaPax.Plan("Regularizacion", 300L, 150L, 900L, "4 semanas", "Ramon Alberto")
         assertNull(LecturaPax.ofertaDeLaCampana(j(listOf(enSemanas)), "RAMON ALBERTO CRUZ PEÑA"))
@@ -552,7 +556,7 @@ class LecturaPaxTest {
         // El plan de otro cliente no.
         assertNull(LecturaPax.ofertaDeLaCampana(j(listOf(unPago.copy(para = "Maria Elena"))), "RAMON ALBERTO CRUZ PEÑA"))
         // Sin cifras, no.
-        assertNull(LecturaPax.ofertaDeLaCampana(j(listOf(unPago.copy(inicial = null, total = null))), null))
+        assertNull(LecturaPax.ofertaDeLaCampana(j(listOf(unPago.copy(inicial = null, total = null))), "RAMON ALBERTO CRUZ PEÑA"))
         // «Sin planes de pago» la quita; sin planes leídos y sin ese aviso, nada.
         assertEquals("", LecturaPax.ofertaDeLaCampana(j(emptyList(), LecturaPax.Pantalla.SIN_PLANES), null))
         assertNull(LecturaPax.ofertaDeLaCampana(j(emptyList(), LecturaPax.Pantalla.SUGERIDO), null))
