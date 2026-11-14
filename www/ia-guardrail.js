@@ -1473,6 +1473,24 @@ function vRepeticion(cuerpo, previos) {
     : res('repeticion', 'aviso', true);
 }
 
+// Diagnóstico de calidad de los mensajes originales. Nunca emplea ejemplos
+// del banco ni invalida un texto solo por estilo: informa qué volvió a sonar
+// administrativo para seguir mejorando las instrucciones y el modelo.
+function vOriginalEstilo(cuerpo, gestor) {
+  if (!gestor || gestor.original !== true) return res('original_estilo', 'aviso', true, 'No aplica.');
+  const s = String(cuerpo || '');
+  const formas = [
+    { rx: /\b(?:estatus|actualizar\s+(?:el|su)\s+registro|sistema|conocer\s+su\s+postura|c[oó]mo\s+proceder)\b/i, nombre: 'trámite interno' },
+    { rx: /\b(?:tomando\s+en\s+cuenta|considerando\s+que|en\s+el\s+transcurso\s+del\s+d[ií]a|sabiendo\s+que)\b/i, nombre: 'conector burocrático' },
+    { rx: /\b(?:quedo\s+atento|quedo\s+a\s+la\s+espera|agradezco\s+de\s+antemano)\b/i, nombre: 'despedida genérica' },
+    { rx: /\b(?:quer[ií]a\s+consultarle\s+si\s+existe\s+la\s+posibilidad|le\s+contacto\s+(?:directamente\s+)?respecto|de\s+parte\s+del\s+[aá]rea\s+de)\b/i, nombre: 'formulación rebuscada' },
+  ];
+  const halladas = formas.filter(f => f.rx.test(s)).map(f => f.nombre);
+  return halladas.length
+    ? res('original_estilo', 'aviso', false, 'Suena poco natural: ' + halladas.join(', ') + '. No es un fallo de monto o seguridad.')
+    : res('original_estilo', 'aviso', true);
+}
+
 // ───────────────────────────────────────────────────────────────────────────
 // 4. API PÚBLICA
 // ───────────────────────────────────────────────────────────────────────────
@@ -1531,6 +1549,7 @@ export function validarSalidaIA(texto, opciones) {
       ? res('cierre', 'aviso', true, 'No aplica: el recado de cierre no pide nada.') : vCierre(cuerpo));
     resultados.push(vLongitud(cuerpo, o.lineasEsperadas));
     resultados.push(vRepeticion(cuerpo, o.previos));
+    if (o.gestor && o.gestor.original === true) resultados.push(vOriginalEstilo(cuerpo, o.gestor));
     resultados.push(vPegado(cuerpo, o.notaOferta));
     if (o.gestor && typeof o.gestor === 'object') resultados.push(vGestor(cuerpo, o.gestor));
     if (o.gestor && typeof o.gestor === 'object' && Number(o.gestor.v) >= 2) resultados.push(vGestorLargo(cuerpo, o.gestor));
