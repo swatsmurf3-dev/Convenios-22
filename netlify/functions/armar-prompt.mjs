@@ -1671,7 +1671,9 @@ function prepararMensajeLuna(entrada, receta, delCrudo) {
     ].filter(Boolean).join('\n\n'),
     palancas: [],
     gestor: {
-      v: 2, forma: 'chat', preguntas: true,
+      v: 2, forma: 'luna', preguntas: true,
+      transferencia: /\b(?:puede transferir|puede pagar por transferencia|transferencia autorizada)\b/i.test(nota) &&
+        !/\b(?:no puede transferir|sin transferencia|no acepta transferencia|no puede pagar por transferencia)\b/i.test(nota),
       fijas: fraseMoratorios ? [fraseMoratorios] : [],
       prohibir: [{ src: '[?][^]*[?]', txt: 'Pide una sola confirmación al final. Quita las preguntas adicionales.' },
         { src: '(?:para tu nombre|se indica|ahorrarías|pagarías|podrías)', flags: 'i', txt: 'Quita notas internas y usa el trato de usted en todos los verbos.' }],
