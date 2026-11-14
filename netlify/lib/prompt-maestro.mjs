@@ -169,6 +169,7 @@ ANTES DE ENTREGAR, REVISA
 - Está la pregunta de a qué hora te puede recibir él, de usted (salvo que la VISITA diga que no).
 - Con campaña: van a) y e), con «siempre que siga disponible»; b), c) y d) si vienen sus datos.
 - «No sé si ya pagó» sin campaña: va lo del comprobante.
+- No suena a anuncio (sin exclamaciones ni oportunidades) y, salvo el abono de lo que pueda, abre la puerta a negociar cuánto puede abonar y cuándo cubre el resto.
 - Los emojis están en las líneas de más impacto, en el orden de DÓNDE VAN LOS EMOJIS (el primero, en el MONTO A PEDIR), cada uno al principio de su línea; ninguna línea importante se quedó sin el suyo por ponerlo en el saludo.
 - La línea con el MONTO A PEDIR, la del ahorro y la de la hora se ven solas, cortas y con su emoji.
 - El mensaje termina con EL CIERRE completo, en su párrafo, no en la pregunta.
@@ -198,10 +199,16 @@ export function sistemaMaestro(d, gestor = '') {
   if (d && d.conCampana) {
     quitar('SIN CAMPAÑA\n', 'LA VISITA\n');
     cambiar('- «No sé si ya pagó» sin campaña: va lo del comprobante.\n', '');
+    cambiar('- No suena a anuncio (sin exclamaciones ni oportunidades) y, salvo el abono de lo que pueda, abre la puerta a negociar cuánto puede abonar y cuándo cubre el resto.\n', '');
   } else {
     quitar('CON CAMPAÑA (en el orden del PLAN)\n', 'SIN CAMPAÑA\n');
+    // v519 · Sin campaña el objetivo es negociar su pago (Angel: «parecen propaganda… no es el objetivo, sino
+    // negociar o conseguir un abono»).
     cambiar('SIN CAMPAÑA\n- No hay campaña, promoción, ahorro ni nada que activar: no los menciones.\n',
-      'LO QUE PIDES\n- Lo que ofreces es solo su pago y tu visita: no hay ningún beneficio extra que ofrecer.\n');
+      'LO QUE BUSCAS: NEGOCIAR SU PAGO\n'
+      + '- No es un anuncio ni una oferta: es un gestor que le da seguimiento a su cuenta y busca dejar acordado su pago. Nada de oportunidades, beneficios ni promesas; sin signos de exclamación.\n'
+      + '- Lo que ofreces es solo tu visita y la facilidad de acordar: no hay ningún beneficio extra.\n'
+      + '- Si la SOLUCIÓN no es un abono de lo que pueda: después de la pregunta de pago, en una frase que no es pregunta, le abres la puerta a negociar: si para el CUÁNDO no puede cubrirlo completo, que te diga cuánto puede abonar y cuándo cubre el resto, para dejarlo acordado.\n');
     cambiar('- Con campaña: van a) y e), con «siempre que siga disponible»; b), c) y d) si vienen sus datos.\n', '');
     cambiar('- «No sé si ya pagó» sin campaña: va lo del comprobante.', '- «No sé si ya pagó»: va lo del comprobante.');
     // v518 · Las secciones de forma, sin la campaña (con las dos, el modelo las mezclaba).
@@ -210,6 +217,12 @@ export function sistemaMaestro(d, gestor = '') {
     cambiar('3. 🎉 la línea del ahorro de la campaña, si lo hay.\n4. 🌟 el gancho, en la primera línea.\n5. 🤝 el cierre.\n6. 📅 el cuándo, si va en su propia línea.\n7. ⚠️ una consecuencia real (solo con presión alta).\n8. 👋',
       '3. 🌟 el gancho, en la primera línea.\n4. 🤝 el cierre.\n5. 📅 el cuándo, si va en su propia línea.\n6. ⚠️ una consecuencia real (solo con presión alta).\n7. 👋');
     cambiar('(el monto, la visita y la hora, el ahorro)', '(el monto, la visita y la hora)');
+    // v519 · Sin campaña no hay gancho de anuncio: la entrada es directa (sin 🌟 ni exclamaciones).
+    cambiar('- La primera línea es el gancho del PLAN: corta (12 palabras o menos) y con lo que más le conviene al cliente, no con un trámite.',
+      '- La primera línea es la entrada del PLAN: corta (12 palabras o menos) y directa, como un gestor que le escribe por su cuenta; nunca como un anuncio.');
+    cambiar('3. 🌟 el gancho, en la primera línea.\n4. 🤝 el cierre.\n5. 📅 el cuándo, si va en su propia línea.\n6. ⚠️ una consecuencia real (solo con presión alta).\n7. 👋',
+      '3. 🤝 el cierre.\n4. 📅 el cuándo, si va en su propia línea.\n5. ⚠️ una consecuencia real (solo con presión alta).\n6. 👋');
+    cambiar('- Signos de exclamación: de 1 a 3, en el gancho o en un beneficio; nunca junto a lo que debe.', '- Sin signos de exclamación.');
     cambiar('- La línea con el MONTO A PEDIR, la del ahorro y la de la hora', '- La línea con el MONTO A PEDIR y la de la hora');
   }
   return s;
@@ -247,10 +260,14 @@ export const DIMENSIONES = [
     { id: 'A7', txt: 'que paga menos que su requerido', si: d => d.conCampana && d.menosQueRequerido > 0 },
   ] },
   { k: 'G', nombre: 'El gancho', ops: [
-    { id: 'G1', txt: 'una pregunta con su nombre sobre lo que le conviene' },
-    { id: 'G2', txt: 'una exclamación con el beneficio' },
+    // v519 · Los de anuncio, solo con campaña; sin ella, una entrada directa de gestor.
+    { id: 'G1', txt: 'una pregunta con su nombre sobre lo que le conviene', si: d => d.conCampana },
+    { id: 'G2', txt: 'una exclamación con el beneficio', si: d => d.conCampana },
     { id: 'G3', txt: d => (d.conCampana && d.ahorro > 0 ? 'el ahorro' : 'la cifra del MONTO A PEDIR') + ' al frente, dicho como dato (la pregunta va después)', si: d => d.pedir > 0 },
-    { id: 'G4', txt: 'una frase cálida de oportunidad' },
+    { id: 'G4', txt: 'una frase cálida de oportunidad', si: d => d.conCampana },
+    { id: 'G5', txt: 'su nombre y la razón de escribir, directa, sin rodeos', si: d => !d.conCampana },
+    { id: 'G6', txt: 'que buscas dejar acordado su pago de hoy', si: d => !d.conCampana && !d.cuandoManana },
+    { id: 'G7', txt: 'que le escribes para ver cómo resolvemos su pago', si: d => !d.conCampana },
   ] },
   { k: 'P', nombre: 'Cómo pides el pago', ops: [
     { id: 'P1', txt: 'una pregunta directa de sí o no' },
@@ -281,7 +298,7 @@ export const DIMENSIONES = [
     // siguen siendo como muy bruscos».
     { id: 'C1', txt: 'agradecerle su tiempo y ofrecerle resolver cualquier duda de su cuenta', si: d => !d.conCampana },
     { id: 'C2', txt: 'que estás para apoyarle en lo que necesite para ponerse al corriente' },
-    { id: 'C3', txt: 'ánimo: con este pago lo deja resuelto', si: d => !d.conCampana },
+    { id: 'C3', txt: 'que con lo que le diga, lo dejan acordado', si: d => !d.conCampana },
     { id: 'C4', txt: d => d.visita ? 'que quedas al pendiente de su respuesta para organizar tu visita' : 'que quedas al pendiente de su respuesta', si: d => !d.conCampana },
     // v516 · Con campaña, cierres que tienen que ver con ella (Angel: «los cierres pueden ser mejores»).
     { id: 'C5', txt: 'ofrecerle aclarar cualquier duda de la campaña', si: d => d.conCampana },
