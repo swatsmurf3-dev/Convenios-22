@@ -737,6 +737,28 @@ object LecturaPax {
         return r
     }
 
+    /**
+     * v514 · El monto de la campaña para la caja «Oferta autorizada en PAX» de la hoja Mensaje
+     * (Angel, 14-nov: «el precio de la campaña que se escanea… no se rellena automáticamente»).
+     * Solo un plan de UN SOLO PAGO (semanal y plazo en 0 o sin leer: los planes en semanas no le
+     * interesan) que no diga el nombre de otro cliente; su «Total a pagar con el plan» (o el
+     * inicial, si el total no se leyó). Los dígitos, o:
+     *   · "" si el banco dijo que no tiene planes de pago (la oferta recordada se quita);
+     *   · null si no hay nada que poner (sin planes leídos, solo en semanas, o de otro cliente).
+     */
+    fun ofertaDeLaCampana(j: Juntada, nombreCliente: String?): String? {
+        fun plazoEnCero(p: Plan): Boolean {
+            val d = p.plazo?.filter { it in '0'..'9' }.orEmpty()
+            return d.isEmpty() || d.trimStart('0').isEmpty()
+        }
+        val unPago = j.planes.firstOrNull { p ->
+            (p.semanal ?: 0L) == 0L && plazoEnCero(p) && ((p.total ?: 0L) > 0L || (p.inicial ?: 0L) > 0L) &&
+                nombreCoincide(p.para, nombreCliente) != false
+        }
+        if (unPago != null) return ((unPago.total?.takeIf { it > 0L }) ?: unPago.inicial!!).toString()
+        return if (j.planes.isEmpty() && Pantalla.SIN_PLANES in j.pantallas) "" else null
+    }
+
     /** ¿Algún plan dice otro nombre? (para pintar el aviso en ámbar). */
     fun hayOtroNombre(j: Juntada, nombreCliente: String?): Boolean = j.planes.any { nombreCoincide(it.para, nombreCliente) == false }
 
