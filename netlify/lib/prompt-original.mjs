@@ -54,7 +54,7 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
     'Modalidad: ' + c.forma + '; situación: ' + c.situacion + '; presión: ' + tono + '; extensión: ' + c.extension + '.',
     'Cliente: ' + (recado ? texto(c.aQuien || c.nombre) : texto(c.nombre)) + '. Trato: ' + [c.trato,c.saludo].filter(Boolean).join(' ') + '.',
     c.numCliente && !recado && c.forma !== 'comprobante' ? 'Cuenta: ' + c.numCliente + '.' : '',
-    monto > 0 ? 'IMPORTE autorizado para mencionar: ' + dinero(monto) + (c.sugerido ? ' (pago sugerido).' : ' (atraso/pago requerido).') : 'No hay importe autorizado para mencionar.',
+    c.oferta && esCobro ? 'El pago autorizado para este mensaje está únicamente en la oferta PAX que se incluye abajo, no en el atraso habitual.' : monto > 0 ? 'IMPORTE autorizado para mencionar: ' + dinero(monto) + (c.sugerido ? ' (pago sugerido).' : ' (atraso/pago requerido).') : 'No hay importe autorizado para mencionar.',
     c.diaPago && esCobro ? 'Día de pago registrado: ' + c.diaPago + '. No menciones el día de la semana como relleno; solo si aporta y coincide con la fecha local.' : '',
     c.tipo === 'noContesta' ? 'La nota indica falta de respuesta: no se lo reclames.' : '',
     c.tipo === 'molesto' ? 'Contacto delicado: no insistas.' : '',
@@ -82,10 +82,12 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
     'Escribe desde cero UN mensaje de WhatsApp para un cliente de México. No hay ejemplos, frases modelo ni estructura predeterminada que debas imitar.',
     'La estrategia la decide la información del cliente; modifica la apertura, el orden y el cierre de manera natural, no sustituyendo sinónimos.',
     'No repitas la misma petición dos veces. No presupongas el pago ni el motivo del atraso.',
-    'Un tono humano y profesional, de WhatsApp entre personas, sin lenguaje administrativo ni relleno corporativo. Prefiere palabras cotidianas y frases claras a explicaciones rebuscadas.',
-    'No afirmes que ya hiciste una llamada, visita o dejaste un recado si el gestor no lo confirmó.',
+    'Un tono humano y profesional, de WhatsApp entre personas, sin lenguaje administrativo ni relleno corporativo. Habla sencillo y con tacto, sin frases largas sobre la posibilidad de tener la posibilidad de pagar.',
+    'No te presentes con fórmulas de oficina ni expliques procesos internos. Una petición concreta y cálida es mejor que una introducción burocrática.',
+    'Termina después de pedir la respuesta o el comprobante cuando baste; no añadas por inercia un cierre genérico como Quedo atento.',
+    'No afirmes que ya hiciste una llamada, visita o dejaste un recado si el gestor no lo confirmó. Ante una referencia nunca digas que escribes de parte del titular ni pidas teléfonos personales nuevos.',
     'No repitas el nombre completo del cliente ni describas el día de la semana solo para rellenar. Usa su nombre de pila cuando sea seguro.',
-    'Nunca inventes campañas, descuentos, plazos, visitas, compromisos, beneficios, cargos o consecuencias legales.',
+    'Nunca inventes campañas, descuentos, plazos, visitas, compromisos, beneficios, cargos o consecuencias legales. No conviertas un pago autorizado en pago único salvo que el PAX diga expresamente único.',
     'No digas que andas por la zona, sector, recorrido, ruta, rumbo ni colonia. No digas que eres gestor asignado.',
     'No preguntes cómo está o cómo le ha ido. Sin emojis, firma, listas ni explicaciones meta.',
     'Menciona solo importes y condiciones autorizados; no hagas cálculos ni ofrezcas parcial sin autorización.',
@@ -110,7 +112,7 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
   if (gestor && !recado && !seguimiento) exigir.push(regla(rxLiteral(gestor), 'el nombre del gestor'));
   if (gestor && !recado && !seguimiento) exigir.push(regla('Banco\\s+Azteca', 'Banco Azteca'));
   if (c.forma === 'comprobante') exigir.push(regla('comprobante|ticket', 'el comprobante'));
-  if (c.forma === 'dialogo') exigir.push(regla('¿|\\b(?:qu[eé]\\s+(?:pas[oó]|ocurri[oó]|sucedi[oó]))\\b|\\b(?:saber|conocer)\\s+qu[eé]\\s+(?:pas[oó]|ocurri[oó]|sucedi[oó])', 'una pregunta sobre el pago'));
+  if (c.forma === 'dialogo') exigir.push(regla('¿|\\b(?:qu[eé]\\s+(?:pas[oó]|ocurri[oó]|sucedi[oó]))\\b|\\b(?:saber|conocer)\\s+qu[eé]\\b', 'una pregunta abierta sobre el pago'));
   if (esCobro && c.oferta) {
     const nums = (c.oferta.match(/\$\s*[\d,.]+/g) || []).map(x => x.replace(/\D/g,'')).filter(Boolean);
     if (nums.length) exigir.push({ alguno: nums, txt: 'algún monto exacto de la oferta autorizada' });
@@ -126,7 +128,7 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
   if (esCobro && !c.oferta) prohibir.push(regla('\\b(?:campa[ñn]a|descuento|liquidaci[oó]n|reestructuraci[oó]n)\\b', 'sin PAX no hay promociones ni planes'));
   if (c.forma === 'recado') {
     prohibir.push(regla('\\b(?:Banco\\s+Azteca|cr[eé]dito|cobranza|deuda|deudor|atraso|abono|pago|moratorios|bur[oó])\\b|\\$\\s*\\d', 'no revelar la deuda a la referencia'));
-    prohibir.push(regla('\\b(?:dej[eé]\\s+(?:un\\s+)?recado|no\\s+(?:me\\s+)?fue\\s+posible\\s+localizarlo)\\b', 'no se informó que se dejó un recado ni hubo intento fallido'));
+    prohibir.push(regla('\\b(?:dej[eé]\\s+(?:un\\s+)?recado|no\\s+(?:me\\s+)?fue\\s+posible\\s+localizarlo|me\\s+comuniqu[eé]\\s+(?:hoy|antes)|de\\s+parte\\s+del\\s+(?:se[ñn]or|titular)|facilitar(?:nos)?\\s+(?:alg[uú]n|un)\\s+(?:medio|n[uú]mero))\\b', 'no inventar gestiones previas, actuar en nombre del titular ni pedir teléfonos nuevos a referencias'));
   }
   if (c.forma === 'comprobante' || c.forma === 'dialogo') prohibir.push(regla('\\b(?:pague|abone|dep[oó]site|parcial|domicilio)\\b', 'esta modalidad no cobra ni ofrece visita'));
   if (!monto && !c.oferta && !recado) prohibir.push(regla('\\$\\s*\\d', 'no hay monto autorizado'));
