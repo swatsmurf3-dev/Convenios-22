@@ -730,16 +730,24 @@ const ETIQUETA_PLAN_MAESTRO_RX = /(?:^|\s)[HEAGPVLMC][1-7](?=[\s:.,)]|$)/m;
 const EMOJI_MAESTRO_RX = /\p{Extended_Pictographic}/gu;
 export const PALABRAS_MAESTRO = { corto: [60, 90], normal: [110, 160], detallado: [170, 240] };
 
+// Con `g.relajado` (repararMaestroIA en prompt-maestro.mjs, tras las vueltas)
+// solo cuenta lo de FONDO: una cifra que no se pide, lo que no hay (campaña,
+// ahorro, liquidación), la condición de la campaña, cómo está su cuenta (los
+// días, el desglose), dónde andas y «asignado» (la v466). Lo de FORMA (falta la
+// hora, la presentación, el comprobante, el tú, «hoy» de noche…) ya no manda
+// el banco: sale el de la IA con un aviso (la v464, CLAUDE.md §11).
 function vGestorMaestro(texto, g) {
   const t = String(texto || '');
   const plano = t.replace(/\*/g, '');
   const m = g.maestro && typeof g.maestro === 'object' ? g.maestro : {};
+  const rel = !!g.relajado;
   const fallos = [];
   const segmentos = plano.split(/(?<=[.!?])\s+|\n+/).map(x => x.trim()).filter(Boolean);
   const digitosDe = x => String(x).replace(/\D/g, '');
   const pedir = Math.round(Number(m.pedir) || 0);
   const conMonto = (s, n) => digitosDe(s).includes(String(n));
-  if (pedir > 0 && !segmentos.some(s => s.includes('?') && conMonto(s, pedir))) {
+  // (Sin el monto en ninguna parte es de fondo: el cliente no sabe cuánto.)
+  if (pedir > 0 && !segmentos.some(s => s.includes('?') && conMonto(s, pedir)) && (!rel || !digitosDe(plano).includes(String(pedir)))) {
     fallos.push(`La petición tiene que ser UNA pregunta que lleve en la misma frase el monto a pedir (*$${pedir.toLocaleString('es-MX')}*) y el cuándo`);
   }
   const otras = (Array.isArray(m.otras) ? m.otras : []).map(n => Math.round(Number(n) || 0)).filter(n => n > 0 && n !== pedir);
@@ -747,28 +755,28 @@ function vGestorMaestro(texto, g) {
     const otra = segmentos.find(s => s.includes('?') && PETICION_VERBO_MAESTRO_RX.test(s) && otras.some(n => conMonto(s, n)) && !conMonto(s, pedir));
     if (otra) fallos.push(`Pides otra cifra («${otra.slice(0, 70)}»): la única petición es por *$${pedir.toLocaleString('es-MX')}*; las demás cifras, si van, como dato`);
   }
-  if (m.visita && !/\bqu[eé]\s+hora\b|\bhorario\b|\ba\s+la\s+hora\s+que\b/i.test(plano)) fallos.push('Falta la pregunta de a qué hora te puede recibir en su domicilio, escrita de usted («¿A qué hora me puede recibir?»)');
+  if (!rel && m.visita && !/\bqu[eé]\s+hora\b|\bhorario\b|\ba\s+la\s+hora\s+que\b/i.test(plano)) fallos.push('Falta la pregunta de a qué hora te puede recibir en su domicilio, escrita de usted («¿A qué hora me puede recibir?»)');
   const alReves = plano.match(HORA_AL_REVES_MAESTRO_RX);
-  if (alReves) fallos.push(`Al revés («${alReves[0]}»): tú pasas a su domicilio y el cliente te recibe; pregúntale a qué hora te puede recibir («¿A qué hora me puede recibir?»)`);
-  if (!m.segundo && !/\bgestora?\s+de\s+cobranza\b/i.test(plano)) fallos.push(`Falta quién eres: ${m.gestor ? m.gestor + ', ' : ''}gestor de cobranza de Banco Azteca`);
+  if (!rel && alReves) fallos.push(`Al revés («${alReves[0]}»): tú pasas a su domicilio y el cliente te recibe; pregúntale a qué hora te puede recibir («¿A qué hora me puede recibir?»)`);
+  if (!rel && !m.segundo && !/\bgestora?\s+de\s+cobranza\b/i.test(plano)) fallos.push(`Falta quién eres: ${m.gestor ? m.gestor + ', ' : ''}gestor de cobranza de Banco Azteca`);
   if (m.conCampana) {
     const ahorro = Math.round(Number(m.ahorro) || 0);
-    if (ahorro > 0 && !digitosDe(plano).includes(String(ahorro))) fallos.push(`Falta el ahorro frente a su pago sugerido (*$${ahorro.toLocaleString('es-MX')}*)`);
+    if (!rel && ahorro > 0 && !digitosDe(plano).includes(String(ahorro))) fallos.push(`Falta el ahorro frente a su pago sugerido (*$${ahorro.toLocaleString('es-MX')}*)`);
     // (El ahorro de los datos dicho frente al requerido; «ahorra $X frente a lo normal y paga $Y menos que su requerido» está bien.)
     if (ahorro > 0 && segmentos.some(s => /ahorr/i.test(s) && conMonto(s, ahorro) && /\brequerido\b/i.test(s) && !/\bnormal\w*\b|\bsugerido\b/i.test(s))) fallos.push('El ahorro es frente a su pago sugerido (lo que normalmente pagaría), no frente al requerido');
     if (!DISPONIBLE_MAESTRO_RX.test(plano)) fallos.push('Falta decir que la campaña se activa siempre que siga disponible');
-    if (m.visita && !/\bdomicilio\b/i.test(plano)) fallos.push('Falta que pasas a su domicilio a recibir el abono para activar la campaña');
-    if (!/\bactiv/i.test(plano)) fallos.push('Falta cómo se activa: que tú la activas desde tu equipo cuando recibes el abono (dicho por ti: «la activo desde mi equipo»)');
+    if (!rel && m.visita && !/\bdomicilio\b/i.test(plano)) fallos.push('Falta que pasas a su domicilio a recibir el abono para activar la campaña');
+    if (!rel && !/\bactiv/i.test(plano)) fallos.push('Falta cómo se activa: que tú la activas desde tu equipo cuando recibes el abono (dicho por ti: «la activo desde mi equipo»)');
   }
   if (!m.conCampana && CAMPANA_INVENTADA_MAESTRO_RX.test(plano)) fallos.push('No hay campaña: no hables de campaña, promoción, descuento ni de activar nada');
   if (!m.conCampana && /\bahorr/i.test(plano)) fallos.push('No hay campaña: no hay ningún ahorro, no digas que se ahorra algo');
   const liq = plano.match(LIQUIDAR_MAESTRO_RX);
   if (liq) fallos.push(`No es una liquidación («${liq[0]}»): con este pago se pone al corriente`);
-  if (m.comprobante && !/\bcomprobante\b/i.test(plano)) fallos.push('Falta lo del comprobante: que, si ya realizó su pago, te lo mande');
+  if (!rel && m.comprobante && !/\bcomprobante\b/i.test(plano)) fallos.push('Falta lo del comprobante: que, si ya realizó su pago, te lo mande');
   const tuTe = plano.match(TU_TE_MAESTRO_RX);
-  if (tuTe) fallos.push(`De usted, no de tú («${tuTe[0]}»)`);
-  if (ETIQUETA_PLAN_MAESTRO_RX.test(plano)) fallos.push('Quita las etiquetas del plan (como «C1» o «P4»): no van en el mensaje');
-  if (m.cuandoManana) {
+  if (!rel && tuTe) fallos.push(`De usted, no de tú («${tuTe[0]}»)`);
+  if (!rel && ETIQUETA_PLAN_MAESTRO_RX.test(plano)) fallos.push('Quita las etiquetas del plan (como «C1» o «P4»): no van en el mensaje');
+  if (!rel && m.cuandoManana) {
     // (Lo que no puede ser hoy es el pago ni la visita: «le escribo hoy» o «lo busco hoy» está bien.)
     const suelto = segmentos.find(s => /\bhoy\b/i.test(s) && !/\bma[ñn]ana\b/i.test(s)
       && /\bpag|\babon|\bpas(?:o|ar|ar[eé])\b|\bvisit|\brecib|\bentreg|\bcubr|\blist[oa]s?\b|\bquede\b/i.test(s));
@@ -777,10 +785,10 @@ function vGestorMaestro(texto, g) {
   if (DIAS_ATRASO_MAESTRO_RX.test(plano)) fallos.push('No digas los días de atraso ni cuántos pagos debe');
   if (DESGLOSE_MAESTRO_RX.test(plano)) fallos.push('No desgloses la deuda (moratorios, intereses o capital)');
   if (!m.notaDondeAndas && DONDE_MAESTRO_RX.test(plano)) fallos.push('No digas dónde andas (zona, sector, recorrido, ruta o que estás cerca)');
-  if (COMO_ESTA_MAESTRO_RX.test(plano)) fallos.push('Sin preguntarle cómo está');
+  if (!rel && COMO_ESTA_MAESTRO_RX.test(plano)) fallos.push('Sin preguntarle cómo está');
   if (ASIGNADO_MAESTRO_RX.test(plano)) fallos.push('No digas que eres su gestor asignado: eres gestor de cobranza');
   const sinCifras = (x, marca) => String(x || '').replace(/[#$*]?\d[\d.,\-\s]*/g, ' ' + marca + ' ');
-  const copia = Array.isArray(m.anteriores) && m.anteriores.length
+  const copia = !rel && Array.isArray(m.anteriores) && m.anteriores.length
     ? frasesCompartidasIA(sinCifras(t, 'qqcifraqq'), m.anteriores.map(a => sinCifras(a, 'zzdatozz')), 9) : '';
   if (copia) fallos.push('Ya se lo dijiste igual en otro mensaje («' + copia + '»): dilo con otras palabras');
   return fallos.length

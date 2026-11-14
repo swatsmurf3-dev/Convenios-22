@@ -41,7 +41,7 @@
 
 import { casoGestorIA, ahoraLocal, esCampanaV478, anterioresDesdeIA } from './prompt-gestor.mjs';
 import { memoriaDeEjemplos } from './ejemplos-angel.mjs';
-import { aislarContenidoNoConfiable, PALABRAS_MAESTRO } from '../../www/ia-guardrail.js';
+import { aislarContenidoNoConfiable, PALABRAS_MAESTRO, validarSalidaIA } from '../../www/ia-guardrail.js';
 
 export const PROMPT_MAESTRO = true && process.env.CONVAU_MAESTRO !== 'apagado';
 
@@ -527,6 +527,36 @@ export function armarMaestro(entrada, { crudo = null, ahora, porque = {} } = {})
 }
 
 // ═════════════════════════════════════════════════════════════════
+// LO QUE QUEDA DE FORMA TRAS LAS VUELTAS (como la v464)
+// ═════════════════════════════════════════════════════════════════
+// CLAUDE.md §11 (Angel, v464): «Su ejemplo del banco no sale por lo de
+// forma». Si tras las vueltas el texto sigue sin pasar, se revisa otra vez
+// cada vuelta (la entregada y luego de la última a la primera) con la revisión
+// RELAJADA (`relajado`: solo lo de fondo, vGestorMaestro); la primera que pasa
+// sale con el aviso `gestor_forma`, que dice qué quedó. Si ninguna pasa (algo
+// de fondo: una cifra que no se pide, una campaña inventada, dónde andas…),
+// null: con banco, el banco (responderFinal en armar-prompt.mjs).
+export function repararMaestroIA(texto, opciones, gr, intentos = null) {
+  const g = opciones && opciones.gestor;
+  if (!g || Number(g.v) < 4 || g.forma !== 'maestro' || !gr || gr.ok) return null;
+  const todos = Array.isArray(intentos) && intentos.length ? intentos : [{ texto, gr }];
+  const cands = [{ texto, gr }, ...todos.slice().reverse()].filter((c, i, a) => c && c.texto && a.findIndex(d => d.texto === c.texto) === i);
+  const gRel = { ...g, relajado: true };
+  for (const c of cands) {
+    const grR = validarSalidaIA(c.texto, { ...opciones, gestor: gRel });
+    if (!grR.ok) continue;
+    const grC = c.gr && Array.isArray(c.gr.criticos) ? c.gr : validarSalidaIA(c.texto, opciones);
+    const quedo = grC.criticos.map(r => String(r.detalle || '').replace(/[.\s]+$/, '')).join(' | ');
+    const aviso = { id: 'gestor_forma', nivel: 'aviso', pasa: false, detalle: `Se entrega el de la IA con esto de forma: ${quedo}.` };
+    const avisos = [...grR.avisos, aviso];
+    const i = todos.findIndex(x => x.texto === c.texto);
+    return { texto: c.texto, gr: { ...grR, avisos, resultados: [...grR.resultados, aviso], resumen: '⚠️ ' + avisos.map(r => r.detalle).join(' | ') },
+             reparo: { cambios: [], relajado: quedo, fondo: false, vuelta: i >= 0 ? i + 1 : todos.length, de: todos.length } };
+  }
+  return null;
+}
+
+// ═════════════════════════════════════════════════════════════════
 // LA LIMPIEZA DEL TEXTO (la hace el código, sin otra vuelta del modelo)
 // ═════════════════════════════════════════════════════════════════
 // En la prueba real (maestro-real.mjs, 14-nov) el modelo ponía de 6 a 9
@@ -555,6 +585,8 @@ export function sinFormulasMaestro(texto) {
     .replace(new RegExp(String.raw`[ \t]*(?:[,;][ \t]*(?:y[ \t]+)?|[ \t]+y[ \t]+)` + A_SUS_ORDENES + String.raw`[^.!?\n]*`, 'gi'), '')
     .replace(new RegExp(INICIO_ORACION + String.raw`recuerde\s+que\s+(\p{L})`, 'giu'), (x, a, b) => a + b.toUpperCase())
     .replace(/\b(el|su|ese)\s+monto\s+a\s+pedir\b/gi, '$1 monto')
+    // Las negritas de Markdown («**$1,367**») a las de WhatsApp («*$1,367*»).
+    .replace(/\*\*([^*\n]+?)\*\*/g, '*$1*').replace(/__([^_\n]+?)__/g, '$1')
     .replace(/\ben\s+un\s+solo\s+pago\s*:\s*/gi, 'en un solo pago, ');
 }
 

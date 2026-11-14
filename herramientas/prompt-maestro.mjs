@@ -187,6 +187,14 @@ if (!M.PROMPT_MAESTRO) {
      && linea(seg30.userPrompt, 'Presión: ') === 'Presión: media · Extensión: corto (de 60 a 90 palabras)',
      'le escribió hoy hace 30 min: segundo mensaje, corto', seg30.userPrompt);
   ok(seg10.gestor.maestro.segundo === false && ayer.gestor.maestro.segundo === false, 'hace 10 min (quizá no lo envió) o ayer: primer mensaje');
+  // «Un número libre» (la hoja del número libre, su nota es `detalle`): también el maestro.
+  const ahoraLibre = aLas(VIE, 11);
+  const libre = JSON.parse((await conReloj(ahoraLibre, () => AP.handler({ httpMethod: 'POST', body: JSON.stringify({ solo_prompt: true, crudo: {
+    v: 1, tipo: 'libre', gestor: { nombre: 'Angel Ubaldo', ahora: ahoraLibre }, memoria: {},
+    hoja: { nombre: 'Juan Carlos Mendoza', telefono: '8345550001', detalle: '', lineas: '', monto: '600', dias: '', cuenta: '', oferta: '',
+            escena: 'visita', resultado: 'hoy', presion: 'media', relacion: 'deudor', solucion: 'auto', extension: 'normal' } } }) }))).body);
+  ok(libre.gestor && libre.gestor.forma === 'maestro' && libre.gestor.maestro.pedir === 600 && linea(libre.userPrompt, 'Cliente: ') === 'Cliente: señor Juan Carlos',
+     '«Un número libre»: también con el prompt maestro (pide sus $600)', JSON.stringify(libre.gestor && { forma: libre.gestor.forma, maestro: libre.gestor.maestro }));
   // Cuándo no aplica: el motor de la v509, con el motivo.
   const semanas = await soloPrompt(crudoDe({ ...LAURA, hoja: { ...LAURA.hoja, oferta: 'Regularizacion Legendaria · Total $2,400 · Inicial $600 · 3 semanas' } }));
   const liquida = await soloPrompt(crudoDe({ ...RAMON, hoja: { ...RAMON.hoja, oferta: 'Liquida con $3,500 en una sola exhibición' } }));
@@ -298,6 +306,7 @@ if (!M.PROMPT_MAESTRO) {
   ok(L('¿Me puede entregar el monto a pedir de $1,693?') === '¿Me puede entregar el monto de $1,693?' && L('Con la campaña paga, en un solo pago: $790.') === 'Con la campaña paga, en un solo pago, $790.',
      'las dos etiquetas de los datos que se colaban («el monto a pedir de», «en un solo pago:»)');
   ok(L('Mi pago es *$1,390*') === 'Mi pago es *$1,390*.' && L('¿A qué hora me puede recibir?') === '¿A qué hora me puede recibir?', 'el punto final solo si falta');
+  ok(L('Con la campaña paga **$1,367** y se ahorra **$666**.') === 'Con la campaña paga *$1,367* y se ahorra *$666*.', 'las negritas de Markdown, a las de WhatsApp (salían «**$1,367**» y tumbaban la revisión)');
 
   // ── E · la revisión ─────────────────────────────────────────────────
   console.log('\nE · la revisión (vGestorMaestro, lo propio del maestro)');
@@ -386,6 +395,22 @@ if (!M.PROMPT_MAESTRO) {
   const f4 = await final(crudoDe({ ...LAURA, hoja: { ...LAURA.hoja, oferta: 'Regularizacion Legendaria · Total $2,400 · Inicial $600 · 3 semanas' } }), [textoRamon]);
   ok(f4.r.gestor && f4.r.gestor.forma === 'angel' && /PROMPT MAESTRO\n  no aplica: /.test(String(f4.r.diagnostico || '')),
      'cuando no aplica: los ejemplos de Angel, y el diagnóstico dice por qué', String(f4.r.diagnostico || '').slice(0, 300));
+  // La v464 (CLAUDE.md §11): tras las vueltas, lo de forma sale con aviso; lo de fondo, el banco.
+  const esBanco = r => r.modelo === 'banco' || !!(r.final && r.final.banco && r.final.banco.respaldo);
+  const sinHora = textoRamon.replace(' y a qué hora me puede recibir?', '?');
+  const f5 = await final(crudoDe(RAMON), [sinHora]);
+  const av5 = ((f5.r.final && f5.r.final.revision && f5.r.final.revision.avisos) || []).find(x => x.id === 'gestor_forma');
+  ok(!esBanco(f5.r) && f5.r.final && f5.r.final.revision && f5.r.final.revision.ok && f5.r.final.texto === M.limpiarMaestro(sinHora, f5.r.gestor)
+     && av5 && /a qué hora te puede recibir/.test(av5.detalle) && f5.pedidos.length >= 2,
+     'lo de forma que queda tras las vueltas (sin la hora): sale el de la IA con el aviso, no el banco (la v464)',
+     JSON.stringify({ banco: esBanco(f5.r), modelo: f5.r.modelo, ok: f5.r.final && f5.r.final.revision && f5.r.final.revision.ok, aviso: av5 && av5.detalle }));
+  const inventa = textoRamon.replace('Paso yo a su domicilio por el abono.', 'Paso yo a su domicilio por el abono y lo activo desde mi equipo con su descuento.');
+  const f6 = await final(crudoDe(RAMON), [inventa]);
+  ok(esBanco(f6.r) && /No hay campaña/.test(String((f6.r.final && f6.r.final.banco && f6.r.final.banco.respaldo) || f6.r.diagnostico || '')),
+     'lo de fondo que queda tras las vueltas (una activación y un descuento que no hay): sale el banco, con el motivo',
+     JSON.stringify({ modelo: f6.r.modelo, banco: f6.r.final && f6.r.final.banco }).slice(0, 400));
+  ok(M.repararMaestroIA('x', { gestor: { v: 4, forma: 'angel' } }, { ok: false, criticos: [] }) === null && M.repararMaestroIA('x', { gestor: { v: 4, forma: 'maestro' } }, { ok: true }) === null,
+     'fuera del maestro, o si ya pasó, repararMaestroIA no hace nada');
 }
 
 // ── G · el interruptor ──────────────────────────────────────────────

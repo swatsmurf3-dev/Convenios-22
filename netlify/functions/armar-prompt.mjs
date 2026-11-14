@@ -322,7 +322,7 @@ import { IA_CON_EJEMPLOS, armarGestorConEjemplos, PALANCA_ANGEL_EJ, seguimientoD
 // memoria de TODOS ('iaVar:ficha', `pm`).
 // INTERRUPTOR: PROMPT_MAESTRO en prompt-maestro.mjs (CONVAU_MAESTRO=apagado lo
 // apaga, también para las herramientas): apagado, la v509 idéntica.
-import { PROMPT_MAESTRO, armarMaestro, variedadConPlan, limpiarMaestro } from '../lib/prompt-maestro.mjs';
+import { PROMPT_MAESTRO, armarMaestro, variedadConPlan, limpiarMaestro, repararMaestroIA } from '../lib/prompt-maestro.mjs';
 const esMaestroIA = g => !!g && typeof g === 'object' && Number(g.v) >= 4 && g.forma === 'maestro';
 // res.ok antes de res.json() (CLAUDE.md §9), con los ejemplos: una página HTML
 // de error (Netlify, Google) se leía como «SyntaxError…» sin su código, y el
@@ -1320,7 +1320,10 @@ async function revisarComoElTelefono({ receta, opciones, textoCrudo, cortado, sy
   // forma, sale el de la IA con un aviso, de la vuelta que mejor quede
   // (repararAngelIA). Lo de fondo sigue sin pasar: con banco, el banco
   // (responderFinal). Con la corrección aplazada, la arregla esa petición.
-  const arreglo = aplazada ? null : repararAngelIA(rev0.texto, opciones, rev0.gr, rev0.intentos);
+  // v510 · Con el prompt maestro, lo mismo sin arreglos del código (limpiarMaestro
+  // ya corrió en cada vuelta): si solo queda lo de forma, el de la IA con aviso.
+  const arreglo = aplazada ? null : conMaestro ? repararMaestroIA(rev0.texto, opciones, rev0.gr, rev0.intentos)
+    : repararAngelIA(rev0.texto, opciones, rev0.gr, rev0.intentos);
   const rev = arreglo ? { ...rev0, texto: arreglo.texto, gr: arreglo.gr } : rev0;
   const reparo = (arreglo && arreglo.reparo) || (reparoPrimero && rev0.gr.ok && rev0.texto && rev0.mejoro ? reparoPrimero : null);
 
