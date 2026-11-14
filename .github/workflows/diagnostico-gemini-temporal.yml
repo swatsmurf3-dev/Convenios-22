@@ -1,0 +1,62 @@
+name: Diagnostico temporal motor Gemini
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/diagnostico-gemini-temporal.yml'
+permissions:
+  contents: read
+jobs:
+  prueba:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Probar funcion de produccion con datos ficticios
+        run: |
+          const URL = 'https://magenta-chaja-f4a2b0.netlify.app/.netlify/functions/armar-prompt';
+          const cases = [
+            { id: 'primer-contacto', nombre: 'MARIO ALBERTO PRUEBA DEMO', monto: 518, etapa: 'visita', contexto: '', tono: 'media' },
+            { id: 'seguimiento-sin-respuesta', nombre: 'ROSA ELENA PRUEBA DEMO', monto: 685, etapa: 'seguimiento', contexto: 'No ha contestado los ultimos mensajes.', tono: 'suave' },
+            { id: 'sin-promesa-de-visita', nombre: 'JOSE LUIS PRUEBA DEMO', monto: 1036, etapa: 'visita', contexto: 'No esta acordada ninguna visita al domicilio. Preguntar si puede abonar hoy sin afirmar que se va a pasar.', tono: 'media' },
+          ];
+          for (const c of cases) {
+            const payload = {
+              tipo: 'cobranza',
+              cliente: {
+                nombre: c.nombre, numCliente: '00-00-00000-0000000', cuotaSemanal: c.monto,
+                numeroPagos: 52, pagosRealizados: 9, tipo: 'convenio', diaPago: 'Sabado'
+              },
+              opciones: {
+                variante: 'ficha', etapa: c.etapa, objetivo: 'hoy', relacion: 'deudor',
+                incluirMonto: true, montoManual: c.monto, atraso: 5,
+                perfil: 'regular', nombreGestor: 'Angel Ubaldo', extension: 'normal',
+                tono: c.tono, contexto: c.contexto
+              },
+              memoria: {}, final: true
+            };
+            let resultado = { caso: c.id, status: null };
+            try {
+              const controller = new AbortController();
+              const timeout = setTimeout(() => controller.abort(), 23000);
+              const t0 = Date.now();
+              const res = await fetch(URL, {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload), signal: controller.signal
+              });
+              const raw = await res.text();
+              clearTimeout(timeout);
+              let data = null;
+              try { data = JSON.parse(raw); } catch (_) {}
+              resultado = {
+                ...resultado, status: res.status, ms: Date.now() - t0,
+                modelo: data?.modelo || null,
+                texto: data?.final?.texto ?? null,
+                textoPrimero: data?.final?.textoPrimero ?? null,
+                revision: data?.final?.revision?.resumen ?? null,
+                criticos: data?.final?.revision?.criticos ?? null,
+                avisos: data?.final?.revision?.avisos ?? null,
+                pendiente: data?.final?.pendiente ?? null,
+                motivo: data?.final?.motivo ?? data?.error?.message ?? (!data ? raw.slice(0,300) : null)
+              };
+            } catch(e) { resultado.error = String(e?.message || e); }
+            console.log('CASO_RESULTADO ' + JSON.stringify(resultado));
+          }
