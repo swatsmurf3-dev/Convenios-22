@@ -41,7 +41,7 @@
 
 import { casoGestorIA, ahoraLocal, esCampanaV478, anterioresDesdeIA } from './prompt-gestor.mjs';
 import { memoriaDeEjemplos } from './ejemplos-angel.mjs';
-import { aislarContenidoNoConfiable, PALABRAS_MAESTRO, validarSalidaIA, RAZONES_CAMPANA_MAESTRO, ACTIVA_VISITA_MAESTRO, ACTIVA_SIN_VISITA_MAESTRO, POR_QUE_MAESTRO } from '../../www/ia-guardrail.js';
+import { aislarContenidoNoConfiable, PALABRAS_MAESTRO, validarSalidaIA } from '../../www/ia-guardrail.js';
 
 export const PROMPT_MAESTRO = true && process.env.CONVAU_MAESTRO !== 'apagado';
 
@@ -51,14 +51,6 @@ const sinAcentos = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '')
 export const pesos = n => '$' + Math.round(Number(n)).toLocaleString('es-MX');
 
 // FNV-1a: el desempate del plan, estable por cliente y día.
-/** v516 · El final de murmur3 (fmix32): reparte los bits del hash para escoger con «% n». */
-function mezclarBits(h) {
-  h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b) >>> 0;
-  h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35) >>> 0;
-  h ^= h >>> 16;
-  return h >>> 0;
-}
-
 function fnv(s) {
   let h = 0x811c9dc5;
   for (const ch of String(s)) { h ^= ch.codePointAt(0); h = Math.imul(h, 0x01000193) >>> 0; }
@@ -90,11 +82,11 @@ LO QUE SIEMPRE LLEVA
 7. Un cierre corto y cordial.
 
 CON CAMPAÑA (en el orden del PLAN)
-a) Siempre: qué cubre: lo que dice QUÉ CUBRE en los datos.
+a) Siempre: qué cubre (QUÉ CUBRE de los datos), con tus palabras.
 b) Si viene su pago sugerido: compara lo que normalmente pagaría (su pago sugerido) con lo que paga con la campaña.
-c) Si viene el ahorro: el ahorro, frente a su pago sugerido (nunca frente al requerido), y por qué sale en menos: la frase POR QUÉ SALE EN MENOS de los datos, con esas palabras.
+c) Si viene el ahorro: el ahorro, frente a su pago sugerido (nunca frente al requerido), y por qué sale en menos. Hecho — pago único: sin moratorios y con la mayor parte de los intereses perdonados. Con tus palabras y sin cifras.
 d) Si viene el «Además»: esa idea, con esas cifras.
-e) Siempre: cómo se activa: la frase CÓMO SE ACTIVA de los datos, con esas palabras. Ya lleva tu visita: en la petición no la repitas, solo pregunta a qué hora te puede recibir.
+e) Siempre: cómo se activa. Hechos — activación: la haces tú, desde el equipo con el que cobras, al recibir su pago (con visita: en su domicilio). Condición: solo mientras la campaña siga disponible, dicha como condición y no como promesa. Con tus palabras, en primera persona y de usted. Ya lleva tu visita: en la petición no la repitas, solo la pregunta de a qué hora te puede recibir.
 Sin fechas de vencimiento ni porcentajes. No pidas comprobante ni digas «si ya pagó».
 
 SIN CAMPAÑA
@@ -233,11 +225,11 @@ export const DIMENSIONES = [
     { id: 'P4', txt: 'preguntar si para ese día puede tener listo el monto' },
   ] },
   { k: 'V', nombre: 'Dónde va la visita', si: d => d.visita, ops: [
-    // v516 · Con campaña, la visita ya va en la frase de CÓMO SE ACTIVA: el plan dice dónde va esa frase
-    // (antes iba también aparte y salía dos o tres veces).
-    { id: 'V1', txt: d => d.conCampana ? 'la frase de CÓMO SE ACTIVA justo antes de la petición (la visita va solo ahí)' : 'justo antes de la petición' },
-    { id: 'V2', txt: d => d.conCampana ? 'la frase de CÓMO SE ACTIVA dentro de la petición (la visita va solo ahí)' : 'dentro de la petición' },
-    { id: 'V3', txt: d => d.conCampana ? 'la frase de CÓMO SE ACTIVA después de la petición (la visita va solo ahí)' : 'después de la petición, como facilidad' },
+    // v516 · Con campaña, la visita va dentro de cómo se activa: el plan dice dónde va eso (antes iba
+    // también aparte y salía dos o tres veces).
+    { id: 'V1', txt: d => d.conCampana ? 'cómo se activa, con tu visita, justo antes de la petición (la visita va solo ahí)' : 'justo antes de la petición' },
+    { id: 'V2', txt: d => d.conCampana ? 'cómo se activa, con tu visita, dentro de la petición (la visita va solo ahí)' : 'dentro de la petición' },
+    { id: 'V3', txt: d => d.conCampana ? 'cómo se activa, con tu visita, después de la petición (la visita va solo ahí)' : 'después de la petición, como facilidad' },
   ] },
   { k: 'L', nombre: 'Formato', ops: [
     // v516 · Solo con campaña: sin ella no hay tres beneficios reales y la lista se llenaba de relleno inventado.
@@ -256,8 +248,8 @@ export const DIMENSIONES = [
     { id: 'C4', txt: 'que quedas pendiente de su respuesta', si: d => !d.conCampana },
     // v516 · Con campaña, cierres que tienen que ver con ella (Angel: «los cierres pueden ser mejores»).
     { id: 'C5', txt: 'ofrecerle aclarar cualquier duda de la campaña', si: d => d.conCampana },
-    { id: 'C6', txt: d => 'recordarle en una frase corta lo que gana: ' + (d.ahorro > 0 ? 'se ahorra ' + pesos(d.ahorro) + ' y' : '') + ' queda al corriente con un solo pago', si: d => d.conCampana },
-    { id: 'C7', txt: 'dicho por ti: «en cuanto me confirme la hora, paso por el abono y su cuenta queda al corriente»', si: d => d.conCampana && d.visita },
+    { id: 'C6', txt: d => 'recordarle en una frase corta lo que gana: ' + (d.ahorro > 0 ? 'el ahorro, con su cifra, y ' : '') + 'quedar al corriente con un solo pago', si: d => d.conCampana },
+    { id: 'C7', txt: 'tu visita en cuanto él confirme la hora, y con eso su cuenta al corriente', si: d => d.conCampana && d.visita },
   ] },
 ];
 // El segundo mensaje del día: corto, sin lista, con la petición pronto.
@@ -425,11 +417,9 @@ export function datosMaestro(c, { entrada, crudo = null, ahora } = {}) {
   const situacion = segundo ? 'segundo mensaje de hoy' : c.situacion === 'seguimiento' ? 'no sé si ya pagó' : 'primer mensaje';
   const diaPago = sinAcentos(c.diaPago);
   const hoySa = sinAcentos(t.dia);
-  // v516 · Con campaña, la razón, la activación y por qué sale en menos rotan (frases aprobadas, en
-  // ia-guardrail.js), por cliente y por día.
-  // (Con el mezclador: en fnv los bits bajos casi no cambian entre clientes y con «% 4» salían las tres juntas.)
-  const gira = (lista, k) => lista[mezclarBits(fnv((c.semilla || '') + '|' + hoyFecha + '|' + k)) % lista.length];
-  const razon = conCampana ? gira(RAZONES_CAMPANA_MAESTRO, 'razon')
+  // v516 · Con campaña, la razón es un hecho que el modelo dice con sus palabras (Angel: «lo que no quiero
+  // son ejemplos, sino un prompt completo»; una frase escrita salía igual en todos).
+  const razon = conCampana ? 'campaña de regularización para su cuenta (con tus palabras)'
     : diaPago && diaPago === hoySa ? 'hoy es su día de pago'
     : RAZONES[fnv((c.semilla || '') + '|' + hoyFecha) % RAZONES.length];
   const noVisita = !!(c.lectura && Array.isArray(c.lectura.cats) && c.lectura.cats.includes('noVisita'));
@@ -444,8 +434,7 @@ export function datosMaestro(c, { entrada, crudo = null, ahora } = {}) {
     cuando: noche ? 'mañana ' + manana : 'hoy', cuandoManana: noche,
     presion, extension, solucion: c.solucion, visita: !noVisita, nota: String(c.nota || ''),
     dias: Number(c.dias) || 0, acuerdo: c.acuerdo || null, telefono: String(c.telefono || ''),
-    activa: conCampana ? gira(noVisita ? ACTIVA_SIN_VISITA_MAESTRO : ACTIVA_VISITA_MAESTRO, 'activa') : '',
-    porQue: conCampana && ahorro > 0 ? gira(POR_QUE_MAESTRO, 'porque') : '',
+    porQue: conCampana && ahorro > 0,
   };
 }
 
@@ -470,13 +459,11 @@ export function bloqueDatos(d) {
   if (d.conCampana) {
     L.push('Campaña: ' + (d.campana.nombre ? d.campana.nombre : 'de regularización'));
     L.push('Con la campaña paga, en un solo pago: ' + pesos(d.campana.total));
-    // v516 · Ya armado (el modelo copiaba «si viene su pago sugerido» del prompt).
-    L.push('Qué cubre: con ese pago se pone al corriente de sus pagos atrasados' + (d.normal > 0 ? ' y deja cubierto también su siguiente pago semanal' : ''));
+    // v516 · Como dato (el modelo copiaba «si viene su pago sugerido» del prompt).
+    L.push('Qué cubre: sus pagos atrasados' + (d.normal > 0 ? ' y también su siguiente pago semanal' : ''));
     if (d.ahorro > 0) L.push('Se ahorra: ' + pesos(d.ahorro) + (d.normal > 0 ? ' (frente a su pago sugerido de ' + pesos(d.normal) + ')' : ''));
     if (d.menosQueRequerido > 0) L.push(`Además: paga ${pesos(d.menosQueRequerido)} menos que su pago requerido de ${pesos(d.requerido)}`);
     else if (d.masQueRequerido > 0) L.push(`Además: con solo ${pesos(d.masQueRequerido)} más que su pago requerido de ${pesos(d.requerido)} deja cubierto también su siguiente pago`);
-    if (d.porQue) L.push('Por qué sale en menos: «' + d.porQue + '»');
-    if (d.activa) L.push('Cómo se activa: «' + d.activa + '»');
   }
   L.push('Monto a pedir: ' + (d.pedir > 0 ? pesos(d.pedir) : d.solucion === 'abono' ? '(un abono de lo que pueda, sin cifra)' : '(sin cifra: pide su pago sin decir el monto)'));
   L.push('Cuándo: ' + d.cuando);

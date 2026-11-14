@@ -10,22 +10,23 @@ OpenAI (clientes inventados):
 
 ## Qué cambia para el gestor
 
+Angel, al ver la primera prueba: «Cabe mencionar que lo que no quiero son ejemplos, sino un prompt completo». La
+primera versión de la v516 rotaba cuatro frases escritas por parte: variaba, pero seguían siendo ejemplos para
+copiar. Esta versión no le da al modelo ninguna oración de la campaña:
+
 **Con campaña:**
-- **La razón, la activación y por qué sale en menos rotan** entre frases aprobadas (4 razones, 4 activaciones y 4
-  formas de decir por qué sale en menos), que JS escoge por cliente y por día y van en los DATOS para que el modelo
-  las copie. Cada una pasa toda la revisión: siempre que siga disponible, el domicilio y «la activo» o «activarla»,
-  sin desglose y sin palabras que la revisión toma por amenaza.
-- **Cierres de la campaña**, en lugar de los genéricos:
-  - ofrecerle aclarar cualquier duda de la campaña;
-  - recordarle en una frase lo que gana («se ahorra $540 y queda al corriente con un solo pago»);
-  - «En cuanto me confirme la hora, paso por el abono y su cuenta queda al corriente».
+- **La razón, la activación y por qué sale en menos van como hechos**, que el modelo dice con sus palabras:
+  - activación: la haces tú, desde el equipo con el que cobras, al recibir su pago (con visita, en su domicilio);
+  - condición: solo mientras la campaña siga disponible, dicha como condición;
+  - por qué sale en menos: pago único, sin moratorios y con la mayor parte de los intereses perdonados, sin cifras.
   
-  Y «que tenga buena tarde», que sigue.
-- **La visita va una sola vez:** la frase de la activación ya la lleva; el plan dice dónde va esa frase y la
-  petición solo pregunta la hora.
-- **«Qué cubre» va ya armado** en los datos (el modelo copiaba «si viene su pago sugerido» del prompt).
-- **Por qué sale en menos es obligatorio con ahorro:** en una prueba real inventó «se le aplican ajustes
-  especiales»; ahora la revisión lo pide y se corrige.
+  La revisión comprueba esos hechos, no las palabras: siempre que siga disponible, el domicilio, la activación y,
+  con ahorro, los moratorios. En una prueba real inventó «se le aplican ajustes especiales»: ahora se corrige.
+- **Cierres de la campaña**, como intención y no como frase: aclarar dudas de la campaña, recordarle lo que gana
+  (el ahorro con su cifra y quedar al corriente) o la visita en cuanto confirme la hora. Además, «que tenga buena
+  tarde», que sigue.
+- **La visita va una sola vez:** va dentro de cómo se activa; el plan dice dónde, y la petición solo pregunta la hora.
+- **«Qué cubre» va como dato** (el modelo copiaba «si viene su pago sugerido» del prompt).
 
 **Sin campaña:**
 - **Solo párrafos, sin la lista ✅:** sin campaña no hay tres beneficios reales y la lista se llenaba de relleno
@@ -39,23 +40,22 @@ OpenAI (clientes inventados):
 
 ## Cómo se comprobó
 
-- `herramientas/prompt-maestro.mjs`: 112 comprobaciones; las nuevas:
-  - las frases rotan entre clientes;
-  - cada frase pasa toda la revisión (con la frase vieja «se le quitan los moratorios», sale en rojo: la marcaba la
-    revisión de amenazas);
+- `herramientas/prompt-maestro.mjs`: 113 comprobaciones; las nuevas:
+  - con campaña, ninguna oración escrita para copiar, ni en el sistema ni en los datos;
+  - la activación y por qué sale en menos dichas con distintas palabras pasan toda la revisión, y «se le quitan los
+    moratorios» lo marca la de amenazas;
   - una razón inventada en vez de la de los moratorios se marca;
   - «¿Cómo está, señorita Rosa?» se marca y lo de Angel no;
   - «sin embargo» no es amenaza y «viene el embargo» sí.
 - `herramientas/openai.mjs` (30) y los 39 validadores node del CI en verde.
-- **Falta la prueba con OpenAI de verdad.** Aquí no hay llave de OpenAI; se prueba en la vista previa de Netlify (que
-  tiene las variables de OpenAI) o en producción después del merge.
+- **Con OpenAI de verdad**, en la vista previa de Netlify: ver abajo.
 
 ## Qué cambió
 
 | Archivo | Cambio |
 |---|---|
-| `www/ia-guardrail.js` | Las frases aprobadas de la campaña (`RAZONES_CAMPANA_MAESTRO`, `ACTIVA_VISITA_MAESTRO`, `ACTIVA_SIN_VISITA_MAESTRO`, `POR_QUE_MAESTRO`), fuera de «ya se lo dijiste igual»; por qué sale en menos obligatorio con ahorro; «¿Cómo está, …?» con nombre |
-| `netlify/lib/prompt-maestro.mjs` | Las frases en los DATOS (rotan con `mezclarBits`), «Qué cubre» armado, los cierres C5–C7 de la campaña, la visita una sola vez (V y A6), la lista solo con campaña |
+| `www/ia-guardrail.js` | Por qué sale en menos obligatorio con ahorro; «¿Cómo está, …?» con nombre; «sin embargo» no es amenaza |
+| `netlify/lib/prompt-maestro.mjs` | La activación, por qué sale en menos y la razón como hechos (sin oraciones para copiar), «Qué cubre» como dato, los cierres C5–C7 de la campaña, la visita una sola vez (V y A6), la lista solo con campaña |
 | `herramientas/prompt-maestro.mjs` | Sus pruebas |
 | `CLAUDE.md` | §11, el prompt maestro |
 | `www/ia-mensajes.js` · `www/sw.js` | `BUILD_IA` y `CACHE` a v516 |
