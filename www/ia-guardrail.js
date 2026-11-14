@@ -738,7 +738,8 @@ function vGestor(texto, g) {
     const rx = rxDe(x.src, x.flags);
     if (rx && rx.test(libre)) { const q = caso(rx); fallos.push('Eso no va: ' + String(x.txt || '') + (q ? ` (en tu mensaje: ${q})` : '')); }
   }
-  const lista = g.lista === 'doc' ? NO_DECIR_DOC_IA
+  // El motor original se valida por hechos y reglas explícitas; no por el vocabulario de los ejemplos.
+  const lista = g.original === true ? [] : g.lista === 'doc' ? NO_DECIR_DOC_IA
     : g.lista === 'recado' ? NO_DECIR_GESTOR_IA.filter(f => !f.recadoOk)
     : NO_DECIR_GESTOR_IA;
   // v466 · g.cambiosNoDecir: la corrección que va en lugar de la de siempre.
@@ -1380,7 +1381,7 @@ function vCierre(cuerpoCrudo) {
   // ("me avise"). Se revisaron los 4 pools completos contra este mismo
   // hueco: comente, conteste y diga (usado 4 veces) tenían la misma
   // grieta, así que entran los cuatro, no solo el que se vio primero.
-  const pide = /\?/.test(ultima) || /(d[íi]game|\bdiga\b|av[íi]seme|\bavise\b|escr[íi]bame|conf[íi]rmeme|resp[óo]ndame|m[áa]ndeme|env[íi]eme|acl[áa]reme|\baclare\b|d[íi]gale|le marco|me\s+marque|me\s+busque|me\s+llame|se\s+comunique|me confirma|qu[ée] le parece|le llamo|solicito|le solicito|quedo a la espera|quedo al pendiente|quedo pendiente|necesito su respuesta|indicando|indique|comunique|comunicar|manifieste|confirme|\bcomente\b|\bconteste\b|dar cumplimiento|con qu[ée] cantidad|qu[ée] cantidad|cu[áa]nto|plat[ií](?:c|qu)|cu[ée]nt(?:e|ame)|h[áa]game\s+saber|(?:saber|entender|conocer|escuchar)\s+(?:de\s+usted\s+)?(?:qu[ée]|c[óo]mo))/i.test(ultima);
+  const pide = /\?/.test(ultima) || /\b(?:quedo\s+atento\s+a\s+su\s+respuesta|le\s+consulto\s+si|quisiera\s+saber\s+si|le\s+encargo\s+que|podr[ií]a\s+confirmar|me\s+gustar[ií]a\s+saber\s+si)\b/i.test(ultima) || /(d[íi]game|\bdiga\b|av[íi]seme|\bavise\b|escr[íi]bame|conf[íi]rmeme|resp[óo]ndame|m[áa]ndeme|env[íi]eme|acl[áa]reme|\baclare\b|d[íi]gale|le marco|me\s+marque|me\s+busque|me\s+llame|se\s+comunique|me confirma|qu[ée] le parece|le llamo|solicito|le solicito|quedo a la espera|quedo al pendiente|quedo pendiente|necesito su respuesta|indicando|indique|comunique|comunicar|manifieste|confirme|\bcomente\b|\bconteste\b|dar cumplimiento|con qu[ée] cantidad|qu[ée] cantidad|cu[áa]nto|plat[ií](?:c|qu)|cu[ée]nt(?:e|ame)|h[áa]game\s+saber|(?:saber|entender|conocer|escuchar)\s+(?:de\s+usted\s+)?(?:qu[ée]|c[óo]mo))/i.test(ultima);
   return pide
     ? res('cierre', 'aviso', true)
     : res('cierre', 'aviso', false, 'La última línea no pide nada concreto.');
