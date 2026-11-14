@@ -1,0 +1,49 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><title>Prueba ficticia de campaña</title><style>body{font:17px system-ui;max-width:820px;margin:24px auto;padding:18px;background:#f6f7fb;color:#162036}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;background:white;padding:22px;border-radius:12px}button,select{font:inherit;padding:10px}</style><h1>Visita hoy · Media · Detallado · Automático</h1><select id="case"><option value="campana">Campaña con próxima semana</option><option value="menor">Paga menos y cubre más</option><option value="atraso">Campaña que solo regulariza</option><option value="seguimiento">Seguimiento</option><option value="negociacion">Negociación</option></select><button id="run">Generar prueba</button><pre id="result"></pre><script>
+const button = document.querySelector('#run');
+const result = document.querySelector('#result');
+function caso() {
+ const payload = {final:true, crudo:{
+        v:1, tipo:'cobranza', clave:'prueba-ficticia-92',
+        cliente:{nombre:'Luis Fernando Ejemplo', cuotaSemanal:330, diasAtraso:21},
+        hoja:{etapa:'visita', objetivo:'hoy', tono:'media', solucion:'auto',
+          extension:'detallado', monto:true, relacion:'deudor', cifra:'requerido',
+          montoManual:'1020', atraso:'21',
+          oferta:'Campaña de regularización por $1,110. Cubre los 3 pagos vencidos y el siguiente pago semanal de $330. Sujeta a que valide disponibilidad.',
+          contexto:'Primer contacto. El requerido es de $1,020, incluidos $90 de moratorios. Quiero saber si puede pagar hoy. Puedo recibir personalmente el abono en domicilio y activar la campaña tras revisar que siga disponible.'},
+        gestor:{nombre:'Ángel Ubaldo', ahora:Date.now(), zona:'America/Monterrey'}, memoria:{}, compromisos:{}
+      }};
+ const c = payload.crudo;
+ const tipo = document.querySelector('#case').value;
+ if(tipo === 'menor') {
+   c.cliente.nombre = 'Mario Ejemplo'; c.cliente.cuotaSemanal = 340;
+   Object.assign(c.hoja, { montoManual:'1500', oferta:'Campaña de regularización por $1,200. Cubre los 3 pagos vencidos y el siguiente pago semanal de $340. Validar disponibilidad.', contexto:'Primer contacto. Para aplicar la campaña necesito recibir personalmente el abono a domicilio y gestionar su activación; validar disponibilidad antes del pago.' });
+ } else if(tipo === 'atraso') {
+   c.cliente.nombre = 'Diana Ejemplo';
+   Object.assign(c.hoja, { montoManual:'1400', oferta:'Campaña de regularización por $980. Cubre únicamente el atraso. El próximo pago de $330 queda pendiente.', contexto:'Primer contacto. Puede transferir hoy, validar disponibilidad primero. Sin visita.' });
+ } else if(tipo === 'seguimiento') {
+   Object.assign(c.hoja, { etapa:'seguimiento', objetivo:'salida', extension:'corto', monto:false, oferta:'', contexto:'Ya le escribí esta semana. No sé si pudo hacer el pago. Solo confirmar si pudo.' });
+ } else if(tipo === 'negociacion') {
+   c.tipo = 'negociacion';
+   c.hoja = { entrada:'Hoy no junto el monto completo, quizá mañana.', monto:false, extension:'corto' };
+ }
+ return payload;
+}
+button.onclick = async () => {
+  button.disabled = true;
+  result.textContent = 'Generando…';
+  try {
+    const response = await fetch('/.netlify/functions/armar-prompt', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(caso()),
+    });
+    if (!response.ok) throw new Error('HTTP ' + response.status + ': ' + await response.text());
+    const data = await response.json();
+    result.textContent = JSON.stringify({http:response.status, modelo:data.modelo,
+      modeloRespuesta:data.gemini?.modelVersion, ok:data.final?.ok,
+      error:data.error?.message || data.gemini?.error?.message || data.final?.motivo || data.aviso,
+      respaldo:data.final?.respaldo, tiempos:data.final?.tiempos,
+      validacion:data.final?.revision?.resumen, texto:data.final?.texto || data.gemini?.candidates?.[0]?.content?.parts?.[0]?.text}, null, 2);
+  } catch (error) { result.textContent = String(error); }
+  finally { button.disabled = false; }
+};
+</script></html>
