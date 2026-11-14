@@ -712,7 +712,8 @@ const DIAS_ATRASO_MAESTRO_RX = /\bd[ií]as?\s+de\s+atraso\b|\b\d+\s*d[ií]as?\s+
 const DESGLOSE_MAESTRO_RX = /\b(?:moratorios?|intereses?)\s+(?:de|por)\s+\*?\$|\$\s?[\d,]+\*?\s+(?:son\s+|de\s+|en\s+|corresponden\s+a\s+)?(?:intereses|moratorios?)\b|\bcapital\b/i;
 const DONDE_MAESTRO_RX = /\b(?:sector|recorrido|mi\s+ruta|en\s+mi\s+ruta|ando\s+(?:por|cerca|en\s+su)|estoy\s+cerca|ando\s+trabajando|estar[eé]\s+trabajando|por\s+su\s+zona|en\s+su\s+zona|su\s+colonia)\b/i;
 // (Las formas de COMO_ESTA_V481_SRC en prompt-gestor.mjs; «cómo está la situación» o «su cuenta» sí.)
-const COMO_ESTA_MAESTRO_RX = /¿\s*(?:y\s+)?c[oó]mo\s+(?:est[aá]|se\s+encuentra|ha\s+estado|le\s+ha\s+ido|le\s+va|va\s+todo)(?:\s+(?:usted|el\s+d[ií]a\s+de\s+hoy|hoy|en\s+estos\s+d[ií]as|esta\s+semana))?\s*\?|\bc[oó]mo\s+(?:ha\s+estado|le\s+ha\s+ido|le\s+va)\b|\bc[oó]mo\s+(?:est[aá]|se\s+encuentra)\s+(?:usted|el\s+d[ií]a\s+de\s+hoy)\b|\bsaber\s+de\s+usted\b|\bsaludarl[oa]\s+(?:primero|para\s+saber)\b/i;
+// v516 · También «¿Cómo está, señorita Rosa?» (con el trato o el nombre tras la coma: en una prueba real pasó).
+const COMO_ESTA_MAESTRO_RX = /¿\s*(?:y\s+)?c[oó]mo\s+(?:est[aá]|se\s+encuentra|ha\s+estado|le\s+va)\s*,\s*(?:se[ñn]or(?:it)?a?|don|do[ñn]a|[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+)[^?]{0,40}\?|¿\s*(?:y\s+)?c[oó]mo\s+(?:est[aá]|se\s+encuentra|ha\s+estado|le\s+ha\s+ido|le\s+va|va\s+todo)(?:\s+(?:usted|el\s+d[ií]a\s+de\s+hoy|hoy|en\s+estos\s+d[ií]as|esta\s+semana))?\s*\?|\bc[oó]mo\s+(?:ha\s+estado|le\s+ha\s+ido|le\s+va)\b|\bc[oó]mo\s+(?:est[aá]|se\s+encuentra)\s+(?:usted|el\s+d[ií]a\s+de\s+hoy)\b|\bsaber\s+de\s+usted\b|\bsaludarl[oa]\s+(?:primero|para\s+saber)\b/i;
 const ASIGNADO_MAESTRO_RX = /\bgestora?\s+asignad[oa]|\bcuenta\s+asignada\b|\btengo\s+asignad/i;
 // Condicional: «siempre que siga disponible», no «la campaña sigue disponible» (eso lo afirma).
 const DISPONIBLE_MAESTRO_RX = /\b(?:siempre\s+(?:y\s+cuando\s+)?que|mientras|si)\s+(?:la\s+campa[ñn]a\s+|el\s+beneficio\s+|esta\s+|todav[ií]a\s+)?(?:siga|sigue|contin[uú]e|est[eé]|permanezca)\s+(?:estando\s+)?(?:disponible|vigente|activa)\b/i;
@@ -728,6 +729,34 @@ const PETICION_VERBO_MAESTRO_RX = /\b(?:puede|podr[ií]a|podr[aá]|posible|confi
 const HORA_AL_REVES_MAESTRO_RX = /\bpuedo\s+recibir(?:me|le)\b|\brecibir\s+su\s+(?:amable\s+)?visita\b|\bpuedo\s+recibir\s+su\s+confirmaci[oó]n\b/i;
 const ETIQUETA_PLAN_MAESTRO_RX = /(?:^|\s)[HEAGPVLMC][1-7](?=[\s:.,)]|$)/m;
 const EMOJI_MAESTRO_RX = /\p{Extended_Pictographic}/gu;
+// v516 · Las frases de la campaña que JS rota en los DATOS (Angel, 14-nov: «en las campañas los cierres
+// pueden ser mejores o incluso se puede variar más»; en la v515 las ocho salían con la misma frase de la
+// activación y la misma de por qué sale en menos). Cada una pasa la revisión (siempre que siga
+// disponible, el domicilio con visita, «activ») y no desglosa (sin cifras junto a moratorios o intereses).
+export const RAZONES_CAMPANA_MAESTRO = [
+  'encontré una campaña para regularizar su cuenta',
+  'su cuenta tiene una campaña de regularización',
+  'le tengo una campaña para regularizar su cuenta',
+  'hay una campaña de regularización para su cuenta',
+];
+export const ACTIVA_VISITA_MAESTRO = [
+  'Para aprovecharla, paso personalmente a su domicilio a recibir el abono y la activo desde mi equipo, siempre que la campaña siga disponible.',
+  'La campaña la activo yo desde mi equipo cuando paso a su domicilio por el abono, siempre que siga disponible.',
+  'Solo necesito pasar a su domicilio por el abono para activarla desde mi equipo, siempre que la campaña siga disponible.',
+  'Yo me encargo de activarla desde mi equipo al pasar a su domicilio por el abono, siempre que la campaña siga disponible.',
+];
+// (Si la nota dice que no quiere que pases: sin la visita.)
+export const ACTIVA_SIN_VISITA_MAESTRO = [
+  'La campaña la activo desde mi equipo cuando se registra su pago, siempre que siga disponible.',
+  'Yo me encargo de activarla desde mi equipo con su pago, siempre que la campaña siga disponible.',
+];
+export const POR_QUE_MAESTRO = [
+  'al ser en un solo pago, no se le cobran los moratorios y se le perdona la mayor parte de los intereses',
+  'por ser un solo pago, se le perdonan los moratorios y la mayor parte de los intereses',
+  'al pagarlo de una sola vez, no se le cobran moratorios y se le perdona la mayor parte de los intereses',
+  'el pago único hace que no se le cobren los moratorios y se le perdone la mayor parte de los intereses',
+];
+
 // Lo que el prompt maestro MANDA decir con esas palabras no cuenta como «ya se lo
 // dijiste igual»: quién eres, cómo se activa la campaña, por qué sale en menos,
 // la pregunta de la hora. En producción (14-nov) la presentación «Angel …,
@@ -744,6 +773,8 @@ const FIJAS_MAESTRO_RX = [
   /\bse\s+le\s+perdona\s+la\s+mayor\s+parte\s+de\s+los\s+intereses\b/gi,
   /\ba\s+qu[eé]\s+hora\s+me\s+puede\s+recibir\b/gi,
 ];
+const FRASES_CAMPANA_RX = [...RAZONES_CAMPANA_MAESTRO, ...ACTIVA_VISITA_MAESTRO, ...ACTIVA_SIN_VISITA_MAESTRO, ...POR_QUE_MAESTRO]
+  .map(f => new RegExp(String(f).replace(/[.]$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'), 'gi'));
 const escRx = x => String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** El texto sin lo que el prompt manda decir tal cual (ni el nombre del gestor): una marca en su lugar. */
 function sinFijasMaestro(t, gestor, marca) {
@@ -751,6 +782,8 @@ function sinFijasMaestro(t, gestor, marca) {
   const nombre = String(gestor || '').trim();
   if (nombre) x = x.replace(new RegExp(escRx(nombre).replace(/\s+/g, '\\s+'), 'gi'), ' ' + marca + ' ');
   for (const rx of FIJAS_MAESTRO_RX) x = x.replace(rx, ' ' + marca + ' ');
+  // v516 · Las frases de la campaña que rota JS, cualquiera de ellas (sin el punto final).
+  for (const f of FRASES_CAMPANA_RX) x = x.replace(f, ' ' + marca + ' ');
   return x;
 }
 export const PALABRAS_MAESTRO = { corto: [60, 90], normal: [110, 160], detallado: [170, 240] };
@@ -791,6 +824,8 @@ function vGestorMaestro(texto, g) {
     if (ahorro > 0 && segmentos.some(s => /ahorr/i.test(s) && conMonto(s, ahorro) && /\brequerido\b/i.test(s) && !/\bnormal\w*\b|\bsugerido\b/i.test(s))) fallos.push('El ahorro es frente a su pago sugerido (lo que normalmente pagaría), no frente al requerido');
     if (!DISPONIBLE_MAESTRO_RX.test(plano)) fallos.push('Falta decir que la campaña se activa siempre que siga disponible');
     if (!rel && m.visita && !/\bdomicilio\b/i.test(plano)) fallos.push('Falta que pasas a su domicilio a recibir el abono para activar la campaña');
+    // v516 · Por qué sale en menos, con su frase (en una prueba real inventó «se le aplican ajustes especiales»).
+    if (!rel && m.porQue && !/\bmoratorios?\b/i.test(plano)) fallos.push('Falta por qué sale en menos, con la frase de los datos: «' + m.porQue + '»');
     if (!rel && !/\bactiv/i.test(plano)) fallos.push('Falta cómo se activa: que tú la activas desde tu equipo cuando recibes el abono (dicho por ti: «la activo desde mi equipo»)');
   }
   if (!m.conCampana && CAMPANA_INVENTADA_MAESTRO_RX.test(plano)) fallos.push('No hay campaña: no hables de campaña, promoción, descuento ni de activar nada');
