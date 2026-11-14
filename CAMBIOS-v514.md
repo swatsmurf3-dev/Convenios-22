@@ -27,8 +27,13 @@ se llenaba a mano. Solo le interesan los planes de un solo pago.
 
 - JUnit `LecturaPaxTest.laCampanaVaALaOferta` (nueva): el plan de un solo pago de las fotos ($339), sin total (el
   inicial), sin plazo ni semanal leídos, un plan en semanas (no), los dos juntos (el de un solo pago), el de otro
-  cliente (no), sin cifras (no), «sin planes» (se quita) y nada leído (nada).
-- `herramientas/compilar-local.py` completo (ver abajo) y los validadores en verde.
+  cliente (no), sin el nombre del cliente (no), un plan sin nombre (sí), sin cifras (no), «sin planes» (se quita)
+  y nada leído (nada).
+- `herramientas/compilar-local.py` completo **en verde** (7.7 min): los pasos del CI que corren aquí, con todas las
+  clases de pruebas JUnit, hasta el APK y su verificación. La primera corrida salió roja por la prueba (le faltaba el
+  nombre del cliente en un caso); con el nombre, verde. Sin nombre de cliente, un plan que dice otro nombre no se
+  toma: no se puede comprobar que es suyo.
+- Los 39 validadores node del CI en verde.
 
 ## Qué cambió
 
