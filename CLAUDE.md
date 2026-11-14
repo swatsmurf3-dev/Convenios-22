@@ -378,7 +378,10 @@ nuevos y su zona: `herramientas/archivos-del-banco.md`.**
   todas las cifras y escoge el PLAN** (saludo, orden, argumento, gancho, petición, visita, lista,
   emojis y cierre: la opción menos usada entre todos los clientes). Lo que el modelo copia del
   prompt tiene que salir bien copiado (en primera persona y de usted), y el prompt no escribe
-  ninguna frase de las que caza la revisión (la v384). Encendido, esto manda en el cobro al deudor
+  ninguna frase de las que caza la revisión (la v384). **Un prompt, no ejemplos (Angel, v516):** con campaña, la razón,
+  la activación y por qué sale en menos van como hechos que el modelo dice con sus palabras (ninguna oración escrita
+  para copiar: salían iguales en todos); la revisión comprueba los hechos (siga disponible, domicilio, activación,
+  moratorios). La visita va una sola vez y los cierres hablan de la campaña; sin campaña, solo párrafos. Encendido, esto manda en el cobro al deudor
   sobre las reglas de la v464 a la v483 que siguen; esas valen para el motor de la v509 (las demás
   formas, lo que no aplica y el interruptor apagado).
 - **Excepción (Angel, v432 y v460):** sus 60 mensajes (desde la v466,

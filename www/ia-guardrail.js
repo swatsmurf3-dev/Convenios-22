@@ -712,7 +712,8 @@ const DIAS_ATRASO_MAESTRO_RX = /\bd[ií]as?\s+de\s+atraso\b|\b\d+\s*d[ií]as?\s+
 const DESGLOSE_MAESTRO_RX = /\b(?:moratorios?|intereses?)\s+(?:de|por)\s+\*?\$|\$\s?[\d,]+\*?\s+(?:son\s+|de\s+|en\s+|corresponden\s+a\s+)?(?:intereses|moratorios?)\b|\bcapital\b/i;
 const DONDE_MAESTRO_RX = /\b(?:sector|recorrido|mi\s+ruta|en\s+mi\s+ruta|ando\s+(?:por|cerca|en\s+su)|estoy\s+cerca|ando\s+trabajando|estar[eé]\s+trabajando|por\s+su\s+zona|en\s+su\s+zona|su\s+colonia)\b/i;
 // (Las formas de COMO_ESTA_V481_SRC en prompt-gestor.mjs; «cómo está la situación» o «su cuenta» sí.)
-const COMO_ESTA_MAESTRO_RX = /¿\s*(?:y\s+)?c[oó]mo\s+(?:est[aá]|se\s+encuentra|ha\s+estado|le\s+ha\s+ido|le\s+va|va\s+todo)(?:\s+(?:usted|el\s+d[ií]a\s+de\s+hoy|hoy|en\s+estos\s+d[ií]as|esta\s+semana))?\s*\?|\bc[oó]mo\s+(?:ha\s+estado|le\s+ha\s+ido|le\s+va)\b|\bc[oó]mo\s+(?:est[aá]|se\s+encuentra)\s+(?:usted|el\s+d[ií]a\s+de\s+hoy)\b|\bsaber\s+de\s+usted\b|\bsaludarl[oa]\s+(?:primero|para\s+saber)\b/i;
+// v516 · También «¿Cómo está, señorita Rosa?» (con el trato o el nombre tras la coma: en una prueba real pasó).
+const COMO_ESTA_MAESTRO_RX = /¿\s*(?:y\s+)?c[oó]mo\s+(?:est[aá]|se\s+encuentra|ha\s+estado|le\s+va)\s*,\s*(?:se[ñn]or(?:it)?a?|don|do[ñn]a|[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+)[^?]{0,40}\?|¿\s*(?:y\s+)?c[oó]mo\s+(?:est[aá]|se\s+encuentra|ha\s+estado|le\s+ha\s+ido|le\s+va|va\s+todo)(?:\s+(?:usted|el\s+d[ií]a\s+de\s+hoy|hoy|en\s+estos\s+d[ií]as|esta\s+semana))?\s*\?|\bc[oó]mo\s+(?:ha\s+estado|le\s+ha\s+ido|le\s+va)\b|\bc[oó]mo\s+(?:est[aá]|se\s+encuentra)\s+(?:usted|el\s+d[ií]a\s+de\s+hoy)\b|\bsaber\s+de\s+usted\b|\bsaludarl[oa]\s+(?:primero|para\s+saber)\b/i;
 const ASIGNADO_MAESTRO_RX = /\bgestora?\s+asignad[oa]|\bcuenta\s+asignada\b|\btengo\s+asignad/i;
 // Condicional: «siempre que siga disponible», no «la campaña sigue disponible» (eso lo afirma).
 const DISPONIBLE_MAESTRO_RX = /\b(?:siempre\s+(?:y\s+cuando\s+)?que|mientras|si)\s+(?:la\s+campa[ñn]a\s+|el\s+beneficio\s+|esta\s+|todav[ií]a\s+)?(?:siga|sigue|contin[uú]e|est[eé]|permanezca)\s+(?:estando\s+)?(?:disponible|vigente|activa)\b/i;
@@ -791,6 +792,8 @@ function vGestorMaestro(texto, g) {
     if (ahorro > 0 && segmentos.some(s => /ahorr/i.test(s) && conMonto(s, ahorro) && /\brequerido\b/i.test(s) && !/\bnormal\w*\b|\bsugerido\b/i.test(s))) fallos.push('El ahorro es frente a su pago sugerido (lo que normalmente pagaría), no frente al requerido');
     if (!DISPONIBLE_MAESTRO_RX.test(plano)) fallos.push('Falta decir que la campaña se activa siempre que siga disponible');
     if (!rel && m.visita && !/\bdomicilio\b/i.test(plano)) fallos.push('Falta que pasas a su domicilio a recibir el abono para activar la campaña');
+    // v516 · Por qué sale en menos, con ahorro (en una prueba real inventó «se le aplican ajustes especiales»).
+    if (!rel && m.porQue && !/\bmoratorios?\b/i.test(plano)) fallos.push('Falta por qué sale en menos: por ser un solo pago no se le cobran los moratorios y se le perdona la mayor parte de los intereses (con tus palabras, sin cifras)');
     if (!rel && !/\bactiv/i.test(plano)) fallos.push('Falta cómo se activa: que tú la activas desde tu equipo cuando recibes el abono (dicho por ti: «la activo desde mi equipo»)');
   }
   if (!m.conCampana && CAMPANA_INVENTADA_MAESTRO_RX.test(plano)) fallos.push('No hay campaña: no hables de campaña, promoción, descuento ni de activar nada');
@@ -1299,7 +1302,8 @@ function vCanales(textoNorm) {
 }
 
 function vAmenazas(textoNorm) {
-  const criticas = buscarLista(textoNorm, AMENAZAS_CRITICAS);
+  // v516 · «Sin embargo» es «pero», no un embargo (en una prueba real con la campaña salió marcado).
+  const criticas = buscarLista(String(textoNorm || '').replace(/\bsin\s+embargo\b/gi, 'sinembargo'), AMENAZAS_CRITICAS);
   if (criticas.length) {
     return res('amenazas', 'critico', false, 'Amenaza indebida (consecuencia no real o no aplicable): ' + criticas.join(', '));
   }

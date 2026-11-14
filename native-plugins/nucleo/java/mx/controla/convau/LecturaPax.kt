@@ -883,8 +883,10 @@ object LecturaPax {
      *                       problema del atraso» (pagosDelBanco); si no, atraso ÷ pago semanal, al
      *                       más cercano (v507 redondeaba hacia arriba: $384 ÷ $89 = 4.3 daba 5 y el
      *                       banco dice 4, 7 días de más; $948 ÷ $368 = 2.6 → 3 sigue igual);
-     *   el pago más viejo = el último día de pago antes de hoy (el de hoy todavía no está atrasado),
-     *                       7 días antes por cada pago atrasado de más;
+     *   el pago más viejo = el último día de pago, HOY INCLUIDO, 7 días antes por cada pago atrasado
+     *                       de más. v517: en su día de pago el banco ya cuenta el de hoy como atrasado
+     *                       (Angel, 14-nov: «Pagos atrasados 8», atraso $2,936 = 8 × $360 y unos pesos,
+     *                       el banco dice 49 días y la v507 daba 56: empezaba en el de la semana pasada);
      *   días de atraso    = de ese día a hoy, como el banco (la fecha del dato − el primer recibo
      *                       atrasado, CLAUDE.md §10).
      * Con atraso $0, 0. null si no se puede: sin el atraso, sin requerido o sugerido, sin día de
@@ -906,8 +908,7 @@ object LecturaPax {
         if (pagos < 1L || pagos > MAX_PAGOS_ATRASADOS) return null
         val dia = Cartera.DIAS_SEMANA[(diaPago as? String)?.trim()] ?: return null
         val hoy = Calendar.getInstance(zona).apply { timeInMillis = ahoraMs }.get(Calendar.DAY_OF_WEEK) - 1
-        var atras = (hoy - dia + 7) % 7
-        if (atras == 0) atras = 7
+        val atras = (hoy - dia + 7) % 7
         return atras + 7L * (pagos - 1)
     }
 

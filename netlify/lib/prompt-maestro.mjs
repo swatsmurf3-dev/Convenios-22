@@ -82,11 +82,11 @@ LO QUE SIEMPRE LLEVA
 7. Un cierre corto y cordial.
 
 CON CAMPAÑA (en el orden del PLAN)
-a) Siempre: qué cubre. Con ese pago se pone al corriente de sus pagos atrasados; si viene su pago sugerido, además deja cubierto su siguiente pago semanal.
+a) Siempre: qué cubre (QUÉ CUBRE de los datos), con tus palabras.
 b) Si viene su pago sugerido: compara lo que normalmente pagaría (su pago sugerido) con lo que paga con la campaña.
-c) Si viene el ahorro: el ahorro, frente a su pago sugerido (nunca frente al requerido), y por qué sale en menos, sin cifras: al ser en un solo pago, no se le cobran los moratorios y se le perdona la mayor parte de los intereses.
+c) Si viene el ahorro: el ahorro, frente a su pago sugerido (nunca frente al requerido), y por qué sale en menos. Hecho — pago único: sin moratorios y con la mayor parte de los intereses perdonados. Con tus palabras y sin cifras.
 d) Si viene el «Además»: esa idea, con esas cifras.
-e) Siempre: cómo se activa, dicho en primera persona: para aprovecharla, paso personalmente a su domicilio a recibir el abono y la activo desde mi equipo, siempre que la campaña siga disponible.
+e) Siempre: cómo se activa. Hechos — activación: la haces tú, desde el equipo con el que cobras, al recibir su pago (con visita: en su domicilio). Condición: solo mientras la campaña siga disponible, dicha como condición y no como promesa. Con tus palabras, en primera persona y de usted. Ya lleva tu visita: en la petición no la repitas, solo la pregunta de a qué hora te puede recibir.
 Sin fechas de vencimiento ni porcentajes. No pidas comprobante ni digas «si ya pagó».
 
 SIN CAMPAÑA
@@ -209,7 +209,7 @@ export const DIMENSIONES = [
     { id: 'A4', txt: 'que no se le acumulen más moratorios' },
     // El historial crediticio, desde 20 días de atraso (como la Presión Alta de la v461).
     { id: 'A5', txt: 'cuidar su historial crediticio', si: d => d.dias >= 20 },
-    { id: 'A6', txt: 'lo fácil que es: paso yo a su domicilio por el abono', si: d => d.visita },
+    { id: 'A6', txt: 'lo fácil que es: paso yo a su domicilio por el abono', si: d => d.visita && !d.conCampana },
     { id: 'A7', txt: 'que paga menos que su requerido', si: d => d.conCampana && d.menosQueRequerido > 0 },
   ] },
   { k: 'G', nombre: 'El gancho', ops: [
@@ -225,12 +225,15 @@ export const DIMENSIONES = [
     { id: 'P4', txt: 'preguntar si para ese día puede tener listo el monto' },
   ] },
   { k: 'V', nombre: 'Dónde va la visita', si: d => d.visita, ops: [
-    { id: 'V1', txt: 'justo antes de la petición' },
-    { id: 'V2', txt: 'dentro de la petición' },
-    { id: 'V3', txt: 'después de la petición, como facilidad' },
+    // v516 · Con campaña, la visita va dentro de cómo se activa: el plan dice dónde va eso (antes iba
+    // también aparte y salía dos o tres veces).
+    { id: 'V1', txt: d => d.conCampana ? 'cómo se activa, con tu visita, justo antes de la petición (la visita va solo ahí)' : 'justo antes de la petición' },
+    { id: 'V2', txt: d => d.conCampana ? 'cómo se activa, con tu visita, dentro de la petición (la visita va solo ahí)' : 'dentro de la petición' },
+    { id: 'V3', txt: d => d.conCampana ? 'cómo se activa, con tu visita, después de la petición (la visita va solo ahí)' : 'después de la petición, como facilidad' },
   ] },
   { k: 'L', nombre: 'Formato', ops: [
-    { id: 'L1', txt: 'con 2 o 3 líneas que empiecen con ✅', si: d => d.extension !== 'corto' && !d.segundo },
+    // v516 · Solo con campaña: sin ella no hay tres beneficios reales y la lista se llenaba de relleno inventado.
+    { id: 'L1', txt: 'con 2 o 3 líneas que empiecen con ✅', si: d => d.conCampana && d.extension !== 'corto' && !d.segundo },
     { id: 'L0', txt: 'solo párrafos, sin lista' },
   ] },
   { k: 'M', nombre: 'Emojis', ops: [
@@ -239,10 +242,14 @@ export const DIMENSIONES = [
     { id: 'M3', txt: 'de 6 a 7', si: d => d.extension === 'detallado' },
   ] },
   { k: 'C', nombre: 'Cómo cierras', ops: [
-    { id: 'C1', txt: 'un agradecimiento corto' },
+    { id: 'C1', txt: 'un agradecimiento corto', si: d => !d.conCampana },
     { id: 'C2', txt: d => 'desearle que tenga ' + (d.noche ? 'buena noche' : d.saludo === 'Buen día' ? 'buen día' : 'buena tarde') },
-    { id: 'C3', txt: 'ánimo para dejarlo resuelto' },
-    { id: 'C4', txt: 'que quedas pendiente de su respuesta' },
+    { id: 'C3', txt: 'ánimo para dejarlo resuelto', si: d => !d.conCampana },
+    { id: 'C4', txt: 'que quedas pendiente de su respuesta', si: d => !d.conCampana },
+    // v516 · Con campaña, cierres que tienen que ver con ella (Angel: «los cierres pueden ser mejores»).
+    { id: 'C5', txt: 'ofrecerle aclarar cualquier duda de la campaña', si: d => d.conCampana },
+    { id: 'C6', txt: d => 'recordarle en una frase corta lo que gana: ' + (d.ahorro > 0 ? 'el ahorro, con su cifra, y ' : '') + 'quedar al corriente con un solo pago', si: d => d.conCampana },
+    { id: 'C7', txt: 'tu visita en cuanto él confirme la hora, y con eso su cuenta al corriente', si: d => d.conCampana && d.visita },
   ] },
 ];
 // El segundo mensaje del día: corto, sin lista, con la petición pronto.
@@ -410,7 +417,9 @@ export function datosMaestro(c, { entrada, crudo = null, ahora } = {}) {
   const situacion = segundo ? 'segundo mensaje de hoy' : c.situacion === 'seguimiento' ? 'no sé si ya pagó' : 'primer mensaje';
   const diaPago = sinAcentos(c.diaPago);
   const hoySa = sinAcentos(t.dia);
-  const razon = conCampana ? 'encontré una campaña para regularizar su cuenta'
+  // v516 · Con campaña, la razón es un hecho que el modelo dice con sus palabras (Angel: «lo que no quiero
+  // son ejemplos, sino un prompt completo»; una frase escrita salía igual en todos).
+  const razon = conCampana ? 'campaña de regularización para su cuenta (con tus palabras)'
     : diaPago && diaPago === hoySa ? 'hoy es su día de pago'
     : RAZONES[fnv((c.semilla || '') + '|' + hoyFecha) % RAZONES.length];
   const noVisita = !!(c.lectura && Array.isArray(c.lectura.cats) && c.lectura.cats.includes('noVisita'));
@@ -425,6 +434,7 @@ export function datosMaestro(c, { entrada, crudo = null, ahora } = {}) {
     cuando: noche ? 'mañana ' + manana : 'hoy', cuandoManana: noche,
     presion, extension, solucion: c.solucion, visita: !noVisita, nota: String(c.nota || ''),
     dias: Number(c.dias) || 0, acuerdo: c.acuerdo || null, telefono: String(c.telefono || ''),
+    porQue: conCampana && ahorro > 0,
   };
 }
 
@@ -449,6 +459,8 @@ export function bloqueDatos(d) {
   if (d.conCampana) {
     L.push('Campaña: ' + (d.campana.nombre ? d.campana.nombre : 'de regularización'));
     L.push('Con la campaña paga, en un solo pago: ' + pesos(d.campana.total));
+    // v516 · Como dato (el modelo copiaba «si viene su pago sugerido» del prompt).
+    L.push('Qué cubre: sus pagos atrasados' + (d.normal > 0 ? ' y también su siguiente pago semanal' : ''));
     if (d.ahorro > 0) L.push('Se ahorra: ' + pesos(d.ahorro) + (d.normal > 0 ? ' (frente a su pago sugerido de ' + pesos(d.normal) + ')' : ''));
     if (d.menosQueRequerido > 0) L.push(`Además: paga ${pesos(d.menosQueRequerido)} menos que su pago requerido de ${pesos(d.requerido)}`);
     else if (d.masQueRequerido > 0) L.push(`Además: con solo ${pesos(d.masQueRequerido)} más que su pago requerido de ${pesos(d.requerido)} deja cubierto también su siguiente pago`);
@@ -515,7 +527,7 @@ export function armarMaestro(entrada, { crudo = null, ahora, porque = {} } = {})
       montoEnTexto: d.pedir > 0 ? d.pedir : 0,
       cifrasExtra: [...cifrasPermitidas(d), ...telGrupos],
       maestro: {
-        gestor, pedir: d.pedir, conCampana: d.conCampana, ahorro: d.ahorro, cuandoManana: d.cuandoManana,
+        gestor, pedir: d.pedir, conCampana: d.conCampana, ahorro: d.ahorro, porQue: d.porQue, cuandoManana: d.cuandoManana,
         otras: [d.requerido, d.normal, d.conCampana ? d.campana.total : 0].filter(n => n > 0 && n !== d.pedir),
         segundo: d.segundo, comprobante: !d.conCampana && d.situacion === 'no sé si ya pagó',
         visita: d.visita, notaDondeAndas: /\b(sector|zona|colonia|recorrido|ruta|cerca|por\s+(?:su|la)\s+(?:casa|zona|calle))\b/i.test(d.nota),

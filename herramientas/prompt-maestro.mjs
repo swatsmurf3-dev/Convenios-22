@@ -134,7 +134,8 @@ if (!M.PROMPT_MAESTRO) {
      && linea(laura.userPrompt, 'Además: ') === 'Además: paga $232 menos que su pago requerido de $1,622'
      && linea(laura.userPrompt, 'Su siguiente pago semanal: ') === 'Su siguiente pago semanal: $354',
      'los datos de la campaña, como se leen bien si se copian (y el semanal, 1,976 − 1,622)', laura.userPrompt);
-  ok(linea(laura.userPrompt, 'Razón para escribir hoy: ') === 'Razón para escribir hoy: encontré una campaña para regularizar su cuenta'
+  const razonCamp = t => /^Razón para escribir hoy: campaña de regularización/.test(linea(t, 'Razón para escribir hoy: '));
+  ok(razonCamp(laura.userPrompt)
      && linea(laura.userPrompt, 'Saludo: ') === 'Saludo: Buen día' && linea(laura.userPrompt, 'Cuándo: ') === 'Cuándo: hoy',
      'con campaña, la razón es la campaña; a las 10, «Buen día» y para hoy');
   ok(linea(laura.userPrompt, 'Presión: ') === 'Presión: media · Extensión: normal (de 110 a 160 palabras)', 'la extensión, con sus palabras');
@@ -143,7 +144,7 @@ if (!M.PROMPT_MAESTRO) {
   const karla = await soloPrompt(crudoDe({ ...KARLA, hora: 11 }));
   ok(karla.gestor.maestro.pedir === 399 && karla.gestor.maestro.ahorro === 158
      && linea(karla.userPrompt, 'Además: ') === 'Además: con solo $17 más que su pago requerido de $382 deja cubierto también su siguiente pago'
-     && linea(karla.userPrompt, 'Razón para escribir hoy: ') === 'Razón para escribir hoy: encontré una campaña para regularizar su cuenta',
+     && razonCamp(karla.userPrompt),
      'campaña con poquito más que el requerido: «con solo $17 más…», ahorro $158 (y aun en su día de pago, la razón es la campaña)', karla.userPrompt);
   const hector = await soloPrompt(crudoDe({ ...HECTOR, hora: 13 }));
   ok(hector.gestor.maestro.pedir === 790 && hector.gestor.maestro.ahorro === 0 && !/^Se ahorra|^Pago sugerido/m.test(hector.userPrompt)
@@ -229,7 +230,7 @@ if (!M.PROMPT_MAESTRO) {
     vueltas.push(k + nOps);
     ok(repite < 0, `${k}: las ${nOps} opciones dan la vuelta completa antes de repetir`, serie.join(' '));
   }
-  ok(vueltas.join(' ') === 'H5 E5 G4 P4 V3 C4 L2 M2', 'sin campaña: 5 saludos, 5 órdenes, 4 ganchos, 4 peticiones, 3 lugares de la visita, 4 cierres, con lista o sin ella, dos tamaños de emojis', vueltas.join(' '));
+  ok(vueltas.join(' ') === 'H5 E5 G4 P4 V3 C4 L1 M2', 'sin campaña: 5 saludos, 5 órdenes, 4 ganchos, 4 peticiones, 3 lugares de la visita, 4 cierres, solo párrafos (v516: la lista es de la campaña), dos tamaños de emojis', vueltas.join(' '));
   const camp = await jornada(LAURA, 8);
   const vistos = new Set(camp.flatMap(p => p.split('.')));
   ok(['E4', 'A1', 'A2', 'A7'].every(x => vistos.has(x)), 'con campaña y sugerido, en ocho mensajes salen la diferencia (E4), el ahorro (A1), lo que cubre (A2) y lo que paga de menos (A7)', camp.join(' '));
@@ -258,8 +259,15 @@ if (!M.PROMPT_MAESTRO) {
   // ── C · el prompt ───────────────────────────────────────────────────
   console.log('\nC · el prompt (lo que ve el modelo)');
   ok(/CON CAMPAÑA \(en el orden del PLAN\)/.test(laura.systemPrompt) && !/LO QUE PIDES|SIN CAMPAÑA/.test(laura.systemPrompt)
-     && /la activo desde mi equipo, siempre que la campaña siga disponible/.test(laura.systemPrompt),
-     'con campaña: su sección, con la activación en primera persona');
+     && /Hechos — activación: la haces tú, desde el equipo con el que cobras/.test(laura.systemPrompt) && /siga disponible/.test(laura.systemPrompt)
+     && /Hecho — pago único: sin moratorios/.test(laura.systemPrompt),
+     'con campaña: su sección, con los hechos de la activación y de por qué sale en menos', laura.systemPrompt.slice(0, 200));
+  // v516 · Un prompt, no ejemplos (Angel: «lo que no quiero son ejemplos, sino un prompt completo»): ninguna
+  // oración de la campaña escrita para copiarla, ni en el sistema ni en los datos.
+  ok(!/la activo desde mi equipo|no se le cobran los moratorios y se le perdona|paso personalmente a su domicilio a recibir el abono|encontré una campaña|Cómo se activa: «|Por qué sale en menos: «/.test(laura.systemPrompt + laura.userPrompt),
+     'con campaña, ninguna oración escrita para copiar (la activación, por qué sale en menos y la razón van como hechos)',
+     ((laura.systemPrompt + laura.userPrompt).match(/.{30}(?:la activo desde mi equipo|no se le cobran los moratorios y se le perdona|paso personalmente a su domicilio a recibir el abono|encontré una campaña|Cómo se activa: «|Por qué sale en menos: «).{30}/) || [''])[0]);
+
   ok(!/campa|ahorr|activ/i.test(ramon.systemPrompt) && /^LO QUE PIDES$/m.test(ramon.systemPrompt),
      'sin campaña: ni «campaña», ni «ahorro», ni «activar» en el prompt (con las dos secciones, el modelo las mezclaba)',
      (ramon.systemPrompt.match(/.{40}(?:campa|ahorr|activ).{40}/i) || [''])[0]);
@@ -327,6 +335,21 @@ if (!M.PROMPT_MAESTRO) {
   neg('dos peticiones con cifras distintas', bien.replace('Paso yo', '¿Qué tan posible le es cubrir *$1,705* hoy? Paso yo'), {}, /Pides otra cifra/);
   neg('sin presentarse', bien.replace('Soy Angel Ubaldo, gestor de cobranza de Banco Azteca. ', ''), {}, /Falta quién eres/);
   ok(rev(bien.replace('Soy Angel Ubaldo, gestor de cobranza de Banco Azteca. ', ''), { segundo: true }) === '', 'el segundo mensaje no se presenta otra vez: pasa');
+  // (Con TODA la revisión, no solo la del maestro: «se le quitan» lo marcaba la de amenazas.)
+  const todos = (t, o) => (G.validarSalidaIA(t, { gestor: gR(o), permitirCifras: true }).criticos || []).map(x => x.detalle).join(' ');
+  const pasaCon = f => todos(bienCamp.replace('Para aprovecharla, paso personalmente a su domicilio a recibir el abono y la activo desde mi equipo, siempre que la campaña siga disponible.', f), campOk) === '';
+  const ACTIVA_PRUEBA = ['La campaña la activo yo desde mi equipo cuando paso a su domicilio por el abono, siempre que siga disponible.',
+    'Solo necesito pasar a su domicilio por el abono para activarla desde mi equipo, mientras la campaña siga disponible.'];
+  ok(ACTIVA_PRUEBA.every(pasaCon), 'la activación dicha con otras palabras (con visita) pasa la revisión', ACTIVA_PRUEBA.filter(f => !pasaCon(f)).join(' | '));
+  const pasaSinVisita = f => todos(bienCamp.replace(/Para aprovecharla[^?]*disponible\. /, f + ' ').replace(' y a qué hora me puede recibir', ''), { ...campOk, visita: false }) === '';
+  const ACTIVA_SIN_PRUEBA = ['La campaña la activo desde mi equipo cuando se registra su pago, siempre que siga disponible.'];
+  ok(ACTIVA_SIN_PRUEBA.every(pasaSinVisita), 'la activación sin visita pasa la revisión', ACTIVA_SIN_PRUEBA.filter(f => !pasaSinVisita(f)).join(' | '));
+  const pasaPorQue = f => todos(bienCamp.replace(' frente a su pago sugerido de *$1,976*.', ' frente a su pago sugerido de *$1,976*: ' + f + '.'), campOk) === '';
+  const POR_QUE_PRUEBA = ['al ser en un solo pago, no se le cobran los moratorios y se le perdona la mayor parte de los intereses',
+    'por ser un solo pago, se le perdonan los moratorios y la mayor parte de los intereses'];
+  ok(POR_QUE_PRUEBA.every(pasaPorQue), 'por qué sale en menos, con distintas palabras, pasa la revisión (no es desglose)', POR_QUE_PRUEBA.filter(f => !pasaPorQue(f)).join(' | '));
+  negativa(!pasaPorQue('como es en un solo pago, se le quitan los moratorios'), '«se le quitan los moratorios» lo marca la revisión de amenazas («le quitan»)', 'pasó');
+  neg('con campaña y ahorro, una razón inventada en vez de la de los moratorios', bienCamp.replace(' frente a su pago sugerido de *$1,976*.', ' frente a su pago sugerido de *$1,976*, porque se le aplican ajustes especiales.'), { ...campOk, porQue: true }, /por qué sale en menos/);
   neg('con campaña, sin el ahorro', bienCamp.replace(' y se ahorra *$586* frente a su pago sugerido de *$1,976*', ''), campOk, /Falta el ahorro/);
   neg('el ahorro frente al requerido', bienCamp.replace('frente a su pago sugerido de *$1,976*', 'frente a su pago requerido de *$1,622*'), campOk, /no frente al requerido/);
   neg('sin «siempre que siga disponible»', bienCamp.replace(', siempre que la campaña siga disponible', ''), campOk, /siga disponible/);
@@ -345,6 +368,12 @@ if (!M.PROMPT_MAESTRO) {
   neg('dónde anda', bien.replace('Paso yo', 'Ando por su colonia. Paso yo'), {}, /dónde andas/);
   ok(rev(bien.replace('Paso yo', 'Ando por su colonia. Paso yo'), { notaDondeAndas: true }) === '', 'dónde anda, si lo dice la nota: pasa');
   neg('«¿Cómo está?»', bien.replace('Soy Angel', '¿Cómo está? Soy Angel'), {}, /cómo está/);
+  neg('«¿Cómo está, señorita Rosa?» (con el trato o el nombre tras la coma)', bien.replace('Buen día, señor Alberto.', '¿Cómo está, señorita Rosa? Buen día.'), {}, /cómo está/);
+  ok(rev(bien.replace('Paso yo', '¿Cómo está la situación de su pago? Paso yo')) === '' && rev(bien.replace('Paso yo', 'Le cuento cómo se encuentra su cuenta. Paso yo')) === '',
+     '«cómo está la situación» y «cómo se encuentra su cuenta» sí (son de Angel)');
+  const todosA = t => (G.validarSalidaIA(t, { gestor: gR({}), permitirCifras: true }).criticos || []).map(x => x.detalle).join(' ');
+  ok(!/embargo/.test(todosA(bien.replace('Paso yo', 'Sin embargo, todavía puede ponerse al corriente. Paso yo'))) && /embargo/.test(todosA(bien.replace('Paso yo', 'Si no paga, viene el embargo. Paso yo'))),
+     '«sin embargo» no es amenaza; «viene el embargo» sí');
   neg('«gestor asignado»', bien.replace('gestor de cobranza de Banco Azteca', 'su gestor asignado, gestor de cobranza de Banco Azteca'), {}, /asignado/);
   neg('lo mismo que su mensaje anterior', bien, { anteriores: [bien.replace('1,200', '1,100')] }, /Ya se lo dijiste/);
   // Lo que el prompt manda decir tal cual no es «ya se lo dijiste igual» (producción, 14-nov: la
@@ -380,7 +409,7 @@ if (!M.PROMPT_MAESTRO) {
   }
   const textoLaura = '👋 Buen día, señorita Laura. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca.\n\n🌟 Le escribo porque encontré una campaña para regularizar su cuenta. 💰\n\n'
     + 'Con la campaña paga, en un solo pago, *$1,390*: con ese pago se pone al corriente de sus pagos atrasados y además deja cubierto su siguiente pago semanal.\n\n'
-    + 'Normalmente pagaría *$1,976*, así que se ahorra *$586*. Además, paga *$232* menos que su pago requerido de *$1,622*.\n\n'
+    + 'Normalmente pagaría *$1,976*, así que se ahorra *$586*: al ser en un solo pago, no se le cobran los moratorios y se le perdona la mayor parte de los intereses. Además, paga *$232* menos que su pago requerido de *$1,622*.\n\n'
     + '🏠 Para aprovecharla, paso personalmente a su domicilio a recibir el abono y la activo desde mi equipo, siempre que la campaña siga disponible.\n\n'
     + '¿Me confirma si hoy puede tener listo su pago de *$1,390* y a qué hora me puede recibir?\n\nQue tenga buen día. Quedo a sus órdenes.';
   const f1 = await final(crudoDe(LAURA), [textoLaura]);
