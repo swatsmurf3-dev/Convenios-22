@@ -159,9 +159,19 @@ object FichaConsulta {
      * sirve; una fecha futura cuenta como de hoy.
      */
     fun edadCifras(c: Map<String, Any?>, ahoraMs: Long, zona: TimeZone): Int? {
+        val f = fechaCifras(c) ?: return null
+        return diasDesde(f, ahoraMs, zona).coerceAtLeast(0)
+    }
+
+    /**
+     * v509 · La fecha de las cifras del banco, (día, mes 0-11, año): `fechaDato`
+     * (cargas viejas) o `pagoFecha`, la misma de banco() y edadCifras(). null sin
+     * fecha o con una que no sirve. La usa Actualizado.
+     */
+    fun fechaCifras(c: Map<String, Any?>): Triple<Int, Int, Int>? {
         val f = fechaDe(c["fechaDato"]) ?: fechaDe(c["pagoFecha"]) ?: return null
         if (f.second !in 0..11 || f.first !in 1..31) return null
-        return diasDesde(f, ahoraMs, zona).coerceAtLeast(0)
+        return f
     }
 
     /** v500 · Hasta cuántos días cuentan como «Cifras nuevas»: hoy, ayer y anteayer. */

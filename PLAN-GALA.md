@@ -2574,6 +2574,16 @@ Además, la primera vez:
 - **v492 · Se suelta a los 10 minutos sin mandar.** No se queda conectado todo el día por si acaso: 10
   minutos cubren pasar de un cliente a otro con la pantalla prendida, y con la pantalla apagada Android lo
   suelta antes.
+- **v509 · «Actualizado» es la fecha de las cifras, no un campo nuevo.** `pagoFecha` ya es la fecha de las cifras
+  para el Bluebird, la hoja Mensaje y la carga del banco (v506). Con un campo «revisado» aparte, una carga del banco
+  con cifras de hoy no contaría y el renglón diría algo distinto de «Del banco».
+- **v509 · Se apaga en su día de pago, con la regla de la hoja Mensaje.** Ese día cambia la cifra (Angel). Es el mismo
+  corte con que la hoja Mensaje deja de reponer las cifras guardadas: un renglón en oro nunca tiene cifras que la hoja
+  dé por caducadas (sin día de pago, la marca se apaga un día antes que la hoja, nunca después).
+- **v509 · La etiqueta se acorta antes que recortar.** Con las cifras al lado, «ACTUALIZADO · hasta mié 18» no cabe en
+  la mayoría de los teléfonos; «ACTUALIZADO» sí, aun en 360 dp. Las cifras son lo que se mira y el día se apaga solo.
+- **v509 · El contador va arriba de la lista, no en cada grupo.** En la cabecera del grupo no cabe sin gastar alto, y
+  en una zona el número que sirve es el de toda la zona (§56).
 - **v508 · El número lo escribe el Bluebird, no el teclado.** Las fotos de Angel mostraron por qué se perdían dígitos:
   al primero, la app del banco cambia al teclado de números. Poner el número completo de una vez en la caja no pasa
   por ese cambio, y el Bluebird puede revisar que quedó entero antes de buscar. El teclado se queda de respaldo.
@@ -3111,3 +3121,51 @@ dejó para después.
 **Cómo se comprueba:** `PaxBluebirdTest` (nueva, 5 pruebas: el pedido y la respuesta viajan igual; solo un pedido de
 ahora; solo con un lector que sabe; «Búsqueda de clientes» y su caja con los textos de las fotos, que el número quedó
 entero, que ya buscó; los textos); `compilar-local.py` completo. En el Bluebird: lo dice la ficha.
+
+## 56. v509 · Los clientes actualizados, en oro (`Gala.ACTUALIZADOS`)
+
+Angel (14-nov): «al actualizar los clientes automáticamente, no sé a cuál ya actualicé… es algo difícil identificar»;
+«necesito algo más visual para identificar rápido» y «que se reinicie igualmente en su día de pago, ya que ahí es
+cuando obviamente debería cambiar la cifra». Aprobó la maqueta del renglón en oro («Sí me gusta»).
+
+**Qué es actualizado** (`Actualizado`): las cifras del cliente (requerido, sugerido, días) son de su último día de
+pago o de después. La fecha es la de «Del banco» (`FichaConsulta.fechaCifras`: `fechaDato` de cargas viejas; si no,
+`pagoFecha`, que escriben junto con las cifras el Bluebird, la hoja Mensaje y la carga del banco). Dura hasta su
+próximo día de pago contado desde esa fecha (`SinDeuda.hasta`): ese día se apaga sola, como «Sin deuda».
+- Con día de pago es la misma regla con que la hoja Mensaje deja de reponer las cifras guardadas
+  (`MensajeHoja.ultimoCorteISO`).
+- Sin día de pago, 7 días (la hoja Mensaje les da uno más: la marca se apaga un día antes, nunca después).
+- Una fecha futura cuenta como de hoy. Un liquidado no se marca: sus cifras no se enseñan.
+
+**Cómo se ve el renglón** (`CarteraGalaAdapter`, `GalaActualizado`, `GalaGrupo`):
+- El vidrio teñido de oro (17 %) con una barra de oro de 5 dp a la izquierda, del mismo corte del vidrio (las esquinas
+  del grupo se respetan).
+- La joya: la palomita sobre oro (`gala_ic_actualizado`, más gruesa) en lugar de las iniciales.
+- La tercera línea: «ACTUALIZADO · hasta mié 18» en una etiqueta sólida a la izquierda y lo del banco a la derecha,
+  como siempre. Si no cabe junto a las cifras, «ACTUALIZADO» (medido al pintar). Con las fuentes de la app la etiqueta
+  completa mide 173 dp y «$1,250 · 23 días» 83: en un teléfono de 393 dp la línea tiene 223, así que con cifras casi
+  siempre sale la corta; ni la etiqueta ni las cifras se recortan.
+- Lo que ya iba en la tercera línea manda sobre la etiqueta: «Sin deuda», la marca de hoy (Escrito, WhatsApp, Vista)
+  y la nota de «Para volver a escribir». El renglón sigue en oro. Escrito sigue apagando lo de adentro, no el tinte ni
+  la barra. La etiqueta sí gana al día del último mensaje.
+- **«Sin deuda»**, igual en su turquesa: tinte (13 %), barra y palomita turquesa; su etiqueta no cambia. Ya no lleva el
+  contorno de la v458: ahora el tinte va en el vidrio.
+- TalkBack: «actualizado hasta el miércoles 18», aunque la etiqueta no salga.
+
+**El contador** (`CarteraGala.pintarActualizados`, `crgListaActualizados`): arriba de la lista, a la derecha de la
+cuenta («30 clientes»), «12 de 30 actualizados» en oro con la palomita. Cuenta los actualizados y los «Sin deuda»,
+sin los liquidados y cada cliente una vez (`Actualizado.contar`). No sale buscando ni sin ninguno. Si no cabe sin
+recortar la cuenta, «12 actualizados» o «12».
+
+**Por qué arriba y no en la cabecera de cada grupo, como en la maqueta:** ahí no cabe. La cabecera ya dice «30
+clientes · 4 de 30 escritos» y no puede crecer de alto (CLAUDE.md §12). Medido con las fuentes de la app, en 393 dp hay
+334 dp, y título, cuenta y contador piden unos 400. Además, en una zona los grupos son VENCIDOS y LOS DEMÁS: el número
+que sirve es el de toda la zona, y es el que sale arriba.
+
+**Interruptor:** `Gala.ACTUALIZADOS` en false = como en la v508: las iniciales de siempre, sin oro ni contador, y «Sin
+deuda» con su contorno.
+
+**Cómo se comprueba:** `ActualizadoTest` (nueva, 6 pruebas): hasta su día de pago, también cruzando el mes; sin día de
+pago, 7 días; la fecha de las cifras, futura y rota; la misma regla que la hoja Mensaje, día por día con los siete días
+de pago; el contador y su cuenta; los días de «Sin deuda». `SinDeudaTest` y `FichaConsultaTest` en verde, y
+`compilar-local.py` completo.

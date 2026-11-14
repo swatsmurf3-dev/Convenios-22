@@ -350,6 +350,47 @@ abstract class CarteraCasos(modoSol: Boolean) : Base(modoSol) {
         foto(Montaje.raiz(act))
     }
 
+    /**
+     * v509 · Los actualizados en oro (Gala.ACTUALIZADOS): en la zona más grande, los primeros
+     * renglones con cifras del banco de hoy (uno sin cifras lleva la etiqueta completa; uno escrito
+     * hoy lleva su marca y se apaga lo de adentro), uno con cifras de antes de su día de pago (sin
+     * oro, «hace 10 d») y dos «Sin deuda»; arriba, el contador.
+     */
+    @Test fun actualizados() {
+        org.junit.Assume.assumeTrue("Gala.ACTUALIZADOS apagado", mx.controla.convau.Gala.ACTUALIZADOS)
+        val act = abrir()
+        val g = gala(act)
+        @Suppress("UNCHECKED_CAST")
+        val zonas = Montaje.leer(g, "zonasCompletas") as List<GrupoZona>
+        val z = zonas.filter { it.zonaKey != CarteraContrato.SIN_ZONA }.maxByOrNull { it.clientes.size }!!
+        Montaje.llamar(g, "abrirZona", z)
+        // Los renglones en el orden de la lista.
+        val adaptador = Montaje.leer(g, "adaptador") as mx.controla.convau.CarteraGalaAdapter
+        val ids = (0 until adaptador.itemCount).mapNotNull { (adaptador.item(it) as? ClientesGala.Item.Renglon)?.cli }
+            .filter { it.estado != "liquidado" }.map { it.clienteId }.distinct()
+        // Las cifras de hoy (el «ahora» de las fotos es el lunes 5 de octubre) y su día de pago, el miércoles.
+        val hoy = "2026-10-05"
+        val conCifras = mapOf<String, Any?>("pagoFecha" to hoy, "diaPago" to "Miércoles", "fechaDato" to null,
+            "pagoRequerido" to 1250L, "pagoSugerido" to 1618L, "diasAtraso" to 23L)
+        val sinCifras = mapOf<String, Any?>("pagoFecha" to hoy, "diaPago" to "Miércoles", "fechaDato" to null,
+            "pagoRequerido" to null, "pagoSugerido" to 1618L, "diasAtraso" to null)
+        val deAntes = mapOf<String, Any?>("pagoFecha" to "2026-09-25", "diaPago" to "Miércoles", "fechaDato" to null,
+            "pagoRequerido" to 880L, "diasAtraso" to 30L)
+        // «Sin deuda» se vale con la hora real (CarteraGala.sinDeudaDe), como en la foto sinDeuda.
+        val sinDeuda = mapOf<String, Any?>("sinDeudaHasta" to
+            mx.controla.convau.SinDeuda.hasta("Miércoles", System.currentTimeMillis(), java.util.TimeZone.getDefault()))
+        val cambios = mapOf(ids[0] to conCifras, ids[1] to conCifras, ids[2] to deAntes, ids[3] to sinDeuda,
+            ids[4] to sinCifras, ids[5] to conCifras, ids[6] to sinDeuda)
+        val lista = CarteraDePrueba.crudos.map { (k, c) -> k to (cambios[k]?.let { c + it } ?: c) }
+        Montaje.poner(mx.controla.convau.FirebaseNativeBridge, "clientesCrudos", lista)
+        // Uno escrito hoy: su marca va en lugar de la etiqueta y se apaga lo de adentro, con su oro.
+        val ctx = PrefsNativas.contexto() ?: error("sin contexto")
+        GalaEstado.anotarMarca(ctx, ids[5], MarcasHoy.Tipo.ESCRITO)
+        Montaje.llamar(g, "alVolver")
+        Montaje.llamar(g, "pintarLista", false)
+        foto(Montaje.raiz(act))
+    }
+
     /** v445 · La pestaña «Por escribir»: sin los escritos ni los WhatsApp de hoy. */
     @Test fun porEscribir() {
         soloFiltrosDeAntes()

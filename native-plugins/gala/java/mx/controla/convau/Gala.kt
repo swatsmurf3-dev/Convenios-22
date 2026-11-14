@@ -555,6 +555,16 @@ object Gala {
      */
     const val PAX_POR_BLUEBIRD = true
 
+    /**
+     * v509 · Los clientes con las cifras al día en oro: el renglón teñido con su
+     * barra a la izquierda, la joya con palomita y «ACTUALIZADO · hasta mié 18»,
+     * hasta su próximo día de pago (Actualizado); los «Sin deuda», igual en
+     * turquesa; y arriba de la lista, «12 de 30 actualizados» (CarteraGala,
+     * CarteraGalaAdapter, GalaActualizado). false = como en la v508: las
+     * iniciales de siempre y «Sin deuda» con su contorno. PLAN-GALA §56.
+     */
+    const val ACTUALIZADOS = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */

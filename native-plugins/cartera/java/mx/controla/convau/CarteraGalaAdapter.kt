@@ -45,6 +45,8 @@ class CarteraGalaAdapter(
     private val alQuitarTodos: () -> Unit = {},
     /** v499 · Lo del banco en la tercera línea (Gala.CIFRAS_EN_RENGLON); null = sin cifras. */
     private val cifras: (ClientesGala.Cli) -> FichaConsulta.Renglon? = { null },
+    /** v509 · Sus cifras siguen al día (Gala.ACTUALIZADOS, Actualizado); null = no. */
+    private val actualizado: (ClientesGala.Cli) -> Actualizado.Marca? = { null },
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     private companion object {
@@ -240,7 +242,8 @@ class CarteraGalaAdapter(
         private val mensaje = v.findViewById<TextView>(R.id.crgfMensaje)
         private val whats = v.findViewById<View>(R.id.crgfWhats)
         private val whatsIcono = v.findViewById<android.widget.ImageView>(R.id.crgfWhatsIcono)
-        private var forma: Pair<Boolean, Boolean>? = null
+        /** El vidrio puesto: primera, última y el color de su marca (v509; null = sin marca). */
+        private var forma: Triple<Boolean, Boolean, Int?>? = null
         /** v499 · La tercera línea: la marca a la izquierda y lo del banco a la derecha. */
         private val tercera = v.findViewById<View>(R.id.crgfTercera)
         private val cifrasVista = v.findViewById<TextView>(R.id.crgfCifras)
@@ -268,20 +271,39 @@ class CarteraGalaAdapter(
             lp.marginEnd = Gala.dp(ctx, derechaDp)
             lp.bottomMargin = if (r.ultima) Gala.dp(ctx, 10f) else 0
             fila.layoutParams = lp
-            val f = r.primera to r.ultima
+
+            val c = r.cli
+            // v458 · Sin deuda. v509 · Actualizado: sus cifras siguen al día (Gala.ACTUALIZADOS);
+            // «Sin deuda» manda, y un liquidado no se marca (sus cifras no se enseñan).
+            val sd = if (Gala.SIN_DEUDA) sinDeuda(c) else null
+            val act = if (Gala.ACTUALIZADOS && sd == null && c.estado != "liquidado") actualizado(c) else null
+            val tono = when {
+                !Gala.ACTUALIZADOS -> null
+                sd != null -> GalaSinDeuda.turquesa(ctx)
+                act != null -> GalaActualizado.oro(ctx)
+                else -> null
+            }
+            val f = Triple(r.primera, r.ultima, tono)
             if (forma != f) {
-                fila.background = GalaPiezas.renglon(ctx, r.primera, r.ultima)
+                // v509 · Marcado: el vidrio teñido con la barra a la izquierda, de la misma forma.
+                fila.background = if (tono == null) GalaPiezas.renglon(ctx, r.primera, r.ultima)
+                else GalaPiezas.renglon(ctx, r.primera, r.ultima, tono,
+                    if (sd != null) GalaActualizado.TINTE_TURQUESA else GalaActualizado.TINTE_ORO)
                 forma = f
             }
 
-            val c = r.cli
             // El «eco» de un No contactable: está en su zona original, apagado.
             // v445 · Se apaga lo de adentro, no el renglón: la entrada y GalaMov.quieta
             // le regresan el alfa 1 a la vista entera (el eco nunca se veía apagado).
             var alfa = if (c.eco) 0.55f else 1f
-            joya.text = GalaPiezas.iniciales(r.nombre)
-            val sinZona = GalaJoyas.esSinZona(c.zonaKey) || r.zona == ClientesGala.SIN_ZONA_TEXTO
-            GalaPiezas.joya(joya, GalaJoyas.color(ctx, if (sinZona) null else r.zona), sinZona)
+            if (tono != null) {
+                // v509 · La palomita en lugar de las iniciales: oro (actualizado) o turquesa (sin deuda).
+                GalaActualizado.joya(joya, tono, if (sd != null) GalaSinDeuda.letra(ctx) else GalaActualizado.sobreOro(ctx))
+            } else {
+                joya.text = GalaPiezas.iniciales(r.nombre)
+                val sinZona = GalaJoyas.esSinZona(c.zonaKey) || r.zona == ClientesGala.SIN_ZONA_TEXTO
+                GalaPiezas.joya(joya, GalaJoyas.color(ctx, if (sinZona) null else r.zona), sinZona)
+            }
             nombre.text = r.nombre
 
             when {
@@ -307,11 +329,13 @@ class CarteraGalaAdapter(
             val tz = java.util.TimeZone.getDefault()
             // v458 · Sin deuda: la etiqueta turquesa manda sobre la marca y el renglón no se apaga.
             GalaSinDeuda.limpiar(mensaje)
-            val sd = if (Gala.SIN_DEUDA) sinDeuda(c) else null
             // v454 · Con su seguimiento en «Escritos hoy» (Gala.TOCA_SEGUIMIENTO).
             val linea = MarcasHoy.linea(hoy, System.currentTimeMillis(), tz, Gala.TOCA_SEGUIMIENTO && conSeguimiento())
             val textoHoy = linea?.leer ?: MarcasHoy.texto(hoy, tz)
             val notaDe = nota(c)
+            // v499 · Lo del banco a la derecha de la tercera línea. Con «Sin deuda» vigente
+            // o liquidado no: lo del banco ya no es lo que debe.
+            val cf = if (Gala.CIFRAS_EN_RENGLON && sd == null && c.estado != "liquidado") cifras(c) else null
             if (sd != null) {
                 puntos.visibility = View.GONE
                 GalaSinDeuda.etiqueta(mensaje, sd)
@@ -326,6 +350,10 @@ class CarteraGalaAdapter(
                 // v469 · «Para volver a escribir»: cuándo fue su último intento.
                 puntos.visibility = View.GONE
                 GalaMarca.pintar(mensaje, notaDe)
+            } else if (act != null) {
+                // v509 · «ACTUALIZADO · hasta mié 18» (sin el día si no cabe junto a lo del banco).
+                puntos.visibility = View.GONE
+                pintarActualizado(act, cf)
             } else if (Gala.MENSAJE_EN_TEXTO) {
                 puntos.visibility = View.GONE
                 pintarMensaje(dias)
@@ -339,20 +367,19 @@ class CarteraGalaAdapter(
             // etiqueta y los puntos (el color nunca va solo).
             val aqui = Gala.MARCAS_HOY && marcado != null && marcado == c.clienteId
             // v445 · «Aquí ibas»: el contorno de oro del renglón al que se volvió.
+            // v509 · Con Gala.ACTUALIZADOS el turquesa de «Sin deuda» ya va en el vidrio (con su barra).
             fila.foreground = if (aqui) GradientDrawable().apply {
                 cornerRadius = Gala.dpF(ctx, 16f)
                 setStroke(Gala.dp(ctx, 2f), ContextCompat.getColor(ctx, R.color.gala_oro))
-            } else if (sd != null) GalaSinDeuda.tinte(ctx, 16f) else null
-            // v499 · Lo del banco a la derecha de la tercera línea. Con «Sin deuda» vigente
-            // o liquidado no: lo del banco ya no es lo que debe.
-            val cf = if (Gala.CIFRAS_EN_RENGLON && sd == null && c.estado != "liquidado") cifras(c) else null
+            } else if (sd != null && !Gala.ACTUALIZADOS) GalaSinDeuda.tinte(ctx, 16f) else null
             pintarCifras(cf)
             if (Gala.CIFRAS_EN_RENGLON) {
                 tercera.visibility = if (mensaje.visibility == View.VISIBLE || cf != null) View.VISIBLE else View.GONE
             }
+            // v509 · «actualizado hasta el miércoles 18» aunque la etiqueta no salga (va la marca de hoy).
             fila.contentDescription = listOf(
                 if (aqui) "Aquí ibas" else "", r.nombre, "número " + r.numero, r.zona, r.etiqueta.lowercase(),
-                sd?.lowercase() ?: textoHoy ?: notaDe?.leer ?: "", cf?.leer ?: "", texto
+                sd?.lowercase() ?: textoHoy ?: notaDe?.leer ?: "", act?.leer ?: "", cf?.leer ?: "", texto
             ).filter { it.isNotBlank() }.joinToString(", ")
             fila.setOnClickListener {
                 it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
@@ -361,6 +388,38 @@ class CarteraGalaAdapter(
             pintarWhats(c, r.nombre)
             val g = fila as ViewGroup
             for (i in 0 until g.childCount) g.getChildAt(i).alpha = alfa
+        }
+
+        /**
+         * v509 · «ACTUALIZADO · hasta mié 18» en oro (GalaActualizado). Si no cabe junto a lo del
+         * banco, «ACTUALIZADO»: así no se recorta ni la etiqueta ni las cifras.
+         */
+        private fun pintarActualizado(a: Actualizado.Marca, cf: FichaConsulta.Renglon?) {
+            GalaActualizado.etiqueta(mensaje, a.etiqueta)
+            // Sin la tercera línea la etiqueta comparte renglón con el número: la corta.
+            if (!Gala.CIFRAS_EN_RENGLON) {
+                mensaje.text = Actualizado.CORTA
+                return
+            }
+            val ctx = fila.context
+            val cifrasAncho = if (cf == null) 0f
+            else cifrasVista.paint.measureText(cf.cifras + (cf.aviso?.let { " · $it" } ?: "")) + Gala.dp(ctx, 8f)
+            if (GalaActualizado.ancho(mensaje, a.etiqueta) + cifrasAncho > anchoTercera()) mensaje.text = Actualizado.CORTA
+        }
+
+        /**
+         * v509 · Lo ancho de la tercera línea (px): la lista menos los márgenes del renglón, su
+         * relleno, la joya y el botón de WhatsApp (los de cr_gala_fila.xml). Antes de ponerse en
+         * la lista, del ancho de la pantalla (la lista va de orilla a orilla).
+         */
+        private fun anchoTercera(): Int {
+            val ctx = fila.context
+            val padre = fila.parent as? View
+            val lista = if (padre != null && padre.width > 0) padre.width - padre.paddingLeft - padre.paddingRight
+            else ctx.resources.displayMetrics.widthPixels
+            val whatsAncho = if (Gala.WHATSAPP_EN_RENGLON) Gala.dp(ctx, 48f + 4f) else 0
+            return lista - Gala.dp(ctx, 20f) - Gala.dp(ctx, derechaDp) - fila.paddingStart - fila.paddingEnd -
+                Gala.dp(ctx, 38f + 12f) - whatsAncho
         }
 
         /** v499 · «$1,250 · 23 días» en tinta y, si no son recientes, « · hace 9 d» en ámbar (el texto lo dice). */
