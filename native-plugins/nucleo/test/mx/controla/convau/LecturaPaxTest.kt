@@ -163,8 +163,12 @@ class LecturaPaxTest {
         // El cliente de las fotos: $1,339 − $971 = $368 a la semana; $948 ÷ $368 → 3 pagos; paga los miércoles.
         // El más viejo sin pagar fue el miércoles 28 de octubre: al viernes 13, 16 días.
         assertEquals(16L, LecturaPax.diasCalculados(971L, 1339L, 948L, "Miércoles", viernes13, utc))
-        // El mismo día de pago, el de ese día todavía no está atrasado; al día siguiente, sí.
-        assertEquals(21L, LecturaPax.diasCalculados(971L, 1339L, 948L, "Miércoles", el(11), utc))
+        // v517 · En su día de pago, el de hoy ya cuenta como atrasado (el banco: «Pagos atrasados 8», 49 días; la v507 daba 56).
+        assertEquals(14L, LecturaPax.diasCalculados(971L, 1339L, 948L, "Miércoles", el(11), utc))
+        assertEquals(49L, LecturaPax.diasCalculados(3202L, 3562L, 2936L, "Sábado", el(14), utc, pagosBanco = 8L))
+        assertEquals(49L, LecturaPax.diasCalculados(3202L, 3562L, 2936L, "Sábado", el(14), utc))
+        // Un pago atrasado en su día de pago: 0 días (es el de hoy).
+        assertEquals(0L, LecturaPax.diasCalculados(200L, 400L, 200L, "Sábado", el(14), utc))
         assertEquals(15L, LecturaPax.diasCalculados(971L, 1339L, 948L, " Miércoles ", el(12), utc))
         // v515 · Al más cercano: un pago justo, uno y un poco (1), uno y medio (2), y menos de medio pago (1, nunca 0).
         assertEquals(2L, LecturaPax.diasCalculados(368L, 736L, 368L, "Miércoles", viernes13, utc))
