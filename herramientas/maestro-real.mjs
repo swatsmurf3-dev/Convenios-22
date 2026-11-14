@@ -31,8 +31,10 @@ globalThis.fetch = async (url, init = {}) => {
   const modelo = decodeURIComponent((u.match(/models\/([^:]+):/) || [])[1] || '');
   const cuerpo = { modelo, ...JSON.parse(init.body) };
   try {
-    const partes = (cuerpo.contents || []).flatMap(c => (c.parts || []).map(p => String(p.text || '')));
-    const ult = partes[partes.length - 1] || '';
+    // (En la ficha la corrección va al final del prompt de sistema.)
+    const si = cuerpo.systemInstruction || cuerpo.system_instruction || {};
+    const partes = [...(cuerpo.contents || []), si].flatMap(c => (c.parts || []).map(p => String(p.text || '')));
+    const ult = partes.find(x => /Tu intento (?:fue este|anterior volvió a fallar)/.test(x)) || '';
     const i = ult.search(/Tu intento (?:fue este|anterior volvió a fallar)/);
     if (i > 0) rondas.push(ult.slice(Math.max(0, i - 420), i).replace(/\s+/g, ' ').trim());
   } catch (e) { /* solo diagnóstico */ }

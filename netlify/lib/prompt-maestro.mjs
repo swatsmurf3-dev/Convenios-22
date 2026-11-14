@@ -70,6 +70,7 @@ Que el cliente conteste que sí puede pagar el MONTO A PEDIR en el CUÁNDO de lo
 
 LOS DATOS
 Vienen en el bloque DATOS. Cada cifra que escribas sale de ahí y se escribe igual (con $ y comas). No calcules, no redondees, no sumes ni restes. Un dato que no viene no se menciona ni se inventa. Si el cliente viene sin nombre, salúdalo sin nombre.
+Los nombres de los datos (lo que va antes de los dos puntos) son para que tú los entiendas: no los copies al mensaje; di cada cifra con tus palabras.
 
 LO QUE SIEMPRE LLEVA
 1. El SALUDO de los datos y el nombre del cliente con su trato, en la forma del PLAN.
@@ -81,16 +82,16 @@ LO QUE SIEMPRE LLEVA
 7. Un cierre corto y cordial.
 
 CON CAMPAÑA (en el orden del PLAN)
-a) Siempre: qué cubre. Con lo que paga con la campaña se pone al corriente de sus pagos atrasados; si viene el PAGO SUGERIDO, además deja cubierto su siguiente pago semanal.
-b) Si viene el PAGO SUGERIDO: la comparación entre lo que normalmente pagaría para cubrir también su siguiente pago (el PAGO SUGERIDO) y lo que PAGA CON LA CAMPAÑA.
-c) Si viene el AHORRO: el ahorro. Es contra el pago sugerido, nunca contra el requerido.
-d) Si viene FRENTE A SU REQUERIDO: esa idea, con esas cifras.
+a) Siempre: qué cubre. Con ese pago se pone al corriente de sus pagos atrasados; si viene su pago sugerido, además deja cubierto su siguiente pago semanal.
+b) Si viene su pago sugerido: compara lo que normalmente pagaría (su pago sugerido) con lo que paga con la campaña.
+c) Si viene el ahorro: el ahorro, frente a su pago sugerido (nunca frente al requerido).
+d) Si viene el «Además»: esa idea, con esas cifras.
 e) Siempre: cómo se activa, dicho por ti en primera persona: que para aprovecharla pasas personalmente a su domicilio a recibir el abono y que tú la activas desde tu equipo, siempre que la campaña siga disponible.
 Sin fechas de vencimiento ni porcentajes. No pidas comprobante ni digas «si ya pagó».
 
 SIN CAMPAÑA
 - No hay campaña, promoción, ahorro ni nada que activar: no los menciones.
-- Pide el MONTO A PEDIR. Si es el requerido y viene el PAGO SUGERIDO, puedes agregar en su propia frase, como información, que con el pago sugerido dejaría cubierto también su siguiente pago. No es una segunda opción: lo único que pides es el MONTO A PEDIR.
+- Pide el MONTO A PEDIR. Si es el requerido y viene su pago sugerido, puedes agregar en su propia frase, como información, que con el pago sugerido dejaría cubierto también su siguiente pago. No es una segunda opción: lo único que pides es el MONTO A PEDIR.
 - Si la SITUACIÓN es «no sé si ya pagó»: una frase que diga que, si ya realizó su pago, te mande su comprobante; y luego la petición para cuando no lo ha hecho.
 - Un abono parcial, solo si la SOLUCIÓN dice «abono parcial»: entonces la petición es un abono de lo que pueda, sin cifra.
 
@@ -409,17 +410,18 @@ export function bloqueDatos(d) {
   L.push('Cliente: ' + (d.cliente || '(sin nombre seguro: salúdelo sin nombre)'));
   L.push('Saludo: ' + d.saludo);
   L.push(`Hoy: ${d.hoy} · Mañana: ${d.manana}`);
-  L.push('Situación: ' + d.situacion);
+  L.push('Situación: ' + d.situacion + (d.situacion === 'no sé si ya pagó' && !d.conCampana ? ' (va una frase: si ya realizó su pago, que te mande su comprobante)' : ''));
   L.push('Razón para escribir hoy: ' + d.razon);
   if (d.requerido > 0) L.push('Pago requerido (lo que debe hoy): ' + pesos(d.requerido));
-  if (d.normal > 0) L.push('Pago sugerido (lo que normalmente pagaría para ponerse al corriente y cubrir también su siguiente pago semanal): ' + pesos(d.normal));
-  if (d.semanal > 0) L.push('Su siguiente pago semanal: ' + pesos(d.semanal));
+  const conSugerido = d.solucion !== 'abono';
+  if (conSugerido && d.normal > 0) L.push('Pago sugerido (lo que normalmente pagaría para ponerse al corriente y cubrir también su siguiente pago semanal): ' + pesos(d.normal));
+  if (conSugerido && d.semanal > 0) L.push('Su siguiente pago semanal: ' + pesos(d.semanal));
   if (d.conCampana) {
     L.push('Campaña: ' + (d.campana.nombre ? d.campana.nombre : 'de regularización'));
-    L.push('Paga con la campaña: ' + pesos(d.campana.total));
-    if (d.ahorro > 0) L.push('Ahorro (contra el pago sugerido): ' + pesos(d.ahorro));
-    if (d.menosQueRequerido > 0) L.push(`Frente a su requerido: paga ${pesos(d.menosQueRequerido)} menos que su pago requerido de ${pesos(d.requerido)}`);
-    else if (d.masQueRequerido > 0) L.push(`Frente a su requerido: con solo ${pesos(d.masQueRequerido)} más que su pago requerido de ${pesos(d.requerido)} deja cubierto también su siguiente pago`);
+    L.push('Con la campaña paga (en un solo pago): ' + pesos(d.campana.total));
+    if (d.ahorro > 0) L.push('Ahorro frente a su pago sugerido: ' + pesos(d.ahorro));
+    if (d.menosQueRequerido > 0) L.push(`Además: paga ${pesos(d.menosQueRequerido)} menos que su pago requerido de ${pesos(d.requerido)}`);
+    else if (d.masQueRequerido > 0) L.push(`Además: con solo ${pesos(d.masQueRequerido)} más que su pago requerido de ${pesos(d.requerido)} deja cubierto también su siguiente pago`);
   }
   L.push('Monto a pedir: ' + (d.pedir > 0 ? pesos(d.pedir) : d.solucion === 'abono' ? '(un abono de lo que pueda, sin cifra)' : '(sin cifra: pide su pago sin decir el monto)'));
   L.push('Cuándo: ' + d.cuando);
@@ -528,5 +530,13 @@ export function limpiarMaestro(texto, g) {
     const resto = l.trimStart();
     return resto ? (cabeza ? cabeza + ' ' : '') + resto : '';
   });
-  return lineas.join('\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  const vistos = new Set();
+  const unicas = lineas.filter(l => {
+    const k = l.replace(/^\P{L}+/u, '').trim().toLowerCase();
+    if (k.length < 12) return true;
+    if (vistos.has(k)) return false;
+    vistos.add(k);
+    return true;
+  });
+  return unicas.join('\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }

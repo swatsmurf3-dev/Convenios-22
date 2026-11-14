@@ -711,7 +711,8 @@ function vGestorCopia(texto, g) {
 const DIAS_ATRASO_MAESTRO_RX = /\bd[ií]as?\s+de\s+atraso\b|\b\d+\s*d[ií]as?\s+(?:atrasad|vencid)|\b\d+\s+(?:pagos?|semanas?|abonos?)\s+(?:atrasad|vencid|pendient|de\s+atraso)/i;
 const DESGLOSE_MAESTRO_RX = /\b(?:moratorios?|intereses?)\s+(?:de|por)\s+\*?\$|\$\s?[\d,]+\*?\s+(?:son\s+|de\s+|en\s+|corresponden\s+a\s+)?(?:intereses|moratorios?)\b|\bcapital\b/i;
 const DONDE_MAESTRO_RX = /\b(?:sector|recorrido|mi\s+ruta|en\s+mi\s+ruta|ando\s+(?:por|cerca|en\s+su)|estoy\s+cerca|ando\s+trabajando|estar[eé]\s+trabajando|por\s+su\s+zona|en\s+su\s+zona|su\s+colonia)\b/i;
-const COMO_ESTA_MAESTRO_RX = /¿\s*(?:y\s+)?c[oó]mo\s+(?:est[aá]|se\s+encuentra|ha\s+estado|le\s+ha\s+ido|le\s+va|va\s+todo)\b/i;
+// (Las formas de COMO_ESTA_V481_SRC en prompt-gestor.mjs; «cómo está la situación» o «su cuenta» sí.)
+const COMO_ESTA_MAESTRO_RX = /¿\s*(?:y\s+)?c[oó]mo\s+(?:est[aá]|se\s+encuentra|ha\s+estado|le\s+ha\s+ido|le\s+va|va\s+todo)(?:\s+(?:usted|el\s+d[ií]a\s+de\s+hoy|hoy|en\s+estos\s+d[ií]as|esta\s+semana))?\s*\?|\bc[oó]mo\s+(?:ha\s+estado|le\s+ha\s+ido|le\s+va)\b|\bc[oó]mo\s+(?:est[aá]|se\s+encuentra)\s+(?:usted|el\s+d[ií]a\s+de\s+hoy)\b|\bsaber\s+de\s+usted\b|\bsaludarl[oa]\s+(?:primero|para\s+saber)\b/i;
 const ASIGNADO_MAESTRO_RX = /\bgestora?\s+asignad[oa]|\bcuenta\s+asignada\b|\btengo\s+asignad/i;
 // Condicional: «siempre que siga disponible», no «la campaña sigue disponible» (eso lo afirma).
 const DISPONIBLE_MAESTRO_RX = /\b(?:siempre\s+(?:y\s+cuando\s+)?que|mientras|si)\s+(?:la\s+campa[ñn]a\s+|el\s+beneficio\s+|esta\s+|todav[ií]a\s+)?(?:siga|sigue|contin[uú]e|est[eé]|permanezca)\s+(?:estando\s+)?(?:disponible|vigente|activa)\b/i;
@@ -722,6 +723,7 @@ const LIQUIDAR_MAESTRO_RX = /\bliquid(?:ar|arlo|arla|arse|amos|e|a|ado|ada|aci[o
 // De usted: «atenderme», no «atenderte» (en la prueba real lo copió del prompt).
 const TU_TE_MAESTRO_RX = /\b(?:atender|recibir|ver|visitar|ayudar|llamar|buscar|contactar|escribir|decir|avisar|confirmar|apoyar|marcar)te\b|\btu\s+equipo\b|\bla\s+activas\b/i;
 // La etiqueta del plan («C1», «P4») que se cuela al texto (limpiarMaestro quita la del principio del renglón).
+const HORA_AL_REVES_MAESTRO_RX = /\bpuedo\s+recibir(?:me|le)\b|\brecibir\s+su\s+(?:amable\s+)?visita\b|\bpuedo\s+recibir\s+su\s+confirmaci[oó]n\b/i;
 const ETIQUETA_PLAN_MAESTRO_RX = /(?:^|\s)[HEAGPVLMC][1-7](?=[\s:.,)]|$)/m;
 const EMOJI_MAESTRO_RX = /\p{Extended_Pictographic}/gu;
 export const PALABRAS_MAESTRO = { corto: [60, 90], normal: [110, 160], detallado: [170, 240] };
@@ -739,12 +741,14 @@ function vGestorMaestro(texto, g) {
     fallos.push(`La petición tiene que ser UNA pregunta que lleve en la misma frase el monto a pedir (*$${pedir.toLocaleString('es-MX')}*) y el cuándo`);
   }
   if (m.visita && !/\bqu[eé]\s+hora\b|\bhorario\b|\ba\s+la\s+hora\s+que\b/i.test(plano)) fallos.push('Falta la pregunta de a qué hora te puede recibir en su domicilio, escrita de usted («¿A qué hora me puede recibir?»)');
+  const alReves = plano.match(HORA_AL_REVES_MAESTRO_RX);
+  if (alReves) fallos.push(`Al revés («${alReves[0]}»): tú pasas a su domicilio y el cliente te recibe; pregúntale a qué hora te puede recibir («¿A qué hora me puede recibir?»)`);
   if (!m.segundo && !/\bgestora?\s+de\s+cobranza\b/i.test(plano)) fallos.push(`Falta quién eres: ${m.gestor ? m.gestor + ', ' : ''}gestor de cobranza de Banco Azteca`);
   if (m.conCampana) {
     const ahorro = Math.round(Number(m.ahorro) || 0);
-    if (ahorro > 0 && !digitosDe(plano).includes(String(ahorro))) fallos.push(`Falta el ahorro contra el pago sugerido (*$${ahorro.toLocaleString('es-MX')}*)`);
+    if (ahorro > 0 && !digitosDe(plano).includes(String(ahorro))) fallos.push(`Falta el ahorro frente a su pago sugerido (*$${ahorro.toLocaleString('es-MX')}*)`);
     // (El ahorro de los datos dicho frente al requerido; «ahorra $X frente a lo normal y paga $Y menos que su requerido» está bien.)
-    if (ahorro > 0 && segmentos.some(s => /ahorr/i.test(s) && conMonto(s, ahorro) && /\brequerido\b/i.test(s) && !/\bnormal\w*\b|\bsugerido\b/i.test(s))) fallos.push('El ahorro es contra el pago sugerido (lo que normalmente pagaría), no contra el requerido');
+    if (ahorro > 0 && segmentos.some(s => /ahorr/i.test(s) && conMonto(s, ahorro) && /\brequerido\b/i.test(s) && !/\bnormal\w*\b|\bsugerido\b/i.test(s))) fallos.push('El ahorro es frente a su pago sugerido (lo que normalmente pagaría), no frente al requerido');
     if (!DISPONIBLE_MAESTRO_RX.test(plano)) fallos.push('Falta decir que la campaña se activa siempre que siga disponible');
     if (m.visita && !/\bdomicilio\b/i.test(plano)) fallos.push('Falta que pasas a su domicilio a recibir el abono para activar la campaña');
     if (!/\bactiv/i.test(plano)) fallos.push('Falta cómo se activa: que tú la activas desde tu equipo cuando recibes el abono (dicho por ti: «la activo desde mi equipo»)');
@@ -758,8 +762,9 @@ function vGestorMaestro(texto, g) {
   if (tuTe) fallos.push(`De usted, no de tú («${tuTe[0]}»)`);
   if (ETIQUETA_PLAN_MAESTRO_RX.test(plano)) fallos.push('Quita las etiquetas del plan (como «C1» o «P4»): no van en el mensaje');
   if (m.cuandoManana) {
-    // («Le escribo hoy» está bien: lo que no puede ser hoy es el pago ni la visita.)
-    const suelto = segmentos.find(s => /\bhoy\b/i.test(s.replace(/\b(?:le\s+)?escribo\s+(?:el\s+d[ií]a\s+de\s+)?hoy\b/gi, '')) && !/\bma[ñn]ana\b/i.test(s));
+    // (Lo que no puede ser hoy es el pago ni la visita: «le escribo hoy» o «lo busco hoy» está bien.)
+    const suelto = segmentos.find(s => /\bhoy\b/i.test(s) && !/\bma[ñn]ana\b/i.test(s)
+      && /\bpag|\babon|\bpas(?:o|ar|ar[eé])\b|\bvisit|\brecib|\bentreg|\bcubr|\blist[oa]s?\b|\bquede\b/i.test(s));
     if (suelto) fallos.push(`Es para mañana: quita el «hoy» de «${suelto.slice(0, 80)}»`);
   }
   if (DIAS_ATRASO_MAESTRO_RX.test(plano)) fallos.push('No digas los días de atraso ni cuántos pagos debe');
