@@ -252,8 +252,10 @@ if (!M.PROMPT_MAESTRO) {
   ok(/apoyarle/.test(M.lineaPlan({ C: 'C2' }, { saludo: 'Buen día' })) && /EL CIERRE\n- Va al final, en su propio párrafo/.test(ramon.systemPrompt)
      && /despedida cordial \(un buen deseo para su día, de acuerdo con el SALUDO/.test(ramon.systemPrompt),
      'el cierre: la frase cálida que dice el PLAN y la despedida con la hora del saludo, en su párrafo');
-  ok(/DÓNDE VAN LOS EMOJIS/.test(ramon.systemPrompt) && /1\. 💰 la línea con el MONTO A PEDIR\.\n2\. 🏠/.test(ramon.systemPrompt) && /4\. 🎉 el ahorro/.test(laura.systemPrompt),
-     'los emojis van en la información importante, en orden (sin campaña, sin el del ahorro)');
+  ok(/DÓNDE VAN LOS EMOJIS/.test(ramon.systemPrompt) && /1\. 💰 la línea con el MONTO A PEDIR\.\n2\. 🏠/.test(ramon.systemPrompt) && /3\. 🎉 la línea del ahorro/.test(laura.systemPrompt)
+     && /\n7\. 👋 el saludo, solo si/.test(ramon.systemPrompt) && /\n8\. 👋 el saludo, solo si/.test(laura.systemPrompt) && !/ahorro/.test(ramon.systemPrompt.split('DÓNDE VAN LOS EMOJIS')[1].split('EL CIERRE')[0])
+     && /sus ojos se van directo a los emojis/.test(ramon.systemPrompt),
+     'los emojis en las líneas de más impacto, en orden y el saludo al final (sin campaña, sin el del ahorro)');
   ok(M.variedadConPlan({ 'iaVar:ficha': JSON.stringify({ a: ['x'], pm: ['H1.E1'] }) }, 'H2.E3')['iaVar:ficha'] === JSON.stringify({ a: ['x'], pm: ['H2.E3', 'H1.E1'] })
      && M.variedadConPlan({}, 'H2.E3')['iaVar:ficha'] === undefined && M.variedadConPlan({ 'iaVar:ficha': '{}' }, 'no es plan')['iaVar:ficha'] === '{}',
      'la memoria: el plan al frente de `pm`, sin tocar lo demás; sin la clave o con un código raro, nada');

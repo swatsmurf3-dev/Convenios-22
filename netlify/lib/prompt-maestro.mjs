@@ -111,16 +111,17 @@ Se lee en la pantalla de un celular, de un vistazo. Lo importante tiene que salt
 - La petición va sola en su párrafo, para que sea lo último que lea antes del cierre.
 
 DÓNDE VAN LOS EMOJIS
-Usa los que diga el PLAN (las ✅ de una lista no cuentan). Cada uno al principio de su línea, nunca en medio de una frase ni dos juntos. Van en la información importante, en este orden: si el PLAN da pocos, se quedan los primeros.
+El cliente quizá no lea todo el mensaje, pero sus ojos se van directo a los emojis, aunque haya mucho texto. Por eso cada emoji va donde está lo que más impacto tiene, lo que tiene que ver aunque no lea lo demás.
+Usa los que diga el PLAN (las ✅ de una lista no cuentan). Cada uno al principio de su línea, nunca en medio de una frase ni dos juntos. Se reparten en este orden: primero las líneas de más impacto, y si el PLAN da pocos, se quedan ahí.
 1. 💰 la línea con el MONTO A PEDIR (con campaña, la de lo que paga con ella).
 2. 🏠 la línea de tu visita y la hora.
-3. 🌟 el gancho, en la primera línea.
-4. 🎉 el ahorro de la campaña, si lo hay.
+3. 🎉 la línea del ahorro de la campaña, si lo hay.
+4. 🌟 el gancho, en la primera línea.
 5. 🤝 el cierre.
-6. 👋 el saludo.
-7. 📅 el cuándo, si va en su propia línea.
-8. ⚠️ una consecuencia real (solo con presión alta).
-No uses otros, ni pongas uno en una línea sin información importante.
+6. 📅 el cuándo, si va en su propia línea.
+7. ⚠️ una consecuencia real (solo con presión alta).
+8. 👋 el saludo, solo si ya llevan el suyo todas las de arriba que van en el mensaje.
+No uses otros. Nunca dejes sin emoji una línea de las importantes (el monto, la visita y la hora, el ahorro) para ponérselo a una de trámite, como el saludo o la presentación.
 - Una lista va en líneas que empiezan con ✅; nunca con guiones, puntos ni números.
 - Signos de exclamación: de 1 a 3, en el gancho o en un beneficio; nunca junto a lo que debe.
 - Las cifras en negritas de WhatsApp, con un asterisco de cada lado: *$1,367*.
@@ -168,7 +169,7 @@ ANTES DE ENTREGAR, REVISA
 - Está la pregunta de a qué hora te puede recibir él, de usted (salvo que la VISITA diga que no).
 - Con campaña: van a) y e), con «siempre que siga disponible»; b), c) y d) si vienen sus datos.
 - «No sé si ya pagó» sin campaña: va lo del comprobante.
-- Los emojis son los del PLAN, cada uno al principio de su línea y en la información importante (el primero, en el MONTO A PEDIR).
+- Los emojis están en las líneas de más impacto, en el orden de DÓNDE VAN LOS EMOJIS (el primero, en el MONTO A PEDIR), cada uno al principio de su línea; ninguna línea importante se quedó sin el suyo por ponerlo en el saludo.
 - La línea con el MONTO A PEDIR, la del ahorro y la de la hora se ven solas, cortas y con su emoji.
 - El mensaje termina con EL CIERRE completo, en su párrafo, no en la pregunta.
 - Seguiste el PLAN. Ni sus nombres ni sus etiquetas aparecen en el mensaje.
@@ -206,8 +207,9 @@ export function sistemaMaestro(d, gestor = '') {
     // v518 · Las secciones de forma, sin la campaña (con las dos, el modelo las mezclaba).
     cambiar('el MONTO A PEDIR (o lo que paga con la campaña), el ahorro si lo hay, y tu visita', 'el MONTO A PEDIR y tu visita');
     cambiar('1. 💰 la línea con el MONTO A PEDIR (con campaña, la de lo que paga con ella).\n', '1. 💰 la línea con el MONTO A PEDIR.\n');
-    cambiar('4. 🎉 el ahorro de la campaña, si lo hay.\n5. 🤝 el cierre.\n6. 👋 el saludo.\n7. 📅 el cuándo, si va en su propia línea.\n8. ⚠️',
-      '4. 🤝 el cierre.\n5. 👋 el saludo.\n6. 📅 el cuándo, si va en su propia línea.\n7. ⚠️');
+    cambiar('3. 🎉 la línea del ahorro de la campaña, si lo hay.\n4. 🌟 el gancho, en la primera línea.\n5. 🤝 el cierre.\n6. 📅 el cuándo, si va en su propia línea.\n7. ⚠️ una consecuencia real (solo con presión alta).\n8. 👋',
+      '3. 🌟 el gancho, en la primera línea.\n4. 🤝 el cierre.\n5. 📅 el cuándo, si va en su propia línea.\n6. ⚠️ una consecuencia real (solo con presión alta).\n7. 👋');
+    cambiar('(el monto, la visita y la hora, el ahorro)', '(el monto, la visita y la hora)');
     cambiar('- La línea con el MONTO A PEDIR, la del ahorro y la de la hora', '- La línea con el MONTO A PEDIR y la de la hora');
   }
   return s;

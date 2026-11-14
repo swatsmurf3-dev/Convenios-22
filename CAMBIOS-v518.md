@@ -20,10 +20,21 @@ Todo como instrucciones del prompt, sin ejemplos:
     campaña, lo que paga con ella), el ahorro y la visita con la hora;
   - alterna explicación y líneas cortas, nunca un bloque de más de 3 líneas;
   - la petición va sola en su párrafo.
-- **DÓNDE VAN LOS EMOJIS** (sección nueva): en la información importante y en este orden, para que con pocos se
-  queden en lo que más importa: 💰 el monto que pides, 🏠 la visita y la hora, 🌟 el gancho, 🎉 el ahorro (con
-  campaña), 🤝 el cierre, 👋 el saludo, 📅 el cuándo y ⚠️ una consecuencia real. Uno más en cada rango del plan
-  (de 3 a 4, de 4 a 6 y de 6 a 8).
+- **DÓNDE VAN LOS EMOJIS** (sección nueva). Angel: «no obligatorio, pero que vayan en las partes más importantes o que
+  más impacto tienen, ya que los emojis, aunque sea mucho texto, hacen que se centren en eso». El prompt lo explica
+  así (el cliente quizá no lee todo, pero sus ojos se van a los emojis) y los reparte en orden de impacto, para que
+  con pocos se queden en lo que más importa:
+  1. 💰 el monto que pides;
+  2. 🏠 la visita y la hora;
+  3. 🎉 el ahorro (con campaña);
+  4. 🌟 el gancho;
+  5. 🤝 el cierre;
+  6. 📅 el cuándo;
+  7. ⚠️ una consecuencia real;
+  8. 👋 el saludo, solo si ya llevan el suyo todas las importantes.
+  
+  Ninguna línea importante se queda sin emoji por ponérselo al saludo o la presentación. El número no es
+  obligatorio (sigue de aviso); hay uno más en cada rango del plan (de 3 a 4, de 4 a 6 y de 6 a 8).
 - **EL CIERRE** (sección nueva):
   - al final, en su propio párrafo, de 10 a 30 palabras;
   - dos partes: la frase cálida que dice el plan y una despedida cordial con la hora del saludo;
