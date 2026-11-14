@@ -531,6 +531,14 @@ object Gala {
     const val GUARDAR_LECTURA = true
 
     /**
+     * v514 · El total de la campaña de un solo pago que lee el Bluebird llena solo la caja «Oferta
+     * autorizada en PAX» de la hoja Mensaje de ese cliente (la oferta recordada, v450), y «sin
+     * planes de pago» la quita (LecturaPax.ofertaDeLaCampana). false = la caja solo se llena a
+     * mano, como en la v513.
+     */
+    const val OFERTA_DE_LECTURA = true
+
+    /**
      * v507 · Con atraso, los días de atraso se calculan con lo que lee el
      * Bluebird (sugerido − requerido = pago semanal; atraso ÷ pago semanal =
      * pagos atrasados) y el día de pago (LecturaPax.diasCalculados). false = como

@@ -535,6 +535,29 @@ class LecturaPaxTest {
         assertFalse(LecturaPax.esLaAppDelBanco(listOf("Prepárate", "En ruta", "Localiza", "Inicio")))
     }
 
+    /** v514 · El total de la campaña de un solo pago, a la caja de oferta (las fotos de Angel del 14-nov). */
+    @Test fun laCampanaVaALaOferta() {
+        fun j(planes: List<LecturaPax.Plan>, vararg p: LecturaPax.Pantalla) =
+            LecturaPax.Juntada(1000L, emptyMap(), planes, p.toList().ifEmpty { listOf(LecturaPax.Pantalla.PLAN) }, 2000L, "")
+        val unPago = LecturaPax.Plan("Regularizacion Legendaria", 339L, 0L, 339L, "0 semanas", "Ramon Alberto")
+        assertEquals("339", LecturaPax.ofertaDeLaCampana(j(listOf(unPago)), "RAMON ALBERTO CRUZ PEÑA"))
+        // Sin el total leído, el inicial; sin plazo ni semanal leídos, cuenta como un solo pago.
+        assertEquals("339", LecturaPax.ofertaDeLaCampana(j(listOf(unPago.copy(total = null))), "RAMON ALBERTO CRUZ PEÑA"))
+        assertEquals("339", LecturaPax.ofertaDeLaCampana(j(listOf(unPago.copy(semanal = null, plazo = null))), null))
+        // Un plan en semanas no; si también viene el de un solo pago, ese.
+        val enSemanas = LecturaPax.Plan("Regularizacion", 300L, 150L, 900L, "4 semanas", "Ramon Alberto")
+        assertNull(LecturaPax.ofertaDeLaCampana(j(listOf(enSemanas)), "RAMON ALBERTO CRUZ PEÑA"))
+        assertNull(LecturaPax.ofertaDeLaCampana(j(listOf(enSemanas.copy(semanal = 0L))), "RAMON ALBERTO CRUZ PEÑA"))
+        assertEquals("339", LecturaPax.ofertaDeLaCampana(j(listOf(enSemanas, unPago)), "RAMON ALBERTO CRUZ PEÑA"))
+        // El plan de otro cliente no.
+        assertNull(LecturaPax.ofertaDeLaCampana(j(listOf(unPago.copy(para = "Maria Elena"))), "RAMON ALBERTO CRUZ PEÑA"))
+        // Sin cifras, no.
+        assertNull(LecturaPax.ofertaDeLaCampana(j(listOf(unPago.copy(inicial = null, total = null))), null))
+        // «Sin planes de pago» la quita; sin planes leídos y sin ese aviso, nada.
+        assertEquals("", LecturaPax.ofertaDeLaCampana(j(emptyList(), LecturaPax.Pantalla.SIN_PLANES), null))
+        assertNull(LecturaPax.ofertaDeLaCampana(j(emptyList(), LecturaPax.Pantalla.SUGERIDO), null))
+    }
+
     @Test fun losTextosDeLaFicha() {
         val utc = TimeZone.getTimeZone("UTC")
         assertEquals("12:09", LecturaPax.hora(12 * 3_600_000L + 9 * 60_000L, utc))

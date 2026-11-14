@@ -81,6 +81,8 @@ class FichaLecturaGala(
 
     /** v506 · La última escritura en el cliente falló (el estado va en ámbar). */
     private var guardadoFallo = false
+    /** v514 · La última campaña que se anotó en la oferta recordada («cliente:monto»). */
+    private var campanaAnotada = ""
 
     /** El fondo de los dos botones: borde de oro con su toque. */
     private fun fondoBoton(): RippleDrawable {
@@ -193,6 +195,8 @@ class FichaLecturaGala(
             val sinRegla = LecturaPaxNube.sinRegla()
             // v506 · Lo leído, al cliente; el estado lo dice.
             val guardado = guardar(j)
+            // v514 · El total de la campaña, a la caja de oferta de la hoja Mensaje.
+            anotarCampana(j)
             // v505 · Mientras no llega nada, el estado dice por qué (y en ámbar si hay algo que hacer).
             estado.text = LecturaPax.estado(j, sinRegla, TimeZone.getDefault(), guardado)
             val enAmbar = LecturaPax.estadoEsAviso(j, sinRegla) || (guardado != null && guardadoFallo)
@@ -242,6 +246,24 @@ class FichaLecturaGala(
             Traza.anota("FichaLecturaGala.guardar", err)
             guardadoFallo = true
             LecturaPax.noGuardo(err.javaClass.simpleName + ": " + (err.message ?: ""))
+        }
+    }
+
+    /**
+     * v514 · La campaña de un solo pago que leyó el Bluebird, a la oferta recordada de este cliente
+     * (la que llena la caja de la hoja Mensaje). Solo cuando cambia lo leído: si después el gestor
+     * escribe otra en la hoja, un repintado no se la pisa.
+     */
+    private fun anotarCampana(j: LecturaPax.Juntada) {
+        if (!Gala.OFERTA_DE_LECTURA || clienteId.isBlank()) return
+        try {
+            val monto = LecturaPax.ofertaDeLaCampana(j, nombre) ?: return
+            val clave = clienteId + ":" + monto
+            if (clave == campanaAnotada) return
+            campanaAnotada = clave
+            GalaEstado.anotarOferta(ctx, clienteId, monto)
+        } catch (err: Throwable) {
+            Traza.anota("FichaLecturaGala.anotarCampana", err)
         }
     }
 
