@@ -120,7 +120,7 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
     visitaPermitida ? 'Según la nota del gestor, se puede mencionar condicionalmente una visita ' + fechaVisita + '; nunca afirmes que está acordada.' : 'Prohibido anunciar u ofrecer visitas, recepción de pagos o recorrido en su domicilio.',
     parcial ? 'El gestor permitió hablar de un pago parcial; no inventes cifras.' : 'No ofrezcas parciales, cifras distintas ni pagos a convenir.',
     lect.sinHoy ? 'La nota impide afirmar que el pago o visita serán hoy.' : '',
-    c.acuerdo && c.acuerdo.fechaTxt ? 'Acuerdo registrado: ' + c.acuerdo.fechaTxt + (c.acuerdo.montoTxt ? ', ' + c.acuerdo.montoTxt : '') + '.' : '',
+    c.acuerdo && c.acuerdo.fechaTxt ? 'Acuerdo previo verificado: fecha ' + c.acuerdo.fechaTxt + (c.acuerdo.montoTxt ? ', IMPORTE DE ESE ACUERDO ' + c.acuerdo.montoTxt + '.' : '.') + ' Es diferente del importe requerido actual: no atribuyas al acuerdo el importe actual.' : '',
     c.consecuencia && tono === 'alta' && !recado ? 'Consecuencia permitida por los datos: ' + ({ moratorios:'intereses moratorios', buro:'historial de buró', vencimiento:'vencimiento' }[c.consecuencia] || 'ninguna') + '. No agregues más.' : 'No menciones consecuencias sin evidencia.',
     c.oferta && esCobro ? documento('Oferta PAX, con sus condiciones y cifras literales; ES la cifra a solicitar, no el atraso habitual; no calcules ni completes', c.oferta) : '',
     c.nota && !recado ? documento('Contexto interno del gestor: úsalo para decidir qué pedir, nunca para informar al cliente de una etiqueta o suposición sobre él', c.nota) : '',
@@ -183,6 +183,10 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
   if (gestor && !recado && !seguimiento) exigir.push(regla('Banco\\s+Azteca', 'Banco Azteca'));
   if (c.forma === 'comprobante') exigir.push(regla('comprobante|ticket', 'el comprobante'));
   if (c.forma === 'dialogo') exigir.push(regla('¿|\\bsaber\\s+qu[eé]|\\b(?:cu[eé]nteme|plat[ií]queme|qu[eé]\\s+(?:pas[oó]|ocurri[oó]|sucedi[oó]))', 'una pregunta abierta sobre el pago'));
+  if (e.id === 'retomar-acuerdo' && c.acuerdo && c.acuerdo.montoTxt) {
+    const importeAcuerdo = String(c.acuerdo.montoTxt).replace(/\D/g,'');
+    if (importeAcuerdo) exigir.push({ digitos: importeAcuerdo, txt: 'el importe real del acuerdo, distinto del atraso' });
+  }
   if (esCobro && c.oferta) {
     const nums = (c.oferta.match(/\$\s*[\d,.]+/g) || []).map(x => x.replace(/\D/g,'')).filter(Boolean);
     if (nums.length) exigir.push({ alguno: nums, txt: 'algún monto exacto de la oferta autorizada' });
@@ -223,6 +227,7 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
       v: 2, original: true, forma: c.forma, angulo: e.id, tipo: c.tipo, fijas: [], cierre: '', clave: '', claveFlags: '', claveTxt: '',
       preguntas: c.forma !== 'documento', exigir, prohibir, anteriores: anterioresDesdeIA(mem.misMensajes, mem.noRepetir),
       montoEnTexto: (esCobro && c.oferta ? Number((c.cifrasOferta || [])[0]) || 0 : monto > 0 ? monto : 0), cifrasExtra,
+      cuentaVerificada: recado ? '' : texto(c.numCliente),
       ...(lect.cats && lect.cats.length ? { notaLeida: { categorias: lect.cats, cambios: lect.diag, sinLeer: lect.resto } } : {})
     }
   };
