@@ -85,9 +85,10 @@ object LecturaPax {
 
     /**
      * v505 · La versión del lector: si el Bluebird trae otra, la ficha pide instalarle el APK nuevo.
-     * v506: el aviso «no tiene planes de pago» lo reconoce el lector.
+     * v506: el aviso «no tiene planes de pago» lo reconoce el lector. v508: escribe el número de
+     * «Mandar a la PAX» (PaxBluebird.DESDE_VERSION).
      */
-    const val BUILD_LECTOR = "v506"
+    const val BUILD_LECTOR = "v508"
 
     /** Topes al recorrer una pantalla: textos que se toman y nodos que se visitan. */
     const val MAX_TEXTOS = 300

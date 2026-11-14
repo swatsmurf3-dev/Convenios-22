@@ -20,6 +20,9 @@ import com.google.firebase.database.ServerValue
  *   lecturaPax/lector              el latido del lector: {ms, pk (la app del banco),
  *                                  b (su versión), ev, lec, ua, un, up, us (lo último
  *                                  que vio: app, textos, pasos, pantalla)}. v505.
+ *   lecturaPax/teclear · tecleado  v508 · «Mandar a la PAX» por el Bluebird: el
+ *                                  pedido del celular y la respuesta del lector
+ *                                  (PaxBluebird).
  *   lecturaPax/visto               v505 · lo último que el Bluebird vio de una
  *                                  pantalla con cifras que no reconoció (nunca las
  *                                  del domicilio o los teléfonos): {ms, pk, t (el
@@ -64,6 +67,51 @@ object LecturaPaxNube {
 
     /** ¿Firebase negó el nodo? (falta su regla). */
     fun sinRegla(): Boolean = FirebaseNativeBridge.errorDeNodo(LecturaPax.NODO)?.contains("ermission") == true
+
+    /** v508 · El latido del lector del Bluebird, o null si nunca dio señales. */
+    fun lector(): LecturaPax.Lector? = try { LecturaPax.lector(lectura()) } catch (err: Throwable) {
+        Traza.anota("LecturaPaxNube.lector", err)
+        null
+    }
+
+    /**
+     * v508 · Le pide al Bluebird que escriba este número en «Búsqueda de clientes» (PaxBluebird).
+     * Devuelve el id del pedido, o null y por qué no se pudo pedir.
+     */
+    fun pedirTecleo(digitos: String): Pair<String?, String?> {
+        return try {
+            val id = java.util.UUID.randomUUID().toString().substring(0, 8)
+            val e = FirebaseNativeBridge.escribir(
+                "set",
+                LecturaPax.NODO + "/" + PaxBluebird.PEDIDO,
+                conHora(PaxBluebird.aPedido(id, digitos)),
+            ) { error -> if (error != null) Traza.anota("LecturaPaxNube.pedirTecleo", error) }
+            if (e.motivo == null) id to null else null to e.motivo
+        } catch (err: Throwable) {
+            Traza.anota("LecturaPaxNube.pedirTecleo", err)
+            null to (err.javaClass.simpleName + ": " + (err.message ?: ""))
+        }
+    }
+
+    /** v508 · La respuesta del Bluebird a ese pedido, o null si todavía no llega. */
+    fun respuestaTecleo(id: String): PaxBluebird.Respuesta? = try {
+        PaxBluebird.respuesta(lectura())?.takeIf { it.id == id }
+    } catch (err: Throwable) {
+        Traza.anota("LecturaPaxNube.respuestaTecleo", err)
+        null
+    }
+
+    /** v508 · Quita el pedido (ya contestado o sin respuesta a tiempo): el Bluebird ya no lo atiende. */
+    fun quitarPedido() {
+        try {
+            val e = FirebaseNativeBridge.escribir("remove", LecturaPax.NODO + "/" + PaxBluebird.PEDIDO, null) { error ->
+                if (error != null) Traza.anota("LecturaPaxNube.quitarPedido", error)
+            }
+            if (e.motivo != null) Traza.anota("LecturaPaxNube.quitarPedido", e.motivo)
+        } catch (err: Throwable) {
+            Traza.anota("LecturaPaxNube.quitarPedido", err)
+        }
+    }
 
     // ── En el Bluebird ───────────────────────────────────────────────
 
@@ -113,6 +161,15 @@ object LecturaPaxNube {
             escribir(mapOf(LecturaPax.VISTO to conHora(visto), LecturaPax.LECTOR to conHora(latido)), "visto")
         } catch (err: Throwable) {
             Traza.anota("LecturaPaxNube.visto", err)
+        }
+    }
+
+    /** v508 · El Bluebird contesta un pedido de «Mandar a la PAX». */
+    fun responder(r: PaxBluebird.Respuesta) {
+        try {
+            escribir(mapOf(PaxBluebird.RESPUESTA to conHora(PaxBluebird.aRespuesta(r))), "responder")
+        } catch (err: Throwable) {
+            Traza.anota("LecturaPaxNube.responder", err)
         }
     }
 
