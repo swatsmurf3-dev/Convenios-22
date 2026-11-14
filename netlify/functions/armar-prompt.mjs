@@ -315,6 +315,15 @@ import { RECADOS_BANCO, armarRecadoBanco, entradaParaElModelo, variedadSinNombre
 // lo apaga para las herramientas): apagado, la v459 byte por byte (los
 // bancos primero, sin modelo).
 import { IA_CON_EJEMPLOS, armarGestorConEjemplos, PALANCA_ANGEL_EJ, seguimientoDelModelo, variedadConEjemplos } from '../lib/ejemplos-angel.mjs';
+// v510 · El prompt maestro del cobro (Angel: «no quiero ejemplos, quiero un
+// prompt bien diseñado»): en la forma 'cobro' al deudor va primero; si no
+// aplica (el motivo, en el diagnóstico) o lanza, el cobro con los ejemplos de
+// arriba, como en la v509. Su plan (la variedad entre clientes) se guarda en la
+// memoria de TODOS ('iaVar:ficha', `pm`).
+// INTERRUPTOR: PROMPT_MAESTRO en prompt-maestro.mjs (CONVAU_MAESTRO=apagado lo
+// apaga, también para las herramientas): apagado, la v509 idéntica.
+import { PROMPT_MAESTRO, armarMaestro, variedadConPlan } from '../lib/prompt-maestro.mjs';
+const esMaestroIA = g => !!g && typeof g === 'object' && Number(g.v) >= 4 && g.forma === 'maestro';
 // res.ok antes de res.json() (CLAUDE.md §9), con los ejemplos: una página HTML
 // de error (Netlify, Google) se leía como «SyntaxError…» sin su código, y el
 // respaldo necesita el motivo. Apagado, la lectura de la v459.
@@ -1236,7 +1245,10 @@ async function revisarComoElTelefono({ receta, opciones, textoCrudo, cortado, sy
   // de p10 por un «ahorita») o en frases que él no usa. La tercera, con el
   // intento que ya trae, tampoco lo reemplaza por un ejemplo. Apagado, o en
   // otra forma, el bloque de siempre (el del teléfono).
-  const conIntento = IA_CON_EJEMPLOS && esFormaConEjemplosIA(opciones && opciones.gestor);
+  // v510 · El prompt maestro también: la vuelta corrige SOLO lo marcado y deja el
+  // mismo PLAN (si escribe desde cero, se pierde el plan que lo hace distinto).
+  const conMaestro = esMaestroIA(opciones && opciones.gestor);
+  const conIntento = (IA_CON_EJEMPLOS && esFormaConEjemplosIA(opciones && opciones.gestor)) || conMaestro;
   // r4 · Si lo marcado es el calco de un ejemplo, todo el intento es lo que
   // hay que cambiar: «cambia SOLO lo marcado y deja lo demás» lo dejaba igual
   // (en la fase real 2, d27 salió 100 % p11 en las tres vueltas y d03 se fue
@@ -1244,6 +1256,12 @@ async function revisarComoElTelefono({ receta, opciones, textoCrudo, cortado, sy
   // reescrito sin esa guía, salió con «estatus», «saldo vencido», «efectuó»).
   const conSuIntento = (bloque, extra) => {
     if (!conIntento) return bloque;
+    if (conMaestro) {
+      if (extra) return String(bloque).replace(INTENTO_TERCERA_RX, 'Tu intento anterior volvió a fallar. Este fue:')
+        + '\nCambia SOLO lo que se marcó arriba y deja lo demás igual, con el mismo PLAN.';
+      const intentoM = String(textoCrudo || '').trim().slice(0, 1800);
+      return intentoM ? bloque + `\nTu intento fue este:\n«${intentoM}»\nCambia SOLO lo que se marcó arriba y deja lo demás igual, con el mismo PLAN, los mismos emojis y los mismos saltos de línea.` : bloque;
+    }
     const calco = CALCO_CORRECCION_RX.test(String(bloque));
     const llano = 'Con palabras sencillas de todos los días, como en un mensaje de WhatsApp, no de oficina.';
     if (extra) return calco ? String(bloque) + '\n' + llano
@@ -1617,7 +1635,7 @@ async function responderFinal(entrada, prompts, apiKey, t0, delCrudo, banco = nu
   // siempre: la segunda petición no escribe memoria (MensajeNativo.kt no la
   // aplica; con respaldo no se aplaza). Apagado, como en la v459.
   // (Solo en las formas con los ejemplos: fuera, encendido = apagado byte por byte.)
-  const jsonMem = IA_CON_EJEMPLOS && esFormaConEjemplosIA(prompts.gestor) && final.ok && !final.pendiente && final.texto && final.texto !== lectura.texto
+  const jsonMem = ((IA_CON_EJEMPLOS && esFormaConEjemplosIA(prompts.gestor)) || esMaestroIA(prompts.gestor)) && final.ok && !final.pendiente && final.texto && final.texto !== lectura.texto
     ? { candidates: [{ content: { role: 'model', parts: [{ text: final.texto }] }, finishReason: 'STOP' }], modelVersion: modelo } : json;
   const sc = salidaDelCrudo(delCrudo, prompts, jsonMem, final, modelo);
   if (final.correccion) final.correccion.diag = sc.base;
@@ -1628,6 +1646,14 @@ async function responderFinal(entrada, prompts, apiKey, t0, delCrudo, banco = nu
   // en el banco, el nombre del cliente fuera de la memoria de TODOS (el modelo
   // imita «Hola, Judith, …»).
   const g = prompts.gestor;
+  // v510 · El prompt maestro: el plan que salió, al frente de los recientes de
+  // TODOS los clientes (la variedad); el nombre del cliente fuera de la memoria
+  // de todos (un saludo sin trato lo dejaría en FRASES YA USADAS de otros).
+  if (prompts.maestroAviso) sc.extras.diagnostico = (sc.extras.diagnostico ? sc.extras.diagnostico + '\n\n' : '') + 'PROMPT MAESTRO\n  ' + prompts.maestroAviso + '\n  salió con los ejemplos de Angel (la v509)';
+  if (esMaestroIA(g)) {
+    sc.extras.memoriaEscrita = variedadSinNombreBanco(sc.extras.memoriaEscrita, g.nombreSaludo);
+    if (final.texto && !final.pendiente) sc.extras.memoriaEscrita = variedadConPlan(sc.extras.memoriaEscrita, g.plan);
+  }
   if (g && g.forma === 'angel') {
     sc.extras.memoriaEscrita = variedadSinNombreBanco(sc.extras.memoriaEscrita, g.nombreSaludo);
     // r3 · Los ejemplos que vio, al frente de los recientes de TODOS los clientes.
@@ -1776,7 +1802,21 @@ export const handler = async (event) => {
   }
 
   let prompts;
-  try {
+  // v510 · El prompt maestro, primero en el cobro al deudor (sin el plan del
+  // recado). Si no aplica, el motivo viaja al diagnóstico; si lanza, el error,
+  // y el cobro sigue con los ejemplos (la v509).
+  let maestroAviso = '';
+  if (PROMPT_V3 && PROMPT_MAESTRO && !planRecado && !(entrada.tipo && entrada.tipo !== 'cobranza')) {
+    try {
+      const porque = {};
+      prompts = armarMaestro(entradaParaElModelo(entrada), { crudo: delCrudo ? delCrudo.crudo : null, porque }) || undefined;
+      if (!prompts) maestroAviso = 'no aplica: ' + (porque.motivo || 'sin motivo');
+    } catch (e) {
+      prompts = undefined;
+      maestroAviso = 'falló: ' + String((e && e.message) || e || 'error desconocido');
+    }
+  }
+  if (!prompts) try {
     // v423: el prompt del gestor va primero cuando aplica (armarGestorIA
     // devuelve null si no); si no, el armador de siempre. v424: también antes
     // que los prompts del crudo del número libre (los de negociación no
@@ -1789,6 +1829,8 @@ export const handler = async (event) => {
     // v460 (fase 2): en el recado, con su plan (promptRecadoAngel).
     prompts = (PROMPT_V3 && armarGestorConEjemplos(entradaParaElModelo(entrada), { crudo: delCrudo ? delCrudo.crudo : null, recado: planRecado })) || promptsDelCrudo || armador(entrada);
     if (planRecadoError && prompts && !prompts.ejemplosError) prompts = { ...prompts, ejemplosError: 'el plan del recado: ' + planRecadoError };
+    // v510 · Por qué no salió con el prompt maestro (solo en el cobro al deudor).
+    if (maestroAviso && prompts && prompts.gestor && prompts.gestor.forma === 'angel') prompts = { ...prompts, maestroAviso };
   } catch (e) {
     // Un fallo aquí NO debe dejar al gestor sin mensaje: el teléfono
     // conserva su propio camino y puede armarlo él mismo. Por eso se

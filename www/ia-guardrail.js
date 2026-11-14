@@ -694,7 +694,85 @@ function vGestorCopia(texto, g) {
 //   fijas       la base, que se copia tal cual (entrada, presentación, monto…)
 //   cierre      su cierre, tal cual
 //   clave       el ángulo, como fuente de regex (lo que no puede faltar)
+// ── v510 · EL PROMPT MAESTRO DEL COBRO (netlify/lib/prompt-maestro.mjs) ──
+// Lo que el prompt pide y la revisión hace cumplir (crítico: dispara la vuelta
+// de corrección con el motivo). Las cifras ajenas las tumba vCifras con las de
+// los datos (g.cifrasExtra); las frases ajenas y las muletillas, sus revisiones
+// de siempre. Aquí lo propio del maestro (g.maestro):
+//   · la petición: una pregunta con el monto a pedir;
+//   · la hora a la que puede atenderte (con visita);
+//   · con campaña: el ahorro, «siempre que siga disponible», el domicilio, y el
+//     ahorro nunca frente al requerido;
+//   · «No sé si ya pagó» sin campaña: el comprobante;
+//   · de noche (para mañana): ningún «hoy» suelto;
+//   · nunca: los días de atraso ni cuántos pagos, desglose, dónde anda (salvo la
+//     nota), «¿cómo está?», «gestor asignado», ni lo ya dicho a este cliente.
+// Los emojis y el largo, de aviso: no repiten el mensaje.
+const DIAS_ATRASO_MAESTRO_RX = /\bd[ií]as?\s+de\s+atraso\b|\b\d+\s*d[ií]as?\s+(?:atrasad|vencid)|\b\d+\s+(?:pagos?|semanas?|abonos?)\s+(?:atrasad|vencid|pendient|de\s+atraso)/i;
+const DESGLOSE_MAESTRO_RX = /\b(?:moratorios?|intereses?)\s+(?:de|por)\s+\*?\$|\$\s?[\d,]+\*?\s+(?:son\s+|de\s+|en\s+|corresponden\s+a\s+)?(?:intereses|moratorios?)\b|\bcapital\b/i;
+const DONDE_MAESTRO_RX = /\b(?:sector|recorrido|mi\s+ruta|en\s+mi\s+ruta|ando\s+(?:por|cerca|en\s+su)|estoy\s+cerca|ando\s+trabajando|estar[eé]\s+trabajando|por\s+su\s+zona|en\s+su\s+zona|su\s+colonia)\b/i;
+const COMO_ESTA_MAESTRO_RX = /¿\s*(?:y\s+)?c[oó]mo\s+(?:est[aá]|se\s+encuentra|ha\s+estado|le\s+ha\s+ido|le\s+va|va\s+todo)\b/i;
+const ASIGNADO_MAESTRO_RX = /\bgestora?\s+asignad[oa]|\bcuenta\s+asignada\b|\btengo\s+asignad/i;
+const DISPONIBLE_MAESTRO_RX = /\bsig(?:a|ue)\s+(?:estando\s+)?disponible|\bmientras\s+(?:la\s+campa[ñn]a\s+)?(?:siga|est[eé])\s+(?:vigente|disponible)|\bsiempre\s+que\s+(?:la\s+campa[ñn]a\s+)?(?:siga|contin[uú]e)\b/i;
+const EMOJI_MAESTRO_RX = /\p{Extended_Pictographic}/gu;
+const PALABRAS_MAESTRO = { corto: [60, 90], normal: [110, 160], detallado: [170, 240] };
+
+function vGestorMaestro(texto, g) {
+  const t = String(texto || '');
+  const plano = t.replace(/\*/g, '');
+  const m = g.maestro && typeof g.maestro === 'object' ? g.maestro : {};
+  const fallos = [];
+  const segmentos = plano.split(/(?<=[.!?])\s+|\n+/).map(x => x.trim()).filter(Boolean);
+  const digitosDe = x => String(x).replace(/\D/g, '');
+  const pedir = Math.round(Number(m.pedir) || 0);
+  const conMonto = (s, n) => digitosDe(s).includes(String(n));
+  if (pedir > 0 && !segmentos.some(s => s.includes('?') && conMonto(s, pedir))) {
+    fallos.push(`La petición tiene que ser UNA pregunta que lleve en la misma frase el monto a pedir (*$${pedir.toLocaleString('es-MX')}*) y el cuándo`);
+  }
+  if (m.visita && !/\bqu[eé]\s+hora\b|\bhorario\b/i.test(plano)) fallos.push('Falta preguntarle a qué hora puede atenderte en su domicilio');
+  if (m.conCampana) {
+    const ahorro = Math.round(Number(m.ahorro) || 0);
+    if (ahorro > 0 && !digitosDe(plano).includes(String(ahorro))) fallos.push(`Falta el ahorro frente a lo normal (*$${ahorro.toLocaleString('es-MX')}*)`);
+    if (/ahorr\w*[^.!?\n]{0,60}\brequerido\b/i.test(plano)) fallos.push('El ahorro es frente a lo normal (su pago sugerido), no frente al requerido');
+    if (!DISPONIBLE_MAESTRO_RX.test(plano)) fallos.push('Falta decir que la campaña se activa siempre que siga disponible');
+    if (m.visita && !/\bdomicilio\b/i.test(plano)) fallos.push('Falta que pasas a su domicilio a recibir el abono para activar la campaña');
+  }
+  if (m.comprobante && !/\bcomprobante\b/i.test(plano)) fallos.push('Falta lo del comprobante: que, si ya realizó su pago, te lo mande');
+  if (m.cuandoManana) {
+    const suelto = segmentos.find(s => /\bhoy\b/i.test(s) && !/\bma[ñn]ana\b/i.test(s));
+    if (suelto) fallos.push(`Es para mañana: quita el «hoy» de «${suelto.slice(0, 80)}»`);
+  }
+  if (DIAS_ATRASO_MAESTRO_RX.test(plano)) fallos.push('No digas los días de atraso ni cuántos pagos debe');
+  if (DESGLOSE_MAESTRO_RX.test(plano)) fallos.push('No desgloses la deuda (moratorios, intereses o capital)');
+  if (!m.notaDondeAndas && DONDE_MAESTRO_RX.test(plano)) fallos.push('No digas dónde andas (zona, sector, recorrido, ruta o que estás cerca)');
+  if (COMO_ESTA_MAESTRO_RX.test(plano)) fallos.push('Sin preguntarle cómo está');
+  if (ASIGNADO_MAESTRO_RX.test(plano)) fallos.push('No digas que eres su gestor asignado: eres gestor de cobranza');
+  const sinCifras = (x, marca) => String(x || '').replace(/[#$*]?\d[\d.,\-\s]*/g, ' ' + marca + ' ');
+  const copia = Array.isArray(m.anteriores) && m.anteriores.length
+    ? frasesCompartidasIA(sinCifras(t, 'qqcifraqq'), m.anteriores.map(a => sinCifras(a, 'zzdatozz')), 9) : '';
+  if (copia) fallos.push('Ya se lo dijiste igual en otro mensaje («' + copia + '»): dilo con otras palabras');
+  return fallos.length
+    ? res('gestor', 'critico', false, fallos.join(' | ') + '.')
+    : res('gestor', 'critico', true);
+}
+
+/** v510 · Los emojis y el largo del plan del maestro: aviso, no repiten el mensaje. */
+function vGestorMaestroForma(texto, g) {
+  const m = g.maestro && typeof g.maestro === 'object' ? g.maestro : {};
+  const t = String(texto || '');
+  const notas = [];
+  const n = (t.match(EMOJI_MAESTRO_RX) || []).length;
+  const [emin, emax] = Array.isArray(m.emojis) ? m.emojis : [0, 99];
+  if (n < emin - 1 || n > emax + 1) notas.push(`trae ${n} emojis y el plan pedía de ${emin} a ${emax}`);
+  if (/\p{Extended_Pictographic}️?\s*\p{Extended_Pictographic}/u.test(t)) notas.push('dos emojis juntos');
+  const palabras = t.split(/\s+/).filter(w => /\p{L}/u.test(w)).length;
+  const r = PALABRAS_MAESTRO[m.extension];
+  if (r && (palabras < Math.round(r[0] * 0.75) || palabras > Math.round(r[1] * 1.25))) notas.push(`trae ${palabras} palabras y la extensión pide de ${r[0]} a ${r[1]}`);
+  return notas.length ? res('gestor_largo', 'aviso', false, 'Del plan: ' + notas.join('; ') + '.') : res('gestor_largo', 'aviso', true);
+}
+
 function vGestor(texto, g) {
+  if (Number(g.v) >= 4 && g.forma === 'maestro') return vGestorMaestro(texto, g);
   if (Number(g.v) >= 3 && g.forma === 'angel') return vGestorAngel(texto, g);
   const t = String(texto || '');
   const fallos = [];
@@ -1532,7 +1610,7 @@ export function validarSalidaIA(texto, opciones) {
     resultados.push(vRepeticion(cuerpo, o.previos));
     resultados.push(vPegado(cuerpo, o.notaOferta));
     if (o.gestor && typeof o.gestor === 'object') resultados.push(vGestor(cuerpo, o.gestor));
-    if (o.gestor && typeof o.gestor === 'object' && Number(o.gestor.v) >= 2) resultados.push(vGestorLargo(cuerpo, o.gestor));
+    if (o.gestor && typeof o.gestor === 'object' && Number(o.gestor.v) >= 2) resultados.push(o.gestor.forma === 'maestro' ? vGestorMaestroForma(cuerpo, o.gestor) : vGestorLargo(cuerpo, o.gestor));
     if (o.gestor && typeof o.gestor === 'object' && Number(o.gestor.v) >= 3 && (o.gestor.forma === 'angel' || (Array.isArray(o.gestor.textosEjemplo) && o.gestor.textosEjemplo.length))) resultados.push(vGestorCopia(cuerpo, o.gestor));
   }
 
