@@ -448,8 +448,8 @@ export function bloqueDatos(d) {
   if (conSugerido && d.semanal > 0) L.push('Su siguiente pago semanal: ' + pesos(d.semanal));
   if (d.conCampana) {
     L.push('Campaña: ' + (d.campana.nombre ? d.campana.nombre : 'de regularización'));
-    L.push('Con la campaña paga (en un solo pago): ' + pesos(d.campana.total));
-    if (d.ahorro > 0) L.push('Ahorro frente a su pago sugerido: ' + pesos(d.ahorro));
+    L.push('Con la campaña paga, en un solo pago: ' + pesos(d.campana.total));
+    if (d.ahorro > 0) L.push('Se ahorra: ' + pesos(d.ahorro) + (d.normal > 0 ? ' (frente a su pago sugerido de ' + pesos(d.normal) + ')' : ''));
     if (d.menosQueRequerido > 0) L.push(`Además: paga ${pesos(d.menosQueRequerido)} menos que su pago requerido de ${pesos(d.requerido)}`);
     else if (d.masQueRequerido > 0) L.push(`Además: con solo ${pesos(d.masQueRequerido)} más que su pago requerido de ${pesos(d.requerido)} deja cubierto también su siguiente pago`);
   }
@@ -541,11 +541,25 @@ const EMOJI_RX = /\p{Extended_Pictographic}️?/gu;
 const EMOJIS_DEL_PROMPT = new Set(['👋', '🌟', '💰', '✅', '🏠', '📅', '🤝', '⚠']);
 const ETIQUETA_PLAN_RX = /^(\s*(?:\p{Extended_Pictographic}️?\s*)*)\b[HEAGPVLMC][1-7]\b[:.)]?\s+/u;
 
+// Lo que la revisión marcaría como fórmula gastada y el código puede quitar sin
+// cambiar lo que dice el mensaje (en la prueba real, «Quedo a sus órdenes» en 5
+// de 32 primeras vueltas): la oración que empieza con ella, o el pedazo que va
+// detrás de una coma o de una «y». Lo que no se reconoce aquí lo corrige la vuelta.
+const A_SUS_ORDENES = String.raw`(?:siempre\s+)?(?:quedo\s+|estoy\s+|me\s+pongo\s+|me\s+encuentro\s+)?a\s+sus\s+[oó]rdenes\b`;
+const INICIO_ORACION = String.raw`((?:^|\n)[ \t]*(?:\p{Extended_Pictographic}\uFE0F?[ \t]*)?|[.!?][ \t]+)`;
+export function sinFormulasMaestro(texto) {
+  return String(texto || '')
+    .replace(new RegExp(String.raw`\b(q)uedo\s+a\s+sus\s+[oó]rdenes\s+y\s+`, 'gi'), (x, q) => q + 'uedo ')
+    .replace(new RegExp(INICIO_ORACION + A_SUS_ORDENES + String.raw`[^.!?\n]*[.!?]?[ \t]*`, 'giu'), '$1')
+    .replace(new RegExp(String.raw`[ \t]*(?:[,;][ \t]*(?:y[ \t]+)?|[ \t]+y[ \t]+)` + A_SUS_ORDENES + String.raw`[^.!?\n]*`, 'gi'), '')
+    .replace(new RegExp(INICIO_ORACION + String.raw`recuerde\s+que\s+(\p{L})`, 'giu'), (x, a, b) => a + b.toUpperCase());
+}
+
 export function limpiarMaestro(texto, g) {
   const m = (g && g.maestro) || {};
   const max = Array.isArray(m.emojis) ? Number(m.emojis[1]) || 7 : 7;
   let usados = 0;
-  const lineas = String(texto || '').split('\n').map(linea => {
+  const lineas = sinFormulasMaestro(texto).split('\n').map(linea => {
     let l = linea.replace(ETIQUETA_PLAN_RX, '$1');
     let cabeza = '';
     const m0 = l.match(/^\s*((?:\p{Extended_Pictographic}️?\s*)+)/u);
@@ -567,5 +581,7 @@ export function limpiarMaestro(texto, g) {
     vistos.add(k);
     return true;
   });
-  return unicas.join('\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  const out = unicas.join('\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  // Sin punto al final, el teléfono avisa «puede estar cortado».
+  return /[\p{L}\d)*]$/u.test(out) ? out + '.' : out;
 }
