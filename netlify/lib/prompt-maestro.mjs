@@ -102,7 +102,7 @@ LA VISITA
 
 CÓMO SE ESCRIBE
 - Español de México, siempre de usted. Cálido y seguro. Frases cortas. Párrafos de 1 a 3 líneas separados por una línea en blanco.
-- Emojis: los que diga el PLAN (sin contar las ✅ de una lista). Cada uno al principio de un párrafo o de una línea, nunca en medio de una frase ni dos juntos. Cada uno solo para lo suyo: 👋 el saludo · 🌟 el gancho o la oportunidad · 💰 el ahorro o la cifra que le conviene · ✅ un beneficio · 🏠 la visita · 📅 el cuándo · 🤝 la petición o el cierre · ⚠️ una consecuencia real. No uses otros.
+- Emojis: los que diga el PLAN (sin contar las ✅ de una lista). Cada uno al principio de un párrafo o de una línea, nunca en medio de una frase ni dos juntos. Cada uno solo para lo suyo: 👋 el saludo · 🌟 el gancho o la oportunidad · 💰 la cifra que le conviene · ✅ un beneficio · 🏠 la visita · 📅 el cuándo · 🤝 la petición o el cierre · ⚠️ una consecuencia real. No uses otros.
 - Una lista va en líneas que empiezan con ✅; nunca con guiones, puntos ni números.
 - Signos de exclamación: de 1 a 3, en el gancho o en un beneficio; nunca junto a lo que debe.
 - Las cifras en negritas de WhatsApp, con un asterisco de cada lado: *$1,367*.
@@ -150,6 +150,36 @@ ANTES DE ENTREGAR, REVISA
 
 LO QUE ENTREGAS
 Solo el texto del mensaje, listo para WhatsApp: sin comillas, sin títulos, sin explicaciones y sin opciones.`;
+
+/**
+ * El prompt de ESTE mensaje: solo la sección que toca (con campaña o sin ella).
+ * Con las dos, el modelo las mezclaba: en la prueba real, sin campaña escribió
+ * «lo activo desde mi equipo, siempre que la campaña siga disponible».
+ */
+export function sistemaMaestro(d, gestor = '') {
+  let s = gestor ? SISTEMA_MAESTRO.replaceAll('{GESTOR}', gestor)
+    : SISTEMA_MAESTRO.replace('Eres {GESTOR}, gestor', 'Eres el gestor').replaceAll('{GESTOR}, gestor de cobranza', 'gestor de cobranza');
+  const quitar = (desde, hasta) => {
+    const i = s.indexOf(desde), j = s.indexOf(hasta, i + 1);
+    if (i < 0 || j < 0) throw new Error('sistemaMaestro: no está «' + desde.trim() + '»');
+    s = s.slice(0, i) + s.slice(j);
+  };
+  const cambiar = (a, b) => {
+    if (!s.includes(a)) throw new Error('sistemaMaestro: no está «' + a.slice(0, 40) + '»');
+    s = s.replace(a, b);
+  };
+  if (d && d.conCampana) {
+    quitar('SIN CAMPAÑA\n', 'LA VISITA\n');
+    cambiar('- «No sé si ya pagó» sin campaña: va lo del comprobante.\n', '');
+  } else {
+    quitar('CON CAMPAÑA (en el orden del PLAN)\n', 'SIN CAMPAÑA\n');
+    cambiar('SIN CAMPAÑA\n- No hay campaña, promoción, ahorro ni nada que activar: no los menciones.\n',
+      'LO QUE PIDES\n- Lo que ofreces es solo su pago y tu visita: no hay ningún beneficio extra que ofrecer.\n');
+    cambiar('- Con campaña: van a) y e), con «siempre que siga disponible»; b), c) y d) si vienen sus datos.\n', '');
+    cambiar('- «No sé si ya pagó» sin campaña: va lo del comprobante.', '- «No sé si ya pagó»: va lo del comprobante.');
+  }
+  return s;
+}
 
 // ═════════════════════════════════════════════════════════════════
 // EL PLAN: la variedad entre clientes
@@ -454,8 +484,7 @@ export function armarMaestro(entrada, { crudo = null, ahora, porque = {} } = {})
   const o = e.opciones || {};
   const mem = e.memoria || {};
   const gestor = String(o.nombreGestor || '').trim();
-  const sistema = gestor ? SISTEMA_MAESTRO.replaceAll('{GESTOR}', gestor)
-    : SISTEMA_MAESTRO.replace('Eres {GESTOR}, gestor', 'Eres el gestor').replaceAll('{GESTOR}, gestor de cobranza', 'gestor de cobranza');
+  const sistema = sistemaMaestro(d, gestor);
 
   const recientes = planesRecientesDe(crudo);
   const plan = elegirPlan(d, recientes, (c.semilla || '') + '|' + d.hoyFecha);
