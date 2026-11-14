@@ -29,7 +29,7 @@ function elegir(c, memoria, fecha) {
     'Una confirmación clara, sin pedir comprobante ni prometer cambios de registro.',
     'Notificación sencilla y respetuosa, con el importe exacto si está disponible.');
   if (c.oferta) return fijo('alternativa-pax',
-    'Hacer comprensible el beneficio y alcance exactos de lo autorizado en PAX.',
+    'Hacer comprensible el beneficio y alcance exactos de una alternativa autorizada.',
     'Preguntar si desea atender la alternativa con la cantidad autorizada.',
     'Explicar qué cubre y qué no, sin convertir regularización en liquidación.');
   if (c.tipo === 'molesto') return fijo('reducir-friccion',
@@ -112,7 +112,7 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
     'Modalidad: ' + c.forma + '; situación: ' + c.situacion + '; presión: ' + tono + '; extensión: ' + c.extension + '.',
     'Cliente: ' + (recado ? texto(c.aQuien || c.nombre) : texto(c.nombre)) + '. Trato: ' + [c.trato,c.saludo].filter(Boolean).join(' ') + '.',
     c.numCliente && !recado && c.forma !== 'comprobante' ? 'Cuenta: ' + c.numCliente + '.' : '',
-    c.oferta && esCobro ? 'El pago autorizado para este mensaje está únicamente en la oferta PAX que se incluye abajo, no en el atraso habitual.' : monto > 0 ? 'IMPORTE autorizado para mencionar: ' + dinero(monto) + (c.sugerido ? ' (pago sugerido).' : ' (atraso/pago requerido).') : 'No hay importe autorizado para mencionar.',
+    c.oferta && esCobro ? 'El pago autorizado para este mensaje está únicamente en la alternativa documentada abajo, no en el atraso habitual.' : monto > 0 ? 'IMPORTE autorizado para mencionar: ' + dinero(monto) + (c.sugerido ? ' (pago sugerido).' : ' (atraso/pago requerido).') : 'No hay importe autorizado para mencionar.',
     c.diaPago && esCobro ? 'Día de pago registrado: ' + c.diaPago + '. ' + (coincidePago ? (destacarDiaPago ? 'Hoy coincide con el día de pago; úsalo solo si ayuda a plantear la pregunta.' : 'Hoy coincide, pero no necesitas mencionarlo: prioriza la situación particular y la respuesta.') : 'NO coincide con hoy: prohibido afirmar que hoy es su día de pago.') : '',
     c.tipo === 'noContesta' ? 'La nota indica falta de respuesta: no se lo reclames.' : '',
     c.tipo === 'molesto' ? 'Contacto delicado: evita insistir. Esta categoría es INTERNA; no reveles que la nota registra molestia, ni afirmes lo que sintió o si te comuniqué antes.' : '',
@@ -122,7 +122,7 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
     lect.sinHoy ? 'La nota impide afirmar que el pago o visita serán hoy.' : '',
     c.acuerdo && c.acuerdo.fechaTxt ? 'Acuerdo previo verificado: fue el ' + c.acuerdo.fechaTxt + (c.acuerdo.montoTxt ? ', por IMPORTE DE ESE ACUERDO ' + c.acuerdo.montoTxt + '.' : '.') + ' No digas que esa fecha es HOY si no coincide, ni atribuyas al acuerdo el importe requerido actual.' : '',
     c.consecuencia && tono === 'alta' && !recado ? 'Consecuencia permitida por los datos: ' + ({ moratorios:'intereses moratorios', buro:'historial de buró', vencimiento:'vencimiento' }[c.consecuencia] || 'ninguna') + '. No agregues más.' : 'No menciones consecuencias sin evidencia.',
-    c.oferta && esCobro ? documento('Oferta PAX, con sus condiciones y cifras literales; ES la cifra a solicitar, no el atraso habitual; no calcules ni completes', c.oferta) : '',
+    c.oferta && esCobro ? documento('Beneficio autorizado, con sus condiciones y cifras literales; ES la cifra a solicitar, no el atraso habitual; no calcules ni completes', c.oferta) : '',
     c.nota && !recado ? documento('Contexto interno del gestor: úsalo para decidir qué pedir, nunca para informar al cliente de una etiqueta o suposición sobre él', c.nota) : '',
     recado && c.notaRecado ? documento('Nota del recado, no divulgar datos de crédito', c.notaRecado) : ''
   ].filter(Boolean);
@@ -153,7 +153,8 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
     'Termina después de pedir la respuesta o el comprobante cuando baste; no añadas por inercia un cierre genérico como Quedo atento.',
     'No afirmes que ya hiciste una llamada, visita o dejaste un recado si el gestor no lo confirmó. Ante una referencia nunca digas que escribes de parte del titular ni pidas teléfonos personales nuevos.',
     'No repitas el nombre completo del cliente ni describas el día de la semana solo para rellenar. Usa su nombre de pila cuando sea seguro.',
-    'Nunca inventes campañas, descuentos, plazos, visitas, compromisos, beneficios, cargos o consecuencias legales. No conviertas un pago autorizado en pago único salvo que el PAX diga expresamente único.',
+    'Nunca inventes campañas, descuentos, plazos, visitas, compromisos, beneficios, cargos o consecuencias legales. No conviertas un pago autorizado en pago único salvo que la oferta documentada diga expresamente único.',
+    'No menciones sistemas internos como PAX ni marcas, instituciones o empresas distintas de Banco Azteca. No inventes a nombre de quién te comunicas.',
     'No digas que andas por la zona, sector, recorrido, ruta, rumbo ni colonia. No digas que eres gestor asignado.',
     'No preguntes cómo está o cómo le ha ido. Sin emojis, firma, listas ni explicaciones meta.',
     'Menciona solo importes y condiciones autorizados; no hagas cálculos ni ofrezcas parcial sin autorización.',
@@ -197,6 +198,8 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
   const prohibir = [
     regla('\\b(?:zona|sector|recorrido|colonia|rumbo|ruta)\\b', 'no se informa de dónde anda el gestor'),
     regla('\\bgestor\\s+asignado\\b', 'no eres gestor asignado'),
+    regla('\\bPAX\\b', 'no se revela el nombre de los sistemas internos'),
+    regla('\\b(?:Fincom[uú]n|Financiera\\s+(?:Independencia|Monte\\s+de\\s+Piedad)|Banorte|BBVA|Bancoppel|Coppel|Santander|Banamex|Citibanamex|HSBC|Scotiabank|Inbursa|Banco\\s+(?!Azteca\\b)[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+)\\b', 'no nombrar una institución financiera distinta de Banco Azteca'),
     regla('\\b(?:c[oó]mo\\s+est[aá]|c[oó]mo\\s+le\\s+ha\\s+ido)\\b', 'no se pregunta cómo está'),
     regla('\\b(?:orden\\s+judicial|embargo\\s+inmediato)\\b', 'sin amenazas inventadas')
   ];
@@ -211,6 +214,7 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
   if (esCobro && c.oferta && !/pago\\s+[uú]nico|un\\s+solo\\s+pago/i.test(c.oferta)) prohibir.push(regla('\\bpago\\s+[uú]nico\\b', 'PAX no autoriza presentarlo como pago único'));
   if (esCobro && c.oferta && !/de\\s+inmediato|inmediata/i.test(c.oferta)) prohibir.push(regla('\\bde\\s+inmediato\\b', 'PAX no dice que se aplica inmediatamente'));
   if (esCobro && c.oferta && !/saldo\\s+(?:pendiente|total)|cubre\\s+(?:la\\s+)?totalidad/i.test(c.oferta)) prohibir.push(regla('\\b(?:cubre|paga|liquida)\\s+(?:su|el|todo\\s+su)\\s+saldo\\s+(?:pendiente|total)\\b', 'no interpretar regularización como cubrir o liquidar todo el saldo'));
+  if (tono === 'alta' && c.consecuencia === 'buro') prohibir.push(regla('\\b(?:evitar\\s+(?:registros?|reportes?)\\s+negativos?|afecta\\s+(?:de\\s+manera\\s+directa|directamente))\\b', 'no convertir la referencia a buró en una amenaza de resultado negativo'));
   if (c.forma === 'recado') {
     prohibir.push(regla('\\b(?:Banco\\s+Azteca|cr[eé]dito|cobranza|deuda|deudor|atraso|abono|pago|moratorios|bur[oó])\\b|\\$\\s*\\d', 'no revelar la deuda a la referencia'));
     prohibir.push(regla('\\b(?:dej[eé]\\s+(?:un\\s+)?recado|no\\s+(?:me\\s+)?fue\\s+posible\\s+localizarlo|me\\s+comuniqu[eé]\\s+(?:hoy|antes)|de\\s+parte\\s+del\\s+(?:se[ñn]or|titular)|facilitar(?:nos)?\\s+(?:alg[uú]n|un|la\\s+manera)\\s+(?:medio|n[uú]mero|de\\s+comunicarnos)|facilitar(?:nos)?\\s+la\\s+manera\\s+de\\s+comunicarnos)\\b', 'no inventar gestiones previas, actuar en nombre del titular ni pedir teléfonos nuevos a referencias'));
