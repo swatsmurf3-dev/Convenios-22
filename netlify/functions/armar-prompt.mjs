@@ -324,6 +324,10 @@ import { IA_CON_EJEMPLOS, armarGestorConEjemplos, PALANCA_ANGEL_EJ, seguimientoD
 // apaga, también para las herramientas): apagado, la v509 idéntica.
 import { PROMPT_MAESTRO, armarMaestro, variedadConPlan, limpiarMaestro, repararMaestroIA } from '../lib/prompt-maestro.mjs';
 const esMaestroIA = g => !!g && typeof g === 'object' && Number(g.v) >= 4 && g.forma === 'maestro';
+// v511 · OpenAI escribe el cobro del prompt maestro si está prendido en Netlify
+// (OPENAI_API_KEY, CONVAU_OPENAI_MODELO y CONVAU_MODELO=openai); si falla, Gemini
+// (llamarRedaccion, abajo). INTERRUPTOR: USAR_OPENAI en lib/openai.mjs.
+import { configOpenAI, llamarOpenAI, textoDeRespuesta, motivoOpenAI, PREFIJO_OPENAI } from '../lib/openai.mjs';
 // res.ok antes de res.json() (CLAUDE.md §9), con los ejemplos: una página HTML
 // de error (Netlify, Google) se leía como «SyntaxError…» sin su código, y el
 // respaldo necesita el motivo. Apagado, la lectura de la v459.
@@ -966,6 +970,36 @@ async function llamarGemini(systemPrompt, contenidos, apiKey, modeloPedido, tipo
   }
 }
 
+// ─────────────────────────────────────────────────────────────────
+// v511 · QUIÉN ESCRIBE: OpenAI (el cobro del prompt maestro, si está prendido)
+// o Gemini (todo lo demás, y el respaldo de OpenAI)
+// ─────────────────────────────────────────────────────────────────
+// Mismo reloj de 8.5 s para los dos: OpenAI tiene el total menos
+// RESERVA_GEMINI_MS, para que, si falla o no contesta, Gemini alcance a
+// escribir ese mensaje con lo que queda (si quedan menos de MIN_GEMINI_MS, el
+// error sigue su camino: con banco, el banco). El modelo 'openai:…' viaja en
+// el paquete de la corrección aplazada: apagado OpenAI, esa vuelta la escribe
+// Gemini con su modelo de siempre. `openaiFallo` dice por qué no escribió.
+const RESERVA_GEMINI_MS = 2500;
+const MIN_GEMINI_MS = 2000;
+async function llamarRedaccion(systemPrompt, contenidos, apiKey, modeloPedido, tipo, relojMs, conOpenAI = false) {
+  const pideOpenAI = String(modeloPedido || '').startsWith(PREFIJO_OPENAI);
+  const cfg = configOpenAI();
+  if (!cfg.activo || !(conOpenAI || pideOpenAI)) {
+    return llamarGemini(systemPrompt, contenidos, apiKey, pideOpenAI ? undefined : modeloPedido, tipo, relojMs);
+  }
+  const total = relojMs > 0 ? relojMs : RELOJ_GEMINI_MS;
+  const t = Date.now();
+  const r = await llamarOpenAI(systemPrompt, contenidos, { llave: cfg.llave, modelo: cfg.modelo, esfuerzo: cfg.esfuerzo,
+    relojMs: total > RESERVA_GEMINI_MS + MIN_GEMINI_MS ? total - RESERVA_GEMINI_MS : total });
+  if (textoDeRespuesta(r.json)) return r;
+  const porque = motivoOpenAI(r);
+  const queda = total - (Date.now() - t);
+  if (queda < MIN_GEMINI_MS) return { ...r, openaiFallo: porque + ' (sin tiempo para Gemini)' };
+  const g = await llamarGemini(systemPrompt, contenidos, apiKey, undefined, tipo, queda);
+  return { ...g, openaiFallo: porque + ' · escribió Gemini' };
+}
+
 /**
  * v460 · La respuesta de Gemini que no es 2xx, con su código. Si el cuerpo es
  * el JSON de error de Google ({ error: { code, message } }), tal cual (como lo
@@ -1287,8 +1321,8 @@ async function revisarComoElTelefono({ receta, opciones, textoCrudo, cortado, sy
     }
     const { sistema, contenidos } = cuerpoSegundaVuelta(receta, systemPrompt, userPrompt, bloqueCorreccion);
     const t1 = Date.now();
-    const r = await llamarGemini(sistema, contenidos, apiKey, modelo,
-                                 SEGUNDA_VUELTA_POR_RECETA[receta].tipoGeneracion, reloj);
+    const r = await llamarRedaccion(sistema, contenidos, apiKey, modelo,
+                                    SEGUNDA_VUELTA_POR_RECETA[receta].tipoGeneracion, reloj, conMaestro);
     ultimaMs = Date.now() - t1;
     segundaMs += ultimaMs;
     if (r.abortado && extra) return null;
@@ -1579,7 +1613,7 @@ async function responderFinal(entrada, prompts, apiKey, t0, delCrudo, banco = nu
   const contenidos = prompts.contents || [{ parts: [{ text: prompts.userPrompt }] }];
   const tG = Date.now();
   const relojPrimera = respaldo || respaldoRecado ? Math.max(1, RELOJ_GEMINI_MS - (Date.now() - t0)) : undefined;
-  const r1 = await llamarGemini(prompts.systemPrompt, contenidos, apiKey, entrada.modelo, entrada.tipo || 'cobranza', relojPrimera);
+  const r1 = await llamarRedaccion(prompts.systemPrompt, contenidos, apiKey, entrada.modelo, entrada.tipo || 'cobranza', relojPrimera, esMaestroIA(prompts.gestor));
   const { json, modelo } = r1;
   const primeraMs = Date.now() - tG;
 
@@ -1655,6 +1689,8 @@ async function responderFinal(entrada, prompts, apiKey, t0, delCrudo, banco = nu
   // TODOS los clientes (la variedad); el nombre del cliente fuera de la memoria
   // de todos (un saludo sin trato lo dejaría en FRASES YA USADAS de otros).
   if (prompts.maestroAviso) sc.extras.diagnostico = (sc.extras.diagnostico ? sc.extras.diagnostico + '\n\n' : '') + 'PROMPT MAESTRO\n  ' + prompts.maestroAviso + '\n  salió con los ejemplos de Angel (la v509)';
+  // v511 · OpenAI prendido y no escribió la primera vuelta: por qué.
+  if (r1.openaiFallo) sc.extras.diagnostico = (sc.extras.diagnostico ? sc.extras.diagnostico + '\n\n' : '') + 'OPENAI\n  ' + r1.openaiFallo;
   if (esMaestroIA(g)) {
     sc.extras.memoriaEscrita = variedadSinNombreBanco(sc.extras.memoriaEscrita, g.nombreSaludo);
     if (final.texto && !final.pendiente) sc.extras.memoriaEscrita = variedadConPlan(sc.extras.memoriaEscrita, g.plan);
@@ -1969,7 +2005,7 @@ export const handler = async (event) => {
   const contenidos = prompts.contents || [{ parts: [{ text: prompts.userPrompt }] }];
   // El mismo `tipo` que eligió el armador elige el perfil de generación.
   // Si no viene, es 'cobranza' — igual que arriba con ARMADORES.
-  const { json, modelo } = await llamarGemini(prompts.systemPrompt, contenidos, apiKey, entrada.modelo, entrada.tipo || 'cobranza');
+  const { json, modelo } = await llamarRedaccion(prompts.systemPrompt, contenidos, apiKey, entrada.modelo, entrada.tipo || 'cobranza', undefined, esMaestroIA(prompts.gestor));
 
   // Los prompts viajan de vuelta SIEMPRE, con o sin error: la línea de
   // diagnóstico de la app los muestra, y sin ellos se perdería la única

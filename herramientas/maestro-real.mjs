@@ -10,13 +10,22 @@
 //
 // FUERA DEL CI a propósito: necesita red y gasta cuota (~1–3 llamadas por caso).
 //
-// Uso: node herramientas/maestro-real.mjs [salida.json] [--solo <texto>] [--vueltas <n>]
-//      --vueltas 2   la jornada dos veces seguidas (32 mensajes): más planes
+// Uso: node herramientas/maestro-real.mjs [salida.json] [--solo <texto>] [--vueltas <n>] [--openai <modelo>]
+//      --vueltas 2          la jornada dos veces seguidas (32 mensajes): más planes
+//      --openai <modelo>    v511: escribe OpenAI con ese modelo (el nombre, de
+//                           herramientas/openai-modelos.mjs); Gemini de respaldo.
+//                           La llave: OPENAI_API_KEY, o la que guarda el entorno
+//                           para api.openai.com (nunca escrita aquí).
 // Los clientes y las cifras son inventados (CLAUDE.md: nunca datos reales aquí).
 // ─────────────────────────────────────────────────────────────────────
 import { writeFileSync } from 'node:fs';
 
 process.env.GEMINI_API_KEY = process.env.GEMINI_API_KEY || 'por-el-proxy';
+const iOpenAI = process.argv.indexOf('--openai');
+if (iOpenAI > 0) {
+  Object.assign(process.env, { CONVAU_MODELO: 'openai', CONVAU_OPENAI_MODELO: process.argv[iOpenAI + 1] || '' });
+  process.env.OPENAI_API_KEY = process.env.OPENAI_API_KEY || 'la-pone-el-entorno';
+}
 delete process.env.CONVAU_MAESTRO;
 delete process.env.CONVAU_PROMPT_V3;
 const { handler } = await import('../netlify/functions/armar-prompt.mjs');
@@ -104,6 +113,7 @@ async function correr(i, caso, memoria) {
     banco: r.modelo === 'banco' || /banco/.test(String(r.modelo || '')), maestroAviso: r.maestroAviso || '',
     rondas: [...rondas],
     memoriaEscrita: r.memoriaEscrita || {},
+    tokens: (r.gemini && r.gemini.usageMetadata) || null, openaiFallo: /\nOPENAI\n  ([^\n]+)/.exec('\n' + String(r.diagnostico || ''))?.[1] || '',
   };
 }
 
@@ -120,7 +130,7 @@ for (let v = 0; v < VUELTAS; v++) {
     res.push(x);
     for (const [k, val] of Object.entries((x && x.memoriaEscrita) || {})) { if (val == null) delete memoria[k]; else memoria[k] = val; }
     const plano = String(x && x.texto || '').replace(/\*/g, '');
-    console.log(`\n── ${i + 1}. ${caso[0]} · ${x.forma || '?'} ${x.plan || ''} · ${x.vueltas || ''} · ${x.ms || 0} ms${x.banco ? ' · BANCO' : ''}${x.maestroAviso ? ' · ' + x.maestroAviso : ''}`);
+    console.log(`\n── ${i + 1}. ${caso[0]} · ${x.forma || '?'} ${x.plan || ''} · ${x.vueltas || ''} · ${x.ms || 0} ms · ${x.modelo || ''}${x.banco ? ' · BANCO' : ''}${x.maestroAviso ? ' · ' + x.maestroAviso : ''}${x.openaiFallo ? ' · OPENAI: ' + x.openaiFallo : ''}`);
     console.log(plano || x.error || '(sin texto)');
     if (x.criticos && !x.ok) console.log('  ⛔ ' + x.criticos.join(' | '));
     if (x.avisos && x.avisos.length) console.log('  ⚠️ ' + x.avisos.join(' | '));
@@ -136,5 +146,8 @@ const ms = res.map(x => (x && x.ms) || 0).sort((a, b) => a - b);
 for (const x of res) delete x.memoriaEscrita;
 const salida = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : 'maestro-real.json';
 writeFileSync(salida, JSON.stringify({ generado: new Date().toISOString(), casos: res }, null, 2));
+const conTokens = res.filter(x => x && x.tokens && x.tokens.promptTokenCount);
+if (iOpenAI > 0) console.log(`\n════ escribió OpenAI ${res.filter(x => x && /^openai:/.test(String(x.modelo || ''))).length} · Gemini de respaldo ${res.filter(x => x && x.openaiFallo).length}`
+  + (conTokens.length ? ` · tokens de la 1ª vuelta, promedio: ${Math.round(conTokens.reduce((a, x) => a + x.tokens.promptTokenCount, 0) / conTokens.length)} de entrada y ${Math.round(conTokens.reduce((a, x) => a + (x.tokens.candidatesTokenCount || 0), 0) / conTokens.length)} de salida` : ''));
 console.log(`\n════ ${res.length} mensajes · con el maestro ${maestros.length} · limpios ${maestros.filter(x => x.vueltas === 'limpio' && x.ok).length} · corregidos ${maestros.filter(x => x.vueltas === 'corregido').length} · marcados ${maestros.filter(x => !x.ok).length} · banco ${res.filter(x => x && x.banco).length}`);
 console.log(`════ planes distintos ${planes.size} de ${maestros.length} · aperturas distintas ${aperturas.size} de ${maestros.length} · mediana ${ms[Math.floor(ms.length / 2)]} ms · máx ${ms[ms.length - 1]} ms ════`);

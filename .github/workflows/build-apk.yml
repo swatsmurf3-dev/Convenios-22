@@ -2739,6 +2739,16 @@ jobs:
         run: |
           node herramientas/prompt-maestro.mjs --sin-historia
 
+      # Paso propio (v511): OpenAI escribe el cobro del prompt maestro cuando
+      # está prendido en Netlify (OPENAI_API_KEY, CONVAU_OPENAI_MODELO y
+      # CONVAU_MODELO=openai). Con OpenAI y Gemini simulados, sin red ni llave:
+      # lo que se le manda, cómo se lee su respuesta, la misma revisión y
+      # corrección, el paso a Gemini si falla (429, HTML, tiempo, vacía), lo
+      # que sigue con Gemini y el interruptor; ninguna llave en el repo.
+      - name: Validar OpenAI en el cobro (openai)
+        run: |
+          node herramientas/openai.mjs
+
       # Paso propio (v418): el modo crudo de armar-prompt. La ficha, la
       # negociacion v1 y el numero libre de la hoja mandan los datos tal
       # cual y el servidor arma la entrada con www/ia-entrada.js, el mismo
