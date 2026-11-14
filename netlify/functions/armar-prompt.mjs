@@ -327,7 +327,7 @@ const esMaestroIA = g => !!g && typeof g === 'object' && Number(g.v) >= 4 && g.f
 // v511 · OpenAI escribe el cobro del prompt maestro si está prendido en Netlify
 // (OPENAI_API_KEY, CONVAU_OPENAI_MODELO y CONVAU_MODELO=openai); si falla, Gemini
 // (llamarRedaccion, abajo). INTERRUPTOR: USAR_OPENAI en lib/openai.mjs.
-import { configOpenAI, llamarOpenAI, textoDeRespuesta, motivoOpenAI, openaiParaGestor, PREFIJO_OPENAI } from '../lib/openai.mjs';
+import { configOpenAI, llamarOpenAI, textoDeRespuesta, motivoOpenAI, openaiParaGestor, openaiAMedias, PREFIJO_OPENAI } from '../lib/openai.mjs';
 // Solo el prompt maestro, y solo los gestores de CONVAU_OPENAI_SOLO (si está).
 const conOpenAIPara = g => esMaestroIA(g) && openaiParaGestor(g.maestro && g.maestro.gestor);
 // res.ok antes de res.json() (CLAUDE.md §9), con los ejemplos: una página HTML
@@ -1697,6 +1697,8 @@ async function responderFinal(entrada, prompts, apiKey, t0, delCrudo, banco = nu
   if (r1.openaiFallo) sc.extras.diagnostico = (sc.extras.diagnostico ? sc.extras.diagnostico + '\n\n' : '') + 'OPENAI\n  ' + r1.openaiFallo;
   // Prendido y no aplicó por el filtro de gestor: que no sea un silencio (§8).
   else if (esMaestroIA(g) && configOpenAI().activo && !conOpenAIPara(g)) sc.extras.diagnostico = (sc.extras.diagnostico ? sc.extras.diagnostico + '\n\n' : '') + 'OPENAI\n  no aplica a «' + String((g.maestro && g.maestro.gestor) || 'sin nombre') + '» (CONVAU_OPENAI_SOLO) · escribió Gemini';
+  // A medias: alguna variable de OpenAI puesta y apagado: qué falta (§8).
+  else if (esMaestroIA(g) && !configOpenAI().activo && openaiAMedias()) sc.extras.diagnostico = (sc.extras.diagnostico ? sc.extras.diagnostico + '\n\n' : '') + 'OPENAI\n  apagado: ' + configOpenAI().motivo + ' · escribió Gemini';
   if (esMaestroIA(g)) {
     sc.extras.memoriaEscrita = variedadSinNombreBanco(sc.extras.memoriaEscrita, g.nombreSaludo);
     if (final.texto && !final.pendiente) sc.extras.memoriaEscrita = variedadConPlan(sc.extras.memoriaEscrita, g.plan);

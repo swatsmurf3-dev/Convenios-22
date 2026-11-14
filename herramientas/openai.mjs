@@ -167,7 +167,9 @@ for (const [nombre, env, motivo] of [
   prender(env);
   simular({ openai: [BIEN] });
   const r = await final(crudoDe({}, 6));
-  ok(!aOpenAI().length && aGemini().length >= 1 && r.final && r.final.texto && motivo.test(O.configOpenAI().motivo), `${nombre}: nada va a OpenAI; escribe Gemini`, O.configOpenAI().motivo);
+  ok(!aOpenAI().length && aGemini().length >= 1 && r.final && r.final.texto && motivo.test(O.configOpenAI().motivo)
+     && new RegExp('OPENAI\\n  apagado: ' + motivo.source + '.* · escribió Gemini').test(String(r.diagnostico || '')),
+     `${nombre}: nada va a OpenAI; escribe Gemini y el diagnóstico dice qué falta`, JSON.stringify({ motivo: O.configOpenAI().motivo, diag: String(r.diagnostico || '').split('OPENAI')[1] }));
 }
 // CONVAU_OPENAI_SOLO: producción es una para todos y la llave es de Angel.
 const P = (lista, nombre) => O.openaiParaGestor(nombre, { CONVAU_OPENAI_SOLO: lista });
@@ -186,6 +188,9 @@ simular({ openai: [BIEN], gemini: [SIN_HORA.replace('Le escribo porque le doy se
 await final(crudoDe({}, 9, 'Juan Romero'));
 ok(!aOpenAI().length && aGemini().length >= 2, 'CONVAU_OPENAI_SOLO=angel: la corrección del de otro gestor también sigue con Gemini', JSON.stringify(pedidos.map(p => p.a)));
 apagar();
+simular({ openai: [BIEN] });
+const rNada = await final(crudoDe({}, 10));
+ok(!/OPENAI/.test(String(rNada.diagnostico || '')), 'sin ninguna variable de OpenAI, el diagnóstico no habla de OpenAI (nadie lo quiso prender)');
 ok(O.USAR_OPENAI === true && O.configOpenAI({}).activo === false, 'sin variables, apagado (la v510 idéntica)');
 const toml = readFileSync(join(RAIZ, 'netlify.toml'), 'utf8');
 ok(/included_files\s*=\s*\[[^\]]*"netlify\/lib\/openai\.mjs"/.test(toml), 'netlify.toml incluye netlify/lib/openai.mjs');

@@ -65,6 +65,16 @@ export function openaiParaGestor(nombre, env = process.env) {
   return lista.some(x => x.split(/\s+/).every(w => palabras.includes(w)));
 }
 
+/**
+ * ¿Hay alguna variable de OpenAI puesta en Netlify? Si hay alguna y aun así está
+ * apagado, el diagnóstico dice qué falta (§8: sin silencios); si no hay
+ * ninguna, nadie la quiso prender y no se dice nada.
+ */
+export function openaiAMedias(env = process.env) {
+  return ['OPENAI_API_KEY', 'CONVAU_OPENAI_MODELO', 'CONVAU_OPENAI_SOLO'].some(k => String((env && env[k]) || '').trim())
+    || String((env && env.CONVAU_MODELO) || '').trim() !== '';
+}
+
 /** Los contenidos de Gemini ({ role?, parts:[{text}] }) a los mensajes de OpenAI. */
 export function mensajesOpenAI(sistema, contenidos) {
   const mensajes = [];
