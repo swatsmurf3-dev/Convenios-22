@@ -713,9 +713,18 @@ const DESGLOSE_MAESTRO_RX = /\b(?:moratorios?|intereses?)\s+(?:de|por)\s+\*?\$|\
 const DONDE_MAESTRO_RX = /\b(?:sector|recorrido|mi\s+ruta|en\s+mi\s+ruta|ando\s+(?:por|cerca|en\s+su)|estoy\s+cerca|ando\s+trabajando|estar[eé]\s+trabajando|por\s+su\s+zona|en\s+su\s+zona|su\s+colonia)\b/i;
 const COMO_ESTA_MAESTRO_RX = /¿\s*(?:y\s+)?c[oó]mo\s+(?:est[aá]|se\s+encuentra|ha\s+estado|le\s+ha\s+ido|le\s+va|va\s+todo)\b/i;
 const ASIGNADO_MAESTRO_RX = /\bgestora?\s+asignad[oa]|\bcuenta\s+asignada\b|\btengo\s+asignad/i;
-const DISPONIBLE_MAESTRO_RX = /\bsig(?:a|ue)\s+(?:estando\s+)?disponible|\bmientras\s+(?:la\s+campa[ñn]a\s+)?(?:siga|est[eé])\s+(?:vigente|disponible)|\bsiempre\s+que\s+(?:la\s+campa[ñn]a\s+)?(?:siga|contin[uú]e)\b/i;
+// Condicional: «siempre que siga disponible», no «la campaña sigue disponible» (eso lo afirma).
+const DISPONIBLE_MAESTRO_RX = /\b(?:siempre\s+(?:y\s+cuando\s+)?que|mientras|si)\s+(?:la\s+campa[ñn]a\s+|el\s+beneficio\s+|esta\s+|todav[ií]a\s+)?(?:siga|sigue|contin[uú]e|est[eé]|permanezca)\s+(?:estando\s+)?(?:disponible|vigente|activa)\b/i;
+// Sin campaña no hay nada que activar (en la prueba real inventó una).
+const CAMPANA_INVENTADA_MAESTRO_RX = /\bcampa[ñn]as?\b|\bpromoci[oó]n\b|\bdescuentos?\b|\bactivaci[oó]n\b|\bactiv(?:arla|arlo|ar\s+(?:la|el|su)|o\s+desde|amos)\b/i;
+// No es una liquidación: con este pago se pone al corriente (en la prueba real: «para que pasemos a liquidarlo»).
+const LIQUIDAR_MAESTRO_RX = /\bliquid(?:ar|arlo|arla|arse|amos|e|a|ado|ada|aci[oó]n)\b/i;
+// De usted: «atenderme», no «atenderte» (en la prueba real lo copió del prompt).
+const TU_TE_MAESTRO_RX = /\b(?:atender|recibir|ver|visitar|ayudar|llamar|buscar|contactar|escribir|decir|avisar|confirmar|apoyar|marcar)te\b|\btu\s+equipo\b|\bla\s+activas\b/i;
+// La etiqueta del plan («C1», «P4») que se cuela al texto (limpiarMaestro quita la del principio del renglón).
+const ETIQUETA_PLAN_MAESTRO_RX = /(?:^|\s)[HEAGPVLMC][1-7](?=[\s:.,)]|$)/m;
 const EMOJI_MAESTRO_RX = /\p{Extended_Pictographic}/gu;
-const PALABRAS_MAESTRO = { corto: [60, 90], normal: [110, 160], detallado: [170, 240] };
+export const PALABRAS_MAESTRO = { corto: [60, 90], normal: [110, 160], detallado: [170, 240] };
 
 function vGestorMaestro(texto, g) {
   const t = String(texto || '');
@@ -729,17 +738,28 @@ function vGestorMaestro(texto, g) {
   if (pedir > 0 && !segmentos.some(s => s.includes('?') && conMonto(s, pedir))) {
     fallos.push(`La petición tiene que ser UNA pregunta que lleve en la misma frase el monto a pedir (*$${pedir.toLocaleString('es-MX')}*) y el cuándo`);
   }
-  if (m.visita && !/\bqu[eé]\s+hora\b|\bhorario\b/i.test(plano)) fallos.push('Falta preguntarle a qué hora puede atenderte en su domicilio');
+  if (m.visita && !/\bqu[eé]\s+hora\b|\bhorario\b|\ba\s+la\s+hora\s+que\b/i.test(plano)) fallos.push('Falta la pregunta de a qué hora te puede recibir en su domicilio, escrita de usted («¿A qué hora me puede recibir?»)');
+  if (!m.segundo && !/\bgestora?\s+de\s+cobranza\b/i.test(plano)) fallos.push(`Falta quién eres: ${m.gestor ? m.gestor + ', ' : ''}gestor de cobranza de Banco Azteca`);
   if (m.conCampana) {
     const ahorro = Math.round(Number(m.ahorro) || 0);
-    if (ahorro > 0 && !digitosDe(plano).includes(String(ahorro))) fallos.push(`Falta el ahorro frente a lo normal (*$${ahorro.toLocaleString('es-MX')}*)`);
-    if (/ahorr\w*[^.!?\n]{0,60}\brequerido\b/i.test(plano)) fallos.push('El ahorro es frente a lo normal (su pago sugerido), no frente al requerido');
+    if (ahorro > 0 && !digitosDe(plano).includes(String(ahorro))) fallos.push(`Falta el ahorro contra el pago sugerido (*$${ahorro.toLocaleString('es-MX')}*)`);
+    // (El ahorro de los datos dicho frente al requerido; «ahorra $X frente a lo normal y paga $Y menos que su requerido» está bien.)
+    if (ahorro > 0 && segmentos.some(s => /ahorr/i.test(s) && conMonto(s, ahorro) && /\brequerido\b/i.test(s) && !/\bnormal\w*\b|\bsugerido\b/i.test(s))) fallos.push('El ahorro es contra el pago sugerido (lo que normalmente pagaría), no contra el requerido');
     if (!DISPONIBLE_MAESTRO_RX.test(plano)) fallos.push('Falta decir que la campaña se activa siempre que siga disponible');
     if (m.visita && !/\bdomicilio\b/i.test(plano)) fallos.push('Falta que pasas a su domicilio a recibir el abono para activar la campaña');
+    if (!/\bactiv/i.test(plano)) fallos.push('Falta cómo se activa: que tú la activas desde tu equipo cuando recibes el abono (dicho por ti: «la activo desde mi equipo»)');
   }
+  if (!m.conCampana && CAMPANA_INVENTADA_MAESTRO_RX.test(plano)) fallos.push('No hay campaña: no hables de campaña, promoción, descuento ni de activar nada');
+  if (!m.conCampana && /\bahorr/i.test(plano)) fallos.push('No hay campaña: no hay ningún ahorro, no digas que se ahorra algo');
+  const liq = plano.match(LIQUIDAR_MAESTRO_RX);
+  if (liq) fallos.push(`No es una liquidación («${liq[0]}»): con este pago se pone al corriente`);
   if (m.comprobante && !/\bcomprobante\b/i.test(plano)) fallos.push('Falta lo del comprobante: que, si ya realizó su pago, te lo mande');
+  const tuTe = plano.match(TU_TE_MAESTRO_RX);
+  if (tuTe) fallos.push(`De usted, no de tú («${tuTe[0]}»)`);
+  if (ETIQUETA_PLAN_MAESTRO_RX.test(plano)) fallos.push('Quita las etiquetas del plan (como «C1» o «P4»): no van en el mensaje');
   if (m.cuandoManana) {
-    const suelto = segmentos.find(s => /\bhoy\b/i.test(s) && !/\bma[ñn]ana\b/i.test(s));
+    // («Le escribo hoy» está bien: lo que no puede ser hoy es el pago ni la visita.)
+    const suelto = segmentos.find(s => /\bhoy\b/i.test(s.replace(/\b(?:le\s+)?escribo\s+(?:el\s+d[ií]a\s+de\s+)?hoy\b/gi, '')) && !/\bma[ñn]ana\b/i.test(s));
     if (suelto) fallos.push(`Es para mañana: quita el «hoy» de «${suelto.slice(0, 80)}»`);
   }
   if (DIAS_ATRASO_MAESTRO_RX.test(plano)) fallos.push('No digas los días de atraso ni cuántos pagos debe');
@@ -761,7 +781,8 @@ function vGestorMaestroForma(texto, g) {
   const m = g.maestro && typeof g.maestro === 'object' ? g.maestro : {};
   const t = String(texto || '');
   const notas = [];
-  const n = (t.match(EMOJI_MAESTRO_RX) || []).length;
+  // (Las ✅ de una lista no cuentan: el plan las pide aparte.)
+  const n = (t.replace(/^\s*✅/gm, '').match(EMOJI_MAESTRO_RX) || []).length;
   const [emin, emax] = Array.isArray(m.emojis) ? m.emojis : [0, 99];
   if (n < emin - 1 || n > emax + 1) notas.push(`trae ${n} emojis y el plan pedía de ${emin} a ${emax}`);
   if (/\p{Extended_Pictographic}️?\s*\p{Extended_Pictographic}/u.test(t)) notas.push('dos emojis juntos');

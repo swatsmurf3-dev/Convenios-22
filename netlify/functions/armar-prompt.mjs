@@ -322,7 +322,7 @@ import { IA_CON_EJEMPLOS, armarGestorConEjemplos, PALANCA_ANGEL_EJ, seguimientoD
 // memoria de TODOS ('iaVar:ficha', `pm`).
 // INTERRUPTOR: PROMPT_MAESTRO en prompt-maestro.mjs (CONVAU_MAESTRO=apagado lo
 // apaga, también para las herramientas): apagado, la v509 idéntica.
-import { PROMPT_MAESTRO, armarMaestro, variedadConPlan } from '../lib/prompt-maestro.mjs';
+import { PROMPT_MAESTRO, armarMaestro, variedadConPlan, limpiarMaestro } from '../lib/prompt-maestro.mjs';
 const esMaestroIA = g => !!g && typeof g === 'object' && Number(g.v) >= 4 && g.forma === 'maestro';
 // res.ok antes de res.json() (CLAUDE.md §9), con los ejemplos: una página HTML
 // de error (Netlify, Google) se leía como «SyntaxError…» sin su código, y el
@@ -1297,7 +1297,8 @@ async function revisarComoElTelefono({ receta, opciones, textoCrudo, cortado, sy
     if (texto == null) {
       segundaError = (r.json && r.json.error && r.json.error.message) || 'La segunda vuelta no devolvió texto.';
     }
-    return texto;
+    // v510 · El prompt maestro: los emojis y las etiquetas del plan los acomoda el código.
+    return conMaestro && texto != null ? limpiarMaestro(texto, opciones && opciones.gestor) : texto;
   };
 
   // v464 · En la forma de Angel, antes de pedirle la 2ª vuelta al modelo: si el
@@ -1595,7 +1596,8 @@ async function responderFinal(entrada, prompts, apiKey, t0, delCrudo, banco = nu
   } else {
     final = await revisarComoElTelefono({
       receta: receta.nombre, opciones: receta.opciones,
-      textoCrudo: lectura.texto, cortado: lectura.cortado,
+      // v510 · Con el prompt maestro, el texto ya con los emojis y sin las etiquetas del plan (limpiarMaestro).
+      textoCrudo: esMaestroIA(prompts.gestor) ? limpiarMaestro(lectura.texto, prompts.gestor) : lectura.texto, cortado: lectura.cortado,
       systemPrompt: prompts.systemPrompt, userPrompt: prompts.userPrompt,
       apiKey, modelo, t0, primeraMs, aparte: false, conRespaldo: !!(respaldo || respaldoRecado),
     });

@@ -41,7 +41,7 @@
 
 import { casoGestorIA, ahoraLocal, esCampanaV478, anterioresDesdeIA } from './prompt-gestor.mjs';
 import { memoriaDeEjemplos } from './ejemplos-angel.mjs';
-import { aislarContenidoNoConfiable } from '../../www/ia-guardrail.js';
+import { aislarContenidoNoConfiable, PALABRAS_MAESTRO } from '../../www/ia-guardrail.js';
 
 export const PROMPT_MAESTRO = true && process.env.CONVAU_MAESTRO !== 'apagado';
 
@@ -72,59 +72,42 @@ LOS DATOS
 Vienen en el bloque DATOS. Cada cifra que escribas sale de ahí y se escribe igual (con $ y comas). No calcules, no redondees, no sumes ni restes. Un dato que no viene no se menciona ni se inventa. Si el cliente viene sin nombre, salúdalo sin nombre.
 
 LO QUE SIEMPRE LLEVA
-1. El SALUDO de los datos y el nombre del cliente con su trato.
-2. Quién eres: «{GESTOR}, gestor de cobranza de Banco Azteca».
+1. El SALUDO de los datos y el nombre del cliente con su trato, en la forma del PLAN.
+2. Quién eres: {GESTOR}, gestor de cobranza de Banco Azteca, con la presentación del PLAN (en el segundo mensaje de hoy no: ya te presentaste).
 3. Por qué escribes hoy: la RAZÓN de los datos. Nunca una razón inventada.
 4. Las cifras que tocan, cada una en su propia frase.
 5. La petición: UNA pregunta que lleva en la misma frase el MONTO A PEDIR y el CUÁNDO.
-6. Que tú pasas personalmente a su domicilio por el abono, y la pregunta de a qué hora puede atenderte (salvo que la VISITA de los datos diga que no).
+6. Que tú pasas personalmente a su domicilio por el abono, y la pregunta de a qué hora puede recibirte, escrita de usted (salvo que la VISITA de los datos diga que no).
 7. Un cierre corto y cordial.
 
-CON CAMPAÑA (las cinco van, en el orden del PLAN)
-a) Qué cubre: con lo que paga con la campaña se pone al corriente de sus pagos atrasados y además deja cubierto su siguiente pago semanal.
-b) La comparación: LO NORMAL contra lo que PAGA CON LA CAMPAÑA.
-c) El AHORRO FRENTE A LO NORMAL. El ahorro es contra lo normal, nunca contra el requerido.
-d) Si viene FRENTE A SU REQUERIDO, esa idea con esas cifras.
-e) Cómo se activa: para aprovecharla pasas personalmente a su domicilio a recibir el abono y la activas desde tu equipo, siempre que la campaña siga disponible.
+CON CAMPAÑA (en el orden del PLAN)
+a) Siempre: qué cubre. Con lo que paga con la campaña se pone al corriente de sus pagos atrasados; si viene el PAGO SUGERIDO, además deja cubierto su siguiente pago semanal.
+b) Si viene el PAGO SUGERIDO: la comparación entre lo que normalmente pagaría para cubrir también su siguiente pago (el PAGO SUGERIDO) y lo que PAGA CON LA CAMPAÑA.
+c) Si viene el AHORRO: el ahorro. Es contra el pago sugerido, nunca contra el requerido.
+d) Si viene FRENTE A SU REQUERIDO: esa idea, con esas cifras.
+e) Siempre: cómo se activa, dicho por ti en primera persona: que para aprovecharla pasas personalmente a su domicilio a recibir el abono y que tú la activas desde tu equipo, siempre que la campaña siga disponible.
 Sin fechas de vencimiento ni porcentajes. No pidas comprobante ni digas «si ya pagó».
 
 SIN CAMPAÑA
-- Pide el MONTO A PEDIR. Si es el requerido y viene LO NORMAL, puedes decir, como dato, que con lo normal deja cubierto también su siguiente pago, sin pedir los dos.
+- No hay campaña, promoción, ahorro ni nada que activar: no los menciones.
+- Pide el MONTO A PEDIR. Si es el requerido y viene el PAGO SUGERIDO, puedes agregar en su propia frase, como información, que con el pago sugerido dejaría cubierto también su siguiente pago. No es una segunda opción: lo único que pides es el MONTO A PEDIR.
 - Si la SITUACIÓN es «no sé si ya pagó»: una frase que diga que, si ya realizó su pago, te mande su comprobante; y luego la petición para cuando no lo ha hecho.
-- Un abono parcial, solo si la SOLUCIÓN dice «abono parcial».
+- Un abono parcial, solo si la SOLUCIÓN dice «abono parcial»: entonces la petición es un abono de lo que pueda, sin cifra.
 
 LA VISITA
 - Es una facilidad que le das, nunca una amenaza.
-- Si el CUÁNDO es mañana, propón dejarlo organizado hoy para pasar mañana, y no digas «hoy» en ninguna otra parte del mensaje.
-- Junto a la petición, pregunta a qué hora puede atenderte. Es la única pregunta además de la de pago.
+- Si el CUÁNDO es mañana, propón dejarlo organizado hoy para pasar mañana: el pago y la visita son mañana, nunca hoy.
+- Junto a la petición, pregunta a qué hora puede recibirte. Es la única pregunta además de la de pago.
 
 CÓMO SE ESCRIBE
 - Español de México, siempre de usted. Cálido y seguro. Frases cortas. Párrafos de 1 a 3 líneas separados por una línea en blanco.
-- Emojis: los que diga el PLAN. Cada uno al principio de un párrafo o de una línea, nunca en medio de una frase ni dos juntos. Cada uno solo para lo suyo: 👋 el saludo · 🌟 el gancho o la oportunidad · 💰 el ahorro o la cifra que le conviene · ✅ un beneficio · 🏠 la visita · 📅 el cuándo · 🤝 la petición o el cierre · ⚠️ una consecuencia real. No uses otros.
+- Emojis: los que diga el PLAN (sin contar las ✅ de una lista). Cada uno al principio de un párrafo o de una línea, nunca en medio de una frase ni dos juntos. Cada uno solo para lo suyo: 👋 el saludo · 🌟 el gancho o la oportunidad · 💰 el ahorro o la cifra que le conviene · ✅ un beneficio · 🏠 la visita · 📅 el cuándo · 🤝 la petición o el cierre · ⚠️ una consecuencia real. No uses otros.
 - Una lista va en líneas que empiezan con ✅; nunca con guiones, puntos ni números.
 - Signos de exclamación: de 1 a 3, en el gancho o en un beneficio; nunca junto a lo que debe.
 - Las cifras en negritas de WhatsApp, con un asterisco de cada lado: *$1,367*.
 
 EL PLAN DE ESTE MENSAJE
-El bloque PLAN dice cómo armar este mensaje. Síguelo al pie de la letra: es lo que hace que cada mensaje sea distinto de los demás.
-ESTRUCTURA (el orden de las partes):
- E1: gancho → saludo y quién eres → razón → cifras → beneficios → visita y cuándo → petición → cierre
- E2: saludo y quién eres → razón → cifras → gancho en forma de pregunta → beneficios → petición con la visita → cierre
- E3: saludo y quién eres → la petición primero, con su monto → por qué le conviene (cifras y beneficios) → visita y cuándo → cierre
- E4: gancho → saludo y quién eres → «vea la diferencia»: dos líneas, una con lo normal y otra con lo que pagaría → beneficio → visita → petición → cierre
- E5: saludo y quién eres → una pregunta que lo ponga a pensar en el beneficio → la respuesta, con las cifras → visita → petición → cierre
- E6: saludo y quién eres → razón y cifras en un solo párrafo → beneficio → petición y visita en un solo párrafo → cierre
-ARGUMENTO (lo que más pesa en todo el mensaje; los demás, si van, en una frase):
- A1 el ahorro · A2 dejar cubierto su siguiente pago · A3 ponerse al corriente de una vez · A4 que no se le acumulen más moratorios · A5 cuidar su historial crediticio · A6 lo fácil que es: tú pasas por el abono · A7 pagar menos que su requerido
-GANCHO (la frase que llama la atención):
- G1 una pregunta con su nombre · G2 una exclamación con el beneficio · G3 la cifra que más le conviene, al frente · G4 una frase cálida de oportunidad
-PETICIÓN (cómo pides el pago):
- P1 una pregunta directa de sí o no · P2 una propuesta con el día, y que te la confirme · P3 preguntar qué tan posible le es · P4 preguntar si para ese día puede tener listo el monto
-VISITA (dónde va):
- V1 justo antes de la petición · V2 dentro de la petición · V3 después de la petición, como facilidad
-FORMATO: L1 con 2 o 3 líneas que empiecen con ✅ · L0 solo párrafos
-EMOJIS: M1 de 2 a 3 · M2 de 4 a 5 · M3 de 6 a 7
-CIERRE: C1 agradecimiento · C2 lo que harás en cuanto te conteste · C3 ánimo para dejarlo resuelto · C4 que quedas pendiente de su respuesta
+El bloque PLAN dice cómo armar este mensaje: el orden de las partes, lo que más pesa, cómo es el gancho, cómo pides, dónde va la visita, si lleva lista, cuántos emojis y cómo cierras. Síguelo al pie de la letra: es lo que hace que cada mensaje sea distinto de los demás.
 
 PRESIÓN
 - Suave: invitación cálida; la consecuencia, si va, en una frase amable.
@@ -134,8 +117,8 @@ PRESIÓN
 EXTENSIÓN (en palabras)
 - Corto: 60 a 90 palabras; el gancho puede ir en la línea del saludo.
 - Normal: 110 a 160 palabras.
-- Detallado: 170 a 240 palabras.
-- Segundo mensaje de hoy: siempre corto; no repitas las cifras salvo el MONTO A PEDIR; recuerda la petición y la visita.
+- Detallado: 170 a 240 palabras: explica más cada punto, no agregues temas.
+- Segundo mensaje de hoy: siempre corto; el saludo breve con su nombre, sin volver a presentarte; no repitas las cifras salvo el MONTO A PEDIR; recuerda la petición y la visita.
 
 NO REPETIR
 Tu primera frase y tu petición deben sonar distintas a las de FRASES YA USADAS y a las de TU MENSAJE ANTERIOR: cambia el giro y el orden de las palabras, no solo un sinónimo.
@@ -149,6 +132,7 @@ NUNCA
 - Preguntarle cómo está o cómo ha estado.
 - Decir que eres su gestor asignado: eres gestor de cobranza.
 - Más de una petición de pago.
+- Prometer trámites o acciones que no están en los datos (folios, registros, anotar compromisos, descuentos).
 
 LA NOTA DEL GESTOR
 Manda sobre todo lo anterior, menos NUNCA. Si pide algo para este mensaje, hazlo.
@@ -156,11 +140,11 @@ Manda sobre todo lo anterior, menos NUNCA. Si pide algo para este mensaje, hazlo
 ANTES DE ENTREGAR, REVISA
 - Cada cifra está en los DATOS y escrita igual.
 - La petición es una sola pregunta y lleva el MONTO A PEDIR y el CUÁNDO.
-- Está la pregunta de a qué hora puede atenderte (salvo que la VISITA diga que no).
-- Con campaña: van a), b), c), d) si viene, y e) con «siempre que siga disponible».
+- Está la pregunta de a qué hora puede recibirte, de usted (salvo que la VISITA diga que no).
+- Con campaña: van a) y e), con «siempre que siga disponible»; b), c) y d) si vienen sus datos.
 - «No sé si ya pagó» sin campaña: va lo del comprobante.
 - Los emojis son los del PLAN, cada uno al principio de su línea.
-- Seguiste la estructura, el argumento, el gancho, la petición, la visita, el formato y el cierre del PLAN.
+- Seguiste el PLAN. Ni sus nombres ni sus etiquetas aparecen en el mensaje.
 - Nada de NUNCA.
 
 LO QUE ENTREGAS
@@ -171,35 +155,72 @@ Solo el texto del mensaje, listo para WhatsApp: sin comillas, sin títulos, sin 
 // ═════════════════════════════════════════════════════════════════
 // Cada dimensión con sus opciones y cuándo valen (d = los datos del mensaje).
 export const DIMENSIONES = [
-  { k: 'E', ops: [
-    { id: 'E1' }, { id: 'E2' }, { id: 'E3' },
-    { id: 'E4', si: d => d.conCampana || d.normal > 0 },
-    { id: 'E5' }, { id: 'E6' },
+  { k: 'H', nombre: 'El saludo y la presentación', si: d => !d.segundo, ops: [
+    { id: 'H1', txt: 'el saludo de la hora y su nombre; luego «Soy …»' },
+    { id: 'H2', txt: 'empieza con «Hola» y el saludo de la hora; luego «Le escribe …»' },
+    { id: 'H3', txt: 'su nombre primero y después el saludo de la hora; luego «Mi nombre es …»' },
+    { id: 'H4', txt: 'el saludo de la hora y su nombre; luego «le saluda …»' },
+    { id: 'H5', txt: 'empieza con «Hola», su nombre y el saludo de la hora; luego «Le habla …»' },
   ] },
-  { k: 'A', ops: [
-    { id: 'A1', si: d => d.conCampana && d.ahorro > 0 },
-    { id: 'A2', si: d => d.normal > 0 && (d.conCampana || d.pedir === d.normal) },
-    { id: 'A3' },
-    { id: 'A4' },
+  { k: 'E', nombre: 'El orden de las partes', ops: [
+    { id: 'E1', txt: 'gancho → saludo y quién eres → razón → cifras → beneficios → visita y cuándo → petición → cierre' },
+    { id: 'E2', txt: 'saludo y quién eres → razón → cifras → el gancho en forma de pregunta → beneficios → petición con la visita → cierre' },
+    { id: 'E3', txt: 'saludo y quién eres → la petición primero, con su monto → por qué le conviene (cifras y beneficios) → visita y cuándo → cierre' },
+    { id: 'E4', txt: 'gancho → saludo y quién eres → «vea la diferencia»: dos líneas, una con su pago sugerido y otra con lo que paga con la campaña → beneficio → visita → petición → cierre',
+      si: d => d.conCampana && d.normal > 0 },
+    { id: 'E5', txt: 'saludo y quién eres → una pregunta que lo ponga a pensar en el beneficio → la respuesta, con las cifras → visita → petición → cierre' },
+    { id: 'E6', txt: 'saludo y quién eres → razón y cifras en un solo párrafo → beneficio → petición y visita en un solo párrafo → cierre' },
+  ] },
+  { k: 'A', nombre: 'Lo que más pesa en todo el mensaje (lo demás, si va, en una frase)', ops: [
+    { id: 'A1', txt: 'el ahorro', si: d => d.conCampana && d.ahorro > 0 },
+    { id: 'A2', txt: 'que deja cubierto también su siguiente pago', si: d => d.normal > 0 && (d.conCampana || d.pedir === d.normal) },
+    { id: 'A3', txt: 'ponerse al corriente de una vez' },
+    { id: 'A4', txt: 'que no se le acumulen más moratorios' },
     // El historial crediticio, desde 20 días de atraso (como la Presión Alta de la v461).
-    { id: 'A5', si: d => d.dias >= 20 },
-    { id: 'A6', si: d => d.visita },
-    { id: 'A7', si: d => d.conCampana && d.menosQueRequerido > 0 },
+    { id: 'A5', txt: 'cuidar su historial crediticio', si: d => d.dias >= 20 },
+    { id: 'A6', txt: 'lo fácil que es: tú pasas por el abono', si: d => d.visita },
+    { id: 'A7', txt: 'que paga menos que su requerido', si: d => d.conCampana && d.menosQueRequerido > 0 },
   ] },
-  { k: 'G', ops: [{ id: 'G1' }, { id: 'G2' }, { id: 'G3', si: d => d.pedir > 0 }, { id: 'G4' }] },
-  { k: 'P', ops: [{ id: 'P1' }, { id: 'P2' }, { id: 'P3' }, { id: 'P4' }] },
-  { k: 'V', ops: [{ id: 'V1' }, { id: 'V2' }, { id: 'V3' }], si: d => d.visita },
-  { k: 'L', ops: [{ id: 'L1', si: d => d.extension !== 'corto' && !d.segundo }, { id: 'L0' }] },
-  { k: 'M', ops: [{ id: 'M1' }, { id: 'M2', si: d => d.extension !== 'corto' && !d.segundo }, { id: 'M3', si: d => d.extension === 'detallado' }] },
-  { k: 'C', ops: [{ id: 'C1' }, { id: 'C2' }, { id: 'C3' }, { id: 'C4' }] },
+  { k: 'G', nombre: 'El gancho', ops: [
+    { id: 'G1', txt: 'una pregunta con su nombre sobre lo que le conviene' },
+    { id: 'G2', txt: 'una exclamación con el beneficio' },
+    { id: 'G3', txt: 'la cifra que más le conviene, al frente', si: d => d.pedir > 0 },
+    { id: 'G4', txt: 'una frase cálida de oportunidad' },
+  ] },
+  { k: 'P', nombre: 'Cómo pides el pago', ops: [
+    { id: 'P1', txt: 'una pregunta directa de sí o no' },
+    { id: 'P2', txt: 'una propuesta con el día, para que te la confirme' },
+    { id: 'P3', txt: 'preguntar qué tan posible le es' },
+    { id: 'P4', txt: 'preguntar si para ese día puede tener listo el monto' },
+  ] },
+  { k: 'V', nombre: 'Dónde va la visita', si: d => d.visita, ops: [
+    { id: 'V1', txt: 'justo antes de la petición' },
+    { id: 'V2', txt: 'dentro de la petición' },
+    { id: 'V3', txt: 'después de la petición, como facilidad' },
+  ] },
+  { k: 'L', nombre: 'Formato', ops: [
+    { id: 'L1', txt: 'con 2 o 3 líneas que empiecen con ✅', si: d => d.extension !== 'corto' && !d.segundo },
+    { id: 'L0', txt: 'solo párrafos, sin lista' },
+  ] },
+  { k: 'M', nombre: 'Emojis', ops: [
+    { id: 'M1', txt: 'de 2 a 3' },
+    { id: 'M2', txt: 'de 4 a 5', si: d => d.extension !== 'corto' && !d.segundo },
+    { id: 'M3', txt: 'de 6 a 7', si: d => d.extension === 'detallado' },
+  ] },
+  { k: 'C', nombre: 'Cómo cierras', ops: [
+    { id: 'C1', txt: 'un agradecimiento corto' },
+    { id: 'C2', txt: d => 'desearle que tenga ' + (d.noche ? 'buena noche' : d.saludo === 'Buen día' ? 'buen día' : 'buena tarde') },
+    { id: 'C3', txt: 'ánimo para dejarlo resuelto' },
+    { id: 'C4', txt: 'que quedas pendiente de su respuesta' },
+  ] },
 ];
 // El segundo mensaje del día: corto, sin lista, con la petición pronto.
 const SOLO_SEGUNDO = { E: ['E3', 'E6'] };
-const NOMBRES_DIM = { E: 'Estructura', A: 'Argumento', G: 'Gancho', P: 'Petición', V: 'Visita', L: 'Formato', M: 'Emojis', C: 'Cierre' };
+const NOMBRES_DIM = { H: 'Saludo', E: 'Estructura', A: 'Argumento', G: 'Gancho', P: 'Petición', V: 'Visita', L: 'Formato', M: 'Emojis', C: 'Cierre' };
 
 /** Cuántos planes recientes se recuerdan (de todos los clientes). */
 export const VENTANA_PLANES = 40;
-const PLAN_RX = /^(?:[EAGPVLMC]\d)(?:\.[EAGPVLMC]\d)*$/;
+const PLAN_RX = /^(?:[HEAGPVLMC]\d)(?:\.[HEAGPVLMC]\d)*$/;
 
 /** Los planes usados hace poco con cualquier cliente (el más reciente primero), de la memoria del crudo. */
 export function planesRecientesDe(crudo) {
@@ -235,9 +256,14 @@ export function elegirPlan(d, recientes = [], semilla = '') {
   return { codigo, partes };
 }
 
-/** La línea del PLAN para el modelo: «Estructura E3 · Argumento A2 · …». */
-export function lineaPlan(partes) {
-  return DIMENSIONES.filter(x => partes[x.k]).map(x => NOMBRES_DIM[x.k] + ' ' + partes[x.k]).join(' · ');
+/** El bloque PLAN para el modelo, con palabras (los códigos no se le enseñan: los copiaba al mensaje). */
+export function lineaPlan(partes, d = {}) {
+  const L = [];
+  for (const dim of DIMENSIONES) {
+    const op = partes[dim.k] && dim.ops.find(o => o.id === partes[dim.k]);
+    if (op) L.push('- ' + dim.nombre + ': ' + (typeof op.txt === 'function' ? op.txt(d) : op.txt));
+  }
+  return L.join('\n');
 }
 
 /**
@@ -334,7 +360,8 @@ export function datosMaestro(c, { entrada, crudo = null, ahora } = {}) {
   const ahorro = conCampana && normal > campana.total ? normal - campana.total : 0;
   const menosQueRequerido = conCampana && requerido > campana.total ? requerido - campana.total : 0;
   const masQueRequerido = conCampana && requerido > 0 && campana.total > requerido && normal > campana.total ? campana.total - requerido : 0;
-  const pedir = conCampana ? campana.total : (c.sugerido > 0 ? c.sugerido : requerido);
+  // Con «Abono parcial», la petición es un abono de lo que pueda: sin cifra (el requerido va como dato).
+  const pedir = conCampana ? campana.total : c.solucion === 'abono' ? 0 : (c.sugerido > 0 ? c.sugerido : requerido);
 
   // El segundo mensaje del día: lo último que le mandó (el turno se guarda al
   // abrir WhatsApp, no al generar) fue hoy, hace 20 minutos o más, y no ha
@@ -385,22 +412,24 @@ export function bloqueDatos(d) {
   L.push('Situación: ' + d.situacion);
   L.push('Razón para escribir hoy: ' + d.razon);
   if (d.requerido > 0) L.push('Pago requerido (lo que debe hoy): ' + pesos(d.requerido));
-  if (d.normal > 0) L.push('Lo normal (ponerse al corriente y cubrir su siguiente pago semanal; es su pago sugerido): ' + pesos(d.normal));
+  if (d.normal > 0) L.push('Pago sugerido (lo que normalmente pagaría para ponerse al corriente y cubrir también su siguiente pago semanal): ' + pesos(d.normal));
   if (d.semanal > 0) L.push('Su siguiente pago semanal: ' + pesos(d.semanal));
   if (d.conCampana) {
     L.push('Campaña: ' + (d.campana.nombre ? d.campana.nombre : 'de regularización'));
     L.push('Paga con la campaña: ' + pesos(d.campana.total));
-    if (d.ahorro > 0) L.push('Ahorro frente a lo normal: ' + pesos(d.ahorro));
+    if (d.ahorro > 0) L.push('Ahorro (contra el pago sugerido): ' + pesos(d.ahorro));
     if (d.menosQueRequerido > 0) L.push(`Frente a su requerido: paga ${pesos(d.menosQueRequerido)} menos que su pago requerido de ${pesos(d.requerido)}`);
     else if (d.masQueRequerido > 0) L.push(`Frente a su requerido: con solo ${pesos(d.masQueRequerido)} más que su pago requerido de ${pesos(d.requerido)} deja cubierto también su siguiente pago`);
   }
-  L.push('Monto a pedir: ' + (d.pedir > 0 ? pesos(d.pedir) : '(sin cifra: pide su pago sin decir el monto)'));
+  L.push('Monto a pedir: ' + (d.pedir > 0 ? pesos(d.pedir) : d.solucion === 'abono' ? '(un abono de lo que pueda, sin cifra)' : '(sin cifra: pide su pago sin decir el monto)'));
   L.push('Cuándo: ' + d.cuando);
-  if (d.solucion === 'abono') L.push('Solución: abono parcial (puede abonar lo que tenga hoy, sin exigir el total)');
+  if (d.solucion === 'abono') L.push('Solución: abono parcial (le pides un abono de lo que pueda; su pago requerido va como dato)');
   L.push('Visita: ' + (d.visita ? 'sí, pasas tú a su domicilio' : 'no: la nota dice que no quiere que pases; no menciones la visita ni preguntes la hora'));
   if (d.acuerdo && d.acuerdo.fechaTxt) L.push(`Acuerdo que no se cumplió: quedó de pagar ${d.acuerdo.fechaTxt}${d.acuerdo.montoTxt ? ' ' + d.acuerdo.montoTxt : ''} (menciónalo una vez, sin reproche)`);
   if (d.telefono) L.push('Teléfono para que te marque (inclúyelo tal cual): ' + d.telefono);
-  L.push(`Presión: ${d.presion} · Extensión: ${d.segundo ? 'corto' : d.extension}`);
+  const ext = d.segundo ? 'corto' : d.extension;
+  const pal = PALABRAS_MAESTRO[ext];
+  L.push(`Presión: ${d.presion} · Extensión: ${ext}${pal ? ` (de ${pal[0]} a ${pal[1]} palabras)` : ''}`);
   L.push('Nota del gestor: ' + (d.nota ? '(abajo)' : '(sin nota)'));
   return L.join('\n');
 }
@@ -424,7 +453,7 @@ export function armarMaestro(entrada, { crudo = null, ahora, porque = {} } = {})
   const mem = e.memoria || {};
   const gestor = String(o.nombreGestor || '').trim();
   const sistema = gestor ? SISTEMA_MAESTRO.replaceAll('{GESTOR}', gestor)
-    : SISTEMA_MAESTRO.replace('Eres {GESTOR}, gestor', 'Eres el gestor').replaceAll('«{GESTOR}, gestor de cobranza de Banco Azteca»', '«gestor de cobranza de Banco Azteca»');
+    : SISTEMA_MAESTRO.replace('Eres {GESTOR}, gestor', 'Eres el gestor').replaceAll('{GESTOR}, gestor de cobranza', 'gestor de cobranza');
 
   const recientes = planesRecientesDe(crudo);
   const plan = elegirPlan(d, recientes, (c.semilla || '') + '|' + d.hoyFecha);
@@ -438,7 +467,7 @@ export function armarMaestro(entrada, { crudo = null, ahora, porque = {} } = {})
   const anteriores = anterioresDesdeIA(mem.misMensajes, mem.noRepetir);
   const anterior = anteriores.length ? anteriores[anteriores.length - 1] : '';
 
-  const partes = [bloqueDatos(d), '', 'PLAN', lineaPlan(plan.partes), '',
+  const partes = [bloqueDatos(d), '', 'PLAN', lineaPlan(plan.partes, d), '',
     'FRASES YA USADAS (aperturas y peticiones de los últimos mensajes a otros clientes; NOMBRE y $monto son huecos)',
     ...(usadas.length ? usadas.map(x => '· «' + x + '»') : ['(ninguna)']), '',
     'TU MENSAJE ANTERIOR A ESTE CLIENTE', anterior || '(ninguno)'];
@@ -455,7 +484,7 @@ export function armarMaestro(entrada, { crudo = null, ahora, porque = {} } = {})
       montoEnTexto: d.pedir > 0 ? d.pedir : 0,
       cifrasExtra: [...cifrasPermitidas(d), ...telGrupos],
       maestro: {
-        pedir: d.pedir, conCampana: d.conCampana, ahorro: d.ahorro, cuandoManana: d.cuandoManana,
+        gestor, pedir: d.pedir, conCampana: d.conCampana, ahorro: d.ahorro, cuandoManana: d.cuandoManana,
         segundo: d.segundo, comprobante: !d.conCampana && d.situacion === 'no sé si ya pagó',
         visita: d.visita, notaDondeAndas: /\b(sector|zona|colonia|recorrido|ruta|cerca|por\s+(?:su|la)\s+(?:casa|zona|calle))\b/i.test(d.nota),
         extension: d.segundo ? 'corto' : d.extension, emojis: ({ M1: [2, 3], M2: [4, 5], M3: [6, 7] })[plan.partes.M] || [2, 7],
@@ -463,4 +492,41 @@ export function armarMaestro(entrada, { crudo = null, ahora, porque = {} } = {})
       },
     },
   };
+}
+
+// ═════════════════════════════════════════════════════════════════
+// LA LIMPIEZA DEL TEXTO (la hace el código, sin otra vuelta del modelo)
+// ═════════════════════════════════════════════════════════════════
+// En la prueba real (maestro-real.mjs, 14-nov) el modelo ponía de 6 a 9
+// emojis cuando el plan pedía 2 o 3, a media frase («…señor Alberto. 🌟»), dos
+// juntos («🏠 📅») o fuera de la lista (💪 💬), y a veces copiaba la etiqueta
+// del plan al principio de un renglón («C1 Muchas gracias», «🤝 P4 ¿Qué…»).
+// Eso no cambia lo que dice el mensaje: lo arregla el código, siempre igual.
+//   · un emoji por renglón, al principio, y solo de la lista del prompt;
+//   · los de en medio de una frase, fuera;
+//   · los que pasan del máximo del plan, fuera (las ✅ de una lista no cuentan);
+//   · la etiqueta del plan al principio de un renglón, fuera.
+const EMOJI_RX = /\p{Extended_Pictographic}️?/gu;
+const EMOJIS_DEL_PROMPT = new Set(['👋', '🌟', '💰', '✅', '🏠', '📅', '🤝', '⚠']);
+const ETIQUETA_PLAN_RX = /^(\s*(?:\p{Extended_Pictographic}️?\s*)*)\b[HEAGPVLMC][1-7]\b[:.)]?\s+/u;
+
+export function limpiarMaestro(texto, g) {
+  const m = (g && g.maestro) || {};
+  const max = Array.isArray(m.emojis) ? Number(m.emojis[1]) || 7 : 7;
+  let usados = 0;
+  const lineas = String(texto || '').split('\n').map(linea => {
+    let l = linea.replace(ETIQUETA_PLAN_RX, '$1');
+    let cabeza = '';
+    const m0 = l.match(/^\s*((?:\p{Extended_Pictographic}️?\s*)+)/u);
+    if (m0) {
+      const primero = [...m0[1].matchAll(EMOJI_RX)].map(x => x[0]).find(e => EMOJIS_DEL_PROMPT.has(e.replace('️', '')));
+      cabeza = primero ? (primero.startsWith('⚠') ? '⚠️' : primero) : '';
+      l = l.slice(m0[0].length);
+    }
+    l = l.replace(/\s*\p{Extended_Pictographic}️?/gu, '');
+    if (cabeza && cabeza !== '✅') { if (usados >= max) cabeza = ''; else usados++; }
+    const resto = l.trimStart();
+    return resto ? (cabeza ? cabeza + ' ' : '') + resto : '';
+  });
+  return lineas.join('\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
