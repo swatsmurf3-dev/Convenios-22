@@ -127,7 +127,9 @@ En `netlify/lib/prompt-maestro.mjs`:
   `CONVAU_MAESTRO=apagado`, y siguen en verde.
 - Los 38 validadores node del CI en verde, `node --check` de 125 archivos e importación de todos los módulos de `www/`
   y de Netlify.
-- `herramientas/compilar-local.py` (cambió el workflow): ver abajo.
+- `herramientas/compilar-local.py` completo **en verde** (7.4 min), porque cambió el workflow: los pasos del CI que corren
+  aquí, con el paso nuevo, hasta el APK y su verificación. Después de los últimos ajustes de JS, los 38 validadores
+  otra vez en verde.
 
 ## Qué cambió
 
