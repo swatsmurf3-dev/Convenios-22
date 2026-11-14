@@ -1020,7 +1020,7 @@ export function cifrasAutorizadasIA(...valores) {
   return [...new Set(out)];
 }
 
-function vCifras(cuerpo, permitirCifras, cifrasEsperadas) {
+function vCifras(cuerpo, permitirCifras, cifrasEsperadas, cuentaVerificada = '') {
   // ── CON MONTO ACTIVADO TAMBIÉN SE VERIFICA ─────────────────────────
   // Hasta v141 esta función devolvía "pasa" en cuanto el checkbox de monto
   // estaba encendido — justo en el único caso donde una cifra equivocada
@@ -1083,7 +1083,12 @@ function vCifras(cuerpo, permitirCifras, cifrasEsperadas) {
   // v429: también con «#» delante («(#01-01-08624-0081426)», como vienen las
   // cuentas de Angel): sin él, todo mensaje sin monto quedaba con este crítico,
   // y la segunda vuelta no podía arreglarlo (la cuenta es una frase fija).
-  const cuerpoSinFolio = String(cuerpo || '').replace(/\(\s*#?\s*[\d][\d\s.\-–—/]*\)/g, '( )');
+  // Solo en la ruta original, exime el folio exacto comprobado por el código
+  // aunque Gemini no lo ponga entre paréntesis. No exime ninguna cifra distinta.
+  const cuenta = String(cuentaVerificada || '').trim();
+  const sinCuentaExacta = /^#?[\d\s.\-–—/]+$/.test(cuenta) && cuenta.replace(/\D/g,'').length >= 8
+    ? String(cuerpo || '').split(cuenta).join(' ') : String(cuerpo || '');
+  const cuerpoSinFolio = sinCuentaExacta.replace(/\(\s*#?\s*[\d][\d\s.\-–—/]*\)/g, '( )');
 
   if (/\$\s?\d/.test(cuerpoSinFolio)) hallazgos.push('signo $ con cifra');
   // Números de 3+ dígitos o con separador de miles: casi siempre un monto.
@@ -1528,7 +1533,8 @@ export function validarSalidaIA(texto, opciones) {
 
   if (base.pasa) {
     resultados.push(vTuteo(n));
-    resultados.push(vCifras(cuerpo, !!o.permitirCifras, o.cifrasEsperadas));
+    resultados.push(vCifras(cuerpo, !!o.permitirCifras, o.cifrasEsperadas,
+      o.gestor && o.gestor.original === true ? o.gestor.cuentaVerificada : ''));
     resultados.push(vFormulas(n, contexto, esDocumentoFormalIA(cuerpo)));
     resultados.push(vMontoUsado(cuerpo, o));
     resultados.push(vTerceros(n));
