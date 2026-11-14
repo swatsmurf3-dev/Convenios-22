@@ -347,6 +347,15 @@ if (!M.PROMPT_MAESTRO) {
   neg('«¿Cómo está?»', bien.replace('Soy Angel', '¿Cómo está? Soy Angel'), {}, /cómo está/);
   neg('«gestor asignado»', bien.replace('gestor de cobranza de Banco Azteca', 'su gestor asignado, gestor de cobranza de Banco Azteca'), {}, /asignado/);
   neg('lo mismo que su mensaje anterior', bien, { anteriores: [bien.replace('1,200', '1,100')] }, /Ya se lo dijiste/);
+  // Lo que el prompt manda decir tal cual no es «ya se lo dijiste igual» (producción, 14-nov: la
+  // presentación seguida de «Hoy…» salió repetida y la corrección no la podía cambiar).
+  const antesCamp = 'Buenas tardes. Le escribe Angel Ubaldo, gestor de cobranza de Banco Azteca. Hoy encontré una campaña para usted y le cuento: '
+    + 'al ser en un solo pago, no se le cobran los moratorios y se le perdona la mayor parte de los intereses. Para aprovecharla, paso personalmente a su domicilio '
+    + 'a recibir el abono y la activo desde mi equipo, siempre que la campaña siga disponible. ¿A qué hora me puede recibir?';
+  const otraCamp = bienCamp.replace('Encontré una campaña', 'Hoy encontré una campaña').replace(' para regularizar su cuenta:', ' que le conviene:')
+    .replace('. Para aprovecharla,', '. Al ser en un solo pago, no se le cobran los moratorios y se le perdona la mayor parte de los intereses. Para aprovecharla,');
+  ok(rev(otraCamp, { ...campOk, anteriores: [antesCamp] }) === '', 'lo que el prompt manda decir tal cual (quién eres, la activación, por qué sale en menos, la hora) no cuenta como repetido', rev(otraCamp, { ...campOk, anteriores: [antesCamp] }));
+  neg('repetir con sus palabras lo que no es fijo, aunque lleve frases fijas', otraCamp, { ...campOk, anteriores: [otraCamp.replace('1,390', '1,300')] }, /Ya se lo dijiste/);
   const forma = t => (G.validarSalidaIA(t, { gestor: gR({ emojis: [2, 3], extension: 'normal' }), permitirCifras: true }).avisos || []).filter(x => x.id === 'gestor_largo').map(x => x.detalle).join(' ');
   ok(/emojis/.test(forma('👋 🌟 ' + bien + ' 💰 🏠 🤝 📅')) && /palabras/.test(forma(bien)) && !(G.validarSalidaIA(bien, { gestor: gR(), permitirCifras: true }).criticos || []).some(x => x.id === 'gestor_largo'),
      'los emojis y el largo del plan: aviso, no otra vuelta', forma(bien));

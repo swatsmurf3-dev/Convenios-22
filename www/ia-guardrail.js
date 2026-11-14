@@ -728,6 +728,31 @@ const PETICION_VERBO_MAESTRO_RX = /\b(?:puede|podr[ií]a|podr[aá]|posible|confi
 const HORA_AL_REVES_MAESTRO_RX = /\bpuedo\s+recibir(?:me|le)\b|\brecibir\s+su\s+(?:amable\s+)?visita\b|\bpuedo\s+recibir\s+su\s+confirmaci[oó]n\b/i;
 const ETIQUETA_PLAN_MAESTRO_RX = /(?:^|\s)[HEAGPVLMC][1-7](?=[\s:.,)]|$)/m;
 const EMOJI_MAESTRO_RX = /\p{Extended_Pictographic}/gu;
+// Lo que el prompt maestro MANDA decir con esas palabras no cuenta como «ya se lo
+// dijiste igual»: quién eres, cómo se activa la campaña, por qué sale en menos,
+// la pregunta de la hora. En producción (14-nov) la presentación «Angel …,
+// gestor de cobranza de Banco Azteca» se marcó como repetida y la corrección
+// no podía cambiarla (CLAUDE.md §11: nunca prohibir lo que otra regla manda).
+const FIJAS_MAESTRO_RX = [
+  /\bgestora?\s+de\s+cobranza(?:\s+de\s+banco\s+azteca)?\b/gi,
+  /\bbanco\s+azteca\b/gi,
+  /\bsiempre\s+(?:y\s+cuando\s+)?que\s+(?:la\s+campa[ñn]a\s+)?siga\s+disponible\b/gi,
+  /\bpaso\s+(?:personalmente\s+)?a\s+su\s+domicilio\s+(?:a\s+recibir|por)\s+(?:el|su)\s+abono\b/gi,
+  /\bla\s+activo\s+desde\s+mi\s+equipo\b/gi,
+  /\bal\s+ser\s+en\s+un\s+solo\s+pago\b/gi,
+  /\bno\s+se\s+le\s+cobran\s+los\s+moratorios\b/gi,
+  /\bse\s+le\s+perdona\s+la\s+mayor\s+parte\s+de\s+los\s+intereses\b/gi,
+  /\ba\s+qu[eé]\s+hora\s+me\s+puede\s+recibir\b/gi,
+];
+const escRx = x => String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** El texto sin lo que el prompt manda decir tal cual (ni el nombre del gestor): una marca en su lugar. */
+function sinFijasMaestro(t, gestor, marca) {
+  let x = String(t || '');
+  const nombre = String(gestor || '').trim();
+  if (nombre) x = x.replace(new RegExp(escRx(nombre).replace(/\s+/g, '\\s+'), 'gi'), ' ' + marca + ' ');
+  for (const rx of FIJAS_MAESTRO_RX) x = x.replace(rx, ' ' + marca + ' ');
+  return x;
+}
 export const PALABRAS_MAESTRO = { corto: [60, 90], normal: [110, 160], detallado: [170, 240] };
 
 // Con `g.relajado` (repararMaestroIA en prompt-maestro.mjs, tras las vueltas)
@@ -789,7 +814,8 @@ function vGestorMaestro(texto, g) {
   if (ASIGNADO_MAESTRO_RX.test(plano)) fallos.push('No digas que eres su gestor asignado: eres gestor de cobranza');
   const sinCifras = (x, marca) => String(x || '').replace(/[#$*]?\d[\d.,\-\s]*/g, ' ' + marca + ' ');
   const copia = !rel && Array.isArray(m.anteriores) && m.anteriores.length
-    ? frasesCompartidasIA(sinCifras(t, 'qqcifraqq'), m.anteriores.map(a => sinCifras(a, 'zzdatozz')), 9) : '';
+    ? frasesCompartidasIA(sinFijasMaestro(sinCifras(t, 'qqcifraqq'), m.gestor, 'qqfijaqq'),
+      m.anteriores.map(a => sinFijasMaestro(sinCifras(a, 'zzdatozz'), m.gestor, 'zzfijazz')), 9) : '';
   if (copia) fallos.push('Ya se lo dijiste igual en otro mensaje («' + copia + '»): dilo con otras palabras');
   return fallos.length
     ? res('gestor', 'critico', false, fallos.join(' | ') + '.')
