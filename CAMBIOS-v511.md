@@ -72,7 +72,7 @@ Esa prueba todavía **no se corrió**: falta la llave en este entorno.
   Quitando a propósito el paso a Gemini, salen 4 en rojo.
 - Este entorno sí llega a `api.openai.com`: sin llave contesta 401, que es lo esperado.
 - Los 39 validadores node del CI en verde, `node --check` e importación de los módulos.
-- `herramientas/compilar-local.py` (cambió el workflow): en curso al subir este commit; el resultado va en el siguiente.
+- `herramientas/compilar-local.py` (cambió el workflow) completo **en verde** (6.5 min), con el paso nuevo, hasta el APK.
 
 ## Qué cambió
 
