@@ -70,15 +70,23 @@ object SinDeuda {
         return inicio(ahoraMs, zona).timeInMillis < fin.timeInMillis
     }
 
-    /** «SIN DEUDA · hasta mié 14» (la etiqueta del renglón). */
-    fun etiqueta(sinDeudaHasta: Any?, zona: TimeZone): String {
-        val c = deTexto(sinDeudaHasta, zona) ?: return "SIN DEUDA"
-        return "SIN DEUDA · hasta " + DIAS_CORTOS[c.get(Calendar.DAY_OF_WEEK) - 1] + " " + c.get(Calendar.DAY_OF_MONTH)
+    /** «hasta mié 14» de una fecha D/M/AAAA; null si no se entiende. v509: también la usa Actualizado. */
+    fun hastaCorto(hasta: Any?, zona: TimeZone): String? {
+        val c = deTexto(hasta, zona) ?: return null
+        return "hasta " + DIAS_CORTOS[c.get(Calendar.DAY_OF_WEEK) - 1] + " " + c.get(Calendar.DAY_OF_MONTH)
     }
 
-    /** «Sin deuda hasta el miércoles 14» (la ficha y el aviso). */
-    fun frase(sinDeudaHasta: Any?, zona: TimeZone): String {
-        val c = deTexto(sinDeudaHasta, zona) ?: return "Sin deuda"
-        return "Sin deuda hasta el " + DIAS[c.get(Calendar.DAY_OF_WEEK) - 1] + " " + c.get(Calendar.DAY_OF_MONTH)
+    /** «hasta el miércoles 14» de una fecha D/M/AAAA; null si no se entiende. */
+    fun hastaLargo(hasta: Any?, zona: TimeZone): String? {
+        val c = deTexto(hasta, zona) ?: return null
+        return "hasta el " + DIAS[c.get(Calendar.DAY_OF_WEEK) - 1] + " " + c.get(Calendar.DAY_OF_MONTH)
     }
+
+    /** «SIN DEUDA · hasta mié 14» (la etiqueta del renglón). */
+    fun etiqueta(sinDeudaHasta: Any?, zona: TimeZone): String =
+        hastaCorto(sinDeudaHasta, zona)?.let { "SIN DEUDA · $it" } ?: "SIN DEUDA"
+
+    /** «Sin deuda hasta el miércoles 14» (la ficha y el aviso). */
+    fun frase(sinDeudaHasta: Any?, zona: TimeZone): String =
+        hastaLargo(sinDeudaHasta, zona)?.let { "Sin deuda $it" } ?: "Sin deuda"
 }

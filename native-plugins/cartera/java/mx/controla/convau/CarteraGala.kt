@@ -97,6 +97,8 @@ class CarteraGala(private val act: CarteraSheet) {
     private val listaJoya = act.findViewById<TextView>(R.id.crgListaJoya)
     private val listaTitulo = act.findViewById<TextView>(R.id.crgListaTitulo)
     private val listaSub = act.findViewById<TextView>(R.id.crgListaSub)
+    /** v509 · «12 de 30 actualizados», a la derecha de la cuenta (Gala.ACTUALIZADOS). */
+    private val listaActualizados = act.findViewById<TextView>(R.id.crgListaActualizados)
     private val buscar = act.findViewById<EditText>(R.id.crgBuscar)
     private val borrar = act.findViewById<ImageButton>(R.id.crgBorrar)
     private val filtros = act.findViewById<View>(R.id.crgFiltros)
@@ -210,6 +212,7 @@ class CarteraGala(private val act: CarteraSheet) {
         nota = { c -> notaDe(c) },
         alQuitarTodos = { pedirQuitarTodos() },
         cifras = { c -> cifrasDe(c) },
+        actualizado = { c -> actualizadoDe(c) },
     )
 
     // ── v499 · Lo del banco en el renglón (Gala.CIFRAS_EN_RENGLON) ───
@@ -485,6 +488,66 @@ class CarteraGala(private val act: CarteraSheet) {
             Traza.anota("CarteraGala.sinDeuda", err)
             null
         }
+    }
+
+    /** v509 · La cartera cruda vista por última vez (por identidad), el día y sus «Actualizado» vigentes. */
+    private var crudosActualizados: Any? = null
+    private var diaActualizados = ""
+    private var actualizados: Map<String, Actualizado.Marca> = emptyMap()
+
+    /**
+     * v509 · La marca si las cifras del cliente siguen al día (Actualizado, Gala.ACTUALIZADOS); null
+     * si no o si está liquidado. El mapa se arma una vez por cartera nueva y por día, como «Sin deuda».
+     */
+    private fun actualizadoDe(c: ClientesGala.Cli): Actualizado.Marca? {
+        if (!Gala.ACTUALIZADOS || c.estado == "liquidado") return null
+        return try {
+            val crudos = FirebaseNativeBridge.clientesCrudosParaEspejo() ?: return null
+            val ahora = relojFijo ?: System.currentTimeMillis()
+            val hoy = MarcasHoy.dia(ahora, zonaHoraria)
+            if (crudos !== crudosActualizados || hoy != diaActualizados) {
+                val m = HashMap<String, Actualizado.Marca>()
+                for ((k, v) in crudos) Actualizado.marca(v, ahora, zonaHoraria)?.let { m[k] = it }
+                actualizados = m
+                crudosActualizados = crudos
+                diaActualizados = hoy
+            }
+            actualizados[c.clienteId]
+        } catch (err: Throwable) {
+            Traza.anota("CarteraGala.actualizado", err)
+            null
+        }
+    }
+
+    /**
+     * v509 · «12 de 30 actualizados» a la derecha de la cuenta (Gala.ACTUALIZADOS): los de la
+     * lista con las cifras al día o «Sin deuda», sin los liquidados (Actualizado.contar). Buscando
+     * o sin ninguno, no sale. Va la forma más completa que quepa sin recortar la cuenta.
+     */
+    private fun pintarActualizados(r: ClientesGala.Resultado) {
+        if (!Gala.ACTUALIZADOS || busqueda.isNotBlank()) {
+            listaActualizados.visibility = View.GONE
+            return
+        }
+        try {
+            val (listos, total) = Actualizado.contar(r.items) { c -> sinDeudaDe(c) != null || actualizadoDe(c) != null }
+            val cabe = anchoCuenta() - listaSub.paint.measureText(listaSub.text.toString()).toInt() - Gala.dp(ctx, 8f)
+            GalaActualizado.cuenta(listaActualizados, Actualizado.cuentas(listos, total), Actualizado.cuentaLeer(listos, total), cabe)
+        } catch (err: Throwable) {
+            Traza.anota("CarteraGala.actualizados", err)
+            listaActualizados.visibility = View.GONE
+        }
+    }
+
+    /**
+     * v509 · Lo ancho del renglón de la cuenta (px): la pantalla menos el relleno de la cabecera
+     * (20 + 20), volver (48), el margen del título (12) y la joya de la zona si va (36 + 12), los
+     * de cr_cartera_gala.xml.
+     */
+    private fun anchoCuenta(): Int {
+        val pantalla = listaSub.rootView.width.takeIf { it > 0 } ?: ctx.resources.displayMetrics.widthPixels
+        val joya = if (listaJoya.visibility == View.VISIBLE) Gala.dp(ctx, 36f + 12f) else 0
+        return pantalla - Gala.dp(ctx, 20f + 20f + 48f + 12f) - joya
     }
 
     /** v445 · Desde qué lista se abrió esta ficha (o este WhatsApp): lo que lee «Donde ibas». */
@@ -1590,6 +1653,8 @@ class CarteraGala(private val act: CarteraSheet) {
         } else {
             listaJoya.visibility = View.GONE
         }
+        // v509 · Después de la joya: su ancho cuenta para lo que cabe.
+        pintarActualizados(r)
         pintarFiltros()
 
         val guia = ClientesGala.guia(System.currentTimeMillis(), zonaHoraria)

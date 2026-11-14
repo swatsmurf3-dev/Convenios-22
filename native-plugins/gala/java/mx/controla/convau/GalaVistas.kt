@@ -150,10 +150,21 @@ class GalaGrupo(
     private val primera: Boolean,
     private val ultima: Boolean,
     private val opaco: Boolean = false,
+    /**
+     * v509 · Un renglón marcado (Gala.ACTUALIZADOS): el tinte de este color con
+     * `alfaTinte` encima del vidrio y la barra sólida a la izquierda, recortados
+     * con la misma forma. null = el vidrio de siempre.
+     */
+    marca: Int? = null,
+    alfaTinte: Int = 0x2B,
 ) : Drawable() {
 
     private val radio = Gala.dpF(ctx, 20f)
     private val grueso = Gala.dpF(ctx, 1f)
+    private val anchoBarra = Gala.dpF(ctx, 5f)
+    private val pTinte = marca?.let { c -> Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = Gala.conAlfa(c, alfaTinte) } }
+    private val pBarra = marca?.let { c -> Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = c } }
+    private val caminoBarra = Path()
     private val pRelleno = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
         color = if (opaco) Gala.tono(ctx, 0xFFFFFFFF) else ContextCompat.getColor(ctx, R.color.gala_vidrio)
@@ -186,6 +197,14 @@ class GalaGrupo(
         camino.reset()
         camino.addRoundRect(caja, floatArrayOf(ra, ra, ra, ra, rb, rb, rb, rb), Path.Direction.CW)
         canvas.drawPath(camino, pRelleno)
+        if (!opaco && pTinte != null && pBarra != null) {
+            canvas.drawPath(camino, pTinte)
+            // La barra con el corte del vidrio (las esquinas del grupo), suavizada: Path.op y no clipPath.
+            caminoBarra.reset()
+            caminoBarra.addRect(b.left.toFloat(), b.top.toFloat(), b.left + anchoBarra, b.bottom.toFloat(), Path.Direction.CW)
+            caminoBarra.op(camino, Path.Op.INTERSECT)
+            canvas.drawPath(caminoBarra, pBarra)
+        }
         if (!opaco) {
             canvas.drawPath(camino, pBorde)
             if (!ultima) canvas.drawRect(b.left + grueso, b.bottom - grueso, b.right - grueso, b.bottom.toFloat(), pRaya)
@@ -229,11 +248,14 @@ object GalaPiezas {
         return RippleDrawable(ColorStateList.valueOf(Gala.tono(ctx, 0x24D9C08A)), forma, mascara)
     }
 
-    /** El vidrio de un renglón de lista, con su onda. */
-    fun renglon(ctx: Context, primera: Boolean, ultima: Boolean): Drawable =
+    /**
+     * El vidrio de un renglón de lista, con su onda. v509 · Con `marca`, teñido
+     * y con la barra de ese color a la izquierda (GalaGrupo).
+     */
+    fun renglon(ctx: Context, primera: Boolean, ultima: Boolean, marca: Int? = null, alfaTinte: Int = 0x2B): Drawable =
         RippleDrawable(
             ColorStateList.valueOf(Gala.tono(ctx, 0x1FFFFFFF)),
-            GalaGrupo(ctx, primera, ultima),
+            GalaGrupo(ctx, primera, ultima, marca = marca, alfaTinte = alfaTinte),
             GalaGrupo(ctx, primera, ultima, opaco = true)
         )
 
