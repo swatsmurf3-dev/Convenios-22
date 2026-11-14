@@ -112,7 +112,7 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
   if (gestor && !recado && !seguimiento) exigir.push(regla(rxLiteral(gestor), 'el nombre del gestor'));
   if (gestor && !recado && !seguimiento) exigir.push(regla('Banco\\s+Azteca', 'Banco Azteca'));
   if (c.forma === 'comprobante') exigir.push(regla('comprobante|ticket', 'el comprobante'));
-  if (c.forma === 'dialogo') exigir.push(regla('¿|\\b(?:qu[eé]\\s+(?:pas[oó]|ocurri[oó]|sucedi[oó]))\\b|\\b(?:saber|conocer)\\s+qu[eé]\\b', 'una pregunta abierta sobre el pago'));
+  if (c.forma === 'dialogo') exigir.push(regla('¿|\\bsaber\\s+qu[eé]|\\b(?:cu[eé]nteme|plat[ií]queme|qu[eé]\\s+(?:pas[oó]|ocurri[oó]|sucedi[oó]))', 'una pregunta abierta sobre el pago'));
   if (esCobro && c.oferta) {
     const nums = (c.oferta.match(/\$\s*[\d,.]+/g) || []).map(x => x.replace(/\D/g,'')).filter(Boolean);
     if (nums.length) exigir.push({ alguno: nums, txt: 'algún monto exacto de la oferta autorizada' });
@@ -125,12 +125,18 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
   ];
   if (!visitaPermitida || !esCobro) prohibir.push(regla('\\b(?:pasar|paso|visitar|visito|acudir|recoger|recibir)\\b[^.!?]{0,70}\\b(?:domicilio|casa|abono|pago)\\b|\\b(?:domicilio|casa)\\b[^.!?]{0,55}\\b(?:pasar|visitar|recibir)\\b', 'no hay visita o recogida de pago autorizada'));
   if (esCobro && !parcial) prohibir.push(regla('\\bparcial(?:es)?\\b|\\bcualquier\\s+cantidad\\b|\\b(?:lo|algo)\\s+que\\s+pueda\\b|\\balg[uú]n\\s+abono\\b', 'no se autorizó ofrecer abonos parciales'));
-  if (esCobro && !c.oferta) prohibir.push(regla('\\b(?:campa[ñn]a|descuento|liquidaci[oó]n|reestructuraci[oó]n)\\b', 'sin PAX no hay promociones ni planes'));
+  if (esCobro && !c.oferta) {
+    prohibir.push(regla('\\b(?:campa[ñn]a|descuento|liquidaci[oó]n|reestructuraci[oó]n)\\b', 'sin PAX no hay promociones ni planes'));
+    prohibir.push(regla('\\b(?:esquemas?\\s+(?:de\\s+pagos?|parcial)|planes?\\s+de\\s+pagos?)\\b', 'el abono parcial autorizado no permite ofrecer planes o esquemas'));
+    prohibir.push(regla('\\b(?:mantener|dejar|poner)\\s+(?:su\\s+)?cuenta\\s+al\\s+corriente\\b|\\bregularizar\\s+su\\s+situaci[oó]n\\b', 'el pago requerido no garantiza la regularización total'));
+  }
+  if (esCobro && c.oferta && !/pago\\s+u[nú]nico|un\\s+solo\\s+pago/i.test(c.oferta)) prohibir.push(regla('\\bpago\\s+u[nú]nico\\b', 'PAX no autoriza presentarlo como pago único'));
   if (c.forma === 'recado') {
     prohibir.push(regla('\\b(?:Banco\\s+Azteca|cr[eé]dito|cobranza|deuda|deudor|atraso|abono|pago|moratorios|bur[oó])\\b|\\$\\s*\\d', 'no revelar la deuda a la referencia'));
     prohibir.push(regla('\\b(?:dej[eé]\\s+(?:un\\s+)?recado|no\\s+(?:me\\s+)?fue\\s+posible\\s+localizarlo|me\\s+comuniqu[eé]\\s+(?:hoy|antes)|de\\s+parte\\s+del\\s+(?:se[ñn]or|titular)|facilitar(?:nos)?\\s+(?:alg[uú]n|un)\\s+(?:medio|n[uú]mero))\\b', 'no inventar gestiones previas, actuar en nombre del titular ni pedir teléfonos nuevos a referencias'));
   }
   if (c.forma === 'comprobante' || c.forma === 'dialogo') prohibir.push(regla('\\b(?:pague|abone|dep[oó]site|parcial|domicilio)\\b', 'esta modalidad no cobra ni ofrece visita'));
+  if (c.forma === 'documento' && !/comprobante|ticket/i.test(c.nota || '')) prohibir.push(regla('\\b(?:comprobante|ticket)\\b', 'la notificación no pide comprobante sin indicación del gestor'));
   if (!monto && !c.oferta && !recado) prohibir.push(regla('\\$\\s*\\d', 'no hay monto autorizado'));
   if (Array.isArray(lect.prohibir)) prohibir.push(...lect.prohibir);
   const cifrasExtra = c.telefono ? [c.telefono, ...String(c.telefono).split(/\D+/).filter(Boolean)] : [];
