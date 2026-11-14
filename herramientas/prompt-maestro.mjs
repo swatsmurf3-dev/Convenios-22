@@ -383,7 +383,10 @@ if (!M.PROMPT_MAESTRO) {
   ok(rev(conCierre) === '', 'con el cierre completo y el emoji en el monto: pasa', rev(conCierre));
   neg('termina en la pregunta, sin cierre', conCierre.replace(/\n\n🤝[^]*$/, ''), {}, /Termina con EL CIERRE/);
   neg('el cierre de cuatro palabras («Que tenga buen día.»)', conCierre.replace(/🤝[^]*$/, 'Que tenga buen día.'), {}, /cierre quedó muy corto/);
-  neg('la línea del monto sin su emoji', conCierre.replace('💰 Su pago', 'Su pago'), {}, /empieza con su emoji/);
+  neg('ninguna línea del monto con su emoji', conCierre.replace('💰 Su pago', 'Su pago').replace('🏠 Paso yo', 'Paso yo'), {}, /empieza con su emoji/);
+  ok(rev(conCierre.replace('💰 Su pago', 'Su pago').replace('🏠 Paso yo a su domicilio por el abono. ¿Me confirma', '🏠 Paso yo a su domicilio por el abono.\n💰 ¿Me confirma')) === '',
+     'el monto con su emoji en la petición basta, aunque la primera línea con el monto no lo lleve');
+  neg('la razón inventada del traslado (v483)', conCierre.replace('🏠 Paso yo a su domicilio por el abono.', '🏠 Paso yo a su domicilio por el abono para que no tenga que trasladarse.'), {}, /No inventes razones para la visita/);
   neg('«gestor asignado»', bien.replace('gestor de cobranza de Banco Azteca', 'su gestor asignado, gestor de cobranza de Banco Azteca'), {}, /asignado/);
   neg('lo mismo que su mensaje anterior', bien, { anteriores: [bien.replace('1,200', '1,100')] }, /Ya se lo dijiste/);
   // Lo que el prompt manda decir tal cual no es «ya se lo dijiste igual» (producción, 14-nov: la

@@ -32,15 +32,19 @@ Todo como instrucciones del prompt, sin ejemplos:
     estás para apoyarle, ánimo, que quedas al pendiente para organizar tu visita, y las tres de la campaña.
 - **La revisión lo exige** (de forma: tras las vueltas, sale con aviso):
   - si el mensaje termina en la pregunta o el cierre trae menos de 8 palabras, se corrige;
-  - si la línea con el monto que pides no empieza con un emoji, se corrige.
+  - si ninguna línea con el monto que pides empieza con un emoji, se corrige (basta la de la petición con su 💰:
+    con «la primera línea del monto», la prueba real dio 5 de 8 con segunda vuelta inútil);
+  - «para que no tenga que trasladarse» y parecidas se corrigen: es la razón inventada que Angel retiró en la v483
+    y volvió a salir en la prueba real.
 - Sin campaña, las secciones nuevas no hablan de campaña ni de ahorro.
 
 ## Cómo se comprobó
 
-- `herramientas/prompt-maestro.mjs`: 118 comprobaciones; las nuevas:
+- `herramientas/prompt-maestro.mjs`: 120 comprobaciones; las nuevas:
   - el prompt trae el cierre en dos partes y los emojis en orden (sin campaña, sin el del ahorro);
   - con el cierre completo y el emoji en el monto pasa;
-  - terminar en la pregunta, un cierre de cuatro palabras y el monto sin emoji se marcan.
+  - terminar en la pregunta, un cierre de cuatro palabras, el monto sin emoji en ninguna línea y el traslado se
+    marcan; el monto con su emoji solo en la petición pasa.
 - `herramientas/openai.mjs` (30) y los 39 validadores node del CI en verde. Los mensajes de muestra de las pruebas
   ahora cierran completo.
 - Con OpenAI de verdad: ver abajo.
@@ -50,7 +54,7 @@ Todo como instrucciones del prompt, sin ejemplos:
 | Archivo | Cambio |
 |---|---|
 | `netlify/lib/prompt-maestro.mjs` | Las secciones QUE LLAME LA ATENCIÓN, DÓNDE VAN LOS EMOJIS y EL CIERRE; el punto 7 y la revisión final; los rangos de emojis; las frases cálidas del cierre (C1 a C4) |
-| `www/ia-guardrail.js` | El cierre completo y el emoji en la línea del monto |
+| `www/ia-guardrail.js` | El cierre completo, el emoji en una línea del monto y la razón inventada del traslado |
 | `herramientas/prompt-maestro.mjs` · `herramientas/openai.mjs` | Sus pruebas y los mensajes de muestra |
 | `www/ia-mensajes.js` · `www/sw.js` | `BUILD_IA` y `CACHE` a v518 |
 
