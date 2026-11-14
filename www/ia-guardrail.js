@@ -791,7 +791,8 @@ function vGestorMaestro(texto, g) {
     const anuncio = plano.match(/\boportunidad(?:es)?\b|\baprovech\w*|\bbeneficios?\b|\bno se lo pierda\b/i);
     if (anuncio) fallos.push(`Sin campaña no es un anuncio: sin «${anuncio[0]}»; es tu seguimiento de su cuenta para acordar su pago`);
     if (pedir > 0 && !/\bcu[aá]nto\s+(?:puede|podr[ií]a|le\s+es\s+posible|alcanza|le\s+alcanza|tiene)|\bcon\s+cu[aá]nto\b|\bqu[eé]\s+(?:cantidad|parte)\b|\bel\s+resto\b|\bla\s+diferencia\b|\blo\s+que\s+falte\b|\buna\s+parte\b|\bcomplet(?:a|ar|aría|e)\b/i.test(plano)) {
-      fallos.push('Falta abrir la negociación: si hoy no puede cubrirlo completo, que te diga cuánto puede abonar y cuándo cubre el resto, para dejarlo acordado');
+      // (Sin dictarle la frase: la corrección la copiaba tal cual y salía calcada en todos.)
+      fallos.push('Falta la negociación (después de la pregunta de pago, en una frase que no es pregunta): si no le alcanza para todo, cuánto puede dar y cuándo completa. Dila con tus palabras, distinta de las de FRASES YA USADAS');
     }
   }
   // v518 · Una razón inventada que Angel ya retiró (v483: «para evitarle un traslado innecesario»).

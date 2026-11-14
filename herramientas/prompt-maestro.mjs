@@ -390,10 +390,10 @@ if (!M.PROMPT_MAESTRO) {
      'el monto con su emoji en la petición basta, aunque la primera línea con el monto no lo lleve');
   neg('la razón inventada del traslado (v483)', conCierre.replace('🏠 Paso yo a su domicilio por el abono.', '🏠 Paso yo a su domicilio por el abono para que no tenga que trasladarse.'), {}, /No inventes razones para la visita/);
   // v519 · Sin campaña: negociar su pago, no anunciar (Angel: «parecen propaganda… no es el objetivo, sino negociar o conseguir un abono»).
-  neg('sin campaña, sin abrir la negociación', bien.replace(' Si hoy no puede cubrirlo completo, dígame cuánto puede abonar y cuándo cubre el resto.', ''), {}, /Falta abrir la negociación/);
+  neg('sin campaña, sin abrir la negociación', bien.replace(' Si hoy no puede cubrirlo completo, dígame cuánto puede abonar y cuándo cubre el resto.', ''), {}, /Falta la negociación/);
   neg('sin campaña, con signos de exclamación', bien.replace('Paso yo', '¡Póngase al corriente! Paso yo'), {}, /sin signos de exclamación/);
   neg('sin campaña, con palabras de anuncio («oportunidad»)', bien.replace('Paso yo', 'Es una buena oportunidad. Paso yo'), {}, /no es un anuncio: sin «oportunidad»/);
-  ok(rev(bien.replace(' Si hoy no puede cubrirlo completo, dígame cuánto puede abonar y cuándo cubre el resto.', ''), { pedir: 0, otras: [] }) === '' || !/Falta abrir la negociación/.test(rev(bien.replace(' Si hoy no puede cubrirlo completo, dígame cuánto puede abonar y cuándo cubre el resto.', ''), { pedir: 0, otras: [] })),
+  ok(rev(bien.replace(' Si hoy no puede cubrirlo completo, dígame cuánto puede abonar y cuándo cubre el resto.', ''), { pedir: 0, otras: [] }) === '' || !/Falta la negociación/.test(rev(bien.replace(' Si hoy no puede cubrirlo completo, dígame cuánto puede abonar y cuándo cubre el resto.', ''), { pedir: 0, otras: [] })),
      'con «Abono parcial» (sin cifra a pedir) no se exige la frase de negociar: ya es un abono de lo que pueda');
   ok(!/sin signos de exclamación|no es un anuncio|negociación/.test(rev(bienCamp, campOk)), 'con campaña, las exclamaciones y la oportunidad sí van (sin la negociación)');
   neg('«gestor asignado»', bien.replace('gestor de cobranza de Banco Azteca', 'su gestor asignado, gestor de cobranza de Banco Azteca'), {}, /asignado/);

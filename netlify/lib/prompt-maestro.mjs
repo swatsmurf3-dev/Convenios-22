@@ -524,6 +524,8 @@ export function bloqueDatos(d) {
     if (d.menosQueRequerido > 0) L.push(`Además: paga ${pesos(d.menosQueRequerido)} menos que su pago requerido de ${pesos(d.requerido)}`);
     else if (d.masQueRequerido > 0) L.push(`Además: con solo ${pesos(d.masQueRequerido)} más que su pago requerido de ${pesos(d.requerido)} deja cubierto también su siguiente pago`);
   }
+  // v519 · Sin campaña, la negociación también como dato (con solo la instrucción, se le olvidaba en 5 de 8).
+  if (!d.conCampana && d.solucion !== 'abono' && d.pedir > 0) L.push('Negociación (va siempre, después de la pregunta de pago, con tus palabras y distinta cada vez): si no le alcanza para todo, cuánto puede dar ' + (d.cuandoManana ? 'mañana' : 'hoy') + ' y cuándo completa');
   L.push('Monto a pedir: ' + (d.pedir > 0 ? pesos(d.pedir) : d.solucion === 'abono' ? '(un abono de lo que pueda, sin cifra)' : '(sin cifra: pide su pago sin decir el monto)'));
   L.push('Cuándo: ' + d.cuando);
   if (d.solucion === 'abono') L.push('Solución: abono parcial (le pides un abono de lo que pueda; su pago requerido va como dato)');
