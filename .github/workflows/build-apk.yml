@@ -2727,6 +2727,18 @@ jobs:
         run: |
           node herramientas/campana-v481.mjs
 
+      # Paso propio (v510): el prompt maestro del cobro (sin ejemplos). Los
+      # datos que calcula JS (el ahorro, lo que paga de menos o de más, el monto
+      # que se pide, el saludo por la hora, «mañana» de noche, el segundo
+      # mensaje), el plan que rota entre todos los clientes (ningún plan se
+      # repite en una jornada), el prompt sin las frases que caza la revisión,
+      # la limpieza, la revisión con sus negativas, el recorrido por
+      # armar-prompt con el modelo simulado y el interruptor (CONVAU_MAESTRO).
+      # Los pasos de arriba prueban el motor de la v509 con el maestro apagado.
+      - name: Validar el prompt maestro del cobro (prompt-maestro)
+        run: |
+          node herramientas/prompt-maestro.mjs --sin-historia
+
       # Paso propio (v418): el modo crudo de armar-prompt. La ficha, la
       # negociacion v1 y el numero libre de la hoja mandan los datos tal
       # cual y el servidor arma la entrada con www/ia-entrada.js, el mismo

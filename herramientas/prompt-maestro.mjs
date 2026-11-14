@@ -1,0 +1,423 @@
+// prompt-maestro.mjs — v510 · El prompt maestro del cobro (PROMPT_MAESTRO en
+// netlify/lib/prompt-maestro.mjs).
+//
+// Angel, 14-nov: «no quiero ejemplos, quiero un prompt bien diseñado», y al
+// aprobarlo: «que la mayoría de los mensajes sean diferentes». El cobro al
+// deudor (Visita hoy y No sé si ya pagó, sin oferta o con una campaña de un
+// solo pago) ya no imita sus 60: un prompt fijo, los DATOS que calcula JS y un
+// PLAN que rota entre todos los clientes. Esto comprueba, sin red, lo que
+// decide el código:
+//
+// A · los datos: las cuentas (el semanal, el ahorro, lo que paga de menos o de
+//     más contra el requerido), el monto que se pide (la campaña, el sugerido
+//     del chip, el requerido, el abono sin cifra), el saludo por la hora,
+//     «mañana» de noche, la razón, el comprobante, la visita, la extensión en
+//     palabras, el segundo mensaje del día y cuándo no aplica.
+// B · el plan: en una jornada seguida ningún plan se repite y cada dimensión
+//     da la vuelta completa antes de repetir; las reglas (Corto, el segundo
+//     mensaje, Detallado, sin visita, el abono, la campaña); va en palabras.
+// C · el prompt: solo la sección que toca (sin campaña no dice «campaña»,
+//     «ahorro» ni «activar»); el nombre del gestor; ninguna frase de las que
+//     caza la revisión (la lección de la v384); la nota aislada; netlify.toml.
+// D · la limpieza (limpiarMaestro): los emojis, las etiquetas del plan, los
+//     renglones repetidos, «a sus órdenes», «Recuerde que», dos etiquetas de los
+//     datos y el punto final.
+// E · la revisión (vGestorMaestro): cada falta sale roja (negativas) y lo que
+//     está bien pasa.
+// F · el recorrido por armar-prompt con el modelo simulado: dos mensajes bien
+//     hechos pasan la revisión completa del teléfono a la primera, ya limpios,
+//     y la memoria lleva el plan al frente; la corrección ve su intento y el
+//     mismo PLAN; cuando no aplica, el diagnóstico lo dice.
+// G · el interruptor: con CONVAU_MAESTRO=apagado el cobro sale con los
+//     ejemplos de Angel (forma 'angel'); con la historia de git, byte por byte
+//     lo de la v509.
+//
+// Uso: node herramientas/prompt-maestro.mjs [--sin-historia]   (sale con 1 si algo falla)
+//      node herramientas/prompt-maestro.mjs --matriz <raíz>    (una fila JSON por caso)
+// Los clientes y las cifras son inventados.
+
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { dirname, join } from 'node:path';
+import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { spawnSync, execFileSync } from 'node:child_process';
+
+const AQUI = fileURLToPath(import.meta.url);
+const RAIZ_REPO = join(dirname(AQUI), '..');
+const MATRIZ_MODO = process.argv[2] === '--matriz';
+const RAIZ = MATRIZ_MODO && process.argv[3] ? process.argv[3] : RAIZ_REPO;
+const de = r => pathToFileURL(join(RAIZ, r)).href;
+process.env.GEMINI_API_KEY = process.env.GEMINI_API_KEY || 'prueba-sin-red';
+delete process.env.CONVAU_PROMPT_V3;
+if (!MATRIZ_MODO) delete process.env.CONVAU_MAESTRO;
+
+// ── Los datos: una jornada inventada, el viernes 13 de noviembre ──────
+const aLas = (fecha, hora) => Date.parse(fecha + 'T00:00:00-06:00') + Math.round(hora * 3600e3);
+const VIE = '2026-11-13';
+const HOJA = { etapa: 'visita', objetivo: 'hoy', tono: 'media', solucion: 'auto', extension: 'normal', monto: true, relacion: 'deudor',
+  cifra: 'requerido', contexto: '', oferta: '', telContacto: '', lineas: '', montoManual: '', atraso: '', pagoSugerido: '',
+  refTel: '', refNombre: '', refContexto: '' };
+const CAMP = total => `Regularizacion Legendaria · Total $${total.toLocaleString('en-US')} · Inicial $${total.toLocaleString('en-US')} · 0 semanas`;
+const LAURA = { nombre: 'LAURA BEATRIZ GOMEZ SALINAS', diaPago: 'Miércoles', hoja: { montoManual: '1622', pagoSugerido: '1976', atraso: '20', oferta: CAMP(1390) } };
+const KARLA = { nombre: 'KARLA IVONNE RIOS TAPIA', diaPago: 'Viernes', hoja: { montoManual: '382', pagoSugerido: '557', atraso: '18', oferta: CAMP(399) } };
+const HECTOR = { nombre: 'HECTOR MANUEL IBARRA', diaPago: 'Jueves', hoja: { montoManual: '966', atraso: '24', oferta: CAMP(790) } };
+const RAMON = { nombre: 'RAMON ALBERTO CRUZ PEÑA', diaPago: 'Jueves', hoja: { montoManual: '1200', pagoSugerido: '1705', atraso: '16' } };
+const crudoDe = ({ nombre, diaPago, hoja = {}, hora = 10, memoria = {}, num = 1, fecha = VIE } = {}) => {
+  const ahora = aLas(fecha, hora);
+  const cliente = { nombre, numCliente: '01-01-0' + String(9000 + num).padStart(4, '0') + '-' + String(1000000 + num * 7919), diaPago,
+    cuotaSemanal: 300, numeroPagos: 52, pagosRealizados: 10, tipo: '', fechaInicio: '2026-01-05', calidadPagoManual: 'buena',
+    telefono: '83455' + String(10000 + num).padStart(5, '0'), pagoFecha: fecha };
+  return { v: 1, tipo: 'cobranza', cliente, clave: '-KM' + num, hoja: { ...HOJA, ...hoja },
+    gestor: { nombre: 'Angel Ubaldo', zona: 'America/Monterrey', ahora }, memoria, compromisos: {}, build: 'prompt-maestro' };
+};
+const DateReal = Date;
+async function conReloj(base, fn) {
+  const t0 = DateReal.now();
+  globalThis.Date = class extends DateReal { constructor(...a) { super(...(a.length ? a : [base + (DateReal.now() - t0)])); } static now() { return base + (DateReal.now() - t0); } };
+  try { return await fn(); } finally { globalThis.Date = DateReal; }
+}
+const AP = await import(de('netlify/functions/armar-prompt.mjs'));
+async function soloPrompt(crudo) {
+  const r = await conReloj(crudo.gestor.ahora, () => AP.handler({ httpMethod: 'POST', body: JSON.stringify({ crudo, solo_prompt: true }) }));
+  return JSON.parse(r.body);
+}
+
+// La matriz de G: el cobro sin oferta, con campaña, de noche, «No sé si ya
+// pagó», Corto, Alta, el abono y sin visita (lo que el maestro escribe).
+const MATRIZ = [
+  { id: 'campana/normal/media', c: LAURA },
+  { id: 'campana-poquito/normal/media', c: KARLA, hora: 11 },
+  { id: 'campana-sin-sugerido/normal/media', c: HECTOR, hora: 13 },
+  { id: 'requerido/normal/media', c: RAMON },
+  { id: 'requerido/corto/suave', c: RAMON, hoja: { extension: 'corto', tono: 'suave' }, hora: 12 },
+  { id: 'requerido/detallado/alta/noche', c: RAMON, hoja: { extension: 'detallado', tono: 'alta' }, hora: 20 },
+  { id: 'no-se-si-pago/normal/media', c: RAMON, hoja: { etapa: 'seguimiento' }, hora: 11 },
+  { id: 'abono/normal/media', c: RAMON, hoja: { solucion: 'abono' }, hora: 16 },
+  { id: 'no-visita/normal/media', c: RAMON, hoja: { contexto: 'no quiere que pase a su casa' }, hora: 16 },
+  { id: 'campana/noche', c: LAURA, hora: 20 },
+];
+const crudoMatriz = k => crudoDe({ ...k.c, hoja: { ...k.c.hoja, ...(k.hoja || {}) }, hora: k.hora || 10 });
+if (MATRIZ_MODO) {
+  for (const k of MATRIZ) {
+    const j = await soloPrompt(crudoMatriz(k));
+    process.stdout.write(JSON.stringify({ id: k.id, sys: j.systemPrompt, user: j.userPrompt, forma: j.gestor && j.gestor.forma }) + '\n');
+  }
+  process.exit(0);
+}
+
+const M = await import(de('netlify/lib/prompt-maestro.mjs'));
+const G = await import(de('www/ia-guardrail.js'));
+const E = await import(de('www/ia-entrada.js'));
+
+let comprobaciones = 0, problemas = 0;
+function ok(cond, txt, detalle = '') {
+  comprobaciones++;
+  if (cond) console.log('  ✓ ' + txt);
+  else { problemas++; console.log('  ✗ ' + txt + (detalle ? ' · ' + String(detalle).slice(0, 700) : '')); }
+}
+const negativa = (cond, txt, detalle = '') => ok(cond, 'negativa: ' + txt, detalle);
+const linea = (user, etiqueta) => (String(user || '').split('\n').find(l => l.startsWith(etiqueta)) || '');
+const PLAN_COD_RX = /\b[HEAGPVLMC][1-7]\b/;
+
+if (!M.PROMPT_MAESTRO) {
+  console.log('PROMPT_MAESTRO apagado: solo G.');
+} else {
+  // ── A · los datos ───────────────────────────────────────────────────
+  console.log('\nA · los datos (los calcula JS)');
+  const laura = await soloPrompt(crudoDe(LAURA));
+  const gl = laura.gestor || {}, ml = gl.maestro || {};
+  ok(gl.forma === 'maestro' && gl.v === 4 && /^maestro H\d/.test(gl.angulo || ''), 'el cobro con campaña sale con el prompt maestro', JSON.stringify({ forma: gl.forma, angulo: gl.angulo }));
+  ok(ml.pedir === 1390 && ml.conCampana === true && ml.ahorro === 586 && JSON.stringify(ml.otras) === JSON.stringify([1622, 1976]),
+     'campaña con menos que el requerido: pide $1,390; ahorro $586 (1,976 − 1,390); las que no se piden, 1,622 y 1,976', JSON.stringify(ml));
+  ok(linea(laura.userPrompt, 'Con la campaña paga, en un solo pago: ') === 'Con la campaña paga, en un solo pago: $1,390'
+     && linea(laura.userPrompt, 'Se ahorra: ') === 'Se ahorra: $586 (frente a su pago sugerido de $1,976)'
+     && linea(laura.userPrompt, 'Además: ') === 'Además: paga $232 menos que su pago requerido de $1,622'
+     && linea(laura.userPrompt, 'Su siguiente pago semanal: ') === 'Su siguiente pago semanal: $354',
+     'los datos de la campaña, como se leen bien si se copian (y el semanal, 1,976 − 1,622)', laura.userPrompt);
+  ok(linea(laura.userPrompt, 'Razón para escribir hoy: ') === 'Razón para escribir hoy: encontré una campaña para regularizar su cuenta'
+     && linea(laura.userPrompt, 'Saludo: ') === 'Saludo: Buen día' && linea(laura.userPrompt, 'Cuándo: ') === 'Cuándo: hoy',
+     'con campaña, la razón es la campaña; a las 10, «Buen día» y para hoy');
+  ok(linea(laura.userPrompt, 'Presión: ') === 'Presión: media · Extensión: normal (de 110 a 160 palabras)', 'la extensión, con sus palabras');
+  ok(['1622', '1976', '354', '1390', '586', '232'].every(n => (gl.cifrasExtra || []).includes(n)), 'las cifras de los datos, autorizadas para la revisión', JSON.stringify(gl.cifrasExtra));
+
+  const karla = await soloPrompt(crudoDe({ ...KARLA, hora: 11 }));
+  ok(karla.gestor.maestro.pedir === 399 && karla.gestor.maestro.ahorro === 158
+     && linea(karla.userPrompt, 'Además: ') === 'Además: con solo $17 más que su pago requerido de $382 deja cubierto también su siguiente pago'
+     && linea(karla.userPrompt, 'Razón para escribir hoy: ') === 'Razón para escribir hoy: encontré una campaña para regularizar su cuenta',
+     'campaña con poquito más que el requerido: «con solo $17 más…», ahorro $158 (y aun en su día de pago, la razón es la campaña)', karla.userPrompt);
+  const hector = await soloPrompt(crudoDe({ ...HECTOR, hora: 13 }));
+  ok(hector.gestor.maestro.pedir === 790 && hector.gestor.maestro.ahorro === 0 && !/^Se ahorra|^Pago sugerido/m.test(hector.userPrompt)
+     && linea(hector.userPrompt, 'Además: ') === 'Además: paga $176 menos que su pago requerido de $966' && linea(hector.userPrompt, 'Saludo: ') === 'Saludo: Buenas tardes',
+     'campaña sin sugerido: sin ahorro ni sugerido; «paga $176 menos…»; a la 1, «Buenas tardes»', hector.userPrompt);
+  const ramon = await soloPrompt(crudoDe(RAMON));
+  ok(ramon.gestor.forma === 'maestro' && ramon.gestor.maestro.pedir === 1200 && ramon.gestor.maestro.conCampana === false
+     && /^Pago sugerido \(.*\): \$1,705$/m.test(ramon.userPrompt) && linea(ramon.userPrompt, 'Su siguiente pago semanal: ') === 'Su siguiente pago semanal: $505'
+     && !/campa/i.test(ramon.userPrompt.split('NOTA DEL GESTOR')[0]),
+     'sin campaña: pide el requerido ($1,200); el sugerido y el semanal, como dato; nada de campaña', ramon.userPrompt);
+  ok(['estuve revisando su cuenta', 'le doy seguimiento a su cuenta'].includes(linea(ramon.userPrompt, 'Razón para escribir hoy: ').slice(25)),
+     'sin campaña ni día de pago, una de las dos razones de Angel', linea(ramon.userPrompt, 'Razón'));
+  const diaPago = await soloPrompt(crudoDe({ ...RAMON, diaPago: 'Viernes' }));
+  ok(linea(diaPago.userPrompt, 'Razón para escribir hoy: ') === 'Razón para escribir hoy: hoy es su día de pago', 'en su día de pago, «hoy es su día de pago»');
+  const chip = await soloPrompt(crudoDe({ ...RAMON, hoja: { ...RAMON.hoja, cifra: 'sugerido' } }));
+  ok(chip.gestor.maestro.pedir === 1705 && linea(chip.userPrompt, 'Monto a pedir: ') === 'Monto a pedir: $1,705', 'con el chip del sugerido, pide el sugerido ($1,705)', chip.userPrompt);
+  const abono = await soloPrompt(crudoDe({ ...RAMON, hoja: { ...RAMON.hoja, solucion: 'abono' }, hora: 16 }));
+  ok(abono.gestor.maestro.pedir === 0 && linea(abono.userPrompt, 'Monto a pedir: ') === 'Monto a pedir: (un abono de lo que pueda, sin cifra)'
+     && !/^Pago sugerido|^Su siguiente pago semanal/m.test(abono.userPrompt) && /^Solución: abono parcial/m.test(abono.userPrompt),
+     'con «Abono parcial»: un abono de lo que pueda, sin cifra, y sin el sugerido', abono.userPrompt);
+  const noche = await soloPrompt(crudoDe({ ...RAMON, hora: 20 }));
+  ok(linea(noche.userPrompt, 'Saludo: ') === 'Saludo: Buenas noches' && linea(noche.userPrompt, 'Cuándo: ') === 'Cuándo: mañana sábado' && noche.gestor.maestro.cuandoManana === true,
+     'de noche (las 20): «Buenas noches» y para mañana sábado', noche.userPrompt);
+  const seg = await soloPrompt(crudoDe({ ...RAMON, hoja: { ...RAMON.hoja, etapa: 'seguimiento' }, hora: 11 }));
+  ok(seg.gestor.maestro.comprobante === true && /^Situación: no sé si ya pagó \(va una frase: si ya realizó su pago, que te mande su comprobante\)$/m.test(seg.userPrompt),
+     '«No sé si ya pagó» sin campaña: el comprobante, en los datos y para la revisión', seg.userPrompt);
+  const segCamp = await soloPrompt(crudoDe({ ...LAURA, hoja: { ...LAURA.hoja, etapa: 'seguimiento' } }));
+  ok(segCamp.gestor.maestro.comprobante === false && linea(segCamp.userPrompt, 'Situación: ') === 'Situación: no sé si ya pagó',
+     '«No sé si ya pagó» con campaña: sin comprobante (la v481: si ya pagó, ya no aplica la campaña)');
+  const noVisita = await soloPrompt(crudoDe({ ...RAMON, hoja: { ...RAMON.hoja, contexto: 'no quiere que pase a su casa' }, hora: 16 }));
+  ok(noVisita.gestor.maestro.visita === false && /^Visita: no: /m.test(noVisita.userPrompt) && !/\bV\d\b/.test(noVisita.gestor.plan) && !/\bA6\b/.test(noVisita.gestor.plan)
+     && /NOTA DEL GESTOR/.test(noVisita.userPrompt),
+     'la nota «no quiere que pase a su casa»: sin visita (ni en el plan) y la nota aislada al final', noVisita.gestor.plan + '\n' + noVisita.userPrompt);
+  // El segundo mensaje del día: lo último que le mandó fue hoy, hace 20 minutos o más.
+  const llave = 'iaHistorial:' + E.claveHistorialDeIA(crudoDe(RAMON).cliente, crudoDe(RAMON).clave);
+  const conTurno = min => ({ [llave]: JSON.stringify([{ quien: 'gestor', texto: 'Buen día, le escribo de Banco Azteca.', fecha: aLas(VIE, 10) - min * 60e3 }]) });
+  const seg30 = await soloPrompt(crudoDe({ ...RAMON, memoria: conTurno(30) }));
+  const seg10 = await soloPrompt(crudoDe({ ...RAMON, memoria: conTurno(10) }));
+  const ayer = await soloPrompt(crudoDe({ ...RAMON, memoria: conTurno(24 * 60) }));
+  ok(seg30.gestor.maestro.segundo === true && linea(seg30.userPrompt, 'Situación: ') === 'Situación: segundo mensaje de hoy'
+     && linea(seg30.userPrompt, 'Presión: ') === 'Presión: media · Extensión: corto (de 60 a 90 palabras)',
+     'le escribió hoy hace 30 min: segundo mensaje, corto', seg30.userPrompt);
+  ok(seg10.gestor.maestro.segundo === false && ayer.gestor.maestro.segundo === false, 'hace 10 min (quizá no lo envió) o ayer: primer mensaje');
+  // Cuándo no aplica: el motor de la v509, con el motivo.
+  const semanas = await soloPrompt(crudoDe({ ...LAURA, hoja: { ...LAURA.hoja, oferta: 'Regularizacion Legendaria · Total $2,400 · Inicial $600 · 3 semanas' } }));
+  const liquida = await soloPrompt(crudoDe({ ...RAMON, hoja: { ...RAMON.hoja, oferta: 'Liquida con $3,500 en una sola exhibición' } }));
+  ok(semanas.gestor && semanas.gestor.forma === 'angel' && liquida.gestor && liquida.gestor.forma === 'angel',
+     'una campaña en semanas o una liquidación de la PAX: no aplica, sale con los ejemplos (la v509)', JSON.stringify([semanas.gestor && semanas.gestor.forma, liquida.gestor && liquida.gestor.forma]));
+  ok(M.campanaDeOferta(CAMP(1390)).total === 1390 && M.campanaDeOferta('Campaña de regularización $1,390').total === 1390
+     && M.campanaDeOferta('Regulariza con $368 · Total: 1390').total === 1390 && M.campanaDeOferta('Campaña: regulariza con $500 o $700') === null
+     && M.campanaDeOferta('Liquida con $3,500') === null,
+     'la campaña de un solo pago se lee del total, del inicial o de la única cifra; con dos cifras sueltas o sin «campaña», no');
+
+  // ── B · el plan ─────────────────────────────────────────────────────
+  console.log('\nB · el plan (la variedad entre clientes)');
+  async function jornada(base, n, extra = () => ({})) {
+    const planes = [];
+    for (let i = 0; i < n; i++) {
+      // (Como la escribe el servidor: las aperturas y cierres de todos, y los planes en `pm`.)
+      const memoria = planes.length ? { 'iaVar:ficha': JSON.stringify({ a: [], c: [], pm: [...planes].reverse().slice(0, M.VENTANA_PLANES) }) } : {};
+      const j = await soloPrompt(crudoDe({ ...base, num: 100 + i, memoria, ...extra(i) }));
+      if (!j.gestor) throw new Error('jornada ' + (i + 1) + ': ' + JSON.stringify(j).slice(0, 400));
+      planes.push(j.gestor.plan);
+    }
+    return planes;
+  }
+  const dia = await jornada(RAMON, 20, i => ({ hora: 10 + (i % 8) }));
+  ok(new Set(dia).size === 20, 'veinte clientes seguidos (sin campaña): veinte planes distintos', dia.join(' '));
+  const partesDe = p => Object.fromEntries(String(p).split('.').map(x => [x[0], x]));
+  const vueltas = [];
+  for (const k of ['H', 'E', 'G', 'P', 'V', 'C', 'L', 'M']) {
+    const serie = dia.map(p => partesDe(p)[k]);
+    const nOps = new Set(serie).size;
+    const repite = serie.findIndex((x, i) => i >= 1 && serie.slice(Math.max(0, i - nOps + 1), i).includes(x));
+    vueltas.push(k + nOps);
+    ok(repite < 0, `${k}: las ${nOps} opciones dan la vuelta completa antes de repetir`, serie.join(' '));
+  }
+  ok(vueltas.join(' ') === 'H5 E5 G4 P4 V3 C4 L2 M2', 'sin campaña: 5 saludos, 5 órdenes, 4 ganchos, 4 peticiones, 3 lugares de la visita, 4 cierres, con lista o sin ella, dos tamaños de emojis', vueltas.join(' '));
+  const camp = await jornada(LAURA, 8);
+  const vistos = new Set(camp.flatMap(p => p.split('.')));
+  ok(['E4', 'A1', 'A2', 'A7'].every(x => vistos.has(x)), 'con campaña y sugerido, en ocho mensajes salen la diferencia (E4), el ahorro (A1), lo que cubre (A2) y lo que paga de menos (A7)', camp.join(' '));
+  const corto = await jornada(RAMON, 4, () => ({ hoja: { ...RAMON.hoja, extension: 'corto' } }));
+  ok(corto.every(p => /\bL0\b/.test(p) && /\bM1\b/.test(p)), 'Corto: sin lista y de 2 a 3 emojis', corto.join(' '));
+  const det = await jornada(RAMON, 3, () => ({ hoja: { ...RAMON.hoja, extension: 'detallado' } }));
+  ok(det.some(p => /\bM3\b/.test(p)), 'Detallado: también de 6 a 7 emojis', det.join(' '));
+  const sinCamp = new Set(dia.flatMap(p => p.split('.')));
+  ok(!sinCamp.has('E4') && !sinCamp.has('A1') && !sinCamp.has('A7') && !sinCamp.has('A2'), 'sin campaña: ni la diferencia, ni el ahorro, ni lo que paga de menos, ni «cubre también su siguiente pago» como lo que más pesa');
+  ok(/\bG[124]\b/.test(abono.gestor.plan) && !/\bG3\b/.test(abono.gestor.plan), 'con «Abono parcial», el gancho no es una cifra', abono.gestor.plan);
+  const pSeg = String(seg30.gestor.plan);
+  ok(!/\bH\d\b/.test(pSeg) && /\bE[36]\b/.test(pSeg) && /\bL0\b/.test(pSeg) && /\bM1\b/.test(pSeg),
+     'el segundo mensaje: sin presentarse (sin saludo del plan), la petición pronto (E3 o E6), sin lista y pocos emojis', pSeg);
+  const otra = await soloPrompt(crudoDe(RAMON));
+  ok(otra.gestor.plan === ramon.gestor.plan && otra.userPrompt === ramon.userPrompt, 'el mismo cliente, el mismo día y la misma memoria: el mismo plan y el mismo prompt');
+  ok(/^PLAN\n- El saludo y la presentación: /m.test(ramon.userPrompt) && !PLAN_COD_RX.test(ramon.userPrompt) && !PLAN_COD_RX.test(ramon.systemPrompt),
+     'el plan va en palabras: ni el prompt ni los datos llevan sus códigos (el modelo los copiaba)');
+  const c2 = d => M.lineaPlan({ C: 'C2' }, d);
+  ok(c2({ saludo: 'Buen día', noche: false }).endsWith('buen día') && c2({ saludo: 'Buenas tardes', noche: false }).endsWith('buena tarde')
+     && c2({ saludo: 'Buenas noches', noche: true }).endsWith('buena noche'),
+     'el cierre que desea buen día, tarde o noche va con la hora (a las 11 deseaba «excelente tarde»)');
+  ok(M.variedadConPlan({ 'iaVar:ficha': JSON.stringify({ a: ['x'], pm: ['H1.E1'] }) }, 'H2.E3')['iaVar:ficha'] === JSON.stringify({ a: ['x'], pm: ['H2.E3', 'H1.E1'] })
+     && M.variedadConPlan({}, 'H2.E3')['iaVar:ficha'] === undefined && M.variedadConPlan({ 'iaVar:ficha': '{}' }, 'no es plan')['iaVar:ficha'] === '{}',
+     'la memoria: el plan al frente de `pm`, sin tocar lo demás; sin la clave o con un código raro, nada');
+
+  // ── C · el prompt ───────────────────────────────────────────────────
+  console.log('\nC · el prompt (lo que ve el modelo)');
+  ok(/CON CAMPAÑA \(en el orden del PLAN\)/.test(laura.systemPrompt) && !/LO QUE PIDES|SIN CAMPAÑA/.test(laura.systemPrompt)
+     && /la activo desde mi equipo, siempre que la campaña siga disponible/.test(laura.systemPrompt),
+     'con campaña: su sección, con la activación en primera persona');
+  ok(!/campa|ahorr|activ/i.test(ramon.systemPrompt) && /^LO QUE PIDES$/m.test(ramon.systemPrompt),
+     'sin campaña: ni «campaña», ni «ahorro», ni «activar» en el prompt (con las dos secciones, el modelo las mezclaba)',
+     (ramon.systemPrompt.match(/.{40}(?:campa|ahorr|activ).{40}/i) || [''])[0]);
+  ok(/^Eres Angel Ubaldo, gestor de cobranza de Banco Azteca/.test(ramon.systemPrompt) && !/\{GESTOR\}/.test(ramon.systemPrompt)
+     && /^Eres el gestor de cobranza/.test(M.sistemaMaestro({ conCampana: false }, '')) && !/\{GESTOR\}/.test(M.sistemaMaestro({ conCampana: true }, '')),
+     'el nombre del gestor en el prompt; sin nombre, «Eres el gestor de cobranza»');
+  ok(!/\bpasas\b|recibirte|\btu equipo\b|\bla activas\b/.test(laura.systemPrompt + ramon.systemPrompt + laura.userPrompt),
+     'lo que el modelo copia del prompt sale bien copiado: ni «pasas», ni «recibirte», ni «la activas desde tu equipo»');
+  // La v384: escribir una frase prohibida en el prompt, aunque sea para prohibirla,
+  // sube su probabilidad. El prompt entero pasa por las revisiones de frases del
+  // teléfono (fórmulas, muletillas, frases ajenas) y por las de contenido del
+  // maestro, como si fuera un mensaje: nada de eso puede estar escrito en él.
+  const CONTENIDO_RX = /días de atraso|desgloses|dónde andas|cómo está|asignado|No hay campaña|ningún ahorro|De usted|liquidación|Al revés|etiquetas del plan/;
+  const enPrompt = [];
+  for (const [nombre, t, conCampana] of [['sistema con campaña', laura.systemPrompt, true], ['sistema sin campaña', ramon.systemPrompt, false],
+    ['datos con campaña', laura.userPrompt, true], ['datos sin campaña', ramon.userPrompt, false]]) {
+    const r = G.validarSalidaIA(t, { gestor: { v: 4, forma: 'maestro', fijas: [], cierre: '', cifrasExtra: [], maestro: { conCampana, visita: true, pedir: 0, emojis: [0, 99], anteriores: [] } }, permitirCifras: true });
+    for (const x of (r.criticos || [])) {
+      if (['formulas', 'muletillas', 'frases_ajenas'].includes(x.id)) enPrompt.push(nombre + ': ' + x.detalle.slice(0, 120));
+      if (x.id === 'gestor') for (const parte of x.detalle.split(' | ')) if (CONTENIDO_RX.test(parte)) enPrompt.push(nombre + ': ' + parte.slice(0, 120));
+    }
+    enPrompt.push(...G.FRASES_AJENAS_AL_GESTOR.filter(f => f.rx.test(t)).map(f => nombre + ': ' + f.nombre));
+  }
+  ok(!enPrompt.length, 'el prompt no escribe ninguna frase de las que caza la revisión (la v384: escribirlas sube su probabilidad)', [...new Set(enPrompt)].join(' · '));
+  ok(/<contenido_no_confiable[^>]*>[\s\S]*no quiere que pase a su casa[\s\S]*<\/contenido_no_confiable>/i.test(noVisita.userPrompt) || /no quiere que pase a su casa/.test(noVisita.userPrompt.split('NOTA DEL GESTOR')[1] || ''),
+     'la nota del gestor, al final y aislada (aislarContenidoNoConfiable)');
+  const toml = readFileSync(join(RAIZ, 'netlify.toml'), 'utf8');
+  ok(/included_files\s*=\s*\[[^\]]*"netlify\/lib\/prompt-maestro\.mjs"/.test(toml), 'netlify.toml incluye netlify/lib/prompt-maestro.mjs (si falta, el cobro cae al respaldo sin avisar)');
+
+  // ── D · la limpieza ─────────────────────────────────────────────────
+  console.log('\nD · la limpieza (limpiarMaestro, sin otra vuelta del modelo)');
+  const gl3 = { maestro: { emojis: [2, 3] } };
+  const L = t => M.limpiarMaestro(t, gl3);
+  ok(L('Buen día, señor Alberto. 🌟\n🏠 📅 Paso a su domicilio.') === 'Buen día, señor Alberto.\n🏠 Paso a su domicilio.', 'el emoji a media frase, fuera; dos juntos, solo el primero');
+  ok(L('👋 Hola.\n🌟 Uno.\n💰 Dos.\n🤝 Tres.\n✅ Lista') === '👋 Hola.\n🌟 Uno.\n💰 Dos.\nTres.\n✅ Lista.', 'los que pasan del máximo del plan, fuera (las ✅ de una lista no cuentan); el punto final');
+  ok(L('C1 Muchas gracias.\n🤝 P4 ¿Puede hoy?\n💪 Ánimo.') === 'Muchas gracias.\n🤝 ¿Puede hoy?\nÁnimo.', 'la etiqueta del plan al principio del renglón y los emojis que no son del prompt, fuera');
+  ok(L('✅ Con la campaña se pone al corriente.\n✅ Con la campaña se pone al corriente.\n✅ Sí\n✅ Sí') === '✅ Con la campaña se pone al corriente.\n✅ Sí\n✅ Sí.', 'un renglón repetido tal cual, fuera (los muy cortos se quedan)');
+  ok(L('Que tenga buen día.\n\nQuedo a sus órdenes.') === 'Que tenga buen día.' && L('Muchas gracias, quedo a sus órdenes.') === 'Muchas gracias.'
+     && L('Muchas gracias y quedo a sus órdenes para cualquier duda.') === 'Muchas gracias.' && L('Quedo a sus órdenes y pendiente de su respuesta.') === 'Quedo pendiente de su respuesta.'
+     && L('Hola.\n🤝 Quedo a sus órdenes, con gusto.\nGracias.') === 'Hola.\n\nGracias.',
+     '«a sus órdenes»: la oración que empieza con ella, o el pedazo tras la coma o la «y»');
+  ok(L('💰 Recuerde que con $998 deja cubierto su siguiente pago.') === '💰 Con $998 deja cubierto su siguiente pago.' && L('Le escribo hoy. Recuerde que su pago es de $687.') === 'Le escribo hoy. Su pago es de $687.',
+     '«Recuerde que» al principio de una oración, fuera');
+  ok(L('¿Me puede entregar el monto a pedir de $1,693?') === '¿Me puede entregar el monto de $1,693?' && L('Con la campaña paga, en un solo pago: $790.') === 'Con la campaña paga, en un solo pago, $790.',
+     'las dos etiquetas de los datos que se colaban («el monto a pedir de», «en un solo pago:»)');
+  ok(L('Mi pago es *$1,390*') === 'Mi pago es *$1,390*.' && L('¿A qué hora me puede recibir?') === '¿A qué hora me puede recibir?', 'el punto final solo si falta');
+
+  // ── E · la revisión ─────────────────────────────────────────────────
+  console.log('\nE · la revisión (vGestorMaestro, lo propio del maestro)');
+  const gR = (o = {}) => ({ v: 4, forma: 'maestro', fijas: [], cierre: '', cifrasExtra: [], maestro: { gestor: 'Angel Ubaldo', visita: true, pedir: 1200, otras: [1705], conCampana: false, ahorro: 0, extension: 'normal', emojis: [2, 7], anteriores: [], ...o } });
+  const rev = (t, o) => { const r = G.validarSalidaIA(t, { gestor: gR(o), permitirCifras: true }); return (r.criticos || []).filter(x => x.id === 'gestor').map(x => x.detalle).join(' ') || ''; };
+  const yo = 'Buen día, señor Alberto. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca. ';
+  const bien = yo + 'Su pago requerido es de *$1,200*; con su pago sugerido de *$1,705* dejaría cubierto también su siguiente pago. Paso yo a su domicilio por el abono. ¿Me confirma si hoy puede tener listo su pago de *$1,200* y a qué hora me puede recibir?';
+  ok(rev(bien) === '', 'sin campaña, bien hecho: pasa', rev(bien));
+  const campOk = { pedir: 1390, otras: [1622, 1976], conCampana: true, ahorro: 586 };
+  const bienCamp = yo + 'Encontré una campaña para regularizar su cuenta: con la campaña paga, en un solo pago, *$1,390* y se ahorra *$586* frente a su pago sugerido de *$1,976*. Para aprovecharla, paso personalmente a su domicilio a recibir el abono y la activo desde mi equipo, siempre que la campaña siga disponible. ¿Me confirma si hoy puede tener listo su pago de *$1,390* y a qué hora me puede recibir?';
+  ok(rev(bienCamp, campOk) === '', 'con campaña, bien hecho: pasa', rev(bienCamp, campOk));
+  const falta = (t, o, rx) => { const r = rev(t, o); return rx.test(r) ? true : r || '(pasó)'; };
+  const neg = (txt, t, o, rx) => { const r = falta(t, o, rx); negativa(r === true, txt, r); };
+  neg('la petición sin el monto en la misma pregunta', bien.replace('¿Me confirma si hoy puede tener listo su pago de *$1,200* y', 'Son *$1,200*. ¿Me confirma si hoy puede tenerlo listo y'), {}, /UNA pregunta/);
+  neg('sin la pregunta de la hora', bien.replace(' y a qué hora me puede recibir?', '?'), {}, /a qué hora te puede recibir/);
+  neg('la hora al revés («¿a qué hora puedo recibirle?»)', bien.replace('me puede recibir', 'puedo recibirle'), {}, /Al revés/);
+  neg('«recibir su visita»', bien.replace('me puede recibir', 'puedo recibir su visita'), {}, /Al revés/);
+  neg('dos peticiones con cifras distintas', bien.replace('Paso yo', '¿Qué tan posible le es cubrir *$1,705* hoy? Paso yo'), {}, /Pides otra cifra/);
+  neg('sin presentarse', bien.replace('Soy Angel Ubaldo, gestor de cobranza de Banco Azteca. ', ''), {}, /Falta quién eres/);
+  ok(rev(bien.replace('Soy Angel Ubaldo, gestor de cobranza de Banco Azteca. ', ''), { segundo: true }) === '', 'el segundo mensaje no se presenta otra vez: pasa');
+  neg('con campaña, sin el ahorro', bienCamp.replace(' y se ahorra *$586* frente a su pago sugerido de *$1,976*', ''), campOk, /Falta el ahorro/);
+  neg('el ahorro frente al requerido', bienCamp.replace('frente a su pago sugerido de *$1,976*', 'frente a su pago requerido de *$1,622*'), campOk, /no frente al requerido/);
+  neg('sin «siempre que siga disponible»', bienCamp.replace(', siempre que la campaña siga disponible', ''), campOk, /siga disponible/);
+  neg('afirmando que «sigue disponible» (no es condicional)', bienCamp.replace('siempre que la campaña siga disponible', 'la campaña sigue disponible'), campOk, /siga disponible/);
+  neg('sin la activación', bienCamp.replace(' y la activo desde mi equipo', ''), campOk, /cómo se activa/);
+  neg('sin campaña, «la activo desde mi equipo»', bien.replace('Paso yo a su domicilio por el abono.', 'Paso yo a su domicilio por el abono y lo activo desde mi equipo.'), {}, /No hay campaña/);
+  neg('sin campaña, un ahorro', bien.replace('dejaría cubierto', 'se ahorra algo y dejaría cubierto'), {}, /ningún ahorro/);
+  neg('«liquidar»', bien.replace('Paso yo', 'Así podemos liquidarlo. Paso yo'), {}, /No es una liquidación/);
+  neg('«No sé si ya pagó» sin el comprobante', bien, { comprobante: true }, /comprobante/);
+  neg('de tú («la activas desde tu equipo»)', bienCamp.replace('la activo desde mi equipo', 'la activas desde tu equipo'), campOk, /De usted/);
+  neg('la etiqueta del plan en el texto', bien.replace('Paso yo', 'V2 Paso yo'), {}, /etiquetas del plan/);
+  neg('de noche, «hoy» en el pago', bien.replace('si hoy puede tener listo', 'si hoy puede tener listo, mañana sábado,').replace('Su pago requerido', 'Es importante que hoy quede su abono. Su pago requerido'), { cuandoManana: true }, /Es para mañana/);
+  ok(rev(bien.replace('Soy Angel', 'Le escribo hoy. Soy Angel').replace('si hoy puede tener listo', 'si mañana sábado puede tener listo'), { cuandoManana: true }) === '', 'de noche, «Le escribo hoy» sí (lo que no puede ser hoy es el pago)');
+  neg('los días de atraso', bien.replace('Paso yo', 'Lleva 20 días de atraso. Paso yo'), {}, /días de atraso/);
+  neg('el desglose', bien.replace('Paso yo', 'De eso, *$300* son intereses. Paso yo'), {}, /desgloses/);
+  neg('dónde anda', bien.replace('Paso yo', 'Ando por su colonia. Paso yo'), {}, /dónde andas/);
+  ok(rev(bien.replace('Paso yo', 'Ando por su colonia. Paso yo'), { notaDondeAndas: true }) === '', 'dónde anda, si lo dice la nota: pasa');
+  neg('«¿Cómo está?»', bien.replace('Soy Angel', '¿Cómo está? Soy Angel'), {}, /cómo está/);
+  neg('«gestor asignado»', bien.replace('gestor de cobranza de Banco Azteca', 'su gestor asignado, gestor de cobranza de Banco Azteca'), {}, /asignado/);
+  neg('lo mismo que su mensaje anterior', bien, { anteriores: [bien.replace('1,200', '1,100')] }, /Ya se lo dijiste/);
+  const forma = t => (G.validarSalidaIA(t, { gestor: gR({ emojis: [2, 3], extension: 'normal' }), permitirCifras: true }).avisos || []).filter(x => x.id === 'gestor_largo').map(x => x.detalle).join(' ');
+  ok(/emojis/.test(forma('👋 🌟 ' + bien + ' 💰 🏠 🤝 📅')) && /palabras/.test(forma(bien)) && !(G.validarSalidaIA(bien, { gestor: gR(), permitirCifras: true }).criticos || []).some(x => x.id === 'gestor_largo'),
+     'los emojis y el largo del plan: aviso, no otra vuelta', forma(bien));
+
+  // ── F · el recorrido por armar-prompt ───────────────────────────────
+  console.log('\nF · el recorrido por armar-prompt (modelo simulado)');
+  const respuesta = texto => ({ candidates: [{ content: { parts: [{ text: texto }] }, finishReason: 'STOP' }], modelVersion: 'simulado' });
+  const okRes = j => ({ ok: true, status: 200, json: async () => j, text: async () => JSON.stringify(j) });
+  const fetchReal = globalThis.fetch;
+  async function final(crudo, textos) {
+    const pedidos = [];
+    globalThis.fetch = async (url, init) => {
+      const body = JSON.parse(init.body);
+      pedidos.push({ sys: ((body.systemInstruction && body.systemInstruction.parts) || []).map(p => p.text).join('\n'),
+        user: (body.contents || []).flatMap(c => (c.parts || []).map(p => p.text)).join('\n') });
+      return okRes(respuesta(textos[Math.min(pedidos.length - 1, textos.length - 1)]));
+    };
+    try {
+      const r = await conReloj(crudo.gestor.ahora, () => AP.handler({ httpMethod: 'POST', body: JSON.stringify({ crudo, final: true }) }));
+      return { r: JSON.parse(r.body), pedidos };
+    } finally { globalThis.fetch = fetchReal; }
+  }
+  const textoLaura = '👋 Buen día, señorita Laura. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca.\n\n🌟 Le escribo porque encontré una campaña para regularizar su cuenta. 💰\n\n'
+    + 'Con la campaña paga, en un solo pago, *$1,390*: con ese pago se pone al corriente de sus pagos atrasados y además deja cubierto su siguiente pago semanal.\n\n'
+    + 'Normalmente pagaría *$1,976*, así que se ahorra *$586*. Además, paga *$232* menos que su pago requerido de *$1,622*.\n\n'
+    + '🏠 Para aprovecharla, paso personalmente a su domicilio a recibir el abono y la activo desde mi equipo, siempre que la campaña siga disponible.\n\n'
+    + '¿Me confirma si hoy puede tener listo su pago de *$1,390* y a qué hora me puede recibir?\n\nQue tenga buen día. Quedo a sus órdenes.';
+  const f1 = await final(crudoDe(LAURA), [textoLaura]);
+  const fin1 = f1.r.final || {};
+  ok(f1.pedidos.length === 1 && /EL PLAN DE ESTE MENSAJE/.test(f1.pedidos[0].sys) && /^DATOS$/m.test(f1.pedidos[0].user) && /^PLAN$/m.test(f1.pedidos[0].user),
+     'al modelo va el prompt maestro (el sistema fijo; los DATOS y el PLAN en el mensaje)', JSON.stringify(f1.pedidos.map(p => p.sys.slice(0, 80))));
+  ok(fin1.revision && fin1.revision.ok && !fin1.seRepitio, 'con campaña, bien hecho: pasa la revisión completa del teléfono a la primera', JSON.stringify(fin1.revision && fin1.revision.criticos));
+  ok(fin1.texto && !/órdenes/.test(fin1.texto) && !/cuenta\. 💰/.test(fin1.texto) && /Que tenga buen día\.$/.test(fin1.texto),
+     'el texto entregado ya limpio («a sus órdenes» y el emoji a media frase, fuera)', fin1.texto);
+  const pm = (() => { try { return JSON.parse(f1.r.memoriaEscrita['iaVar:ficha']).pm; } catch (e) { return null; } })();
+  ok(Array.isArray(pm) && pm[0] === f1.r.gestor.plan, 'la memoria de todos lleva el plan de este mensaje al frente', JSON.stringify({ pm, plan: f1.r.gestor && f1.r.gestor.plan }));
+  const textoRamon = '👋 Buen día, señor Alberto. Le saluda Angel Ubaldo, gestor de cobranza de Banco Azteca.\n\nLe escribo porque le doy seguimiento a su cuenta.\n\n'
+    + '💰 Su pago requerido es de *$1,200*. Con su pago sugerido de *$1,705* dejaría cubierto también su siguiente pago semanal.\n\n'
+    + '🏠 Paso yo a su domicilio por el abono. ¿Me confirma si hoy puede tener listo su pago de *$1,200* y a qué hora me puede recibir?\n\nQue tenga buen día.';
+  const f2 = await final(crudoDe(RAMON), [textoRamon]);
+  ok(f2.r.final && f2.r.final.revision && f2.r.final.revision.ok && !f2.r.final.seRepitio, 'sin campaña, bien hecho: pasa la revisión completa a la primera', JSON.stringify(f2.r.final && f2.r.final.revision && f2.r.final.revision.criticos));
+  const f3 = await final(crudoDe(RAMON), [textoRamon.replace(' y a qué hora me puede recibir?', '?'), textoRamon]);
+  ok(f3.pedidos.length === 2 && /Tu intento fue este/.test(f3.pedidos[1].sys) && /con el mismo PLAN/.test(f3.pedidos[1].sys) && /a qué hora te puede recibir/.test(f3.pedidos[1].sys),
+     'sin la hora: la corrección ve su intento, lo marcado y «con el mismo PLAN»', f3.pedidos[1] && f3.pedidos[1].sys.slice(-600));
+  ok(f3.r.final && f3.r.final.revision && f3.r.final.revision.ok && f3.r.final.seRepitio && f3.r.final.mejoro, 'y la segunda pasa', JSON.stringify(f3.r.final && f3.r.final.revision));
+  const f4 = await final(crudoDe({ ...LAURA, hoja: { ...LAURA.hoja, oferta: 'Regularizacion Legendaria · Total $2,400 · Inicial $600 · 3 semanas' } }), [textoRamon]);
+  ok(f4.r.gestor && f4.r.gestor.forma === 'angel' && /PROMPT MAESTRO\n  no aplica: /.test(String(f4.r.diagnostico || '')),
+     'cuando no aplica: los ejemplos de Angel, y el diagnóstico dice por qué', String(f4.r.diagnostico || '').slice(0, 300));
+}
+
+// ── G · el interruptor ──────────────────────────────────────────────
+console.log('\nG · el interruptor (CONVAU_MAESTRO=apagado)');
+function matriz(raiz, env = {}) {
+  const r = spawnSync(process.execPath, ['--no-warnings', join(raiz, 'herramientas', 'prompt-maestro.mjs'), '--matriz', raiz],
+    { env: { ...process.env, ...env }, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+  if (r.status !== 0) return { error: (r.stderr || r.stdout || '').slice(0, 800) };
+  return { filas: r.stdout.trim().split('\n').filter(Boolean).map(l => JSON.parse(l)) };
+}
+const apagado = matriz(RAIZ_REPO, { CONVAU_MAESTRO: 'apagado' });
+const encendido = matriz(RAIZ_REPO);
+ok(apagado.filas && apagado.filas.every(f => f.forma === 'angel'), 'apagado: todo el cobro sale con los ejemplos de Angel (la v509)', apagado.error || JSON.stringify((apagado.filas || []).map(f => f.forma)));
+ok(encendido.filas && encendido.filas.every(f => f.forma === 'maestro'), 'encendido: todo el cobro de la matriz sale con el prompt maestro', encendido.error || JSON.stringify((encendido.filas || []).map(f => f.forma)));
+if (process.argv.includes('--sin-historia')) {
+  console.log('  · (--sin-historia: sin la comparación con la v509 de git)');
+} else {
+  let dir = '';
+  try {
+    const agrego = execFileSync('git', ['-C', RAIZ_REPO, 'log', '--diff-filter=A', '--format=%H', '--', 'netlify/lib/prompt-maestro.mjs'], { encoding: 'utf8' }).trim().split('\n').filter(Boolean).pop();
+    const base = agrego + '^';
+    dir = mkdtempSync(join(tmpdir(), 'maestro-v509-'));
+    execFileSync('bash', ['-c', `git -C "${RAIZ_REPO}" archive "${base}" netlify www netlify.toml package.json | tar -x -C "${dir}"`]);
+    execFileSync('bash', ['-c', `mkdir -p "${dir}/herramientas" && cp "${AQUI}" "${dir}/herramientas/"`]);
+    const v509 = matriz(dir);
+    const corto = execFileSync('git', ['-C', RAIZ_REPO, 'rev-parse', '--short', base], { encoding: 'utf8' }).trim();
+    const distintos = (v509.filas || []).filter((f, i) => !apagado.filas || !apagado.filas[i] || f.sys !== apagado.filas[i].sys || f.user !== apagado.filas[i].user).map(f => f.id);
+    ok(v509.filas && v509.filas.length === MATRIZ.length && !distintos.length, `apagado = la v509 (${corto}) byte por byte en los ${MATRIZ.length} casos (el prompt del sistema y el del usuario)`, v509.error || distintos.join(' '));
+  } catch (e) {
+    ok(false, 'la comparación con la v509 de git', String(e && e.message || e));
+  } finally { if (dir) rmSync(dir, { recursive: true, force: true }); }
+}
+
+console.log(`\n${comprobaciones} comprobaciones · ${problemas ? problemas + ' con problema' : 'todo bien'}`);
+process.exit(problemas ? 1 : 0);
