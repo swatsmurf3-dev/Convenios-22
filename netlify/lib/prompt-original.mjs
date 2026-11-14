@@ -219,6 +219,9 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
     prohibir.push(regla('\\b(?:Banco\\s+Azteca|cr[eé]dito|cobranza|deuda|deudor|atraso|abono|pago|moratorios|bur[oó])\\b|\\$\\s*\\d', 'no revelar la deuda a la referencia'));
     prohibir.push(regla('\\b(?:dej[eé]\\s+(?:un\\s+)?recado|no\\s+(?:me\\s+)?fue\\s+posible\\s+localizarlo|me\\s+comuniqu[eé]\\s+(?:hoy|antes)|de\\s+parte\\s+del\\s+(?:se[ñn]or|titular)|facilitar(?:nos)?\\s+(?:alg[uú]n|un|la\\s+manera)\\s+(?:medio|n[uú]mero|de\\s+comunicarnos)|facilitar(?:nos)?\\s+la\\s+manera\\s+de\\s+comunicarnos)\\b', 'no inventar gestiones previas, actuar en nombre del titular ni pedir teléfonos nuevos a referencias'));
     prohibir.push(regla('\\bde\\s+manera\\s+urgente\\b|\\bcon\\s+urgencia\\b|\\bcu[aá]ndo\\b[^.!?]{0,40}\\b(?:llamar[aá]|nos\\s+tomar[aá]\\s+la\\s+llamada)\\b', 'no presionar a una referencia ni pedirle compromiso de llamada'));
+    if (!/no\\s+(?:he|hemos|pude|logr[eé])\\s+(?:logrado|podido|coincidir|localizar|comunicar)/i.test(c.notaRecado || '')) {
+      prohibir.push(regla('\\bno\\s+(?:(?:he|hemos)\\s+)?(?:logrado|podido)\\s+(?:coincidir|localizar|encontrar|comunicar)\\b|\\bno\\s+(?:lo|le)\\s+he\\s+(?:encontrado|localizado)\\b|\\bno\\s+he\\s+logrado\\s+coincidir\\b', 'no atribuir al gestor intentos de contacto no registrados'));
+    }
   }
   if (c.forma === 'comprobante' || c.forma === 'dialogo') prohibir.push(regla('\\b(?:pague|abone|dep[oó]site|parcial|domicilio)\\b', 'esta modalidad no cobra ni ofrece visita'));
   if (c.forma === 'comprobante') prohibir.push(regla('\\b(?:aplicarlo\\s+de\\s+inmediato|registrarlo\\s+correctamente|actualizar\\s+su\\s+cuenta\\s+de\\s+inmediato)\\b', 'el comprobante se revisa primero; no garantizar aplicación o actualización'));
