@@ -211,15 +211,15 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
     prohibir.push(regla('\\b(?:esquemas?\\s+(?:de\\s+pagos?|parcial)|planes?\\s+de\\s+pagos?)\\b', 'el abono parcial autorizado no permite ofrecer planes o esquemas'));
     prohibir.push(regla('\\b(?:mantener|dejar|poner)\\s+(?:su\\s+)?cuenta\\s+al\\s+corriente\\b|\\b(?:mantener|dejar|poner|regularizar)\\b[^.!?]{0,50}\\bal\\s+corriente\\b|\\b(?:poner(?:nos|se)?|quedar|dejar)\\s+(?:la\\s+cuenta\\s+)?al\\s+corriente\\b|\\bregularizar\\s+su\\s+situaci[oó]n\\b', 'el pago requerido o parcial no garantiza la regularización total'));
   }
-  if (esCobro && c.oferta && !/pago\\s+[uú]nico|un\\s+solo\\s+pago/i.test(c.oferta)) prohibir.push(regla('\\bpago\\s+[uú]nico\\b', 'PAX no autoriza presentarlo como pago único'));
-  if (esCobro && c.oferta && !/de\\s+inmediato|inmediata/i.test(c.oferta)) prohibir.push(regla('\\bde\\s+inmediato\\b', 'PAX no dice que se aplica inmediatamente'));
-  if (esCobro && c.oferta && !/saldo\\s+(?:pendiente|total)|cubre\\s+(?:la\\s+)?totalidad/i.test(c.oferta)) prohibir.push(regla('\\b(?:cubre|paga|liquida)\\s+(?:su|el|todo\\s+su)\\s+saldo\\s+(?:pendiente|total)\\b', 'no interpretar regularización como cubrir o liquidar todo el saldo'));
+  if (esCobro && c.oferta && !/pago\s+[uú]nico|un\s+solo\s+pago/i.test(c.oferta)) prohibir.push(regla('\\bpago\\s+[uú]nico\\b', 'PAX no autoriza presentarlo como pago único'));
+  if (esCobro && c.oferta && !/de\s+inmediato|inmediata/i.test(c.oferta)) prohibir.push(regla('\\bde\\s+inmediato\\b', 'PAX no dice que se aplica inmediatamente'));
+  if (esCobro && c.oferta && !/saldo\s+(?:pendiente|total)|cubre\s+(?:la\s+)?totalidad/i.test(c.oferta)) prohibir.push(regla('\\b(?:cubre|paga|liquida)\\s+(?:su|el|todo\\s+su)\\s+saldo\\s+(?:pendiente|total)\\b', 'no interpretar regularización como cubrir o liquidar todo el saldo'));
   if (tono === 'alta' && c.consecuencia === 'buro') prohibir.push(regla('\\b(?:evitar\\s+(?:registros?|reportes?)\\s+negativos?|afecta\\s+(?:de\\s+manera\\s+directa|directamente))\\b', 'no convertir la referencia a buró en una amenaza de resultado negativo'));
   if (c.forma === 'recado') {
     prohibir.push(regla('\\b(?:Banco\\s+Azteca|cr[eé]dito|cobranza|deuda|deudor|atraso|abono|pago|moratorios|bur[oó])\\b|\\$\\s*\\d', 'no revelar la deuda a la referencia'));
     prohibir.push(regla('\\b(?:dej[eé]\\s+(?:un\\s+)?recado|no\\s+(?:me\\s+)?fue\\s+posible\\s+localizarlo|me\\s+comuniqu[eé]\\s+(?:hoy|antes)|de\\s+parte\\s+del\\s+(?:se[ñn]or|titular)|facilitar(?:nos)?\\s+(?:alg[uú]n|un|la\\s+manera)\\s+(?:medio|n[uú]mero|de\\s+comunicarnos)|facilitar(?:nos)?\\s+la\\s+manera\\s+de\\s+comunicarnos)\\b', 'no inventar gestiones previas, actuar en nombre del titular ni pedir teléfonos nuevos a referencias'));
     prohibir.push(regla('\\bde\\s+manera\\s+urgente\\b|\\bcon\\s+urgencia\\b|\\bcu[aá]ndo\\b[^.!?]{0,40}\\b(?:llamar[aá]|nos\\s+tomar[aá]\\s+la\\s+llamada)\\b', 'no presionar a una referencia ni pedirle compromiso de llamada'));
-    if (!/no\\s+(?:he|hemos|pude|logr[eé])\\s+(?:logrado|podido|coincidir|localizar|comunicar)/i.test(c.notaRecado || '')) {
+    if (!/no\s+(?:he|hemos|pude|logr[eé])\s+(?:logrado|podido|coincidir|localizar|comunicar)/i.test(c.notaRecado || '')) {
       prohibir.push(regla('\\bno\\s+(?:(?:he|hemos)\\s+)?(?:logrado|podido)\\s+(?:coincidir|localizar|encontrar|comunicar)\\b|\\bno\\s+(?:lo|le)\\s+he\\s+(?:encontrado|localizado)\\b|\\bno\\s+he\\s+logrado\\s+coincidir\\b', 'no atribuir al gestor intentos de contacto no registrados'));
     }
   }
@@ -227,7 +227,7 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
   if (c.forma === 'comprobante') prohibir.push(regla('\\b(?:aplicarlo\\s+de\\s+inmediato|registrarlo\\s+correctamente|actualizar\\s+su\\s+cuenta\\s+de\\s+inmediato)\\b', 'el comprobante se revisa primero; no garantizar aplicación o actualización'));
   if (c.forma === 'documento' && !/comprobante|ticket/i.test(c.nota || '')) prohibir.push(regla('\\b(?:comprobante|ticket)\\b', 'la notificación no pide comprobante sin indicación del gestor'));
   if (!monto && !c.oferta && !recado) prohibir.push(regla('\\$\\s*\\d', 'no hay monto autorizado'));
-  if (esCobro && !c.acuerdo && !/\\b(?:conversamos|hablamos|quedamos|acordamos|platicamos)\\b/i.test(c.nota || '')) prohibir.push(regla('\\b(?:conversamos|hablamos|quedamos|acordamos|platicamos)\\b|\\bcomo\\s+(?:le\\s+)?coment[eé]\\b', 'no hay compromiso o conversación previa documentados'));
+  if (esCobro && !c.acuerdo && !/\b(?:conversamos|hablamos|quedamos|acordamos|platicamos)\b/i.test(c.nota || '')) prohibir.push(regla('\\b(?:conversamos|hablamos|quedamos|acordamos|platicamos)\\b|\\bcomo\\s+(?:le\\s+)?coment[eé]\\b', 'no hay compromiso o conversación previa documentados'));
   if (Array.isArray(lect.prohibir)) prohibir.push(...lect.prohibir);
   const cifrasExtra = [
     ...(c.telefono ? [c.telefono, ...String(c.telefono).split(/\D+/).filter(Boolean)] : []),
