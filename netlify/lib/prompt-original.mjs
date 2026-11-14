@@ -75,7 +75,7 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
     dialogo: 'Preguntar qué ocurrió con el pago. Sin cobrar, pedir monto u ofrecer visita.',
     comprobante: 'Solicitar únicamente el comprobante del pago reportado. No volver a cobrar.',
     recado: 'Pedir solo que la referencia facilite contactar al titular. Prohibido revelar banco, crédito, deuda, atraso, monto o motivo.',
-    documento: 'Notificar la situación de la cuenta, sin inventar fundamento, plazo, amenaza, convenio o obligación.'
+    documento: 'Notificar la situación de la cuenta y pedir una sola confirmación sobre el pago pendiente. No pedir comprobantes, transferencias, fechas adicionales o dos acciones distintas; sin inventar fundamento, plazo, amenaza o convenio.'
   };
   const largos = { corto: 'Breve, 30–65 palabras.', normal: 'Natural, aproximadamente 60–100 palabras.', detallado: 'Con información adicional útil, aproximadamente 85–145 palabras.' };
   const instrucciones = [
@@ -84,6 +84,8 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
     'No repitas la misma petición dos veces. No presupongas el pago ni el motivo del atraso.',
     'Un tono humano y profesional, de WhatsApp entre personas, sin lenguaje administrativo ni relleno corporativo. Habla sencillo y con tacto, sin frases largas sobre la posibilidad de tener la posibilidad de pagar.',
     'No te presentes con fórmulas de oficina ni expliques procesos internos. Una petición concreta y cálida es mejor que una introducción burocrática.',
+    'Cuando solo necesitas confirmar el pago, evita desviar el texto a actualización del registro, sistemas internos, estatus o trámites no solicitados.',
+    'No solicites comprobante de un pago futuro: el comprobante solo corresponde si la persona dice que ya pagó o la nota lo solicita.'
     'Termina después de pedir la respuesta o el comprobante cuando baste; no añadas por inercia un cierre genérico como Quedo atento.',
     'No afirmes que ya hiciste una llamada, visita o dejaste un recado si el gestor no lo confirmó. Ante una referencia nunca digas que escribes de parte del titular ni pidas teléfonos personales nuevos.',
     'No repitas el nombre completo del cliente ni describas el día de la semana solo para rellenar. Usa su nombre de pila cuando sea seguro.',
@@ -92,7 +94,7 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
     'No preguntes cómo está o cómo le ha ido. Sin emojis, firma, listas ni explicaciones meta.',
     'Menciona solo importes y condiciones autorizados; no hagas cálculos ni ofrezcas parcial sin autorización.',
     recado ? 'No reveles a una referencia ninguna información financiera del titular.' : '',
-    c.forma === 'documento' ? 'Usa párrafos solo donde ayudan a leer la notificación.' : 'Un mensaje de texto natural, de preferencia un párrafo.',
+    c.forma === 'documento' ? 'Usa párrafos solo donde ayudan a leer la notificación. No agregues comprobantes ni peticiones secundarias si no están expresamente en la nota del gestor.' : 'Un mensaje de texto natural, de preferencia un párrafo.',
     visitaPermitida ? 'Si mencionas la visita, hazlo como una posibilidad condicionada a la decisión del cliente.' : 'Ni siquiera ofrezcas pasar a su domicilio.',
     gestor ? (seguimiento && esCobro ? 'No repitas la presentación completa si ya hubo mensajes.' : 'Identifícate naturalmente como ' + gestor + ', gestor de cobranza de Banco Azteca, solo si el receptor es titular.') : ''
   ].filter(Boolean);
@@ -131,9 +133,10 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
     prohibir.push(regla('\\b(?:mantener|dejar|poner)\\s+(?:su\\s+)?cuenta\\s+al\\s+corriente\\b|\\bregularizar\\s+su\\s+situaci[oó]n\\b', 'el pago requerido no garantiza la regularización total'));
   }
   if (esCobro && c.oferta && !/pago\\s+u[nú]nico|un\\s+solo\\s+pago/i.test(c.oferta)) prohibir.push(regla('\\bpago\\s+u[nú]nico\\b', 'PAX no autoriza presentarlo como pago único'));
+  if (esCobro && c.oferta && !/de\\s+inmediato|inmediata/i.test(c.oferta)) prohibir.push(regla('\\bde\\s+inmediato\\b', 'PAX no dice que se aplica inmediatamente'));
   if (c.forma === 'recado') {
     prohibir.push(regla('\\b(?:Banco\\s+Azteca|cr[eé]dito|cobranza|deuda|deudor|atraso|abono|pago|moratorios|bur[oó])\\b|\\$\\s*\\d', 'no revelar la deuda a la referencia'));
-    prohibir.push(regla('\\b(?:dej[eé]\\s+(?:un\\s+)?recado|no\\s+(?:me\\s+)?fue\\s+posible\\s+localizarlo|me\\s+comuniqu[eé]\\s+(?:hoy|antes)|de\\s+parte\\s+del\\s+(?:se[ñn]or|titular)|facilitar(?:nos)?\\s+(?:alg[uú]n|un)\\s+(?:medio|n[uú]mero))\\b', 'no inventar gestiones previas, actuar en nombre del titular ni pedir teléfonos nuevos a referencias'));
+    prohibir.push(regla('\\b(?:dej[eé]\\s+(?:un\\s+)?recado|no\\s+(?:me\\s+)?fue\\s+posible\\s+localizarlo|me\\s+comuniqu[eé]\\s+(?:hoy|antes)|de\\s+parte\\s+del\\s+(?:se[ñn]or|titular)|facilitar(?:nos)?\\s+(?:alg[uú]n|un|la\\s+manera)\\s+(?:medio|n[uú]mero|de\\s+comunicarnos)|facilitar(?:nos)?\\s+la\\s+manera\\s+de\\s+comunicarnos)\\b', 'no inventar gestiones previas, actuar en nombre del titular ni pedir teléfonos nuevos a referencias'));
   }
   if (c.forma === 'comprobante' || c.forma === 'dialogo') prohibir.push(regla('\\b(?:pague|abone|dep[oó]site|parcial|domicilio)\\b', 'esta modalidad no cobra ni ofrece visita'));
   if (c.forma === 'documento' && !/comprobante|ticket/i.test(c.nota || '')) prohibir.push(regla('\\b(?:comprobante|ticket)\\b', 'la notificación no pide comprobante sin indicación del gestor'));
