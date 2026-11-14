@@ -381,7 +381,11 @@ nuevos y su zona: `herramientas/archivos-del-banco.md`.**
   ninguna frase de las que caza la revisión (la v384). **Un prompt, no ejemplos (Angel, v516):** con campaña, la razón,
   la activación y por qué sale en menos van como hechos que el modelo dice con sus palabras (ninguna oración escrita
   para copiar: salían iguales en todos); la revisión comprueba los hechos (siga disponible, domicilio, activación,
-  moratorios). La visita va una sola vez y los cierres hablan de la campaña; sin campaña, solo párrafos. Encendido, esto manda en el cobro al deudor
+  moratorios). La visita va una sola vez y los cierres hablan de la campaña; sin campaña, solo párrafos.
+  **Sin campaña el objetivo es negociar su pago (Angel, v519):** «parecen propaganda… no es el objetivo, sino
+  negociar o conseguir un abono». Ni anuncio ni exclamaciones ni «oportunidad»; pide su monto y, en una frase
+  aparte, abre la puerta a negociar (si no puede completo, cuánto puede abonar y cuándo cubre el resto). Esto
+  cambia, para el prompt maestro, la regla de la v466 de no ofrecer un parcial sin el chip. Encendido, esto manda en el cobro al deudor
   sobre las reglas de la v464 a la v483 que siguen; esas valen para el motor de la v509 (las demás
   formas, lo que no aplica y el interruptor apagado).
 - **Excepción (Angel, v432 y v460):** sus 60 mensajes (desde la v466,

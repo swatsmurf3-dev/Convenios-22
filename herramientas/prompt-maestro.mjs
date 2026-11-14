@@ -240,7 +240,7 @@ if (!M.PROMPT_MAESTRO) {
   ok(det.some(p => /\bM3\b/.test(p)), 'Detallado: también de 6 a 7 emojis', det.join(' '));
   const sinCamp = new Set(dia.flatMap(p => p.split('.')));
   ok(!sinCamp.has('E4') && !sinCamp.has('A1') && !sinCamp.has('A7') && !sinCamp.has('A2'), 'sin campaña: ni la diferencia, ni el ahorro, ni lo que paga de menos, ni «cubre también su siguiente pago» como lo que más pesa');
-  ok(/\bG[124]\b/.test(abono.gestor.plan) && !/\bG3\b/.test(abono.gestor.plan), 'con «Abono parcial», el gancho no es una cifra', abono.gestor.plan);
+  ok(/\bG[567]\b/.test(abono.gestor.plan) && !/\bG3\b/.test(abono.gestor.plan), 'con «Abono parcial», la entrada no es una cifra (v519: una de gestor, sin anuncio)', abono.gestor.plan);
   const pSeg = String(seg30.gestor.plan);
   ok(!/\bH\d\b/.test(pSeg) && /\bE[36]\b/.test(pSeg) && /\bL0\b/.test(pSeg) && /\bM1\b/.test(pSeg),
      'el segundo mensaje: sin presentarse (sin saludo del plan), la petición pronto (E3 o E6), sin lista y pocos emojis', pSeg);
@@ -253,7 +253,7 @@ if (!M.PROMPT_MAESTRO) {
      && /despedida cordial \(un buen deseo para su día, de acuerdo con el SALUDO/.test(ramon.systemPrompt),
      'el cierre: la frase cálida que dice el PLAN y la despedida con la hora del saludo, en su párrafo');
   ok(/DÓNDE VAN LOS EMOJIS/.test(ramon.systemPrompt) && /1\. 💰 la línea con el MONTO A PEDIR\.\n2\. 🏠/.test(ramon.systemPrompt) && /3\. 🎉 la línea del ahorro/.test(laura.systemPrompt)
-     && /\n7\. 👋 el saludo, solo si/.test(ramon.systemPrompt) && /\n8\. 👋 el saludo, solo si/.test(laura.systemPrompt) && !/ahorro/.test(ramon.systemPrompt.split('DÓNDE VAN LOS EMOJIS')[1].split('EL CIERRE')[0])
+     && /\n6\. 👋 el saludo, solo si/.test(ramon.systemPrompt) && !/🌟/.test(ramon.systemPrompt) && /\n8\. 👋 el saludo, solo si/.test(laura.systemPrompt) && !/ahorro/.test(ramon.systemPrompt.split('DÓNDE VAN LOS EMOJIS')[1].split('EL CIERRE')[0])
      && /sus ojos se van directo a los emojis/.test(ramon.systemPrompt),
      'los emojis en las líneas de más impacto, en orden y el saludo al final (sin campaña, sin el del ahorro)');
   ok(M.variedadConPlan({ 'iaVar:ficha': JSON.stringify({ a: ['x'], pm: ['H1.E1'] }) }, 'H2.E3')['iaVar:ficha'] === JSON.stringify({ a: ['x'], pm: ['H2.E3', 'H1.E1'] })
@@ -272,7 +272,7 @@ if (!M.PROMPT_MAESTRO) {
      'con campaña, ninguna oración escrita para copiar (la activación, por qué sale en menos y la razón van como hechos)',
      ((laura.systemPrompt + laura.userPrompt).match(/.{30}(?:la activo desde mi equipo|no se le cobran los moratorios y se le perdona|paso personalmente a su domicilio a recibir el abono|encontré una campaña|Cómo se activa: «|Por qué sale en menos: «).{30}/) || [''])[0]);
 
-  ok(!/campa|ahorr|activ/i.test(ramon.systemPrompt) && /^LO QUE PIDES$/m.test(ramon.systemPrompt),
+  ok(!/campa|ahorr|activ/i.test(ramon.systemPrompt) && /^LO QUE BUSCAS: NEGOCIAR SU PAGO$/m.test(ramon.systemPrompt),
      'sin campaña: ni «campaña», ni «ahorro», ni «activar» en el prompt (con las dos secciones, el modelo las mezclaba)',
      (ramon.systemPrompt.match(/.{40}(?:campa|ahorr|activ).{40}/i) || [''])[0]);
   ok(/^Eres Angel Ubaldo, gestor de cobranza de Banco Azteca/.test(ramon.systemPrompt) && !/\{GESTOR\}/.test(ramon.systemPrompt)
@@ -325,7 +325,7 @@ if (!M.PROMPT_MAESTRO) {
   const gR = (o = {}) => ({ v: 4, forma: 'maestro', fijas: [], cierre: '', cifrasExtra: [], maestro: { gestor: 'Angel Ubaldo', visita: true, pedir: 1200, otras: [1705], conCampana: false, ahorro: 0, extension: 'normal', emojis: [2, 7], anteriores: [], ...o } });
   const rev = (t, o) => { const r = G.validarSalidaIA(t, { gestor: gR(o), permitirCifras: true }); return (r.criticos || []).filter(x => x.id === 'gestor').map(x => x.detalle).join(' ') || ''; };
   const yo = '👋 Buen día, señor Alberto. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca. ';
-  const bien = yo + 'Su pago requerido es de *$1,200*; con su pago sugerido de *$1,705* dejaría cubierto también su siguiente pago. Paso yo a su domicilio por el abono. ¿Me confirma si hoy puede tener listo su pago de *$1,200* y a qué hora me puede recibir?';
+  const bien = yo + 'Su pago requerido es de *$1,200*; con su pago sugerido de *$1,705* dejaría cubierto también su siguiente pago. Paso yo a su domicilio por el abono. ¿Me confirma si hoy puede tener listo su pago de *$1,200* y a qué hora me puede recibir? Si hoy no puede cubrirlo completo, dígame cuánto puede abonar y cuándo cubre el resto.';
   ok(rev(bien) === '', 'sin campaña, bien hecho: pasa', rev(bien));
   const campOk = { pedir: 1390, otras: [1622, 1976], conCampana: true, ahorro: 586 };
   const bienCamp = yo + 'Encontré una campaña para regularizar su cuenta: con la campaña paga, en un solo pago, *$1,390* y se ahorra *$586* frente a su pago sugerido de *$1,976*. Para aprovecharla, paso personalmente a su domicilio a recibir el abono y la activo desde mi equipo, siempre que la campaña siga disponible. ¿Me confirma si hoy puede tener listo su pago de *$1,390* y a qué hora me puede recibir?';
@@ -366,7 +366,7 @@ if (!M.PROMPT_MAESTRO) {
   neg('de tú («la activas desde tu equipo»)', bienCamp.replace('la activo desde mi equipo', 'la activas desde tu equipo'), campOk, /De usted/);
   neg('la etiqueta del plan en el texto', bien.replace('Paso yo', 'V2 Paso yo'), {}, /etiquetas del plan/);
   neg('de noche, «hoy» en el pago', bien.replace('si hoy puede tener listo', 'si hoy puede tener listo, mañana sábado,').replace('Su pago requerido', 'Es importante que hoy quede su abono. Su pago requerido'), { cuandoManana: true }, /Es para mañana/);
-  ok(rev(bien.replace('Soy Angel', 'Le escribo hoy. Soy Angel').replace('si hoy puede tener listo', 'si mañana sábado puede tener listo'), { cuandoManana: true }) === '', 'de noche, «Le escribo hoy» sí (lo que no puede ser hoy es el pago)');
+  ok(rev(bien.replace('Soy Angel', 'Le escribo hoy. Soy Angel').replace('si hoy puede tener listo', 'si mañana sábado puede tener listo').replace('Si hoy no puede cubrirlo', 'Si mañana no puede cubrirlo'), { cuandoManana: true }) === '', 'de noche, «Le escribo hoy» sí (lo que no puede ser hoy es el pago)');
   neg('los días de atraso', bien.replace('Paso yo', 'Lleva 20 días de atraso. Paso yo'), {}, /días de atraso/);
   neg('el desglose', bien.replace('Paso yo', 'De eso, *$300* son intereses. Paso yo'), {}, /desgloses/);
   neg('dónde anda', bien.replace('Paso yo', 'Ando por su colonia. Paso yo'), {}, /dónde andas/);
@@ -380,7 +380,7 @@ if (!M.PROMPT_MAESTRO) {
      '«sin embargo» no es amenaza; «viene el embargo» sí');
   // v518 · El cierre completo y el emoji en el monto (Angel: «los cierres siguen siendo como muy bruscos»).
   const conCierre = '👋 Buen día, señor Alberto. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca.\n\n💰 Su pago requerido es de *$1,200*.\n\n'
-    + '🏠 Paso yo a su domicilio por el abono. ¿Me confirma si hoy puede tener listo su pago de *$1,200* y a qué hora me puede recibir?\n\n'
+    + '🏠 Paso yo a su domicilio por el abono. ¿Me confirma si hoy puede tener listo su pago de *$1,200* y a qué hora me puede recibir? Si hoy no puede cubrirlo completo, dígame cuánto puede abonar y cuándo cubre el resto.\n\n'
     + '🤝 Estoy para apoyarle en lo que necesite para ponerse al corriente. Que tenga muy buen día.';
   ok(rev(conCierre) === '', 'con el cierre completo y el emoji en el monto: pasa', rev(conCierre));
   neg('termina en la pregunta, sin cierre', conCierre.replace(/\n\n🤝[^]*$/, ''), {}, /Termina con EL CIERRE/);
@@ -389,6 +389,13 @@ if (!M.PROMPT_MAESTRO) {
   ok(rev(conCierre.replace('💰 Su pago', 'Su pago').replace('🏠 Paso yo a su domicilio por el abono. ¿Me confirma', '🏠 Paso yo a su domicilio por el abono.\n💰 ¿Me confirma')) === '',
      'el monto con su emoji en la petición basta, aunque la primera línea con el monto no lo lleve');
   neg('la razón inventada del traslado (v483)', conCierre.replace('🏠 Paso yo a su domicilio por el abono.', '🏠 Paso yo a su domicilio por el abono para que no tenga que trasladarse.'), {}, /No inventes razones para la visita/);
+  // v519 · Sin campaña: negociar su pago, no anunciar (Angel: «parecen propaganda… no es el objetivo, sino negociar o conseguir un abono»).
+  neg('sin campaña, sin abrir la negociación', bien.replace(' Si hoy no puede cubrirlo completo, dígame cuánto puede abonar y cuándo cubre el resto.', ''), {}, /Falta la negociación/);
+  neg('sin campaña, con signos de exclamación', bien.replace('Paso yo', '¡Póngase al corriente! Paso yo'), {}, /sin signos de exclamación/);
+  neg('sin campaña, con palabras de anuncio («oportunidad»)', bien.replace('Paso yo', 'Es una buena oportunidad. Paso yo'), {}, /no es un anuncio: sin «oportunidad»/);
+  ok(rev(bien.replace(' Si hoy no puede cubrirlo completo, dígame cuánto puede abonar y cuándo cubre el resto.', ''), { pedir: 0, otras: [] }) === '' || !/Falta la negociación/.test(rev(bien.replace(' Si hoy no puede cubrirlo completo, dígame cuánto puede abonar y cuándo cubre el resto.', ''), { pedir: 0, otras: [] })),
+     'con «Abono parcial» (sin cifra a pedir) no se exige la frase de negociar: ya es un abono de lo que pueda');
+  ok(!/sin signos de exclamación|no es un anuncio|negociación/.test(rev(bienCamp, campOk)), 'con campaña, las exclamaciones y la oportunidad sí van (sin la negociación)');
   neg('«gestor asignado»', bien.replace('gestor de cobranza de Banco Azteca', 'su gestor asignado, gestor de cobranza de Banco Azteca'), {}, /asignado/);
   neg('lo mismo que su mensaje anterior', bien, { anteriores: [bien.replace('1,200', '1,100')] }, /Ya se lo dijiste/);
   // Lo que el prompt manda decir tal cual no es «ya se lo dijiste igual» (producción, 14-nov: la
@@ -438,7 +445,7 @@ if (!M.PROMPT_MAESTRO) {
   ok(Array.isArray(pm) && pm[0] === f1.r.gestor.plan, 'la memoria de todos lleva el plan de este mensaje al frente', JSON.stringify({ pm, plan: f1.r.gestor && f1.r.gestor.plan }));
   const textoRamon = '👋 Buen día, señor Alberto. Le saluda Angel Ubaldo, gestor de cobranza de Banco Azteca.\n\nLe escribo porque le doy seguimiento a su cuenta.\n\n'
     + '💰 Su pago requerido es de *$1,200*. Con su pago sugerido de *$1,705* dejaría cubierto también su siguiente pago semanal.\n\n'
-    + '🏠 Paso yo a su domicilio por el abono. ¿Me confirma si hoy puede tener listo su pago de *$1,200* y a qué hora me puede recibir?\n\n🤝 Estoy para apoyarle en lo que necesite. Que tenga muy buen día.';
+    + '🏠 Paso yo a su domicilio por el abono. ¿Me confirma si hoy puede tener listo su pago de *$1,200* y a qué hora me puede recibir? Si hoy no puede cubrirlo completo, dígame cuánto puede abonar y cuándo cubre el resto.\n\n🤝 Estoy para apoyarle en lo que necesite. Que tenga muy buen día.';
   const f2 = await final(crudoDe(RAMON), [textoRamon]);
   ok(f2.r.final && f2.r.final.revision && f2.r.final.revision.ok && !f2.r.final.seRepitio, 'sin campaña, bien hecho: pasa la revisión completa a la primera', JSON.stringify(f2.r.final && f2.r.final.revision && f2.r.final.revision.criticos));
   const f3 = await final(crudoDe(RAMON), [textoRamon.replace(' y a qué hora me puede recibir?', '?'), textoRamon]);
