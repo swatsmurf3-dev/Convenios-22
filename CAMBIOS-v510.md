@@ -107,7 +107,9 @@ En `netlify/lib/prompt-maestro.mjs`:
   - pedía dos cifras distintas: ahora el gancho es un dato y la revisión lo tacha;
   - «Quedo a sus órdenes», «Recuerde que», los emojis a media frase, los renglones repetidos y las negritas de
     Markdown («**$1,367**») los arregla el código, sin otra vuelta;
-  - deseaba «excelente tarde» a las 11: ahora la despedida va con la hora.
+  - deseaba «excelente tarde» a las 11: ahora la despedida va con la hora;
+  - con un caso real de la captura de ChatGPT escribió «gestor de cobranza de Banco Azteca en Ciudad Victoria», copiado
+    de la primera línea del prompt: la ciudad ya no va en el prompt (hay clientes en Jaumave).
 - **Lo que todavía hace el modelo** (de aviso, no de corrección):
   - en Normal, a veces se queda corto (de 66 a 82 palabras contra 110–160);
   - a veces ofrece el sugerido como opción («si prefiere…»), aunque la pregunta pide un solo monto.

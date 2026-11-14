@@ -266,8 +266,8 @@ if (!M.PROMPT_MAESTRO) {
   ok(/^Eres Angel Ubaldo, gestor de cobranza de Banco Azteca/.test(ramon.systemPrompt) && !/\{GESTOR\}/.test(ramon.systemPrompt)
      && /^Eres el gestor de cobranza/.test(M.sistemaMaestro({ conCampana: false }, '')) && !/\{GESTOR\}/.test(M.sistemaMaestro({ conCampana: true }, '')),
      'el nombre del gestor en el prompt; sin nombre, «Eres el gestor de cobranza»');
-  ok(!/\bpasas\b|recibirte|\btu equipo\b|\bla activas\b/.test(laura.systemPrompt + ramon.systemPrompt + laura.userPrompt),
-     'lo que el modelo copia del prompt sale bien copiado: ni «pasas», ni «recibirte», ni «la activas desde tu equipo»');
+  ok(!/\bpasas\b|recibirte|\btu equipo\b|\bla activas\b|Ciudad Victoria/.test(laura.systemPrompt + ramon.systemPrompt + laura.userPrompt),
+     'lo que el modelo copia del prompt sale bien copiado: ni «pasas», ni «recibirte», ni «la activas desde tu equipo», ni la ciudad (hay clientes en Jaumave)');
   // La v384: escribir una frase prohibida en el prompt, aunque sea para prohibirla,
   // sube su probabilidad. El prompt entero pasa por las revisiones de frases del
   // teléfono (fórmulas, muletillas, frases ajenas) y por las de contenido del

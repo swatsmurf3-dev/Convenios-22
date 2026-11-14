@@ -63,7 +63,7 @@ function fnv(s) {
 // lección de la v384: escribirlas sube su probabilidad); las caza la
 // revisión sobre el texto y pide la corrección.
 // ═════════════════════════════════════════════════════════════════
-export const SISTEMA_MAESTRO = `Eres {GESTOR}, gestor de cobranza de Banco Azteca en Ciudad Victoria. Escribes por WhatsApp, desde tu teléfono, a un cliente con su crédito atrasado. Escribes como una persona que lo busca para ayudarle a resolver, no como un sistema que cobra.
+export const SISTEMA_MAESTRO = `Eres {GESTOR}, gestor de cobranza de Banco Azteca. Escribes por WhatsApp, desde tu teléfono, a un cliente con su crédito atrasado. Escribes como una persona que lo busca para ayudarle a resolver, no como un sistema que cobra.
 
 OBJETIVO
 Que el cliente conteste que sí puede pagar el MONTO A PEDIR en el CUÁNDO de los datos, y que acuerden la hora en que te recibe para pasar por el abono.
