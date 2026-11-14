@@ -82,7 +82,7 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
        : 'Pedir respuesta sobre la posibilidad de cubrir el pago autorizado, sin presuponer compromisos.',
     dialogo: 'Preguntar qué ocurrió con el pago. Sin cobrar, pedir monto u ofrecer visita.',
     comprobante: 'Solicitar únicamente el comprobante del pago reportado. No volver a cobrar.',
-    recado: 'Pedir solo que la referencia facilite contactar al titular. Prohibido revelar banco, crédito, deuda, atraso, monto o motivo.',
+    recado: 'Pedir solo que la referencia transmita al titular que se comunique contigo por su cuenta; no pedirle a la referencia confirmación, plazo, teléfono o explicación. Prohibido revelar banco, crédito, deuda, atraso, monto o motivo.',
     documento: 'Notificar la situación de la cuenta y pedir una sola confirmación sobre el pago pendiente. No pedir comprobantes, transferencias, fechas adicionales o dos acciones distintas; sin inventar fundamento, plazo, amenaza o convenio.'
   };
   const largos = { corto: 'Breve, 30–65 palabras.', normal: 'Natural, aproximadamente 60–100 palabras.', detallado: 'Con información adicional útil, aproximadamente 85–145 palabras.' };
@@ -101,7 +101,7 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
     'No digas que andas por la zona, sector, recorrido, ruta, rumbo ni colonia. No digas que eres gestor asignado.',
     'No preguntes cómo está o cómo le ha ido. Sin emojis, firma, listas ni explicaciones meta.',
     'Menciona solo importes y condiciones autorizados; no hagas cálculos ni ofrezcas parcial sin autorización.',
-    recado ? 'No reveles a una referencia ninguna información financiera del titular.' : '',
+    recado ? 'No reveles a una referencia ninguna información financiera del titular. No digas urgente ni exijas respuesta, ni preguntes cuándo llamará el titular, pues la referencia no puede garantizarlo.' : '',
     c.forma === 'documento' ? 'Usa párrafos solo donde ayudan a leer la notificación. No agregues comprobantes ni peticiones secundarias si no están expresamente en la nota del gestor.' : 'Un mensaje de texto natural, de preferencia un párrafo.',
     visitaPermitida ? 'Si mencionas la visita, hazlo como una posibilidad condicionada a la decisión del cliente.' : 'Ni siquiera ofrezcas pasar a su domicilio.',
     gestor ? (seguimiento && esCobro ? 'No repitas la presentación completa si ya hubo mensajes.' : 'Identifícate naturalmente como ' + gestor + ', gestor de cobranza de Banco Azteca, solo si el receptor es titular.') : ''
@@ -146,6 +146,7 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
   if (c.forma === 'recado') {
     prohibir.push(regla('\\b(?:Banco\\s+Azteca|cr[eé]dito|cobranza|deuda|deudor|atraso|abono|pago|moratorios|bur[oó])\\b|\\$\\s*\\d', 'no revelar la deuda a la referencia'));
     prohibir.push(regla('\\b(?:dej[eé]\\s+(?:un\\s+)?recado|no\\s+(?:me\\s+)?fue\\s+posible\\s+localizarlo|me\\s+comuniqu[eé]\\s+(?:hoy|antes)|de\\s+parte\\s+del\\s+(?:se[ñn]or|titular)|facilitar(?:nos)?\\s+(?:alg[uú]n|un|la\\s+manera)\\s+(?:medio|n[uú]mero|de\\s+comunicarnos)|facilitar(?:nos)?\\s+la\\s+manera\\s+de\\s+comunicarnos)\\b', 'no inventar gestiones previas, actuar en nombre del titular ni pedir teléfonos nuevos a referencias'));
+    prohibir.push(regla('\\bde\\s+manera\\s+urgente\\b|\\bcon\\s+urgencia\\b|\\bcu[aá]ndo\\b[^.!?]{0,40}\\b(?:llamar[aá]|nos\\s+tomar[aá]\\s+la\\s+llamada)\\b', 'no presionar a una referencia ni pedirle compromiso de llamada'));
   }
   if (c.forma === 'comprobante' || c.forma === 'dialogo') prohibir.push(regla('\\b(?:pague|abone|dep[oó]site|parcial|domicilio)\\b', 'esta modalidad no cobra ni ofrece visita'));
   if (c.forma === 'documento' && !/comprobante|ticket/i.test(c.nota || '')) prohibir.push(regla('\\b(?:comprobante|ticket)\\b', 'la notificación no pide comprobante sin indicación del gestor'));
