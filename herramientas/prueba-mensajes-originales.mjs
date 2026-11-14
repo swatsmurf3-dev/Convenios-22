@@ -71,6 +71,20 @@ for (const c of casos) {
     assert(coincideRegla(local,'Le escribo de parte de Fincomún.'), 'no inventar institución financiera');
   }
   if (c.id === 'oferta') assert(coincideRegla(local,'PAX autorizó una campaña para su cuenta.'), 'no divulgar el sistema interno');
+  if (c.id === 'oferta') {
+    const ofertaUnica = armarOriginalIA(entrada({opciones:{etapa:'visita', oferta:'Campaña de regularización autorizada con pago único de $410 para ponerse al corriente.'}}));
+    assert(ofertaUnica, 'forma con oferta autorizada');
+    assert(!coincideRegla(ofertaUnica,'Puede atender con un pago único de $410.'), 'pago único explícito sí se puede comunicar');
+  }
+  if (c.id === 'recado') {
+    const confirmado = armarOriginalIA(entrada({opciones:{
+      etapa:'visita', relacion:'referencia', nombreRef:'LUISA DEMO',
+      notaRecado:'No he logrado coincidir con el titular; pedirle un recado.'
+    }}));
+    assert(confirmado, 'recado con gestión previa real');
+    assert(!coincideRegla(confirmado,'No he logrado coincidir con el titular.'), 'se permite una gestión previa solo si está documentada');
+    assert(coincideRegla(local,'No he logrado coincidir con el titular.'), 'no se permite una gestión previa no documentada');
+  }
   if (c.id === 'no-es-dia-pago') assert(local.systemPrompt.includes('NO coincide con hoy'), 'día distinto de pago');
   if (c.id === 'primero') {
     const entradaConHistorial = entrada({...c, memoria:{palancasGastadas:local.palancas}});
