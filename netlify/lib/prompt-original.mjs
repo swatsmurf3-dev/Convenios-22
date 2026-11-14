@@ -42,7 +42,7 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
   const lect = c.lectura || {};
   const esCobro = c.forma === 'cobro', recado = c.forma === 'recado';
   const seguimiento = c.situacion === 'seguimiento';
-  const monto = (esCobro || c.forma === 'documento') ? (c.sugerido > 0 ? c.sugerido : c.monto) : 0;
+  const monto = esCobro && c.oferta ? 0 : (esCobro || c.forma === 'documento') ? (c.sugerido > 0 ? c.sugerido : c.monto) : 0;
   const parcial = c.solucion === 'abono' || /\babono parcial\b|\bparcial\b|\bcon lo que pueda\b/i.test(c.nota || '');
   const noVisita = !!lect.sinPaso || (Array.isArray(lect.cats) && lect.cats.includes('noVisita'));
   const visitaPermitida = esCobro && !noVisita && !!c.cuando && !!(c.cuando.dia || c.cuando.franja);
@@ -55,7 +55,7 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
     'Cliente: ' + (recado ? texto(c.aQuien || c.nombre) : texto(c.nombre)) + '. Trato: ' + [c.trato,c.saludo].filter(Boolean).join(' ') + '.',
     c.numCliente && !recado && c.forma !== 'comprobante' ? 'Cuenta: ' + c.numCliente + '.' : '',
     monto > 0 ? 'IMPORTE autorizado para mencionar: ' + dinero(monto) + (c.sugerido ? ' (pago sugerido).' : ' (atraso/pago requerido).') : 'No hay importe autorizado para mencionar.',
-    c.diaPago && esCobro ? 'Día de pago registrado: ' + c.diaPago + '. Solo afirmes que es hoy si coincide con la fecha local.' : '',
+    c.diaPago && esCobro ? 'Día de pago registrado: ' + c.diaPago + '. No menciones el día de la semana como relleno; solo si aporta y coincide con la fecha local.' : '',
     c.tipo === 'noContesta' ? 'La nota indica falta de respuesta: no se lo reclames.' : '',
     c.tipo === 'molesto' ? 'Contacto delicado: no insistas.' : '',
     c.tipo === 'noPuede' ? 'Le cuesta pagar: no presupongas sus causas.' : '',
@@ -64,7 +64,7 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
     lect.sinHoy ? 'La nota impide afirmar que el pago o visita serán hoy.' : '',
     c.acuerdo && c.acuerdo.fechaTxt ? 'Acuerdo registrado: ' + c.acuerdo.fechaTxt + (c.acuerdo.montoTxt ? ', ' + c.acuerdo.montoTxt : '') + '.' : '',
     c.consecuencia && tono === 'alta' && !recado ? 'Consecuencia permitida por los datos: ' + ({ moratorios:'intereses moratorios', buro:'historial de buró', vencimiento:'vencimiento' }[c.consecuencia] || 'ninguna') + '. No agregues más.' : 'No menciones consecuencias sin evidencia.',
-    c.oferta && esCobro ? documento('Oferta PAX, con sus condiciones y cifras literales; no calcules ni completes', c.oferta) : '',
+    c.oferta && esCobro ? documento('Oferta PAX, con sus condiciones y cifras literales; ES la cifra a solicitar, no el atraso habitual; no calcules ni completes', c.oferta) : '',
     c.nota && !recado ? documento('Nota del gestor: úsala para orientar, no la pegues en el mensaje', c.nota) : '',
     recado && c.notaRecado ? documento('Nota del recado, no divulgar datos de crédito', c.notaRecado) : ''
   ].filter(Boolean);
@@ -82,7 +82,9 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
     'Escribe desde cero UN mensaje de WhatsApp para un cliente de México. No hay ejemplos, frases modelo ni estructura predeterminada que debas imitar.',
     'La estrategia la decide la información del cliente; modifica la apertura, el orden y el cierre de manera natural, no sustituyendo sinónimos.',
     'No repitas la misma petición dos veces. No presupongas el pago ni el motivo del atraso.',
-    'Un tono humano y profesional, sin relleno corporativo ni exceso de confianza.',
+    'Un tono humano y profesional, de WhatsApp entre personas, sin lenguaje administrativo ni relleno corporativo. Prefiere palabras cotidianas y frases claras a explicaciones rebuscadas.',
+    'No afirmes que ya hiciste una llamada, visita o dejaste un recado si el gestor no lo confirmó.',
+    'No repitas el nombre completo del cliente ni describas el día de la semana solo para rellenar. Usa su nombre de pila cuando sea seguro.',
     'Nunca inventes campañas, descuentos, plazos, visitas, compromisos, beneficios, cargos o consecuencias legales.',
     'No digas que andas por la zona, sector, recorrido, ruta, rumbo ni colonia. No digas que eres gestor asignado.',
     'No preguntes cómo está o cómo le ha ido. Sin emojis, firma, listas ni explicaciones meta.',
@@ -103,12 +105,12 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
     'Responde SOLO con el mensaje listo para enviar.'
   ].join('\n');
   const exigir = [];
-  if (esCobro && monto > 0) exigir.push({ digitos: String(Math.round(monto)), txt: 'el importe autorizado ' + dinero(monto) });
+  if (esCobro && monto > 0 && !c.oferta) exigir.push({ digitos: String(Math.round(monto)), txt: 'el importe autorizado ' + dinero(monto) });
   if (esCobro && c.numCliente && !seguimiento) exigir.push(regla(rxLiteral(c.numCliente), 'la cuenta del cliente'));
   if (gestor && !recado && !seguimiento) exigir.push(regla(rxLiteral(gestor), 'el nombre del gestor'));
   if (gestor && !recado && !seguimiento) exigir.push(regla('Banco\\s+Azteca', 'Banco Azteca'));
   if (c.forma === 'comprobante') exigir.push(regla('comprobante|ticket', 'el comprobante'));
-  if (c.forma === 'dialogo') exigir.push(regla('¿|\\b(?:qu[eé]\\s+(?:pas[oó]|ocurri[oó]|sucedi[oó]))\\b', 'una pregunta sobre el pago'));
+  if (c.forma === 'dialogo') exigir.push(regla('¿|\\b(?:qu[eé]\\s+(?:pas[oó]|ocurri[oó]|sucedi[oó]))\\b|\\b(?:saber|conocer)\\s+qu[eé]\\s+(?:pas[oó]|ocurri[oó]|sucedi[oó])', 'una pregunta sobre el pago'));
   if (esCobro && c.oferta) {
     const nums = (c.oferta.match(/\$\s*[\d,.]+/g) || []).map(x => x.replace(/\D/g,'')).filter(Boolean);
     if (nums.length) exigir.push({ alguno: nums, txt: 'algún monto exacto de la oferta autorizada' });
@@ -122,7 +124,10 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
   if (!visitaPermitida || !esCobro) prohibir.push(regla('\\b(?:pasar|paso|visitar|visito|acudir|recoger|recibir)\\b[^.!?]{0,70}\\b(?:domicilio|casa|abono|pago)\\b|\\b(?:domicilio|casa)\\b[^.!?]{0,55}\\b(?:pasar|visitar|recibir)\\b', 'no hay visita o recogida de pago autorizada'));
   if (esCobro && !parcial) prohibir.push(regla('\\bparcial(?:es)?\\b|\\bcualquier\\s+cantidad\\b|\\b(?:lo|algo)\\s+que\\s+pueda\\b|\\balg[uú]n\\s+abono\\b', 'no se autorizó ofrecer abonos parciales'));
   if (esCobro && !c.oferta) prohibir.push(regla('\\b(?:campa[ñn]a|descuento|liquidaci[oó]n|reestructuraci[oó]n)\\b', 'sin PAX no hay promociones ni planes'));
-  if (c.forma === 'recado') prohibir.push(regla('\\b(?:Banco\\s+Azteca|cr[eé]dito|cobranza|deuda|deudor|atraso|abono|pago|moratorios|bur[oó])\\b|\\$\\s*\\d', 'no revelar la deuda a la referencia'));
+  if (c.forma === 'recado') {
+    prohibir.push(regla('\\b(?:Banco\\s+Azteca|cr[eé]dito|cobranza|deuda|deudor|atraso|abono|pago|moratorios|bur[oó])\\b|\\$\\s*\\d', 'no revelar la deuda a la referencia'));
+    prohibir.push(regla('\\b(?:dej[eé]\\s+(?:un\\s+)?recado|no\\s+(?:me\\s+)?fue\\s+posible\\s+localizarlo)\\b', 'no se informó que se dejó un recado ni hubo intento fallido'));
+  }
   if (c.forma === 'comprobante' || c.forma === 'dialogo') prohibir.push(regla('\\b(?:pague|abone|dep[oó]site|parcial|domicilio)\\b', 'esta modalidad no cobra ni ofrece visita'));
   if (!monto && !c.oferta && !recado) prohibir.push(regla('\\$\\s*\\d', 'no hay monto autorizado'));
   if (Array.isArray(lect.prohibir)) prohibir.push(...lect.prohibir);
@@ -132,9 +137,9 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
     userPrompt: 'Redacta un mensaje nuevo y útil para este caso, con palabras propias y una petición clara. Omite cualquier dato que no esté confirmado.',
     palancas: ['original:' + e.id],
     gestor: {
-      v: 2, forma: c.forma, angulo: e.id, tipo: c.tipo, fijas: [], cierre: '', clave: '', claveFlags: '', claveTxt: '',
+      v: 2, original: true, forma: c.forma, angulo: e.id, tipo: c.tipo, fijas: [], cierre: '', clave: '', claveFlags: '', claveTxt: '',
       preguntas: c.forma !== 'documento', exigir, prohibir, anteriores: anterioresDesdeIA(mem.misMensajes, mem.noRepetir),
-      montoEnTexto: monto > 0 ? monto : 0, cifrasExtra,
+      montoEnTexto: (esCobro && c.oferta ? Number((c.cifrasOferta || [])[0]) || 0 : monto > 0 ? monto : 0), cifrasExtra,
       ...(lect.cats && lect.cats.length ? { notaLeida: { categorias: lect.cats, cambios: lect.diag, sinLeer: lect.resto } } : {})
     }
   };
