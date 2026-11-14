@@ -208,7 +208,7 @@ export function sistemaMaestro(d, gestor = '') {
       'LO QUE BUSCAS: NEGOCIAR SU PAGO\n'
       + '- No es un anuncio ni una oferta: es un gestor que le da seguimiento a su cuenta y busca dejar acordado su pago. Nada de oportunidades, beneficios ni promesas; sin signos de exclamación.\n'
       + '- Lo que ofreces es solo tu visita y la facilidad de acordar: no hay ningún beneficio extra.\n'
-      + '- Si la SOLUCIÓN no es un abono de lo que pueda: después de la pregunta de pago, en una frase que no es pregunta, le abres la puerta a negociar: si para el CUÁNDO no puede cubrirlo completo, que te diga cuánto puede abonar y cuándo cubre el resto, para dejarlo acordado.\n');
+      + '- Si la SOLUCIÓN no es un abono de lo que pueda, la negociación: después de la pregunta de pago, en una frase que no es pregunta. Hechos — si no le alcanza para todo: cuánto puede dar en el CUÁNDO y cuándo completa; la idea, dejarlo acordado. Con tus palabras: cada mensaje lo dice distinto (otro verbo, otro orden), nunca con la misma frase.\n');
     cambiar('- Con campaña: van a) y e), con «siempre que siga disponible»; b), c) y d) si vienen sus datos.\n', '');
     cambiar('- «No sé si ya pagó» sin campaña: va lo del comprobante.', '- «No sé si ya pagó»: va lo del comprobante.');
     // v518 · Las secciones de forma, sin la campaña (con las dos, el modelo las mezclaba).
