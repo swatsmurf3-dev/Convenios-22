@@ -29,7 +29,8 @@ sugerido, atraso, día de pago y los días del banco) y lo ajusto.
     banco mandando sobre la cuenta;
   - `losPagosAtrasadosDelBanco` (nueva): el número tras la etiqueta en el texto del Bluebird, sin esa pantalla
     (null), sin número después (null) y que llega a lo que se guarda en el cliente.
-- `herramientas/compilar-local.py` completo y los validadores node del CI.
+- `herramientas/compilar-local.py` completo **en verde** (7.4 min), con todas las clases de pruebas JUnit, hasta el APK.
+- Los 39 validadores node del CI en verde.
 
 ## Qué cambió
 
