@@ -85,7 +85,7 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
     'Un tono humano y profesional, de WhatsApp entre personas, sin lenguaje administrativo ni relleno corporativo. Habla sencillo y con tacto, sin frases largas sobre la posibilidad de tener la posibilidad de pagar.',
     'No te presentes con fórmulas de oficina ni expliques procesos internos. Una petición concreta y cálida es mejor que una introducción burocrática.',
     'Cuando solo necesitas confirmar el pago, evita desviar el texto a actualización del registro, sistemas internos, estatus o trámites no solicitados.',
-    'No solicites comprobante de un pago futuro: el comprobante solo corresponde si la persona dice que ya pagó o la nota lo solicita.'
+    'No solicites comprobante de un pago futuro: el comprobante solo corresponde si la persona dice que ya pagó o la nota lo solicita.',
     'Termina después de pedir la respuesta o el comprobante cuando baste; no añadas por inercia un cierre genérico como Quedo atento.',
     'No afirmes que ya hiciste una llamada, visita o dejaste un recado si el gestor no lo confirmó. Ante una referencia nunca digas que escribes de parte del titular ni pidas teléfonos personales nuevos.',
     'No repitas el nombre completo del cliente ni describas el día de la semana solo para rellenar. Usa su nombre de pila cuando sea seguro.',
