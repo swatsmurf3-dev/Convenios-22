@@ -148,13 +148,17 @@ export function configGeneracionIA(tipo, modelo){
   // de la segunda vuelta mandaban `thinkingLevel` SIEMPRE, incluso en la
   // rama que corresponde a un modelo que espera `thinkingBudget`: hoy no
   // se nota porque solo hay un modelo y empieza por gemini-3.
-  const es3 = String(modelo || '').startsWith('gemini-3');
+  const nombreModelo = String(modelo || '');
+  const es3 = nombreModelo.startsWith('gemini-3');
+  // Gemini 3.8 Flash ya no acepta MINIMAL ni parámetros de sampling.
+  // Solo aplica cuando se pide ese modelo; el Lite actual permanece intacto.
+  const es38 = nombreModelo.startsWith('gemini-3.8-flash');
   const cfg = {
     maxOutputTokens: es3 ? p.tokens3 : p.tokensLite,
-    temperature: p.temperature,
-    thinkingConfig: es3 ? { thinkingLevel: p.pensar3 } : { thinkingBudget: p.pensarLite },
+    ...(!es38 ? { temperature: p.temperature } : {}),
+    thinkingConfig: es3 ? { thinkingLevel: es38 ? 'LOW' : p.pensar3 } : { thinkingBudget: p.pensarLite },
   };
-  if (p.topP != null) cfg.topP = p.topP;
+  if (p.topP != null && !es38) cfg.topP = p.topP;
   return cfg;
 }
 
