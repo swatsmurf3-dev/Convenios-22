@@ -120,7 +120,7 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
     visitaPermitida ? 'Según la nota del gestor, se puede mencionar condicionalmente una visita ' + fechaVisita + '; nunca afirmes que está acordada.' : 'Prohibido anunciar u ofrecer visitas, recepción de pagos o recorrido en su domicilio.',
     parcial ? 'El gestor permitió hablar de un pago parcial; no inventes cifras.' : 'No ofrezcas parciales, cifras distintas ni pagos a convenir.',
     lect.sinHoy ? 'La nota impide afirmar que el pago o visita serán hoy.' : '',
-    c.acuerdo && c.acuerdo.fechaTxt ? 'Acuerdo previo verificado: fecha ' + c.acuerdo.fechaTxt + (c.acuerdo.montoTxt ? ', IMPORTE DE ESE ACUERDO ' + c.acuerdo.montoTxt + '.' : '.') + ' Es diferente del importe requerido actual: no atribuyas al acuerdo el importe actual.' : '',
+    c.acuerdo && c.acuerdo.fechaTxt ? 'Acuerdo previo verificado: fue el ' + c.acuerdo.fechaTxt + (c.acuerdo.montoTxt ? ', por IMPORTE DE ESE ACUERDO ' + c.acuerdo.montoTxt + '.' : '.') + ' No digas que esa fecha es HOY si no coincide, ni atribuyas al acuerdo el importe requerido actual.' : '',
     c.consecuencia && tono === 'alta' && !recado ? 'Consecuencia permitida por los datos: ' + ({ moratorios:'intereses moratorios', buro:'historial de buró', vencimiento:'vencimiento' }[c.consecuencia] || 'ninguna') + '. No agregues más.' : 'No menciones consecuencias sin evidencia.',
     c.oferta && esCobro ? documento('Oferta PAX, con sus condiciones y cifras literales; ES la cifra a solicitar, no el atraso habitual; no calcules ni completes', c.oferta) : '',
     c.nota && !recado ? documento('Contexto interno del gestor: úsalo para decidir qué pedir, nunca para informar al cliente de una etiqueta o suposición sobre él', c.nota) : '',
@@ -131,7 +131,7 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
        : seguimiento ? 'Si ya pagó, pedir comprobante; si sigue pendiente, consultar por el importe autorizado. Una sola conversación clara, sin varias peticiones separadas.'
        : 'Pedir respuesta sobre la posibilidad de cubrir el pago autorizado, sin presuponer compromisos.',
     dialogo: 'Preguntar qué ocurrió con el pago. Sin cobrar, pedir monto u ofrecer visita.',
-    comprobante: 'Solicitar únicamente el comprobante del pago reportado. No volver a cobrar.',
+    comprobante: 'Solicitar únicamente el comprobante del pago reportado para verificarlo. No volver a cobrar ni garantizar que el pago ya fue aplicado.',
     recado: 'Pedir solo que la referencia transmita al titular que se comunique contigo por su cuenta; no pedirle a la referencia confirmación, plazo, teléfono o explicación. Prohibido revelar banco, crédito, deuda, atraso, monto o motivo.',
     documento: 'Notificar la situación de la cuenta y pedir una sola confirmación sobre el pago pendiente. No pedir comprobantes, transferencias, fechas adicionales o dos acciones distintas; sin inventar fundamento, plazo, amenaza o convenio.'
   };
@@ -183,9 +183,12 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
   if (gestor && !recado && !seguimiento) exigir.push(regla('Banco\\s+Azteca', 'Banco Azteca'));
   if (c.forma === 'comprobante') exigir.push(regla('comprobante|ticket', 'el comprobante'));
   if (c.forma === 'dialogo') exigir.push(regla('¿|\\bsaber\\s+qu[eé]|\\b(?:cu[eé]nteme|plat[ií]queme|qu[eé]\\s+(?:pas[oó]|ocurri[oó]|sucedi[oó]))', 'una pregunta abierta sobre el pago'));
-  if (e.id === 'retomar-acuerdo' && c.acuerdo && c.acuerdo.montoTxt) {
-    const importeAcuerdo = String(c.acuerdo.montoTxt).replace(/\D/g,'');
-    if (importeAcuerdo) exigir.push({ digitos: importeAcuerdo, txt: 'el importe real del acuerdo, distinto del atraso' });
+  if (e.id === 'retomar-acuerdo' && c.acuerdo) {
+    if (c.acuerdo.fechaTxt) exigir.push(regla(rxLiteral(c.acuerdo.fechaTxt), 'la fecha exacta del acuerdo previo'));
+    if (c.acuerdo.montoTxt) {
+      const importeAcuerdo = String(c.acuerdo.montoTxt).replace(/\D/g,'');
+      if (importeAcuerdo) exigir.push({ digitos: importeAcuerdo, txt: 'el importe real del acuerdo, distinto del atraso' });
+    }
   }
   if (esCobro && c.oferta) {
     const nums = (c.oferta.match(/\$\s*[\d,.]+/g) || []).map(x => x.replace(/\D/g,'')).filter(Boolean);
@@ -214,11 +217,15 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
     prohibir.push(regla('\\bde\\s+manera\\s+urgente\\b|\\bcon\\s+urgencia\\b|\\bcu[aá]ndo\\b[^.!?]{0,40}\\b(?:llamar[aá]|nos\\s+tomar[aá]\\s+la\\s+llamada)\\b', 'no presionar a una referencia ni pedirle compromiso de llamada'));
   }
   if (c.forma === 'comprobante' || c.forma === 'dialogo') prohibir.push(regla('\\b(?:pague|abone|dep[oó]site|parcial|domicilio)\\b', 'esta modalidad no cobra ni ofrece visita'));
+  if (c.forma === 'comprobante') prohibir.push(regla('\\b(?:aplicarlo\\s+de\\s+inmediato|registrarlo\\s+correctamente|actualizar\\s+su\\s+cuenta\\s+de\\s+inmediato)\\b', 'el comprobante se revisa primero; no garantizar aplicación o actualización'));
   if (c.forma === 'documento' && !/comprobante|ticket/i.test(c.nota || '')) prohibir.push(regla('\\b(?:comprobante|ticket)\\b', 'la notificación no pide comprobante sin indicación del gestor'));
   if (!monto && !c.oferta && !recado) prohibir.push(regla('\\$\\s*\\d', 'no hay monto autorizado'));
   if (esCobro && !c.acuerdo && !/\\b(?:conversamos|hablamos|quedamos|acordamos|platicamos)\\b/i.test(c.nota || '')) prohibir.push(regla('\\b(?:conversamos|hablamos|quedamos|acordamos|platicamos)\\b|\\bcomo\\s+(?:le\\s+)?coment[eé]\\b', 'no hay compromiso o conversación previa documentados'));
   if (Array.isArray(lect.prohibir)) prohibir.push(...lect.prohibir);
-  const cifrasExtra = c.telefono ? [c.telefono, ...String(c.telefono).split(/\D+/).filter(Boolean)] : [];
+  const cifrasExtra = [
+    ...(c.telefono ? [c.telefono, ...String(c.telefono).split(/\D+/).filter(Boolean)] : []),
+    ...(c.acuerdo && c.acuerdo.montoTxt ? [texto(c.acuerdo.montoTxt)] : [])
+  ];
   return {
     systemPrompt,
     userPrompt: 'Redacta UN mensaje concreto y humano para este caso. Haz que una persona quiera responder porque entiende el motivo y la petición, no por presión. Antes de devolverlo, comprueba mentalmente que no inventaste hechos y que ninguna oración es relleno. Devuelve solo el mensaje.',
