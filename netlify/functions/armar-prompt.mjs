@@ -315,6 +315,21 @@ import { RECADOS_BANCO, armarRecadoBanco, entradaParaElModelo, variedadSinNombre
 // lo apaga para las herramientas): apagado, la v459 byte por byte (los
 // bancos primero, sin modelo).
 import { IA_CON_EJEMPLOS, armarGestorConEjemplos, PALANCA_ANGEL_EJ, seguimientoDelModelo, variedadConEjemplos } from '../lib/ejemplos-angel.mjs';
+// v510 · El prompt maestro del cobro (Angel: «no quiero ejemplos, quiero un
+// prompt bien diseñado»): en la forma 'cobro' al deudor va primero; si no
+// aplica (el motivo, en el diagnóstico) o lanza, el cobro con los ejemplos de
+// arriba, como en la v509. Su plan (la variedad entre clientes) se guarda en la
+// memoria de TODOS ('iaVar:ficha', `pm`).
+// INTERRUPTOR: PROMPT_MAESTRO en prompt-maestro.mjs (CONVAU_MAESTRO=apagado lo
+// apaga, también para las herramientas): apagado, la v509 idéntica.
+import { PROMPT_MAESTRO, armarMaestro, variedadConPlan, limpiarMaestro, repararMaestroIA } from '../lib/prompt-maestro.mjs';
+const esMaestroIA = g => !!g && typeof g === 'object' && Number(g.v) >= 4 && g.forma === 'maestro';
+// v511 · OpenAI escribe el cobro del prompt maestro si está prendido en Netlify
+// (OPENAI_API_KEY, CONVAU_OPENAI_MODELO y CONVAU_MODELO=openai); si falla, Gemini
+// (llamarRedaccion, abajo). INTERRUPTOR: USAR_OPENAI en lib/openai.mjs.
+import { configOpenAI, llamarOpenAI, textoDeRespuesta, motivoOpenAI, openaiParaGestor, PREFIJO_OPENAI } from '../lib/openai.mjs';
+// Solo el prompt maestro, y solo los gestores de CONVAU_OPENAI_SOLO (si está).
+const conOpenAIPara = g => esMaestroIA(g) && openaiParaGestor(g.maestro && g.maestro.gestor);
 // res.ok antes de res.json() (CLAUDE.md §9), con los ejemplos: una página HTML
 // de error (Netlify, Google) se leía como «SyntaxError…» sin su código, y el
 // respaldo necesita el motivo. Apagado, la lectura de la v459.
@@ -957,6 +972,38 @@ async function llamarGemini(systemPrompt, contenidos, apiKey, modeloPedido, tipo
   }
 }
 
+// ─────────────────────────────────────────────────────────────────
+// v511 · QUIÉN ESCRIBE: OpenAI (el cobro del prompt maestro, si está prendido)
+// o Gemini (todo lo demás, y el respaldo de OpenAI)
+// ─────────────────────────────────────────────────────────────────
+// Mismo reloj de 8.5 s para los dos: OpenAI tiene el total menos
+// RESERVA_GEMINI_MS, para que, si falla o no contesta, Gemini alcance a
+// escribir ese mensaje con lo que queda (si quedan menos de MIN_GEMINI_MS, el
+// error sigue su camino: con banco, el banco). El modelo 'openai:…' viaja en
+// el paquete de la corrección aplazada: apagado OpenAI, esa vuelta la escribe
+// Gemini con su modelo de siempre. `openaiFallo` dice por qué no escribió.
+const RESERVA_GEMINI_MS = 2500;
+const MIN_GEMINI_MS = 2000;
+async function llamarRedaccion(systemPrompt, contenidos, apiKey, modeloPedido, tipo, relojMs, conOpenAI = false) {
+  // El 'openai:…' que viaja en el paquete de la corrección no prende OpenAI por
+  // sí solo (decide conOpenAI, con el filtro de gestor); para Gemini no es modelo.
+  const pideOpenAI = String(modeloPedido || '').startsWith(PREFIJO_OPENAI);
+  const cfg = configOpenAI();
+  if (!cfg.activo || !conOpenAI) {
+    return llamarGemini(systemPrompt, contenidos, apiKey, pideOpenAI ? undefined : modeloPedido, tipo, relojMs);
+  }
+  const total = relojMs > 0 ? relojMs : RELOJ_GEMINI_MS;
+  const t = Date.now();
+  const r = await llamarOpenAI(systemPrompt, contenidos, { llave: cfg.llave, modelo: cfg.modelo, esfuerzo: cfg.esfuerzo,
+    relojMs: total > RESERVA_GEMINI_MS + MIN_GEMINI_MS ? total - RESERVA_GEMINI_MS : total });
+  if (textoDeRespuesta(r.json)) return r;
+  const porque = motivoOpenAI(r);
+  const queda = total - (Date.now() - t);
+  if (queda < MIN_GEMINI_MS) return { ...r, openaiFallo: porque + ' (sin tiempo para Gemini)' };
+  const g = await llamarGemini(systemPrompt, contenidos, apiKey, undefined, tipo, queda);
+  return { ...g, openaiFallo: porque + ' · escribió Gemini' };
+}
+
 /**
  * v460 · La respuesta de Gemini que no es 2xx, con su código. Si el cuerpo es
  * el JSON de error de Google ({ error: { code, message } }), tal cual (como lo
@@ -1236,7 +1283,10 @@ async function revisarComoElTelefono({ receta, opciones, textoCrudo, cortado, sy
   // de p10 por un «ahorita») o en frases que él no usa. La tercera, con el
   // intento que ya trae, tampoco lo reemplaza por un ejemplo. Apagado, o en
   // otra forma, el bloque de siempre (el del teléfono).
-  const conIntento = IA_CON_EJEMPLOS && esFormaConEjemplosIA(opciones && opciones.gestor);
+  // v510 · El prompt maestro también: la vuelta corrige SOLO lo marcado y deja el
+  // mismo PLAN (si escribe desde cero, se pierde el plan que lo hace distinto).
+  const conMaestro = esMaestroIA(opciones && opciones.gestor);
+  const conIntento = (IA_CON_EJEMPLOS && esFormaConEjemplosIA(opciones && opciones.gestor)) || conMaestro;
   // r4 · Si lo marcado es el calco de un ejemplo, todo el intento es lo que
   // hay que cambiar: «cambia SOLO lo marcado y deja lo demás» lo dejaba igual
   // (en la fase real 2, d27 salió 100 % p11 en las tres vueltas y d03 se fue
@@ -1244,6 +1294,12 @@ async function revisarComoElTelefono({ receta, opciones, textoCrudo, cortado, sy
   // reescrito sin esa guía, salió con «estatus», «saldo vencido», «efectuó»).
   const conSuIntento = (bloque, extra) => {
     if (!conIntento) return bloque;
+    if (conMaestro) {
+      if (extra) return String(bloque).replace(INTENTO_TERCERA_RX, 'Tu intento anterior volvió a fallar. Este fue:')
+        + '\nCambia SOLO lo que se marcó arriba y deja lo demás igual, con el mismo PLAN.';
+      const intentoM = String(textoCrudo || '').trim().slice(0, 1800);
+      return intentoM ? bloque + `\nTu intento fue este:\n«${intentoM}»\nCambia SOLO lo que se marcó arriba y deja lo demás igual, con el mismo PLAN, los mismos emojis y los mismos saltos de línea.` : bloque;
+    }
     const calco = CALCO_CORRECCION_RX.test(String(bloque));
     const llano = 'Con palabras sencillas de todos los días, como en un mensaje de WhatsApp, no de oficina.';
     if (extra) return calco ? String(bloque) + '\n' + llano
@@ -1269,8 +1325,8 @@ async function revisarComoElTelefono({ receta, opciones, textoCrudo, cortado, sy
     }
     const { sistema, contenidos } = cuerpoSegundaVuelta(receta, systemPrompt, userPrompt, bloqueCorreccion);
     const t1 = Date.now();
-    const r = await llamarGemini(sistema, contenidos, apiKey, modelo,
-                                 SEGUNDA_VUELTA_POR_RECETA[receta].tipoGeneracion, reloj);
+    const r = await llamarRedaccion(sistema, contenidos, apiKey, modelo,
+                                    SEGUNDA_VUELTA_POR_RECETA[receta].tipoGeneracion, reloj, conOpenAIPara(opciones && opciones.gestor));
     ultimaMs = Date.now() - t1;
     segundaMs += ultimaMs;
     if (r.abortado && extra) return null;
@@ -1279,7 +1335,8 @@ async function revisarComoElTelefono({ receta, opciones, textoCrudo, cortado, sy
     if (texto == null) {
       segundaError = (r.json && r.json.error && r.json.error.message) || 'La segunda vuelta no devolvió texto.';
     }
-    return texto;
+    // v510 · El prompt maestro: los emojis y las etiquetas del plan los acomoda el código.
+    return conMaestro && texto != null ? limpiarMaestro(texto, opciones && opciones.gestor) : texto;
   };
 
   // v464 · En la forma de Angel, antes de pedirle la 2ª vuelta al modelo: si el
@@ -1301,7 +1358,10 @@ async function revisarComoElTelefono({ receta, opciones, textoCrudo, cortado, sy
   // forma, sale el de la IA con un aviso, de la vuelta que mejor quede
   // (repararAngelIA). Lo de fondo sigue sin pasar: con banco, el banco
   // (responderFinal). Con la corrección aplazada, la arregla esa petición.
-  const arreglo = aplazada ? null : repararAngelIA(rev0.texto, opciones, rev0.gr, rev0.intentos);
+  // v510 · Con el prompt maestro, lo mismo sin arreglos del código (limpiarMaestro
+  // ya corrió en cada vuelta): si solo queda lo de forma, el de la IA con aviso.
+  const arreglo = aplazada ? null : conMaestro ? repararMaestroIA(rev0.texto, opciones, rev0.gr, rev0.intentos)
+    : repararAngelIA(rev0.texto, opciones, rev0.gr, rev0.intentos);
   const rev = arreglo ? { ...rev0, texto: arreglo.texto, gr: arreglo.gr } : rev0;
   const reparo = (arreglo && arreglo.reparo) || (reparoPrimero && rev0.gr.ok && rev0.texto && rev0.mejoro ? reparoPrimero : null);
 
@@ -1557,7 +1617,7 @@ async function responderFinal(entrada, prompts, apiKey, t0, delCrudo, banco = nu
   const contenidos = prompts.contents || [{ parts: [{ text: prompts.userPrompt }] }];
   const tG = Date.now();
   const relojPrimera = respaldo || respaldoRecado ? Math.max(1, RELOJ_GEMINI_MS - (Date.now() - t0)) : undefined;
-  const r1 = await llamarGemini(prompts.systemPrompt, contenidos, apiKey, entrada.modelo, entrada.tipo || 'cobranza', relojPrimera);
+  const r1 = await llamarRedaccion(prompts.systemPrompt, contenidos, apiKey, entrada.modelo, entrada.tipo || 'cobranza', relojPrimera, conOpenAIPara(prompts.gestor));
   const { json, modelo } = r1;
   const primeraMs = Date.now() - tG;
 
@@ -1577,7 +1637,8 @@ async function responderFinal(entrada, prompts, apiKey, t0, delCrudo, banco = nu
   } else {
     final = await revisarComoElTelefono({
       receta: receta.nombre, opciones: receta.opciones,
-      textoCrudo: lectura.texto, cortado: lectura.cortado,
+      // v510 · Con el prompt maestro, el texto ya con los emojis y sin las etiquetas del plan (limpiarMaestro).
+      textoCrudo: esMaestroIA(prompts.gestor) ? limpiarMaestro(lectura.texto, prompts.gestor) : lectura.texto, cortado: lectura.cortado,
       systemPrompt: prompts.systemPrompt, userPrompt: prompts.userPrompt,
       apiKey, modelo, t0, primeraMs, aparte: false, conRespaldo: !!(respaldo || respaldoRecado),
     });
@@ -1617,7 +1678,7 @@ async function responderFinal(entrada, prompts, apiKey, t0, delCrudo, banco = nu
   // siempre: la segunda petición no escribe memoria (MensajeNativo.kt no la
   // aplica; con respaldo no se aplaza). Apagado, como en la v459.
   // (Solo en las formas con los ejemplos: fuera, encendido = apagado byte por byte.)
-  const jsonMem = IA_CON_EJEMPLOS && esFormaConEjemplosIA(prompts.gestor) && final.ok && !final.pendiente && final.texto && final.texto !== lectura.texto
+  const jsonMem = ((IA_CON_EJEMPLOS && esFormaConEjemplosIA(prompts.gestor)) || esMaestroIA(prompts.gestor)) && final.ok && !final.pendiente && final.texto && final.texto !== lectura.texto
     ? { candidates: [{ content: { role: 'model', parts: [{ text: final.texto }] }, finishReason: 'STOP' }], modelVersion: modelo } : json;
   const sc = salidaDelCrudo(delCrudo, prompts, jsonMem, final, modelo);
   if (final.correccion) final.correccion.diag = sc.base;
@@ -1628,6 +1689,18 @@ async function responderFinal(entrada, prompts, apiKey, t0, delCrudo, banco = nu
   // en el banco, el nombre del cliente fuera de la memoria de TODOS (el modelo
   // imita «Hola, Judith, …»).
   const g = prompts.gestor;
+  // v510 · El prompt maestro: el plan que salió, al frente de los recientes de
+  // TODOS los clientes (la variedad); el nombre del cliente fuera de la memoria
+  // de todos (un saludo sin trato lo dejaría en FRASES YA USADAS de otros).
+  if (prompts.maestroAviso) sc.extras.diagnostico = (sc.extras.diagnostico ? sc.extras.diagnostico + '\n\n' : '') + 'PROMPT MAESTRO\n  ' + prompts.maestroAviso + '\n  salió con los ejemplos de Angel (la v509)';
+  // v511 · OpenAI prendido y no escribió la primera vuelta: por qué.
+  if (r1.openaiFallo) sc.extras.diagnostico = (sc.extras.diagnostico ? sc.extras.diagnostico + '\n\n' : '') + 'OPENAI\n  ' + r1.openaiFallo;
+  // Prendido y no aplicó por el filtro de gestor: que no sea un silencio (§8).
+  else if (esMaestroIA(g) && configOpenAI().activo && !conOpenAIPara(g)) sc.extras.diagnostico = (sc.extras.diagnostico ? sc.extras.diagnostico + '\n\n' : '') + 'OPENAI\n  no aplica a «' + String((g.maestro && g.maestro.gestor) || 'sin nombre') + '» (CONVAU_OPENAI_SOLO) · escribió Gemini';
+  if (esMaestroIA(g)) {
+    sc.extras.memoriaEscrita = variedadSinNombreBanco(sc.extras.memoriaEscrita, g.nombreSaludo);
+    if (final.texto && !final.pendiente) sc.extras.memoriaEscrita = variedadConPlan(sc.extras.memoriaEscrita, g.plan);
+  }
   if (g && g.forma === 'angel') {
     sc.extras.memoriaEscrita = variedadSinNombreBanco(sc.extras.memoriaEscrita, g.nombreSaludo);
     // r3 · Los ejemplos que vio, al frente de los recientes de TODOS los clientes.
@@ -1776,7 +1849,21 @@ export const handler = async (event) => {
   }
 
   let prompts;
-  try {
+  // v510 · El prompt maestro, primero en el cobro al deudor (sin el plan del
+  // recado). Si no aplica, el motivo viaja al diagnóstico; si lanza, el error,
+  // y el cobro sigue con los ejemplos (la v509).
+  let maestroAviso = '';
+  if (PROMPT_V3 && PROMPT_MAESTRO && !planRecado && !(entrada.tipo && entrada.tipo !== 'cobranza')) {
+    try {
+      const porque = {};
+      prompts = armarMaestro(entradaParaElModelo(entrada), { crudo: delCrudo ? delCrudo.crudo : null, porque }) || undefined;
+      if (!prompts) maestroAviso = 'no aplica: ' + (porque.motivo || 'sin motivo');
+    } catch (e) {
+      prompts = undefined;
+      maestroAviso = 'falló: ' + String((e && e.message) || e || 'error desconocido');
+    }
+  }
+  if (!prompts) try {
     // v423: el prompt del gestor va primero cuando aplica (armarGestorIA
     // devuelve null si no); si no, el armador de siempre. v424: también antes
     // que los prompts del crudo del número libre (los de negociación no
@@ -1789,6 +1876,8 @@ export const handler = async (event) => {
     // v460 (fase 2): en el recado, con su plan (promptRecadoAngel).
     prompts = (PROMPT_V3 && armarGestorConEjemplos(entradaParaElModelo(entrada), { crudo: delCrudo ? delCrudo.crudo : null, recado: planRecado })) || promptsDelCrudo || armador(entrada);
     if (planRecadoError && prompts && !prompts.ejemplosError) prompts = { ...prompts, ejemplosError: 'el plan del recado: ' + planRecadoError };
+    // v510 · Por qué no salió con el prompt maestro (solo en el cobro al deudor).
+    if (maestroAviso && prompts && prompts.gestor && prompts.gestor.forma === 'angel') prompts = { ...prompts, maestroAviso };
   } catch (e) {
     // Un fallo aquí NO debe dejar al gestor sin mensaje: el teléfono
     // conserva su propio camino y puede armarlo él mismo. Por eso se
@@ -1922,7 +2011,7 @@ export const handler = async (event) => {
   const contenidos = prompts.contents || [{ parts: [{ text: prompts.userPrompt }] }];
   // El mismo `tipo` que eligió el armador elige el perfil de generación.
   // Si no viene, es 'cobranza' — igual que arriba con ARMADORES.
-  const { json, modelo } = await llamarGemini(prompts.systemPrompt, contenidos, apiKey, entrada.modelo, entrada.tipo || 'cobranza');
+  const { json, modelo } = await llamarRedaccion(prompts.systemPrompt, contenidos, apiKey, entrada.modelo, entrada.tipo || 'cobranza', undefined, conOpenAIPara(prompts.gestor));
 
   // Los prompts viajan de vuelta SIEMPRE, con o sin error: la línea de
   // diagnóstico de la app los muestra, y sin ellos se perdería la única

@@ -1018,7 +1018,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 14-nov-B · v509 · Clientes actualizados en oro';
+const BUILD_IA = 'build 14-nov-D · v511 · OpenAI puede escribir el cobro (prendido en Netlify)';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)

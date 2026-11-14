@@ -279,6 +279,14 @@ Fallos preexistentes conocidos, fuera del CI: `frases-dictadas`,
   `top_k`, `top_p`; los valores se dejan en el código a propósito).
 - Antes de mover algo al servidor: **mirar qué límites tiene que no tenía
   el teléfono.**
+- **OpenAI (Angel, v511):** puede escribir el cobro del prompt maestro (`netlify/lib/openai.mjs`).
+  Se prende solo en Netlify, con tres variables: `OPENAI_API_KEY` (secreta), `CONVAU_OPENAI_MODELO`
+  (el nombre tal cual lo da el catálogo de la cuenta: `herramientas/openai-modelos.mjs`; no hay
+  modelo por omisión) y `CONVAU_MODELO=openai` (quitarla = Gemini, sin desplegar). Producción es una
+  para todos y la llave es de Angel: `CONVAU_OPENAI_SOLO=angel` (por comas) deja a los demás con Gemini. Mismo prompt,
+  revisión y correcciones; si OpenAI falla, ese mensaje lo escribe Gemini con lo que queda del
+  reloj, y si tampoco alcanza, el banco. Sin `temperature` ni `top_p`: los modelos que razonan los
+  rechazan. Lo demás (recado, comprobante, «Saber qué pasó», notificación) sigue con Gemini.
 
 ---
 
@@ -357,6 +365,22 @@ nuevos y su zona: `herramientas/archivos-del-banco.md`.**
 - Que se sienta alguien que **busca** al cliente, no que le cobra.
 - Una sola petición por mensaje. El monto va como dato neutro en su propia
   oración, anclado en el **pago sugerido**.
+- **El cobro al deudor, con el prompt maestro (Angel, v510):** «no quiero ejemplos, quiero un
+  prompt bien diseñado» y «que la mayoría de los mensajes sean diferentes». Visita hoy y No sé si
+  ya pagó (ficha y número libre, Automático o Abono parcial, sin oferta o con una campaña de un solo
+  pago) los escribe un prompt fijo y aprobado, sin ejemplos (`netlify/lib/prompt-maestro.mjs`,
+  interruptor `PROMPT_MAESTRO`): el saludo de la hora y quién eres; la razón (la campaña, su día de
+  pago o una de sus dos); las cifras; UNA pregunta con el monto y el cuándo; tu visita con la
+  pregunta de a qué hora te puede recibir (salvo que la nota diga que no quiere que pases); un
+  cierre. Con campaña: qué cubre, su sugerido contra lo que paga con la campaña, el ahorro (contra
+  su sugerido, nunca contra el requerido), lo que paga de menos o de más que su requerido y que la
+  activas desde tu equipo «siempre que la campaña siga disponible»; sin comprobante. **JS calcula
+  todas las cifras y escoge el PLAN** (saludo, orden, argumento, gancho, petición, visita, lista,
+  emojis y cierre: la opción menos usada entre todos los clientes). Lo que el modelo copia del
+  prompt tiene que salir bien copiado (en primera persona y de usted), y el prompt no escribe
+  ninguna frase de las que caza la revisión (la v384). Encendido, esto manda en el cobro al deudor
+  sobre las reglas de la v464 a la v483 que siguen; esas valen para el motor de la v509 (las demás
+  formas, lo que no aplica y el interruptor apagado).
 - **Excepción (Angel, v432 y v460):** sus 60 mensajes (desde la v466,
   `herramientas/banco-angel-ejemplos-v466.md`) y los 31 recados son el modelo de su voz: dos
   salidas (comprobante si ya pagó, su pago si no), el monto dentro de una oración larga y

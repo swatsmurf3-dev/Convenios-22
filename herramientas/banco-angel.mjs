@@ -81,6 +81,10 @@ import { dirname, join } from 'node:path';
 import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { spawnSync, execFileSync } from 'node:child_process';
+// v510: el cobro al deudor lo escribe el prompt maestro (netlify/lib/prompt-maestro.mjs,
+// con su paso: herramientas/prompt-maestro.mjs). Esto prueba el motor de la v509, que sigue
+// escribiendo las demás formas y es el del interruptor apagado (los procesos hijos lo heredan).
+process.env.CONVAU_MAESTRO = 'apagado';
 
 const AQUI = fileURLToPath(import.meta.url);
 const RAIZ = join(dirname(AQUI), '..');
