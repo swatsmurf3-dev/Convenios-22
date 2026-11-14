@@ -1,0 +1,57 @@
+# v518 · Mensajes que se ven: emojis en lo importante y cierres completos
+
+Angel (14-nov), con la v516 en producción: «Funcionan mejor, pero aún así falta mejorar o detallar el prompt, no
+ejemplos: a veces no hace mensajes llamativos, emojis donde está la información crucial o importante, los cierres
+siguen siendo como muy bruscos».
+
+Por qué pasaba:
+- el prompt decía qué significa cada emoji, pero no dónde va; con 2 o 3, el modelo los ponía en cualquier línea;
+- pedía frases cortas, pero no que lo importante fuera en su propia línea, que es lo que hace que resalte en
+  WhatsApp;
+- el punto 7 decía «un cierre corto y cordial», y salía «Que tenga buena tarde.» suelto, o terminaba en la pregunta.
+
+## Qué cambia para el gestor
+
+Todo como instrucciones del prompt, sin ejemplos:
+
+- **QUE LLAME LA ATENCIÓN** (sección nueva):
+  - la primera línea es el gancho, corta y con lo que más le conviene al cliente;
+  - lo crucial va cada uno en su propia línea, corta, con su emoji y la cifra en negritas: el monto que pides (con
+    campaña, lo que paga con ella), el ahorro y la visita con la hora;
+  - alterna explicación y líneas cortas, nunca un bloque de más de 3 líneas;
+  - la petición va sola en su párrafo.
+- **DÓNDE VAN LOS EMOJIS** (sección nueva): en la información importante y en este orden, para que con pocos se
+  queden en lo que más importa: 💰 el monto que pides, 🏠 la visita y la hora, 🌟 el gancho, 🎉 el ahorro (con
+  campaña), 🤝 el cierre, 👋 el saludo, 📅 el cuándo y ⚠️ una consecuencia real. Uno más en cada rango del plan
+  (de 3 a 4, de 4 a 6 y de 6 a 8).
+- **EL CIERRE** (sección nueva):
+  - al final, en su propio párrafo, de 10 a 30 palabras;
+  - dos partes: la frase cálida que dice el plan y una despedida cordial con la hora del saludo;
+  - nunca termina en la pregunta;
+  - las frases cálidas del plan ahora dejan la puerta abierta: agradecerle su tiempo y ofrecerle resolver dudas, que
+    estás para apoyarle, ánimo, que quedas al pendiente para organizar tu visita, y las tres de la campaña.
+- **La revisión lo exige** (de forma: tras las vueltas, sale con aviso):
+  - si el mensaje termina en la pregunta o el cierre trae menos de 8 palabras, se corrige;
+  - si la línea con el monto que pides no empieza con un emoji, se corrige.
+- Sin campaña, las secciones nuevas no hablan de campaña ni de ahorro.
+
+## Cómo se comprobó
+
+- `herramientas/prompt-maestro.mjs`: 118 comprobaciones; las nuevas:
+  - el prompt trae el cierre en dos partes y los emojis en orden (sin campaña, sin el del ahorro);
+  - con el cierre completo y el emoji en el monto pasa;
+  - terminar en la pregunta, un cierre de cuatro palabras y el monto sin emoji se marcan.
+- `herramientas/openai.mjs` (30) y los 39 validadores node del CI en verde. Los mensajes de muestra de las pruebas
+  ahora cierran completo.
+- Con OpenAI de verdad: ver abajo.
+
+## Qué cambió
+
+| Archivo | Cambio |
+|---|---|
+| `netlify/lib/prompt-maestro.mjs` | Las secciones QUE LLAME LA ATENCIÓN, DÓNDE VAN LOS EMOJIS y EL CIERRE; el punto 7 y la revisión final; los rangos de emojis; las frases cálidas del cierre (C1 a C4) |
+| `www/ia-guardrail.js` | El cierre completo y el emoji en la línea del monto |
+| `herramientas/prompt-maestro.mjs` · `herramientas/openai.mjs` | Sus pruebas y los mensajes de muestra |
+| `www/ia-mensajes.js` · `www/sw.js` | `BUILD_IA` y `CACHE` a v518 |
+
+No necesita APK nuevo: es del servidor y llega con el merge (Netlify).

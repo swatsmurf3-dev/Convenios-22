@@ -57,7 +57,7 @@ const crudoDe = (hoja = {}, num = 1, nombreGestor = 'Angel Ubaldo') => ({ v: 1, 
   hoja: { ...HOJA, ...hoja }, gestor: { nombre: nombreGestor, zona: 'America/Monterrey', ahora: aLas(VIE, 10) }, memoria: {}, compromisos: {} });
 const BIEN = '👋 Buen día, señor Alberto. Le saluda Angel Ubaldo, gestor de cobranza de Banco Azteca.\n\nLe escribo porque le doy seguimiento a su cuenta.\n\n'
   + '💰 Su pago requerido es de *$1,200*. Con su pago sugerido de *$1,705* dejaría cubierto también su siguiente pago semanal.\n\n'
-  + '🏠 Paso yo a su domicilio por el abono. ¿Me confirma si hoy puede tener listo su pago de *$1,200* y a qué hora me puede recibir?\n\nQue tenga buen día.';
+  + '🏠 Paso yo a su domicilio por el abono. ¿Me confirma si hoy puede tener listo su pago de *$1,200* y a qué hora me puede recibir?\n\n🤝 Estoy para apoyarle en lo que necesite. Que tenga muy buen día.';
 const SIN_HORA = BIEN.replace(' y a qué hora me puede recibir?', '?');
 const DE_GEMINI = BIEN.replace('Le escribo porque le doy seguimiento a su cuenta.', 'Estuve revisando su cuenta.');
 
