@@ -498,6 +498,9 @@ export function bloqueDatos(d) {
     L.push('Con la campaña paga, en un solo pago: ' + pesos(d.campana.total));
     // v516 · Como dato (el modelo copiaba «si viene su pago sugerido» del prompt).
     L.push('Qué cubre: sus pagos atrasados' + (d.normal > 0 ? ' y también su siguiente pago semanal' : ''));
+    // v518 · También como dato (con el prompt más largo, a veces se le olvidaba y salía la segunda vuelta).
+    L.push('Activación (va siempre, con tus palabras y en primera persona): la hace el gestor desde su equipo de cobranza al recibir el pago'
+      + (d.visita ? ' en su domicilio' : '') + '; condición: solo mientras la campaña siga disponible');
     if (d.ahorro > 0) L.push('Se ahorra: ' + pesos(d.ahorro) + (d.normal > 0 ? ' (frente a su pago sugerido de ' + pesos(d.normal) + ')' : ''));
     if (d.menosQueRequerido > 0) L.push(`Además: paga ${pesos(d.menosQueRequerido)} menos que su pago requerido de ${pesos(d.requerido)}`);
     else if (d.masQueRequerido > 0) L.push(`Además: con solo ${pesos(d.masQueRequerido)} más que su pago requerido de ${pesos(d.requerido)} deja cubierto también su siguiente pago`);
