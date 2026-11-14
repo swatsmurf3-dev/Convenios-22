@@ -53,7 +53,7 @@ En `native-plugins/gala/java/mx/controla/convau/Gala.kt`:
   `SinDeudaTest` y `FichaConsultaTest` siguen en verde.
 - Medidas con las fuentes de la app: en un teléfono de 393 dp, la tercera línea tiene 223 dp. «ACTUALIZADO · hasta mié
   18» mide 173 y «$1,250 · 23 días» 83, así que con cifras sale «ACTUALIZADO» (98), que cabe aun en 360 dp.
-- `herramientas/compilar-local.py` completo **en verde** (TIEMPO): los pasos del CI que corren aquí, con todas las clases
+- `herramientas/compilar-local.py` completo **en verde** (6.3 min): los pasos del CI que corren aquí, con todas las clases
   de pruebas JUnit, hasta el APK y su verificación.
 - Validadores en verde y `node --check`.
 - Foto nueva de Paparazzi, `actualizados` (en `herramientas/fotos-paparazzi/CarteraFotos.kt`), en modo normal y en
