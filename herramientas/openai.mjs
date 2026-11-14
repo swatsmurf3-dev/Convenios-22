@@ -15,7 +15,8 @@
 //     y el diagnóstico lo dice; lo que no es el prompt maestro (el motor de la
 //     v509) sigue con Gemini.
 // D · el interruptor: sin CONVAU_MODELO=openai, sin la llave o sin el modelo,
-//     nada va a OpenAI; netlify.toml incluye el módulo; ninguna llave en el
+//     nada va a OpenAI; con CONVAU_OPENAI_SOLO, solo los gestores de la lista
+//     (los demás, Gemini, con su línea en el diagnóstico); netlify.toml incluye el módulo; ninguna llave en el
 //     repo.
 //
 // Uso: node herramientas/openai.mjs   (sale con 1 si algo falla)
@@ -31,7 +32,7 @@ process.env.GEMINI_API_KEY = 'prueba-sin-red';
 delete process.env.CONVAU_PROMPT_V3; delete process.env.CONVAU_MAESTRO;
 const LLAVE = 'prueba-no-es-una-llave';
 const prender = (extra = {}) => Object.assign(process.env, { CONVAU_MODELO: 'openai', OPENAI_API_KEY: LLAVE, CONVAU_OPENAI_MODELO: 'modelo-de-prueba' }, extra);
-const apagar = () => { for (const k of ['CONVAU_MODELO', 'OPENAI_API_KEY', 'CONVAU_OPENAI_MODELO', 'CONVAU_OPENAI_ESFUERZO']) delete process.env[k]; };
+const apagar = () => { for (const k of ['CONVAU_MODELO', 'OPENAI_API_KEY', 'CONVAU_OPENAI_MODELO', 'CONVAU_OPENAI_ESFUERZO', 'CONVAU_OPENAI_SOLO']) delete process.env[k]; };
 apagar();
 
 const O = await import(de('netlify/lib/openai.mjs'));
@@ -50,10 +51,10 @@ const VIE = '2026-11-13';
 const HOJA = { etapa: 'visita', objetivo: 'hoy', tono: 'media', solucion: 'auto', extension: 'normal', monto: true, relacion: 'deudor',
   cifra: 'requerido', contexto: '', oferta: '', telContacto: '', lineas: '', montoManual: '1200', atraso: '16', pagoSugerido: '1705',
   refTel: '', refNombre: '', refContexto: '' };
-const crudoDe = (hoja = {}, num = 1) => ({ v: 1, tipo: 'cobranza', clave: '-KOA' + num,
+const crudoDe = (hoja = {}, num = 1, nombreGestor = 'Angel Ubaldo') => ({ v: 1, tipo: 'cobranza', clave: '-KOA' + num,
   cliente: { nombre: 'RAMON ALBERTO CRUZ PEÑA', numCliente: '01-01-09001-100' + String(7900 + num), diaPago: 'Jueves', cuotaSemanal: 300, numeroPagos: 52,
     pagosRealizados: 10, tipo: '', fechaInicio: '2026-01-05', calidadPagoManual: 'buena', telefono: '83455' + String(10000 + num), pagoFecha: VIE },
-  hoja: { ...HOJA, ...hoja }, gestor: { nombre: 'Angel Ubaldo', zona: 'America/Monterrey', ahora: aLas(VIE, 10) }, memoria: {}, compromisos: {} });
+  hoja: { ...HOJA, ...hoja }, gestor: { nombre: nombreGestor, zona: 'America/Monterrey', ahora: aLas(VIE, 10) }, memoria: {}, compromisos: {} });
 const BIEN = '👋 Buen día, señor Alberto. Le saluda Angel Ubaldo, gestor de cobranza de Banco Azteca.\n\nLe escribo porque le doy seguimiento a su cuenta.\n\n'
   + '💰 Su pago requerido es de *$1,200*. Con su pago sugerido de *$1,705* dejaría cubierto también su siguiente pago semanal.\n\n'
   + '🏠 Paso yo a su domicilio por el abono. ¿Me confirma si hoy puede tener listo su pago de *$1,200* y a qué hora me puede recibir?\n\nQue tenga buen día.';
@@ -168,6 +169,22 @@ for (const [nombre, env, motivo] of [
   const r = await final(crudoDe({}, 6));
   ok(!aOpenAI().length && aGemini().length >= 1 && r.final && r.final.texto && motivo.test(O.configOpenAI().motivo), `${nombre}: nada va a OpenAI; escribe Gemini`, O.configOpenAI().motivo);
 }
+// CONVAU_OPENAI_SOLO: producción es una para todos y la llave es de Angel.
+const P = (lista, nombre) => O.openaiParaGestor(nombre, { CONVAU_OPENAI_SOLO: lista });
+ok(P('', 'Romero') && P('angel', 'Angel Ubaldo') && P('angel', 'ÁNGEL') && P('Angel, garcia', 'Pedro García') && P('angel ubaldo', 'Ubaldo Angel')
+   && !P('angel', 'Romero') && !P('angel', 'Angelina Ruiz') && !P('angel', '') && !P('angel ubaldo', 'Angel Ruiz'),
+   'CONVAU_OPENAI_SOLO: sin ella todos; con ella, el nombre trae sus palabras (sin acentos ni mayúsculas); sin nombre, no');
+prender({ CONVAU_OPENAI_SOLO: 'angel' });
+simular({ openai: [BIEN] });
+const rA = await final(crudoDe({}, 7));
+ok(aOpenAI().length === 1 && !aGemini().length && rA.final && rA.final.texto, 'CONVAU_OPENAI_SOLO=angel: el cobro de Angel va a OpenAI', JSON.stringify(pedidos.map(p => p.a)));
+simular({ openai: [BIEN, SIN_HORA] });
+const rR = await final(crudoDe({}, 8, 'Juan Romero'));
+ok(!aOpenAI().length && aGemini().length >= 1 && rR.final && rR.final.texto && /OPENAI\n  no aplica a «Juan Romero» \(CONVAU_OPENAI_SOLO\) · escribió Gemini/.test(String(rR.diagnostico || '')),
+   'CONVAU_OPENAI_SOLO=angel: el de otro gestor lo escribe Gemini y el diagnóstico lo dice', JSON.stringify({ pedidos: pedidos.map(p => p.a), diag: String(rR.diagnostico || '').split('OPENAI')[1] }));
+simular({ openai: [BIEN], gemini: [SIN_HORA.replace('Le escribo porque le doy seguimiento a su cuenta.', 'Estuve revisando su cuenta.'), DE_GEMINI] });
+await final(crudoDe({}, 9, 'Juan Romero'));
+ok(!aOpenAI().length && aGemini().length >= 2, 'CONVAU_OPENAI_SOLO=angel: la corrección del de otro gestor también sigue con Gemini', JSON.stringify(pedidos.map(p => p.a)));
 apagar();
 ok(O.USAR_OPENAI === true && O.configOpenAI({}).activo === false, 'sin variables, apagado (la v510 idéntica)');
 const toml = readFileSync(join(RAIZ, 'netlify.toml'), 'utf8');

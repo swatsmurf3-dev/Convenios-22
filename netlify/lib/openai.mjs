@@ -18,6 +18,11 @@
 //   CONVAU_MODELO=openai   el interruptor: quitarlo = Gemini, sin desplegar
 // Opcional: CONVAU_OPENAI_ESFUERZO (reasoning_effort, en los modelos que
 // razonan: con el de omisión pueden pasar de los 8.5 s de la función).
+// Opcional: CONVAU_OPENAI_SOLO, los gestores que escriben con OpenAI, separados
+// por comas («angel» o «angel, garcia»). Producción es una para todos y la
+// llave es de Angel: sin esto, todos; con esto, solo los de la lista (el nombre
+// del gestor contiene esas palabras, sin acentos ni mayúsculas). Los demás,
+// Gemini, como en la v510.
 //
 // Si OpenAI falla (HTTP, sin saldo, tiempo, vacía), ese mensaje lo escribe
 // Gemini con lo que quede del reloj (llamarRedaccion); si tampoco alcanza, el
@@ -45,6 +50,19 @@ export function configOpenAI(env = process.env) {
     : !modelo ? 'falta CONVAU_OPENAI_MODELO en Netlify'
     : '';
   return { activo: !motivo, llave, modelo, esfuerzo, motivo };
+}
+
+const sinAcentos = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9ñ\s]/g, ' ').trim();
+/**
+ * ¿Este gestor escribe con OpenAI? Sin CONVAU_OPENAI_SOLO, sí (todos). Con
+ * ella, solo si su nombre trae todas las palabras de alguno de la lista. Sin
+ * nombre y con lista, no: ante la duda, Gemini (la llave es de pago).
+ */
+export function openaiParaGestor(nombre, env = process.env) {
+  const lista = String((env && env.CONVAU_OPENAI_SOLO) || '').split(',').map(sinAcentos).filter(Boolean);
+  if (!lista.length) return true;
+  const palabras = sinAcentos(nombre).split(/\s+/).filter(Boolean);
+  return lista.some(x => x.split(/\s+/).every(w => palabras.includes(w)));
 }
 
 /** Los contenidos de Gemini ({ role?, parts:[{text}] }) a los mensajes de OpenAI. */

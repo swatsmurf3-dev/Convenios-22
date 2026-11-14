@@ -282,7 +282,8 @@ Fallos preexistentes conocidos, fuera del CI: `frases-dictadas`,
 - **OpenAI (Angel, v511):** puede escribir el cobro del prompt maestro (`netlify/lib/openai.mjs`).
   Se prende solo en Netlify, con tres variables: `OPENAI_API_KEY` (secreta), `CONVAU_OPENAI_MODELO`
   (el nombre tal cual lo da el catálogo de la cuenta: `herramientas/openai-modelos.mjs`; no hay
-  modelo por omisión) y `CONVAU_MODELO=openai` (quitarla = Gemini, sin desplegar). Mismo prompt,
+  modelo por omisión) y `CONVAU_MODELO=openai` (quitarla = Gemini, sin desplegar). Producción es una
+  para todos y la llave es de Angel: `CONVAU_OPENAI_SOLO=angel` (por comas) deja a los demás con Gemini. Mismo prompt,
   revisión y correcciones; si OpenAI falla, ese mensaje lo escribe Gemini con lo que queda del
   reloj, y si tampoco alcanza, el banco. Sin `temperature` ni `top_p`: los modelos que razonan los
   rechazan. Lo demás (recado, comprobante, «Saber qué pasó», notificación) sigue con Gemini.

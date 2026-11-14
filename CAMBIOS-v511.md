@@ -31,14 +31,25 @@ En Netlify: Configuración del sitio → Variables de entorno.
 Opcional: `CONVAU_OPENAI_ESFUERZO` (por ejemplo `low`). Es para los modelos que «razonan»: con su esfuerzo normal
 pueden pasar de los 8.5 segundos que tiene la función.
 
+**Solo para ti: `CONVAU_OPENAI_SOLO` = `angel`.** El APK siempre habla con producción, y producción es la misma para
+todos los gestores: sin esta variable, García y Romero también escribirían con OpenAI y con tu saldo. Con ella, solo
+el gestor cuyo nombre trae esa palabra (sin acentos ni mayúsculas; varios, separados por comas: `angel, garcia`). A los
+demás los escribe Gemini, como en la v510, y su diagnóstico dice «OPENAI · no aplica a «…» (CONVAU_OPENAI_SOLO) ·
+escribió Gemini». No la marques como secreta: su valor sale en el repo y el escáner de secretos de Netlify tumbaría
+el despliegue (lo mismo con `CONVAU_MODELO` y `CONVAU_OPENAI_MODELO`). Solo `OPENAI_API_KEY` es secreta.
+
 Recomendado: pon en OpenAI un **límite de gasto mensual** (Billing → Limits). La función de Netlify no pide
 identificarse; con una llave de pago, ese límite es tu tope.
 
 ## Cómo probarlo
 
-1. Pon las tres variables en Netlify (en la vista previa del PR, o en producción después del merge).
-2. Genera 4 o 5 clientes seguidos. En el diagnóstico debe decir `openai:<modelo>`.
-3. Quita `CONVAU_MODELO` y genera otro: debe decir Gemini.
+**En el APK** (el teléfono solo habla con producción; las vistas previas piden entrar a Netlify):
+
+1. Merge del PR a `main`. No hace falta instalar APK nuevo: es del servidor.
+2. En Netlify, en **producción**: las tres variables y `CONVAU_OPENAI_SOLO` = `angel`.
+3. Genera 4 o 5 clientes seguidos en «Visita hoy» o «No sé si ya pagó». En el diagnóstico debe decir
+   `openai:<modelo>` (o «OPENAI … escribió Gemini» con el motivo, si falló).
+4. Quita `CONVAU_MODELO` y genera otro: debe decir Gemini.
 
 Para la prueba lado a lado aquí (la jornada de 32 clientes inventados con OpenAI), la llave tiene que estar guardada
 en este entorno para `api.openai.com`. Luego:
@@ -57,7 +68,7 @@ Esa prueba todavía **no se corrió**: falta la llave en este entorno.
 
 ## Cómo se comprobó
 
-- **Validador nuevo en el CI:** `herramientas/openai.mjs`, con 25 comprobaciones, con OpenAI y Gemini simulados (sin
+- **Validador nuevo en el CI:** `herramientas/openai.mjs`, con 29 comprobaciones, con OpenAI y Gemini simulados (sin
   red ni llave). Revisa:
   - lo que se le manda: la URL, la llave, el modelo, el prompt maestro como sistema y los datos como usuario,
     `store: false`, sin `temperature` ni `top_p`;
@@ -67,9 +78,11 @@ Esa prueba todavía **no se corrió**: falta la llave en este entorno.
     sin contestar a tiempo;
   - que lo que no es el prompt maestro siga con Gemini;
   - el interruptor (sin cualquiera de las tres variables, Gemini);
+  - el filtro de gestor: con `CONVAU_OPENAI_SOLO=angel`, el de Angel va a OpenAI y el de otro gestor (también su
+    corrección) a Gemini, con su línea en el diagnóstico;
   - que no haya ninguna llave escrita en el repo.
 
-  Quitando a propósito el paso a Gemini, salen 4 en rojo.
+  Quitando a propósito el paso a Gemini, salen 4 en rojo; quitando el filtro de gestor, 2.
 - Este entorno sí llega a `api.openai.com`: sin llave contesta 401, que es lo esperado.
 - Los 39 validadores node del CI en verde, `node --check` e importación de los módulos.
 - `herramientas/compilar-local.py` (cambió el workflow) completo **en verde** (6.5 min), con el paso nuevo, hasta el APK.
@@ -78,8 +91,8 @@ Esa prueba todavía **no se corrió**: falta la llave en este entorno.
 
 | Archivo | Cambio |
 |---|---|
-| `netlify/lib/openai.mjs` | Nuevo: la llamada a OpenAI (con su reloj y `res.ok`), la respuesta con la forma de la de Gemini, el motivo de la falla y la configuración desde Netlify |
-| `netlify/functions/armar-prompt.mjs` | `llamarRedaccion`: quién escribe (OpenAI en el cobro del prompt maestro, si está prendido; si falla, Gemini) y la línea «OPENAI» del diagnóstico |
+| `netlify/lib/openai.mjs` | Nuevo: la llamada a OpenAI (con su reloj y `res.ok`), la respuesta con la forma de la de Gemini, el motivo de la falla, la configuración desde Netlify y el filtro de gestor (`openaiParaGestor`, `CONVAU_OPENAI_SOLO`) |
+| `netlify/functions/armar-prompt.mjs` | `llamarRedaccion`: quién escribe (OpenAI en el cobro del prompt maestro, si está prendido y es para ese gestor; si falla, Gemini) y la línea «OPENAI» del diagnóstico |
 | `netlify.toml` | `included_files` con `netlify/lib/openai.mjs` |
 | `herramientas/openai.mjs` | Nuevo: el validador del CI |
 | `herramientas/openai-modelos.mjs` | Nuevo: los modelos de tu cuenta (fuera del CI) |

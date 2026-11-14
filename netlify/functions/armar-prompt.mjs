@@ -327,7 +327,9 @@ const esMaestroIA = g => !!g && typeof g === 'object' && Number(g.v) >= 4 && g.f
 // v511 · OpenAI escribe el cobro del prompt maestro si está prendido en Netlify
 // (OPENAI_API_KEY, CONVAU_OPENAI_MODELO y CONVAU_MODELO=openai); si falla, Gemini
 // (llamarRedaccion, abajo). INTERRUPTOR: USAR_OPENAI en lib/openai.mjs.
-import { configOpenAI, llamarOpenAI, textoDeRespuesta, motivoOpenAI, PREFIJO_OPENAI } from '../lib/openai.mjs';
+import { configOpenAI, llamarOpenAI, textoDeRespuesta, motivoOpenAI, openaiParaGestor, PREFIJO_OPENAI } from '../lib/openai.mjs';
+// Solo el prompt maestro, y solo los gestores de CONVAU_OPENAI_SOLO (si está).
+const conOpenAIPara = g => esMaestroIA(g) && openaiParaGestor(g.maestro && g.maestro.gestor);
 // res.ok antes de res.json() (CLAUDE.md §9), con los ejemplos: una página HTML
 // de error (Netlify, Google) se leía como «SyntaxError…» sin su código, y el
 // respaldo necesita el motivo. Apagado, la lectura de la v459.
@@ -983,9 +985,11 @@ async function llamarGemini(systemPrompt, contenidos, apiKey, modeloPedido, tipo
 const RESERVA_GEMINI_MS = 2500;
 const MIN_GEMINI_MS = 2000;
 async function llamarRedaccion(systemPrompt, contenidos, apiKey, modeloPedido, tipo, relojMs, conOpenAI = false) {
+  // El 'openai:…' que viaja en el paquete de la corrección no prende OpenAI por
+  // sí solo (decide conOpenAI, con el filtro de gestor); para Gemini no es modelo.
   const pideOpenAI = String(modeloPedido || '').startsWith(PREFIJO_OPENAI);
   const cfg = configOpenAI();
-  if (!cfg.activo || !(conOpenAI || pideOpenAI)) {
+  if (!cfg.activo || !conOpenAI) {
     return llamarGemini(systemPrompt, contenidos, apiKey, pideOpenAI ? undefined : modeloPedido, tipo, relojMs);
   }
   const total = relojMs > 0 ? relojMs : RELOJ_GEMINI_MS;
@@ -1322,7 +1326,7 @@ async function revisarComoElTelefono({ receta, opciones, textoCrudo, cortado, sy
     const { sistema, contenidos } = cuerpoSegundaVuelta(receta, systemPrompt, userPrompt, bloqueCorreccion);
     const t1 = Date.now();
     const r = await llamarRedaccion(sistema, contenidos, apiKey, modelo,
-                                    SEGUNDA_VUELTA_POR_RECETA[receta].tipoGeneracion, reloj, conMaestro);
+                                    SEGUNDA_VUELTA_POR_RECETA[receta].tipoGeneracion, reloj, conOpenAIPara(opciones && opciones.gestor));
     ultimaMs = Date.now() - t1;
     segundaMs += ultimaMs;
     if (r.abortado && extra) return null;
@@ -1613,7 +1617,7 @@ async function responderFinal(entrada, prompts, apiKey, t0, delCrudo, banco = nu
   const contenidos = prompts.contents || [{ parts: [{ text: prompts.userPrompt }] }];
   const tG = Date.now();
   const relojPrimera = respaldo || respaldoRecado ? Math.max(1, RELOJ_GEMINI_MS - (Date.now() - t0)) : undefined;
-  const r1 = await llamarRedaccion(prompts.systemPrompt, contenidos, apiKey, entrada.modelo, entrada.tipo || 'cobranza', relojPrimera, esMaestroIA(prompts.gestor));
+  const r1 = await llamarRedaccion(prompts.systemPrompt, contenidos, apiKey, entrada.modelo, entrada.tipo || 'cobranza', relojPrimera, conOpenAIPara(prompts.gestor));
   const { json, modelo } = r1;
   const primeraMs = Date.now() - tG;
 
@@ -1691,6 +1695,8 @@ async function responderFinal(entrada, prompts, apiKey, t0, delCrudo, banco = nu
   if (prompts.maestroAviso) sc.extras.diagnostico = (sc.extras.diagnostico ? sc.extras.diagnostico + '\n\n' : '') + 'PROMPT MAESTRO\n  ' + prompts.maestroAviso + '\n  salió con los ejemplos de Angel (la v509)';
   // v511 · OpenAI prendido y no escribió la primera vuelta: por qué.
   if (r1.openaiFallo) sc.extras.diagnostico = (sc.extras.diagnostico ? sc.extras.diagnostico + '\n\n' : '') + 'OPENAI\n  ' + r1.openaiFallo;
+  // Prendido y no aplicó por el filtro de gestor: que no sea un silencio (§8).
+  else if (esMaestroIA(g) && configOpenAI().activo && !conOpenAIPara(g)) sc.extras.diagnostico = (sc.extras.diagnostico ? sc.extras.diagnostico + '\n\n' : '') + 'OPENAI\n  no aplica a «' + String((g.maestro && g.maestro.gestor) || 'sin nombre') + '» (CONVAU_OPENAI_SOLO) · escribió Gemini';
   if (esMaestroIA(g)) {
     sc.extras.memoriaEscrita = variedadSinNombreBanco(sc.extras.memoriaEscrita, g.nombreSaludo);
     if (final.texto && !final.pendiente) sc.extras.memoriaEscrita = variedadConPlan(sc.extras.memoriaEscrita, g.plan);
@@ -2005,7 +2011,7 @@ export const handler = async (event) => {
   const contenidos = prompts.contents || [{ parts: [{ text: prompts.userPrompt }] }];
   // El mismo `tipo` que eligió el armador elige el perfil de generación.
   // Si no viene, es 'cobranza' — igual que arriba con ARMADORES.
-  const { json, modelo } = await llamarRedaccion(prompts.systemPrompt, contenidos, apiKey, entrada.modelo, entrada.tipo || 'cobranza', undefined, esMaestroIA(prompts.gestor));
+  const { json, modelo } = await llamarRedaccion(prompts.systemPrompt, contenidos, apiKey, entrada.modelo, entrada.tipo || 'cobranza', undefined, conOpenAIPara(prompts.gestor));
 
   // Los prompts viajan de vuelta SIEMPRE, con o sin error: la línea de
   // diagnóstico de la app los muestra, y sin ellos se perdería la única
