@@ -56,7 +56,15 @@ En `native-plugins/gala/java/mx/controla/convau/Gala.kt`:
 - `herramientas/compilar-local.py` completo **en verde** (TIEMPO): los pasos del CI que corren aquí, con todas las clases
   de pruebas JUnit, hasta el APK y su verificación.
 - Validadores en verde y `node --check`.
-- Foto nueva de Paparazzi, `CarteraFotos.actualizados`, en `herramientas/fotos-paparazzi/`.
+- Foto nueva de Paparazzi, `actualizados` (en `herramientas/fotos-paparazzi/CarteraFotos.kt`), en modo normal y en
+  Modo Sol, con la cartera inventada de las fotos (Pixel 5, 393 dp). Se ve:
+  - el contador arriba, «6 de 24 actualizados» junto a «30 clientes»: los 6 liquidados de la zona no cuentan;
+  - con cifras, «ACTUALIZADO» completo junto a «$1,250 · 23 días»; sin cifras, «ACTUALIZADO · hasta mié 7»;
+  - el escrito de hoy apagado, con su oro;
+  - el de cifras viejas sin oro, con «hace 10 d»;
+  - los «Sin deuda» en turquesa.
+
+  Nada se recorta.
 
 ## Qué cambió
 
