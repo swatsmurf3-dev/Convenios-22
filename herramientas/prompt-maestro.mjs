@@ -365,6 +365,9 @@ if (!M.PROMPT_MAESTRO) {
   neg('«¿Cómo está, señorita Rosa?» (con el trato o el nombre tras la coma)', bien.replace('Buen día, señor Alberto.', '¿Cómo está, señorita Rosa? Buen día.'), {}, /cómo está/);
   ok(rev(bien.replace('Paso yo', '¿Cómo está la situación de su pago? Paso yo')) === '' && rev(bien.replace('Paso yo', 'Le cuento cómo se encuentra su cuenta. Paso yo')) === '',
      '«cómo está la situación» y «cómo se encuentra su cuenta» sí (son de Angel)');
+  const todosA = t => (G.validarSalidaIA(t, { gestor: gR({}), permitirCifras: true }).criticos || []).map(x => x.detalle).join(' ');
+  ok(!/embargo/.test(todosA(bien.replace('Paso yo', 'Sin embargo, todavía puede ponerse al corriente. Paso yo'))) && /embargo/.test(todosA(bien.replace('Paso yo', 'Si no paga, viene el embargo. Paso yo'))),
+     '«sin embargo» no es amenaza; «viene el embargo» sí');
   neg('«gestor asignado»', bien.replace('gestor de cobranza de Banco Azteca', 'su gestor asignado, gestor de cobranza de Banco Azteca'), {}, /asignado/);
   neg('lo mismo que su mensaje anterior', bien, { anteriores: [bien.replace('1,200', '1,100')] }, /Ya se lo dijiste/);
   // Lo que el prompt manda decir tal cual no es «ya se lo dijiste igual» (producción, 14-nov: la

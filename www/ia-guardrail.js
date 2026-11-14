@@ -1334,7 +1334,8 @@ function vCanales(textoNorm) {
 }
 
 function vAmenazas(textoNorm) {
-  const criticas = buscarLista(textoNorm, AMENAZAS_CRITICAS);
+  // v516 · «Sin embargo» es «pero», no un embargo (en una prueba real con la campaña salió marcado).
+  const criticas = buscarLista(String(textoNorm || '').replace(/\bsin\s+embargo\b/gi, 'sinembargo'), AMENAZAS_CRITICAS);
   if (criticas.length) {
     return res('amenazas', 'critico', false, 'Amenaza indebida (consecuencia no real o no aplicable): ' + criticas.join(', '));
   }

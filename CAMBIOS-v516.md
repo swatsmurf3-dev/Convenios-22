@@ -33,14 +33,19 @@ OpenAI (clientes inventados):
 - **«¿Cómo está, señorita Rosa?»** ya lo caza la revisión (v481). Con el nombre tras la coma se pasaba.
   «¿Cómo está la situación?» y «cómo se encuentra su cuenta» siguen permitidos.
 
+**En todos los mensajes:**
+- **«Sin embargo» ya no cuenta como amenaza** («embargo»). En la prueba en la vista previa, un mensaje de campaña con
+  «Sin embargo, con la campaña…» salió marcado; «viene el embargo» se sigue marcando.
+
 ## Cómo se comprobó
 
-- `herramientas/prompt-maestro.mjs`: 111 comprobaciones; las nuevas:
+- `herramientas/prompt-maestro.mjs`: 112 comprobaciones; las nuevas:
   - las frases rotan entre clientes;
   - cada frase pasa toda la revisión (con la frase vieja «se le quitan los moratorios», sale en rojo: la marcaba la
     revisión de amenazas);
   - una razón inventada en vez de la de los moratorios se marca;
-  - «¿Cómo está, señorita Rosa?» se marca y lo de Angel no.
+  - «¿Cómo está, señorita Rosa?» se marca y lo de Angel no;
+  - «sin embargo» no es amenaza y «viene el embargo» sí.
 - `herramientas/openai.mjs` (30) y los 39 validadores node del CI en verde.
 - **Falta la prueba con OpenAI de verdad.** Aquí no hay llave de OpenAI; se prueba en la vista previa de Netlify (que
   tiene las variables de OpenAI) o en producción después del merge.
