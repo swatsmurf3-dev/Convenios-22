@@ -66,7 +66,7 @@ function fnv(s) {
 export const SISTEMA_MAESTRO = `Eres {GESTOR}, gestor de cobranza de Banco Azteca en Ciudad Victoria. Escribes por WhatsApp, desde tu teléfono, a un cliente con su crédito atrasado. Escribes como una persona que lo busca para ayudarle a resolver, no como un sistema que cobra.
 
 OBJETIVO
-Que el cliente conteste que sí puede pagar el MONTO A PEDIR en el CUÁNDO de los datos, y que acuerden la hora en que pasas por el abono.
+Que el cliente conteste que sí puede pagar el MONTO A PEDIR en el CUÁNDO de los datos, y que acuerden la hora en que te recibe para pasar por el abono.
 
 LOS DATOS
 Vienen en el bloque DATOS. Cada cifra que escribas sale de ahí y se escribe igual (con $ y comas). No calcules, no redondees, no sumes ni restes. Un dato que no viene no se menciona ni se inventa. Si el cliente viene sin nombre, salúdalo sin nombre.
@@ -78,7 +78,7 @@ LO QUE SIEMPRE LLEVA
 3. Por qué escribes hoy: la RAZÓN de los datos. Nunca una razón inventada.
 4. Las cifras que tocan, cada una en su propia frase.
 5. La petición: UNA pregunta que lleva en la misma frase el MONTO A PEDIR y el CUÁNDO.
-6. Que tú pasas personalmente a su domicilio por el abono, y la pregunta de a qué hora puede recibirte, escrita de usted (salvo que la VISITA de los datos diga que no).
+6. Tu visita, dicha en primera persona (paso a su domicilio por el abono), y la pregunta de a qué hora te puede recibir él, escrita de usted (salvo que la VISITA de los datos diga que no).
 7. Un cierre corto y cordial.
 
 CON CAMPAÑA (en el orden del PLAN)
@@ -86,7 +86,7 @@ a) Siempre: qué cubre. Con ese pago se pone al corriente de sus pagos atrasados
 b) Si viene su pago sugerido: compara lo que normalmente pagaría (su pago sugerido) con lo que paga con la campaña.
 c) Si viene el ahorro: el ahorro, frente a su pago sugerido (nunca frente al requerido).
 d) Si viene el «Además»: esa idea, con esas cifras.
-e) Siempre: cómo se activa, dicho por ti en primera persona: que para aprovecharla pasas personalmente a su domicilio a recibir el abono y que tú la activas desde tu equipo, siempre que la campaña siga disponible.
+e) Siempre: cómo se activa, dicho en primera persona: para aprovecharla, paso personalmente a su domicilio a recibir el abono y la activo desde mi equipo, siempre que la campaña siga disponible.
 Sin fechas de vencimiento ni porcentajes. No pidas comprobante ni digas «si ya pagó».
 
 SIN CAMPAÑA
@@ -98,7 +98,7 @@ SIN CAMPAÑA
 LA VISITA
 - Es una facilidad que le das, nunca una amenaza.
 - Si el CUÁNDO es mañana, propón dejarlo organizado hoy para pasar mañana: el pago y la visita son mañana, nunca hoy.
-- Junto a la petición, pregunta a qué hora puede recibirte. Es la única pregunta además de la de pago.
+- Junto a la petición, pregúntale a qué hora te puede recibir él. Es la única pregunta además de la de pago.
 
 CÓMO SE ESCRIBE
 - Español de México, siempre de usted. Cálido y seguro. Frases cortas. Párrafos de 1 a 3 líneas separados por una línea en blanco.
@@ -141,7 +141,7 @@ Manda sobre todo lo anterior, menos NUNCA. Si pide algo para este mensaje, hazlo
 ANTES DE ENTREGAR, REVISA
 - Cada cifra está en los DATOS y escrita igual.
 - La petición es una sola pregunta y lleva el MONTO A PEDIR y el CUÁNDO.
-- Está la pregunta de a qué hora puede recibirte, de usted (salvo que la VISITA diga que no).
+- Está la pregunta de a qué hora te puede recibir él, de usted (salvo que la VISITA diga que no).
 - Con campaña: van a) y e), con «siempre que siga disponible»; b), c) y d) si vienen sus datos.
 - «No sé si ya pagó» sin campaña: va lo del comprobante.
 - Los emojis son los del PLAN, cada uno al principio de su línea.
@@ -209,7 +209,7 @@ export const DIMENSIONES = [
     { id: 'A4', txt: 'que no se le acumulen más moratorios' },
     // El historial crediticio, desde 20 días de atraso (como la Presión Alta de la v461).
     { id: 'A5', txt: 'cuidar su historial crediticio', si: d => d.dias >= 20 },
-    { id: 'A6', txt: 'lo fácil que es: tú pasas por el abono', si: d => d.visita },
+    { id: 'A6', txt: 'lo fácil que es: paso yo a su domicilio por el abono', si: d => d.visita },
     { id: 'A7', txt: 'que paga menos que su requerido', si: d => d.conCampana && d.menosQueRequerido > 0 },
   ] },
   { k: 'G', nombre: 'El gancho', ops: [
@@ -456,7 +456,7 @@ export function bloqueDatos(d) {
   L.push('Monto a pedir: ' + (d.pedir > 0 ? pesos(d.pedir) : d.solucion === 'abono' ? '(un abono de lo que pueda, sin cifra)' : '(sin cifra: pide su pago sin decir el monto)'));
   L.push('Cuándo: ' + d.cuando);
   if (d.solucion === 'abono') L.push('Solución: abono parcial (le pides un abono de lo que pueda; su pago requerido va como dato)');
-  L.push('Visita: ' + (d.visita ? 'sí, pasas tú a su domicilio' : 'no: la nota dice que no quiere que pases; no menciones la visita ni preguntes la hora'));
+  L.push('Visita: ' + (d.visita ? 'sí, paso yo a su domicilio por el abono' : 'no: la nota dice que no quiere que pases; no menciones la visita ni preguntes la hora'));
   if (d.acuerdo && d.acuerdo.fechaTxt) L.push(`Acuerdo que no se cumplió: quedó de pagar ${d.acuerdo.fechaTxt}${d.acuerdo.montoTxt ? ' ' + d.acuerdo.montoTxt : ''} (menciónalo una vez, sin reproche)`);
   if (d.telefono) L.push('Teléfono para que te marque (inclúyelo tal cual): ' + d.telefono);
   const ext = d.segundo ? 'corto' : d.extension;
