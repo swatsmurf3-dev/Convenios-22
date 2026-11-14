@@ -154,7 +154,7 @@ export function armarOriginalIA(entrada, { ahora = new Date() } = {}) {
     'No afirmes que ya hiciste una llamada, visita o dejaste un recado si el gestor no lo confirmó. Ante una referencia nunca digas que escribes de parte del titular ni pidas teléfonos personales nuevos.',
     'No repitas el nombre completo del cliente ni describas el día de la semana solo para rellenar. Usa su nombre de pila cuando sea seguro.',
     'Nunca inventes campañas, descuentos, plazos, visitas, compromisos, beneficios, cargos o consecuencias legales. No conviertas un pago autorizado en pago único salvo que la oferta documentada diga expresamente único.',
-    'No menciones sistemas internos como PAX ni marcas, instituciones o empresas distintas de Banco Azteca. No inventes a nombre de quién te comunicas.',
+    recado ? 'No menciones nombres de instituciones, empresas, sistemas internos, productos financieros ni cargos. Puedes decir solo el nombre del remitente.' : 'No menciones sistemas internos ni marcas, instituciones o empresas distintas de Banco Azteca. No inventes a nombre de quién te comunicas.',
     'No digas que andas por la zona, sector, recorrido, ruta, rumbo ni colonia. No digas que eres gestor asignado.',
     'No preguntes cómo está o cómo le ha ido. Sin emojis, firma, listas ni explicaciones meta.',
     'Menciona solo importes y condiciones autorizados; no hagas cálculos ni ofrezcas parcial sin autorización.',
