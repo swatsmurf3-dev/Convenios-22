@@ -859,6 +859,17 @@ object LecturaPax {
         return a.toString() == b.toString()
     }
 
+    private val PAGOS_ATRASADOS_RX = Regex("(?im)^\\s*pagos atrasados\\s*\\n\\s*(\\d{1,3})\\s*$")
+
+    /**
+     * v515 · Los «Pagos atrasados» que dice el banco en «Explica el problema del atraso» (solo con
+     * campaña), del texto que subió el Bluebird: la etiqueta y, en el texto siguiente, el número.
+     * No se guarda en el cliente (los mensajes van en días): solo sirve para los días. null si esa
+     * pantalla no se leyó o el número no viene justo después.
+     */
+    fun pagosDelBanco(j: Juntada): Long? =
+        PAGOS_ATRASADOS_RX.find(j.crudo)?.groupValues?.get(1)?.toLongOrNull()?.takeIf { it in 1L..MAX_PAGOS_ATRASADOS }
+
     /** v507 · Más pagos atrasados que esto no cuadran (el pago semanal salió mal): no se calculan los días. */
     const val MAX_PAGOS_ATRASADOS = 156L
 
@@ -868,8 +879,10 @@ object LecturaPax {
      * pantalla del banco (Angel, 13-nov):
      *   pago semanal      = sugerido − requerido (el sugerido es el requerido más el pago de la
      *                       semana: $1,339 − $971 = $368, el «Pago semanal» que enseña el banco);
-     *   pagos atrasados   = atraso ÷ pago semanal, hacia arriba (un abono parcial va al pago más
-     *                       viejo: $948 ÷ $368 = 2.6 → 3, los «Pagos atrasados» del banco);
+     *   pagos atrasados   = v515: los «Pagos atrasados» que dice el banco, si se leyó «Explica el
+     *                       problema del atraso» (pagosDelBanco); si no, atraso ÷ pago semanal, al
+     *                       más cercano (v507 redondeaba hacia arriba: $384 ÷ $89 = 4.3 daba 5 y el
+     *                       banco dice 4, 7 días de más; $948 ÷ $368 = 2.6 → 3 sigue igual);
      *   el pago más viejo = el último día de pago antes de hoy (el de hoy todavía no está atrasado),
      *                       7 días antes por cada pago atrasado de más;
      *   días de atraso    = de ese día a hoy, como el banco (la fecha del dato − el primer recibo
@@ -878,13 +891,18 @@ object LecturaPax {
      * pago, o con un pago semanal que no cuadra (0 o menos, o más de MAX_PAGOS_ATRASADOS pagos).
      * Un cliente con más de un crédito puede dar menos días que el banco, que cuenta el más atrasado.
      */
-    fun diasCalculados(requerido: Long?, sugerido: Long?, atraso: Long?, diaPago: Any?, ahoraMs: Long, zona: TimeZone): Long? {
+    fun diasCalculados(
+        requerido: Long?, sugerido: Long?, atraso: Long?, diaPago: Any?, ahoraMs: Long, zona: TimeZone,
+        pagosBanco: Long? = null,
+    ): Long? {
         if (atraso == null) return null
         if (atraso <= 0L) return 0L
-        if (requerido == null || sugerido == null) return null
-        val semanal = sugerido - requerido
-        if (semanal <= 0L) return null
-        val pagos = (atraso + semanal - 1) / semanal
+        val pagos = if (pagosBanco != null && pagosBanco >= 1L) pagosBanco else {
+            if (requerido == null || sugerido == null) return null
+            val semanal = sugerido - requerido
+            if (semanal <= 0L) return null
+            maxOf(1L, (2L * atraso + semanal) / (2L * semanal))
+        }
         if (pagos < 1L || pagos > MAX_PAGOS_ATRASADOS) return null
         val dia = Cartera.DIAS_SEMANA[(diaPago as? String)?.trim()] ?: return null
         val hoy = Calendar.getInstance(zona).apply { timeInMillis = ahoraMs }.get(Calendar.DAY_OF_WEEK) - 1
@@ -935,7 +953,7 @@ object LecturaPax {
         cambios["fechaDato"] = null
         val atraso = j.cifras[ATRASO]
         if (atraso != null) {
-            val calculados = if (calcularDias) diasCalculados(req, sug, atraso, cliente["diaPago"], ahoraMs, zona) else null
+            val calculados = if (calcularDias) diasCalculados(req, sug, atraso, cliente["diaPago"], ahoraMs, zona, pagosDelBanco(j)) else null
             val dias = numero(cliente["diasAtraso"])
             when {
                 atraso <= 0L -> {

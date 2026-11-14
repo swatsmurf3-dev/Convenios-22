@@ -166,9 +166,20 @@ class LecturaPaxTest {
         // El mismo día de pago, el de ese día todavía no está atrasado; al día siguiente, sí.
         assertEquals(21L, LecturaPax.diasCalculados(971L, 1339L, 948L, "Miércoles", el(11), utc))
         assertEquals(15L, LecturaPax.diasCalculados(971L, 1339L, 948L, " Miércoles ", el(12), utc))
-        // Un pago justo, o uno y un poco (un abono parcial va al más viejo).
+        // v515 · Al más cercano: un pago justo, uno y un poco (1), uno y medio (2), y menos de medio pago (1, nunca 0).
         assertEquals(2L, LecturaPax.diasCalculados(368L, 736L, 368L, "Miércoles", viernes13, utc))
-        assertEquals(9L, LecturaPax.diasCalculados(369L, 737L, 369L, "Miércoles", viernes13, utc))
+        assertEquals(2L, LecturaPax.diasCalculados(369L, 737L, 369L, "Miércoles", viernes13, utc))
+        assertEquals(9L, LecturaPax.diasCalculados(200L, 300L, 150L, "Miércoles", viernes13, utc))
+        assertEquals(2L, LecturaPax.diasCalculados(200L, 300L, 30L, "Miércoles", viernes13, utc))
+        // Las fotos del 14-nov: $513 − $424 = $89; $384 ÷ $89 = 4.3 → 4, los «Pagos atrasados 4» del banco (v507 daba 5:
+        // 7 días de más). Pagando los lunes, al sábado 14 el más viejo sin pagar fue el lunes 19 de octubre: 26 días.
+        val sabado14 = el(14)
+        assertEquals(26L, LecturaPax.diasCalculados(424L, 513L, 384L, "Lunes", sabado14, utc))
+        // Con los «Pagos atrasados» del banco, esos mandan (aunque el cálculo diera otro número).
+        assertEquals(19L, LecturaPax.diasCalculados(424L, 513L, 384L, "Lunes", sabado14, utc, pagosBanco = 3L))
+        assertEquals(26L, LecturaPax.diasCalculados(424L, 513L, 384L, "Lunes", sabado14, utc, pagosBanco = 0L))
+        // Con ellos, ni el requerido ni el sugerido hacen falta.
+        assertEquals(26L, LecturaPax.diasCalculados(null, null, 384L, "Lunes", sabado14, utc, pagosBanco = 4L))
         // Al corriente: 0. Sin lo necesario o con un pago semanal que no cuadra: no se calcula.
         assertEquals(0L, LecturaPax.diasCalculados(0L, 242L, 0L, "Miércoles", viernes13, utc))
         assertNull(LecturaPax.diasCalculados(971L, 1339L, 948L, null, viernes13, utc))
@@ -533,6 +544,24 @@ class LecturaPaxTest {
         assertFalse(LecturaPax.pareceDelBanco(listOf("Voy en ruta", "Cobra el lunes", "Pagos sugeridos")))
         // Con tres pasos no se queda con la app: hacen falta cuatro.
         assertFalse(LecturaPax.esLaAppDelBanco(listOf("Prepárate", "En ruta", "Localiza", "Inicio")))
+    }
+
+    /** v515 · Los «Pagos atrasados» del banco, del texto que subió el Bluebird de «Explica el problema del atraso». */
+    @Test fun losPagosAtrasadosDelBanco() {
+        fun j(crudo: String) = LecturaPax.Juntada(1000L, emptyMap(), emptyList(), listOf(LecturaPax.Pantalla.ATRASO), 2000L, crudo)
+        val texto = "— Explica el atraso —\n" + atraso.joinToString("\n")
+        assertEquals(3L, LecturaPax.pagosDelBanco(j(texto)))
+        assertEquals(4L, LecturaPax.pagosDelBanco(j(texto.replace("Pagos atrasados\n3", "Pagos atrasados\n4"))))
+        // Sin esa pantalla, o si después de la etiqueta no viene el número: null (se calculan).
+        assertNull(LecturaPax.pagosDelBanco(j("— Pago sugerido —\n" + sugeridoEnColumnas.joinToString("\n"))))
+        assertNull(LecturaPax.pagosDelBanco(j(texto.replace("Pagos atrasados\n3", "Pagos atrasados\nSaldo atrasado"))))
+        assertNull(LecturaPax.pagosDelBanco(j(texto.replace("Pagos atrasados\n3", "Pagos atrasados\n0"))))
+        // Y llegan a lo que se guarda: 3 pagos, aunque la cuenta ($1,500 ÷ $368 = 4.1) diera 4.
+        val utc = TimeZone.getTimeZone("UTC")
+        val viernes13 = java.util.Calendar.getInstance(utc).apply { clear(); set(2026, 10, 13, 12, 0) }.timeInMillis
+        val conBanco = LecturaPax.Juntada(1000L, mapOf(LecturaPax.REQUERIDO to 971L, LecturaPax.SUGERIDO to 1339L, LecturaPax.ATRASO to 1500L),
+            emptyList(), listOf(LecturaPax.Pantalla.SUGERIDO, LecturaPax.Pantalla.ATRASO), 2000L, texto)
+        assertEquals(16L, LecturaPax.aGuardar(mapOf("diaPago" to "Miércoles"), conBanco, viernes13, utc)!!["diasAtraso"])
     }
 
     /** v514 · El total de la campaña de un solo pago, a la caja de oferta (las fotos de Angel del 14-nov). */
