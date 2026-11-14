@@ -2574,6 +2574,14 @@ Además, la primera vez:
 - **v492 · Se suelta a los 10 minutos sin mandar.** No se queda conectado todo el día por si acaso: 10
   minutos cubren pasar de un cliente a otro con la pantalla prendida, y con la pantalla apagada Android lo
   suelta antes.
+- **v508 · El número lo escribe el Bluebird, no el teclado.** Las fotos de Angel mostraron por qué se perdían dígitos:
+  al primero, la app del banco cambia al teclado de números. Poner el número completo de una vez en la caja no pasa
+  por ese cambio, y el Bluebird puede revisar que quedó entero antes de buscar. El teclado se queda de respaldo.
+- **v508 · El lector escribe solo en la caja de búsqueda.** Angel quería que el lector tocara para revisar cliente
+  por cliente; se dejó para después. Esto es lo mínimo: lo mismo que hacía el teclado, solo en «Búsqueda de clientes»,
+  que él tiene abierta; si la pantalla es otra, no escribe y lo dice. Un cobro pide su número de usuario.
+- **v508 · Sin respuesta, el teclado solo si ya está listo.** No se abre el panel de la primera vez porque el Bluebird
+  no contestó: se dice por qué (internet o el lector apagado).
 - **v507 · Los días de atraso se calculan con lo del banco, no se suman.** Angel (13-nov): que no se actualicen «es un
   error grande», y no salen en ninguna pantalla del Bluebird. El sugerido es el requerido más el pago de la semana, y
   con el atraso eso da los pagos atrasados: las dos cifras cuadraron exacto con el «Pago semanal $368» y los «Pagos
@@ -3062,3 +3070,44 @@ miércoles 18.».
 justo y uno y un poco, los que no se pueden calcular, lo que se guarda, «Sin deuda» al corriente, ya marcado, con
 deuda y vencida, y los interruptores); `FichaConsultaTest.losDiasDeAntes` (la nota de los calculados);
 `compilar-local.py` completo.
+
+## 55. v508 · «Mandar a la PAX» por el Bluebird (`Gala.PAX_POR_BLUEBIRD`)
+
+Angel (14-nov): con el teclado Bluetooth, «Mandar a la PAX» «a veces no pone el número correcto o entero… y es un poco
+lento a veces». Sus fotos de «Búsqueda de clientes» en el Bluebird lo explican: una caja «Nombre o C.U.» y, al primer
+dígito, la app del banco cambia al teclado de números; en ese cambio se perdían teclas (lo mismo que se vio en la
+v502).
+
+**Cómo va** (`PaxBluebird`, `LectorBanco`, `LecturaPaxNube`, `FichaPaxGala`):
+1. «Mandar a la PAX» en la ficha escribe `lecturaPax/teclear` = {id, n (los dígitos), ms} y empieza la lectura de ese
+   cliente, como antes.
+2. El lector del Bluebird lo recibe (escucha el mismo nodo) y, solo si la pantalla del frente es «Búsqueda de
+   clientes» de la app del banco, pone el número completo en la caja «Nombre o C.U.» (`ACTION_SET_TEXT`), revisa que
+   quedó entero (si no, lo vuelve a poner una vez) y le da buscar (`ACTION_IME_ENTER`, Android 11 o más).
+3. A los 1.8 s mira si la pantalla cambió (salió el cliente o la lista) y contesta en `lecturaPax/tecleado`: «La PAX
+   tiene el número completo y ya buscó al cliente.» o, si la pantalla no cambió, «… toca buscar en el Bluebird.».
+4. La ficha lo dice y quita el pedido.
+
+**Si algo falla:**
+- **Otra pantalla u otra app en el Bluebird:** no escribe nada y dice cuál abrir.
+- **La caja no está o no acepta el número:** va con el teclado Bluetooth, si ya está listo (permisos, Bluetooth
+  prendido y la PAX vinculada).
+- **Sin respuesta en 8 s** (sin internet, lector apagado u otra versión): la ficha quita el pedido, para que el
+  Bluebird no lo escriba tarde, y va con el teclado si está listo. Si no, dice que revise internet y el lector. Nunca
+  abre el panel de la primera vez por eso.
+
+**Solo con un lector que lo sabe hacer:** el latido trae la versión del lector (`BUILD_LECTOR` pasa a v508). Con un
+lector de antes, o sin Bluebird (otros gestores), el botón va directo con el teclado, sin esperar a nadie. Un pedido
+de más de un minuto antes del último latido ya no se atiende (`VIGENCIA_MS`).
+
+**El lector solo escribe ahí:** la descripción de Accesibilidad lo dice («escribe ese número en «Búsqueda de
+clientes» y le da buscar; no toca nada más»). No navega por la app del banco: revisar cliente por cliente tocando se
+dejó para después.
+
+**APK nuevo en los dos equipos:** el celular pide y el Bluebird escribe.
+
+**Interruptor:** `Gala.PAX_POR_BLUEBIRD` en false = solo el teclado Bluetooth, como en la v507.
+
+**Cómo se comprueba:** `PaxBluebirdTest` (nueva, 5 pruebas: el pedido y la respuesta viajan igual; solo un pedido de
+ahora; solo con un lector que sabe; «Búsqueda de clientes» y su caja con los textos de las fotos, que el número quedó
+entero, que ya buscó; los textos); `compilar-local.py` completo. En el Bluebird: lo dice la ficha.

@@ -546,6 +546,15 @@ object Gala {
      */
     const val SIN_DEUDA_SOLO = true
 
+    /**
+     * v508 · «Mandar a la PAX» por el Bluebird: con un lector que lo sabe hacer,
+     * el número viaja por Firebase y el Bluebird lo escribe completo en
+     * «Búsqueda de clientes» y le da buscar (PaxBluebird, LectorBanco,
+     * FichaPaxGala). Sin respuesta, el teclado Bluetooth si ya está listo.
+     * false = solo el teclado Bluetooth, como en la v507. PLAN-GALA §55.
+     */
+    const val PAX_POR_BLUEBIRD = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */

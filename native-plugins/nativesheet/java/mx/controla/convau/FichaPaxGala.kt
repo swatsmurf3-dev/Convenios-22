@@ -41,6 +41,14 @@ import androidx.core.content.ContextCompat
  * va lo último que pasó (alPaso), y si la PAX no se pudo guardar, se dice.
  *
  * QUÉ SE ESCRIBE y todos los textos: TecladoPax (nucleo, JUnit).
+ *
+ * v508 · POR EL BLUEBIRD (Gala.PAX_POR_BLUEBIRD): si el gestor tiene el lector
+ * en un Bluebird que lo sabe hacer (PaxBluebird.hayLector), el número viaja
+ * por Firebase y el Bluebird lo escribe completo en «Búsqueda de clientes» y
+ * le da buscar; aquí se espera su respuesta (PaxBluebird.ESPERA_MS). Sin
+ * respuesta, o si la caja no aceptó el número, va con el teclado Bluetooth,
+ * solo si ya está listo (permisos, Bluetooth y la PAX vinculada): no se abre
+ * el panel de la primera vez por eso. PLAN-GALA.md §55.
  */
 class FichaPaxGala(
     private val hoja: ClienteSheet,
@@ -68,6 +76,10 @@ class FichaPaxGala(
     private var visibleHasta = 0L
     private var ultimoPaso: String? = null
     private val cuenta = Runnable { pintarCuenta() }
+
+    /** v508 · El pedido al Bluebird que se está esperando (null: ninguno). */
+    private var pedidoId: String? = null
+    private val sinRespuesta = Runnable { alNoContestar() }
 
     // ═════════════════════════════════════════════════════════════════
     // MONTAJE Y PINTADO
@@ -121,10 +133,13 @@ class FichaPaxGala(
         TecladoPaxSesion.atender(this)
     }
 
-    /** Al pintar la ficha: el botón sale si hay número y el celular puede ser teclado (Android 9 o más). */
+    /**
+     * Al pintar la ficha: el botón sale si hay número y el celular puede ser teclado (Android 9 o más)
+     * o, v508, si hay un lector en el Bluebird que escribe el número.
+     */
     fun pintar(numCliente: String) {
         digitos = TecladoPax.digitos(numCliente)
-        val hay = PaxBluetooth.puede() && digitos.isNotEmpty()
+        val hay = digitos.isNotEmpty() && (PaxBluetooth.puede() || porBluebird())
         boton.visibility = if (hay) View.VISIBLE else View.GONE
         tarjeta.layoutParams = tarjeta.layoutParams.apply { height = dp(if (hay) 240f else 182f) }
     }
@@ -149,6 +164,11 @@ class FichaPaxGala(
         if (mandando) return
         if (digitos.isEmpty()) {
             avisar(TecladoPax.SIN_NUMERO, true)
+            return
+        }
+        // v508 · Con un lector en el Bluebird que lo sabe hacer, por ahí.
+        if (porBluebird()) {
+            mandarPorBluebird()
             return
         }
         if (!PaxBluetooth.puede()) {
@@ -214,6 +234,104 @@ class FichaPaxGala(
         pintarBoton()
         try { alMandar() } catch (err: Throwable) { Traza.anota("FichaPaxGala.alMandar", err) }
         t.mandar(digitos, direccion)
+    }
+
+    // ═════════════════════════════════════════════════════════════════
+    // v508 · POR EL BLUEBIRD
+    // ═════════════════════════════════════════════════════════════════
+
+    private fun porBluebird(): Boolean =
+        Gala.PAX_POR_BLUEBIRD && Gala.LECTOR_BANCO && PaxBluebird.hayLector(LecturaPaxNube.lector())
+
+    private fun mandarPorBluebird() {
+        mandando = true
+        pintarBoton()
+        try { alMandar() } catch (err: Throwable) { Traza.anota("FichaPaxGala.alMandar", err) }
+        val (id, motivo) = LecturaPaxNube.pedirTecleo(digitos)
+        if (id == null) {
+            // No se pudo ni pedir: con el teclado si está listo.
+            siguienteConTeclado(PaxBluebird.noSePudo(motivo))
+            return
+        }
+        pedidoId = id
+        FirebaseNativeBridge.alCambiarNodo(LecturaPax.NODO, QUIEN) { raiz.post { revisarRespuesta() } }
+        raiz.postDelayed(sinRespuesta, PaxBluebird.ESPERA_MS)
+    }
+
+    /** Cambió `lecturaPax`: ¿ya contestó el Bluebird este pedido? */
+    private fun revisarRespuesta() {
+        val id = pedidoId ?: return
+        val r = LecturaPaxNube.respuestaTecleo(id) ?: return
+        terminarPedido()
+        when {
+            r.ok -> {
+                mandando = false
+                pintarBoton()
+                boton.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                avisar(r.motivo, false)
+            }
+            r.conTeclado -> siguienteConTeclado(r.motivo)
+            else -> {
+                mandando = false
+                pintarBoton()
+                avisar(r.motivo, true)
+            }
+        }
+    }
+
+    /** El Bluebird no contestó a tiempo (sin internet, con el lector apagado o con otra versión). */
+    private fun alNoContestar() {
+        if (pedidoId == null) return
+        terminarPedido()
+        if (tecladoListo()) {
+            avisar(PaxBluebird.noContesto(true), false)
+            mandarConTeclado()
+        } else {
+            mandando = false
+            pintarBoton()
+            avisar(PaxBluebird.noContesto(false), true)
+        }
+    }
+
+    /** El Bluebird no pudo: con el teclado si ya está listo; si no, se dice por qué. */
+    private fun siguienteConTeclado(motivo: String) {
+        if (tecladoListo()) {
+            avisar(PaxBluebird.conTeclado(motivo), false)
+            mandarConTeclado()
+        } else {
+            mandando = false
+            pintarBoton()
+            avisar(motivo, true)
+        }
+    }
+
+    /** Ya no se espera: se suelta el nodo y se quita el pedido (el Bluebird ya no lo atiende). */
+    private fun terminarPedido() {
+        pedidoId = null
+        raiz.removeCallbacks(sinRespuesta)
+        FirebaseNativeBridge.alCambiarNodo(LecturaPax.NODO, QUIEN) { }
+        LecturaPaxNube.quitarPedido()
+    }
+
+    /** El teclado Bluetooth ya está listo sin pedirle nada a Android: permisos, Bluetooth prendido y la PAX vinculada. */
+    private fun tecladoListo(): Boolean = try {
+        PaxBluetooth.puede() && !PaxBluetooth.faltanPermisos(ctx) && PaxBluetooth.prendido(ctx) &&
+            PaxBluetooth.recordada(ctx)?.let { PaxBluetooth.vinculada(ctx, it.first) } == true
+    } catch (err: Throwable) {
+        Traza.anota("FichaPaxGala.tecladoListo", err)
+        false
+    }
+
+    private fun mandarConTeclado() {
+        val pax = PaxBluetooth.recordada(ctx)
+        if (pax == null) {
+            mandando = false
+            pintarBoton()
+            avisar(TecladoPax.ANTES_DE_VISIBLE, true)
+            return
+        }
+        mandando = false
+        mandar(pax.first)
     }
 
     // ═════════════════════════════════════════════════════════════════
@@ -371,6 +489,8 @@ class FichaPaxGala(
      */
     fun alParar() {
         raiz.removeCallbacks(cuenta)
+        // v508 · Si se esperaba al Bluebird, ya no: el pedido se quita.
+        if (pedidoId != null) terminarPedido()
         if (!Gala.PAX_CONECTADA || panel.visibility == View.VISIBLE) TecladoPaxSesion.soltar()
         TecladoPaxSesion.dejar(this)
         if (mandando) {
@@ -383,5 +503,10 @@ class FichaPaxGala(
             pintarEstado(TecladoPax.finEspera(ultimoPaso), error = false, anunciar = false)
             pintarVisible(true)
         }
+    }
+
+    private companion object {
+        /** v508 · Con qué nombre se engancha a `lecturaPax` mientras espera al Bluebird. */
+        const val QUIEN = "fichaPax"
     }
 }

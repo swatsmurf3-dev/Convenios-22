@@ -3,6 +3,7 @@ package mx.controla.convau
 import android.accessibilityservice.AccessibilityService
 import android.graphics.Rect
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -32,6 +33,11 @@ import kotlin.math.min
  * queda amarrado a una app que cambió de nombre).
  *
  * SOLO LEE, NUNCA TOCA: no aprieta nada ni escribe en la app del banco.
+ * v508 · Con una sola excepción (Gala.PAX_POR_BLUEBIRD): cuando el gestor toca
+ * «Mandar a la PAX» en su celular, escribe ese número en la caja «Nombre o
+ * C.U.» de «Búsqueda de clientes» y le da buscar (PaxBluebird), lo mismo que
+ * hacía el teclado Bluetooth. Solo en esa pantalla, que el gestor tiene
+ * abierta: no navega ni toca nada más.
  *
  * QUÉ HACE CON LO LEÍDO: lo sube a `lecturaPax/pantallas/<clave>` con la hora
  * del servidor (LecturaPaxNube.subir). El celular lo junta para el cliente
@@ -87,6 +93,9 @@ class LectorBanco : AccessibilityService() {
     /** Lo último que se subió como «visto sin reconocer» (para no subirlo dos veces). */
     private var vistoSubido = 0
 
+    /** v508 · El último pedido de «Mandar a la PAX» que se atendió (cada uno se escribe una sola vez). */
+    private var pedidoAtendido: String? = null
+
     // Lo que cuenta el latido.
     private var avisos = 0L
     private var lecturas = 0L
@@ -102,6 +111,10 @@ class LectorBanco : AccessibilityService() {
         try {
             LecturaPaxNube.prepararLector(applicationContext)
             latido(forzar = true)
+            // v508 · Los pedidos de «Mandar a la PAX» llegan por el mismo nodo.
+            if (Gala.PAX_POR_BLUEBIRD) {
+                FirebaseNativeBridge.alCambiarNodo(LecturaPax.NODO, QUIEN_PEDIDO) { manos.post { atenderPedido() } }
+            }
         } catch (err: Throwable) {
             Traza.anota("LectorBanco.conectar", err)
         }
@@ -132,8 +145,167 @@ class LectorBanco : AccessibilityService() {
     override fun onInterrupt() = Unit
 
     override fun onDestroy() {
+        try { FirebaseNativeBridge.alCambiarNodo(LecturaPax.NODO, QUIEN_PEDIDO) { } } catch (err: Throwable) {
+            Traza.anota("LectorBanco.soltarPedidos", err)
+        }
         manos.removeCallbacksAndMessages(null)
         super.onDestroy()
+    }
+
+    // ── v508 · «Mandar a la PAX» por el Bluebird ─────────────────────
+
+    /** Un pedido del celular: si es nuevo y de ahora, se escribe el número (PaxBluebird). */
+    private fun atenderPedido() {
+        if (!Gala.PAX_POR_BLUEBIRD) return
+        try {
+            val valor = FirebaseNativeBridge.nodo(LecturaPax.NODO)?.valor
+            val p = PaxBluebird.pedido(valor) ?: return
+            if (p.id == pedidoAtendido) return
+            pedidoAtendido = p.id
+            if (PaxBluebird.vencido(p, LecturaPax.lectorMs(valor))) return
+            escribirNumero(p)
+        } catch (err: Throwable) {
+            Traza.anota("LectorBanco.pedido", err)
+        }
+    }
+
+    /**
+     * El número en la caja «Nombre o C.U.» de «Búsqueda de clientes», completo y de una vez; se revisa
+     * que quedó entero y se le da buscar. Solo ahí: en otra pantalla no se escribe nada y se dice.
+     */
+    private fun escribirNumero(p: PaxBluebird.Pedido) {
+        fun contestar(ok: Boolean, motivo: String, conTeclado: Boolean = false) =
+            LecturaPaxNube.responder(PaxBluebird.Respuesta(p.id, ok, false, conTeclado, motivo))
+        val raiz = try { rootInActiveWindow } catch (err: Throwable) {
+            Traza.anota("LectorBanco.raizPedido", err)
+            null
+        }
+        if (raiz == null) {
+            contestar(false, PaxBluebird.SIN_PANTALLA, conTeclado = true)
+            return
+        }
+        val cajas = ArrayList<AccessibilityNodeInfo>()
+        try {
+            val pk = raiz.packageName?.toString()
+            if (pk == null || pk == packageName || pk in LecturaPax.NO_SE_LEEN) {
+                contestar(false, PaxBluebird.OTRA_APP)
+                return
+            }
+            if (!PaxBluebird.esBusqueda(textosYCajas(raiz, cajas))) {
+                contestar(false, PaxBluebird.NO_ES_BUSQUEDA)
+                return
+            }
+            val i = PaxBluebird.elegirCaja(cajas.map { PaxBluebird.Caja(it.text?.toString(), pista(it), it.isFocused) })
+            if (i == null) {
+                contestar(false, PaxBluebird.SIN_CAJA, conTeclado = true)
+                return
+            }
+            val caja = cajas[i]
+            if (!caja.isFocused && !caja.performAction(AccessibilityNodeInfo.ACTION_FOCUS)) {
+                caja.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            }
+            val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, p.digitos) }
+            if (!caja.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) {
+                contestar(false, PaxBluebird.NO_ACEPTO, conTeclado = true)
+                return
+            }
+            if (!entero(caja, p.digitos)) {
+                caja.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+                if (!entero(caja, p.digitos)) {
+                    contestar(false, PaxBluebird.NO_QUEDO, conTeclado = true)
+                    return
+                }
+            }
+            val antes = textosDe(raiz)
+            val pidio = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                caja.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
+            if (!pidio) {
+                contestar(true, PaxBluebird.ESCRITO_SIN_BUSCAR)
+                return
+            }
+            manos.postDelayed({ comprobarBusqueda(p, antes) }, PaxBluebird.VER_BUSQUEDA_MS)
+        } catch (err: Throwable) {
+            Traza.anota("LectorBanco.escribirNumero", err)
+            contestar(false, PaxBluebird.noSePudo(err.javaClass.simpleName + ": " + (err.message ?: "")), conTeclado = true)
+        } finally {
+            for (c in cajas) soltar(c)
+            soltar(raiz)
+        }
+    }
+
+    /** Tras darle buscar: si la pantalla cambió, ya buscó; si no, que el gestor toque buscar en el Bluebird. */
+    private fun comprobarBusqueda(p: PaxBluebird.Pedido, antes: List<String>) {
+        val raiz = try { rootInActiveWindow } catch (err: Throwable) {
+            Traza.anota("LectorBanco.verBusqueda", err)
+            null
+        }
+        try {
+            val busco = PaxBluebird.yaBusco(antes, if (raiz == null) emptyList() else textosDe(raiz))
+            LecturaPaxNube.responder(
+                PaxBluebird.Respuesta(p.id, true, busco, false, if (busco) PaxBluebird.ESCRITO else PaxBluebird.ESCRITO_SIN_BUSCAR)
+            )
+        } catch (err: Throwable) {
+            Traza.anota("LectorBanco.verBusqueda", err)
+            LecturaPaxNube.responder(PaxBluebird.Respuesta(p.id, true, false, false, PaxBluebird.ESCRITO_SIN_BUSCAR))
+        } finally {
+            raiz?.let { soltar(it) }
+        }
+    }
+
+    /** Los textos de la pantalla (texto, pista o descripción de cada nodo) y las cajas donde se escribe (las suelta quien las pidió). */
+    private fun textosYCajas(raiz: AccessibilityNodeInfo, cajas: MutableList<AccessibilityNodeInfo>): List<String> {
+        val textos = ArrayList<String>()
+        anotar(raiz, textos)
+        val pila = ArrayDeque<AccessibilityNodeInfo>()
+        for (i in raiz.childCount - 1 downTo 0) raiz.getChild(i)?.let { pila.addLast(it) }
+        var vistos = 0
+        while (pila.isNotEmpty()) {
+            val n = pila.removeLast()
+            vistos++
+            var guardada = false
+            try {
+                if (vistos <= LecturaPax.MAX_NODOS) {
+                    anotar(n, textos)
+                    if (n.isEditable) {
+                        cajas.add(n)
+                        guardada = true
+                    }
+                    for (i in n.childCount - 1 downTo 0) n.getChild(i)?.let { pila.addLast(it) }
+                }
+            } catch (err: Throwable) {
+                Traza.anota("LectorBanco.cajas", err)
+            } finally {
+                if (!guardada) soltar(n)
+            }
+        }
+        return textos
+    }
+
+    /** Solo los textos de la pantalla, pedidos de nuevo a la app. */
+    private fun textosDe(raiz: AccessibilityNodeInfo): List<String> {
+        raiz.refresh()
+        val cajas = ArrayList<AccessibilityNodeInfo>()
+        return try {
+            textosYCajas(raiz, cajas)
+        } finally {
+            for (c in cajas) soltar(c)
+        }
+    }
+
+    /** El texto del nodo, su pista (la letra gris de una caja vacía) y su descripción. */
+    private fun anotar(n: AccessibilityNodeInfo, textos: MutableList<String>) {
+        n.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { textos.add(it) }
+        pista(n)?.let { textos.add(it) }
+        n.contentDescription?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { textos.add(it) }
+    }
+
+    private fun pista(n: AccessibilityNodeInfo): String? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) n.hintText?.toString()?.trim()?.takeIf { it.isNotEmpty() } else null
+
+    /** ¿La caja tiene el número entero? (se le vuelve a pedir su contenido a la app). */
+    private fun entero(caja: AccessibilityNodeInfo, digitos: String): Boolean {
+        caja.refresh()
+        return PaxBluebird.quedoEntero(caja.text?.toString(), digitos)
     }
 
     private fun leer() {
@@ -306,5 +478,8 @@ class LectorBanco : AccessibilityService() {
     private companion object {
         /** Cuántas apps distintas se recuerdan entre lectura y lectura (nunca crece sin fin). */
         const val MAX_APPS = 16
+
+        /** v508 · Con qué nombre se engancha a los pedidos de «Mandar a la PAX». */
+        const val QUIEN_PEDIDO = "lectorPedido"
     }
 }
