@@ -12,6 +12,7 @@ jobs:
     steps:
       - name: Probar funcion de produccion con datos ficticios
         run: |
+          node --input-type=module <<'NODE'
           const URL = 'https://magenta-chaja-f4a2b0.netlify.app/.netlify/functions/armar-prompt';
           const cases = [
             { id: 'primer-contacto', nombre: 'MARIO ALBERTO PRUEBA DEMO', monto: 518, etapa: 'visita', contexto: '', tono: 'media' },
@@ -58,5 +59,6 @@ jobs:
                 motivo: data?.final?.motivo ?? data?.error?.message ?? (!data ? raw.slice(0,300) : null)
               };
             } catch(e) { resultado.error = String(e?.message || e); }
-            console.log('CASO_RESULTADO ' + JSON.stringify(resultado));
+          console.log('CASO_RESULTADO ' + JSON.stringify(resultado));
           }
+          NODE
