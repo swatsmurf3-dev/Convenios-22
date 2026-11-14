@@ -1,5 +1,9 @@
 # Plan de mensajes · que el mensaje consiga el abono
 
+## Cambio vigente propuesto (14-nov-2026): redacción sin ejemplos
+
+El gestor rechazó explícitamente que Gemini parta de los textos del banco de la app. Se propone `netlify/lib/prompt-original.mjs`: datos verificados y situación -> intención de comunicación -> mensaje original, sin ejemplos ni cierre prefijado. `armar-prompt.mjs` deja de pasar por `ejemplos-angel.mjs`, `banco-angel.mjs` y el banco de recados en esta ruta, conservando el rollback `CONVAU_ORIGINALES=apagado`. Se probó con clientes ficticios y Gemini real por GitHub Actions; **no está habilitado en producción hasta fusionar la PR**. La revisión abandona las objeciones estilísticas heredadas de los ejemplos solo en esta ruta; mantiene reglas por hechos y legales. No añadir nuevos textos de ejemplo para corregir los fallos: usar el contexto del caso, el objetivo y diagnósticos comprobables.
+
 > Qué se busca con los mensajes de WhatsApp, cómo se va a mejorar el prompt y
 > en qué paso vamos. Cada versión que mueva un paso lo actualiza. Las reglas
 > de CLAUDE.md §11 (legal y tono) mandan sobre todo lo de aquí.

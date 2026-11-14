@@ -738,7 +738,8 @@ function vGestor(texto, g) {
     const rx = rxDe(x.src, x.flags);
     if (rx && rx.test(libre)) { const q = caso(rx); fallos.push('Eso no va: ' + String(x.txt || '') + (q ? ` (en tu mensaje: ${q})` : '')); }
   }
-  const lista = g.lista === 'doc' ? NO_DECIR_DOC_IA
+  // El motor original se valida por hechos y reglas explícitas; no por el vocabulario de los ejemplos.
+  const lista = g.original === true ? [] : g.lista === 'doc' ? NO_DECIR_DOC_IA
     : g.lista === 'recado' ? NO_DECIR_GESTOR_IA.filter(f => !f.recadoOk)
     : NO_DECIR_GESTOR_IA;
   // v466 · g.cambiosNoDecir: la corrección que va en lugar de la de siempre.
@@ -1019,7 +1020,7 @@ export function cifrasAutorizadasIA(...valores) {
   return [...new Set(out)];
 }
 
-function vCifras(cuerpo, permitirCifras, cifrasEsperadas) {
+function vCifras(cuerpo, permitirCifras, cifrasEsperadas, cuentaVerificada = '') {
   // ── CON MONTO ACTIVADO TAMBIÉN SE VERIFICA ─────────────────────────
   // Hasta v141 esta función devolvía "pasa" en cuanto el checkbox de monto
   // estaba encendido — justo en el único caso donde una cifra equivocada
@@ -1082,7 +1083,12 @@ function vCifras(cuerpo, permitirCifras, cifrasEsperadas) {
   // v429: también con «#» delante («(#01-01-08624-0081426)», como vienen las
   // cuentas de Angel): sin él, todo mensaje sin monto quedaba con este crítico,
   // y la segunda vuelta no podía arreglarlo (la cuenta es una frase fija).
-  const cuerpoSinFolio = String(cuerpo || '').replace(/\(\s*#?\s*[\d][\d\s.\-–—/]*\)/g, '( )');
+  // Solo en la ruta original, exime el folio exacto comprobado por el código
+  // aunque Gemini no lo ponga entre paréntesis. No exime ninguna cifra distinta.
+  const cuenta = String(cuentaVerificada || '').trim();
+  const sinCuentaExacta = /^#?[\d\s.\-–—/]+$/.test(cuenta) && cuenta.replace(/\D/g,'').length >= 8
+    ? String(cuerpo || '').split(cuenta).join(' ') : String(cuerpo || '');
+  const cuerpoSinFolio = sinCuentaExacta.replace(/\(\s*#?\s*[\d][\d\s.\-–—/]*\)/g, '( )');
 
   if (/\$\s?\d/.test(cuerpoSinFolio)) hallazgos.push('signo $ con cifra');
   // Números de 3+ dígitos o con separador de miles: casi siempre un monto.
@@ -1380,7 +1386,7 @@ function vCierre(cuerpoCrudo) {
   // ("me avise"). Se revisaron los 4 pools completos contra este mismo
   // hueco: comente, conteste y diga (usado 4 veces) tenían la misma
   // grieta, así que entran los cuatro, no solo el que se vio primero.
-  const pide = /\?/.test(ultima) || /(d[íi]game|\bdiga\b|av[íi]seme|\bavise\b|escr[íi]bame|conf[íi]rmeme|resp[óo]ndame|m[áa]ndeme|env[íi]eme|acl[áa]reme|\baclare\b|d[íi]gale|le marco|me\s+marque|me\s+busque|me\s+llame|se\s+comunique|me confirma|qu[ée] le parece|le llamo|solicito|le solicito|quedo a la espera|quedo al pendiente|quedo pendiente|necesito su respuesta|indicando|indique|comunique|comunicar|manifieste|confirme|\bcomente\b|\bconteste\b|dar cumplimiento|con qu[ée] cantidad|qu[ée] cantidad|cu[áa]nto|plat[ií](?:c|qu)|cu[ée]nt(?:e|ame)|h[áa]game\s+saber|(?:saber|entender|conocer|escuchar)\s+(?:de\s+usted\s+)?(?:qu[ée]|c[óo]mo))/i.test(ultima);
+  const pide = /\?/.test(ultima) || /\b(?:quedo\s+atento\s+a\s+su\s+respuesta|le\s+consulto\s+si|quisiera\s+saber\s+si|le\s+encargo(?:\s+mucho)?\s+que|podr[ií]a\s+confirmar|me\s+gustar[ií]a\s+saber\s+si|le\s+pido\s+que|comp[aá]rtame)\b/i.test(ultima) || /(d[íi]game|\bdiga\b|av[íi]seme|\bavise\b|escr[íi]bame|conf[íi]rmeme|resp[óo]ndame|m[áa]ndeme|env[íi]eme|acl[áa]reme|\baclare\b|d[íi]gale|le marco|me\s+marque|me\s+busque|me\s+llame|se\s+comunique|me confirma|qu[ée] le parece|le llamo|solicito|le solicito|quedo a la espera|quedo al pendiente|quedo pendiente|necesito su respuesta|indicando|indique|comunique|comunicar|manifieste|confirme|\bcomente\b|\bconteste\b|dar cumplimiento|con qu[ée] cantidad|qu[ée] cantidad|cu[áa]nto|plat[ií](?:c|qu)|cu[ée]nt(?:e|ame)|h[áa]game\s+saber|(?:saber|entender|conocer|escuchar)\s+(?:de\s+usted\s+)?(?:qu[ée]|c[óo]mo))/i.test(ultima);
   return pide
     ? res('cierre', 'aviso', true)
     : res('cierre', 'aviso', false, 'La última línea no pide nada concreto.');
@@ -1472,6 +1478,24 @@ function vRepeticion(cuerpo, previos) {
     : res('repeticion', 'aviso', true);
 }
 
+// Diagnóstico de calidad de los mensajes originales. Nunca emplea ejemplos
+// del banco ni invalida un texto solo por estilo: informa qué volvió a sonar
+// administrativo para seguir mejorando las instrucciones y el modelo.
+function vOriginalEstilo(cuerpo, gestor) {
+  if (!gestor || gestor.original !== true) return res('original_estilo', 'aviso', true, 'No aplica.');
+  const s = String(cuerpo || '');
+  const formas = [
+    { rx: /\b(?:estatus|actualizar\s+(?:el|su)\s+registro|sistema|conocer\s+su\s+postura|c[oó]mo\s+proceder)\b/i, nombre: 'trámite interno' },
+    { rx: /\b(?:tomando\s+en\s+cuenta|considerando\s+que|en\s+el\s+transcurso\s+del\s+d[ií]a|sabiendo\s+que)\b/i, nombre: 'conector burocrático' },
+    { rx: /\b(?:quedo\s+atento|quedo\s+a\s+la\s+espera|agradezco\s+de\s+antemano)\b/i, nombre: 'despedida genérica' },
+    { rx: /\b(?:quer[ií]a\s+consultarle\s+si\s+existe\s+la\s+posibilidad|le\s+contacto\s+(?:directamente\s+)?respecto|de\s+parte\s+del\s+[aá]rea\s+de)\b/i, nombre: 'formulación rebuscada' },
+  ];
+  const halladas = formas.filter(f => f.rx.test(s)).map(f => f.nombre);
+  return halladas.length
+    ? res('original_estilo', 'aviso', false, 'Suena poco natural: ' + halladas.join(', ') + '. No es un fallo de monto o seguridad.')
+    : res('original_estilo', 'aviso', true);
+}
+
 // ───────────────────────────────────────────────────────────────────────────
 // 4. API PÚBLICA
 // ───────────────────────────────────────────────────────────────────────────
@@ -1509,7 +1533,8 @@ export function validarSalidaIA(texto, opciones) {
 
   if (base.pasa) {
     resultados.push(vTuteo(n));
-    resultados.push(vCifras(cuerpo, !!o.permitirCifras, o.cifrasEsperadas));
+    resultados.push(vCifras(cuerpo, !!o.permitirCifras, o.cifrasEsperadas,
+      o.gestor && o.gestor.original === true ? o.gestor.cuentaVerificada : ''));
     resultados.push(vFormulas(n, contexto, esDocumentoFormalIA(cuerpo)));
     resultados.push(vMontoUsado(cuerpo, o));
     resultados.push(vTerceros(n));
@@ -1530,6 +1555,7 @@ export function validarSalidaIA(texto, opciones) {
       ? res('cierre', 'aviso', true, 'No aplica: el recado de cierre no pide nada.') : vCierre(cuerpo));
     resultados.push(vLongitud(cuerpo, o.lineasEsperadas));
     resultados.push(vRepeticion(cuerpo, o.previos));
+    if (o.gestor && o.gestor.original === true) resultados.push(vOriginalEstilo(cuerpo, o.gestor));
     resultados.push(vPegado(cuerpo, o.notaOferta));
     if (o.gestor && typeof o.gestor === 'object') resultados.push(vGestor(cuerpo, o.gestor));
     if (o.gestor && typeof o.gestor === 'object' && Number(o.gestor.v) >= 2) resultados.push(vGestorLargo(cuerpo, o.gestor));

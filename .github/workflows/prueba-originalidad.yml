@@ -1,0 +1,26 @@
+name: Validar mensajes originales sin ejemplos
+on:
+  pull_request:
+    paths:
+      - 'netlify/lib/prompt-original.mjs'
+      - 'netlify/functions/armar-prompt.mjs'
+      - 'herramientas/prueba-mensajes-originales.mjs'
+      - '.github/workflows/prueba-originalidad.yml'
+permissions:
+  contents: read
+jobs:
+  originales:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Sintaxis y ruta del servidor con datos DEMO
+        run: |
+          node --check netlify/lib/prompt-original.mjs
+          node --check netlify/functions/armar-prompt.mjs
+          node herramientas/prueba-mensajes-originales.mjs
+      - name: Gemini real y guardrail del branch con datos DEMO
+        run: node herramientas/prueba-mensajes-originales.mjs --real

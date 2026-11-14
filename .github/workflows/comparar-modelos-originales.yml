@@ -1,0 +1,22 @@
+name: Comparar calidad de modelos Gemini
+on:
+  pull_request:
+    paths:
+      - 'herramientas/comparar-modelos-originales.mjs'
+      - '.github/workflows/comparar-modelos-originales.yml'
+      - 'www/ia-nucleo.js'
+permissions:
+  contents: read
+jobs:
+  comparar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Sintaxis
+        run: node --check herramientas/comparar-modelos-originales.mjs
+      - name: A/B con Gemini real y clientes ficticios
+        run: node herramientas/comparar-modelos-originales.mjs

@@ -338,6 +338,8 @@ nuevos y su zona: `herramientas/archivos-del-banco.md`.**
 
 ## 11. Legal y generador de mensajes
 
+**Decisión posterior, 14-nov-2026 (reemplaza la imitación de ejemplos de v460/v483):** los mensajes nuevos NO se basan en los 60 textos del banco, los 31 recados ni few-shots. Gemini redacta con libertad desde los datos reales del cliente, la intención elegida y los límites legales; no hay aperturas ni cierres copiados. `netlify/lib/prompt-original.mjs` gobierna el nuevo camino de `armar-prompt.mjs`; el banco previo queda solo como ruta antigua al desactivar `CONVAU_ORIGINALES`. Las reglas de montos, PAX, contacto a terceros, notas, horario y revisión siguen obligatorias. No volver a introducir ejemplos como fuente de redacción sin nueva decisión del gestor.
+
 - Horario de contacto: **8:00–21:00** (CONDUSEF, DOF 14-oct-2022).
 - Solo se contacta o presiona a **deudor, aval u obligado solidario**.
   `RefPersoCobza` (referencias personales) **no entra al generador de

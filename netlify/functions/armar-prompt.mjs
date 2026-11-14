@@ -315,6 +315,8 @@ import { RECADOS_BANCO, armarRecadoBanco, entradaParaElModelo, variedadSinNombre
 // lo apaga para las herramientas): apagado, la v459 byte por byte (los
 // bancos primero, sin modelo).
 import { IA_CON_EJEMPLOS, armarGestorConEjemplos, PALANCA_ANGEL_EJ, seguimientoDelModelo, variedadConEjemplos } from '../lib/ejemplos-angel.mjs';
+// Ruta de cobro original: sin ejemplos ni banco, con reversión por CONVAU_ORIGINALES=apagado.
+import { MENSAJES_ORIGINALES, armarOriginalIA } from '../lib/prompt-original.mjs';
 // res.ok antes de res.json() (CLAUDE.md §9), con los ejemplos: una página HTML
 // de error (Netlify, Google) se leía como «SyntaxError…» sin su código, y el
 // respaldo necesita el motivo. Apagado, la lectura de la v459.
@@ -1770,7 +1772,7 @@ export const handler = async (event) => {
   // arma (null y el motivo) y el camino de la v459 de abajo da el aviso. Si no
   // aplica o lanza, el recado de la v459 (el error, en el diagnóstico).
   let planRecado = null, planRecadoError = '';
-  if (IA_CON_EJEMPLOS && RECADOS_BANCO && PROMPT_V3 && esRecadoEntrada(entrada)) {
+  if (!MENSAJES_ORIGINALES && IA_CON_EJEMPLOS && RECADOS_BANCO && PROMPT_V3 && esRecadoEntrada(entrada)) {
     try { planRecado = planDelRecado(entrada, { crudo: delCrudo ? delCrudo.crudo : null }); }
     catch (e) { planRecado = null; planRecadoError = String((e && e.message) || e || 'error desconocido'); }
   }
@@ -1787,7 +1789,8 @@ export const handler = async (event) => {
     // armarGestorIA tal cual). El crudo trae el historial con fechas: primer
     // mensaje o seguimiento.
     // v460 (fase 2): en el recado, con su plan (promptRecadoAngel).
-    prompts = (PROMPT_V3 && armarGestorConEjemplos(entradaParaElModelo(entrada), { crudo: delCrudo ? delCrudo.crudo : null, recado: planRecado })) || promptsDelCrudo || armador(entrada);
+    prompts = (PROMPT_V3 && MENSAJES_ORIGINALES && armarOriginalIA(entradaParaElModelo(entrada)))
+      || (PROMPT_V3 && armarGestorConEjemplos(entradaParaElModelo(entrada), { crudo: delCrudo ? delCrudo.crudo : null, recado: planRecado })) || promptsDelCrudo || armador(entrada);
     if (planRecadoError && prompts && !prompts.ejemplosError) prompts = { ...prompts, ejemplosError: 'el plan del recado: ' + planRecadoError };
   } catch (e) {
     // Un fallo aquí NO debe dejar al gestor sin mensaje: el teléfono
@@ -1809,7 +1812,7 @@ export const handler = async (event) => {
   // v432 · El banco de Angel: solo en el modo final y en solo_prompt. Si
   // lanza, el camino de la v431 sigue entero y el error viaja.
   let banco = null, bancoError = '';
-  if (BANCO_ANGEL && PROMPT_V3 && (entrada.final === true || entrada.solo_prompt)) {
+  if (!MENSAJES_ORIGINALES && BANCO_ANGEL && PROMPT_V3 && (entrada.final === true || entrada.solo_prompt)) {
     try {
       // v460: con los ejemplos de Angel este banco es el respaldo: reconoce
       // además el seguimiento que escribió el modelo (los sellos de su
@@ -1866,7 +1869,7 @@ export const handler = async (event) => {
   // v460: con el plan del recado, su banco ya se calculó (planRecado.respaldo)
   // y no va primero: es el respaldo.
   let recado = null, recadoAviso = '';
-  if (RECADOS_BANCO && PROMPT_V3 && !banco && !planRecado && (entrada.final === true || entrada.solo_prompt)) {
+  if (!MENSAJES_ORIGINALES && RECADOS_BANCO && PROMPT_V3 && !banco && !planRecado && (entrada.final === true || entrada.solo_prompt)) {
     const porque = {};
     try {
       recado = armarRecadoBanco(entrada, { crudo: delCrudo ? delCrudo.crudo : null, porque });
