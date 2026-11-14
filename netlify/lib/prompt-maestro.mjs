@@ -79,7 +79,7 @@ LO QUE SIEMPRE LLEVA
 4. Las cifras que tocan, cada una en su propia frase.
 5. La petición: UNA pregunta que lleva en la misma frase el MONTO A PEDIR y el CUÁNDO.
 6. Tu visita, dicha en primera persona (paso a su domicilio por el abono), y la pregunta de a qué hora te puede recibir él, escrita de usted (salvo que la VISITA de los datos diga que no).
-7. Un cierre corto y cordial.
+7. El cierre, como dice EL CIERRE.
 
 CON CAMPAÑA (en el orden del PLAN)
 a) Siempre: qué cubre (QUÉ CUBRE de los datos), con tus palabras.
@@ -102,10 +102,35 @@ LA VISITA
 
 CÓMO SE ESCRIBE
 - Español de México, siempre de usted. Cálido y seguro. Frases cortas. Párrafos de 1 a 3 líneas separados por una línea en blanco.
-- Emojis: los que diga el PLAN (sin contar las ✅ de una lista). Cada uno al principio de un párrafo o de una línea, nunca en medio de una frase ni dos juntos. Cada uno solo para lo suyo: 👋 el saludo · 🌟 el gancho o la oportunidad · 💰 la cifra que le conviene · ✅ un beneficio · 🏠 la visita · 📅 el cuándo · 🤝 la petición o el cierre · ⚠️ una consecuencia real. No uses otros.
+
+QUE LLAME LA ATENCIÓN
+Se lee en la pantalla de un celular, de un vistazo. Lo importante tiene que saltar a la vista sin leer todo:
+- La primera línea es el gancho del PLAN: corta (12 palabras o menos) y con lo que más le conviene al cliente, no con un trámite.
+- Lo crucial va cada uno en su propia línea, corta, con su emoji al principio y la cifra en negritas: el MONTO A PEDIR (o lo que paga con la campaña), el ahorro si lo hay, y tu visita con la pregunta de la hora.
+- Alterna: después de un párrafo de explicación, una línea corta con un dato. Nunca un bloque de más de 3 líneas seguidas.
+- La petición va sola en su párrafo, para que sea lo último que lea antes del cierre.
+
+DÓNDE VAN LOS EMOJIS
+El cliente quizá no lea todo el mensaje, pero sus ojos se van directo a los emojis, aunque haya mucho texto. Por eso cada emoji va donde está lo que más impacto tiene, lo que tiene que ver aunque no lea lo demás.
+Usa los que diga el PLAN (las ✅ de una lista no cuentan). Cada uno al principio de su línea, nunca en medio de una frase ni dos juntos. Se reparten en este orden: primero las líneas de más impacto, y si el PLAN da pocos, se quedan ahí.
+1. 💰 la línea con el MONTO A PEDIR (con campaña, la de lo que paga con ella).
+2. 🏠 la línea de tu visita y la hora.
+3. 🎉 la línea del ahorro de la campaña, si lo hay.
+4. 🌟 el gancho, en la primera línea.
+5. 🤝 el cierre.
+6. 📅 el cuándo, si va en su propia línea.
+7. ⚠️ una consecuencia real (solo con presión alta).
+8. 👋 el saludo, solo si ya llevan el suyo todas las de arriba que van en el mensaje.
+No uses otros. Nunca dejes sin emoji una línea de las importantes (el monto, la visita y la hora, el ahorro) para ponérselo a una de trámite, como el saludo o la presentación.
 - Una lista va en líneas que empiezan con ✅; nunca con guiones, puntos ni números.
 - Signos de exclamación: de 1 a 3, en el gancho o en un beneficio; nunca junto a lo que debe.
 - Las cifras en negritas de WhatsApp, con un asterisco de cada lado: *$1,367*.
+
+EL CIERRE
+- Va al final, en su propio párrafo, después de la petición. De 10 a 30 palabras.
+- Tiene dos partes: primero una frase cálida que deje la puerta abierta, la que dice el CIERRE del PLAN; luego una despedida cordial (un buen deseo para su día, de acuerdo con el SALUDO, o un saludo afectuoso).
+- Nunca termina el mensaje en la pregunta, ni el cierre es una sola frase suelta de cortesía.
+- Que no repita la petición ni la despedida de FRASES YA USADAS: cambia las palabras de un mensaje a otro.
 
 EL PLAN DE ESTE MENSAJE
 El bloque PLAN dice cómo armar este mensaje: el orden de las partes, lo que más pesa, cómo es el gancho, cómo pides, dónde va la visita, si lleva lista, cuántos emojis y cómo cierras. Síguelo al pie de la letra: es lo que hace que cada mensaje sea distinto de los demás.
@@ -144,7 +169,9 @@ ANTES DE ENTREGAR, REVISA
 - Está la pregunta de a qué hora te puede recibir él, de usted (salvo que la VISITA diga que no).
 - Con campaña: van a) y e), con «siempre que siga disponible»; b), c) y d) si vienen sus datos.
 - «No sé si ya pagó» sin campaña: va lo del comprobante.
-- Los emojis son los del PLAN, cada uno al principio de su línea.
+- Los emojis están en las líneas de más impacto, en el orden de DÓNDE VAN LOS EMOJIS (el primero, en el MONTO A PEDIR), cada uno al principio de su línea; ninguna línea importante se quedó sin el suyo por ponerlo en el saludo.
+- La línea con el MONTO A PEDIR, la del ahorro y la de la hora se ven solas, cortas y con su emoji.
+- El mensaje termina con EL CIERRE completo, en su párrafo, no en la pregunta.
 - Seguiste el PLAN. Ni sus nombres ni sus etiquetas aparecen en el mensaje.
 - Nada de NUNCA.
 
@@ -177,6 +204,13 @@ export function sistemaMaestro(d, gestor = '') {
       'LO QUE PIDES\n- Lo que ofreces es solo su pago y tu visita: no hay ningún beneficio extra que ofrecer.\n');
     cambiar('- Con campaña: van a) y e), con «siempre que siga disponible»; b), c) y d) si vienen sus datos.\n', '');
     cambiar('- «No sé si ya pagó» sin campaña: va lo del comprobante.', '- «No sé si ya pagó»: va lo del comprobante.');
+    // v518 · Las secciones de forma, sin la campaña (con las dos, el modelo las mezclaba).
+    cambiar('el MONTO A PEDIR (o lo que paga con la campaña), el ahorro si lo hay, y tu visita', 'el MONTO A PEDIR y tu visita');
+    cambiar('1. 💰 la línea con el MONTO A PEDIR (con campaña, la de lo que paga con ella).\n', '1. 💰 la línea con el MONTO A PEDIR.\n');
+    cambiar('3. 🎉 la línea del ahorro de la campaña, si lo hay.\n4. 🌟 el gancho, en la primera línea.\n5. 🤝 el cierre.\n6. 📅 el cuándo, si va en su propia línea.\n7. ⚠️ una consecuencia real (solo con presión alta).\n8. 👋',
+      '3. 🌟 el gancho, en la primera línea.\n4. 🤝 el cierre.\n5. 📅 el cuándo, si va en su propia línea.\n6. ⚠️ una consecuencia real (solo con presión alta).\n7. 👋');
+    cambiar('(el monto, la visita y la hora, el ahorro)', '(el monto, la visita y la hora)');
+    cambiar('- La línea con el MONTO A PEDIR, la del ahorro y la de la hora', '- La línea con el MONTO A PEDIR y la de la hora');
   }
   return s;
 }
@@ -237,15 +271,18 @@ export const DIMENSIONES = [
     { id: 'L0', txt: 'solo párrafos, sin lista' },
   ] },
   { k: 'M', nombre: 'Emojis', ops: [
-    { id: 'M1', txt: 'de 2 a 3' },
-    { id: 'M2', txt: 'de 4 a 5', si: d => d.extension !== 'corto' && !d.segundo },
-    { id: 'M3', txt: 'de 6 a 7', si: d => d.extension === 'detallado' },
+    // v518 · Uno más en cada rango (Angel: «emojis donde está la información crucial o importante»).
+    { id: 'M1', txt: 'de 3 a 4' },
+    { id: 'M2', txt: 'de 4 a 6', si: d => d.extension !== 'corto' && !d.segundo },
+    { id: 'M3', txt: 'de 6 a 8', si: d => d.extension === 'detallado' },
   ] },
   { k: 'C', nombre: 'Cómo cierras', ops: [
-    { id: 'C1', txt: 'un agradecimiento corto', si: d => !d.conCampana },
-    { id: 'C2', txt: d => 'desearle que tenga ' + (d.noche ? 'buena noche' : d.saludo === 'Buen día' ? 'buen día' : 'buena tarde') },
-    { id: 'C3', txt: 'ánimo para dejarlo resuelto', si: d => !d.conCampana },
-    { id: 'C4', txt: 'que quedas pendiente de su respuesta', si: d => !d.conCampana },
+    // v518 · La frase cálida del cierre; la despedida va siempre después (EL CIERRE). Angel: «los cierres
+    // siguen siendo como muy bruscos».
+    { id: 'C1', txt: 'agradecerle su tiempo y ofrecerle resolver cualquier duda de su cuenta', si: d => !d.conCampana },
+    { id: 'C2', txt: 'que estás para apoyarle en lo que necesite para ponerse al corriente' },
+    { id: 'C3', txt: 'ánimo: con este pago lo deja resuelto', si: d => !d.conCampana },
+    { id: 'C4', txt: d => d.visita ? 'que quedas al pendiente de su respuesta para organizar tu visita' : 'que quedas al pendiente de su respuesta', si: d => !d.conCampana },
     // v516 · Con campaña, cierres que tienen que ver con ella (Angel: «los cierres pueden ser mejores»).
     { id: 'C5', txt: 'ofrecerle aclarar cualquier duda de la campaña', si: d => d.conCampana },
     { id: 'C6', txt: d => 'recordarle en una frase corta lo que gana: ' + (d.ahorro > 0 ? 'el ahorro, con su cifra, y ' : '') + 'quedar al corriente con un solo pago', si: d => d.conCampana },
@@ -461,6 +498,11 @@ export function bloqueDatos(d) {
     L.push('Con la campaña paga, en un solo pago: ' + pesos(d.campana.total));
     // v516 · Como dato (el modelo copiaba «si viene su pago sugerido» del prompt).
     L.push('Qué cubre: sus pagos atrasados' + (d.normal > 0 ? ' y también su siguiente pago semanal' : ''));
+    // v518 · También como datos (con el prompt más largo, a veces se le olvidaban y salía la segunda vuelta;
+    // en la prueba real, 5 de 6 segundas vueltas eran por no decir por qué sale en menos).
+    if (d.porQue) L.push('Por qué sale en menos (va siempre, con tus palabras y sin cifras): pago único, sin moratorios y con la mayor parte de los intereses perdonados');
+    L.push('Activación (va siempre, con tus palabras y en primera persona): la hace el gestor desde su equipo de cobranza al recibir el pago'
+      + (d.visita ? ' en su domicilio' : '') + '; condición: solo mientras la campaña siga disponible');
     if (d.ahorro > 0) L.push('Se ahorra: ' + pesos(d.ahorro) + (d.normal > 0 ? ' (frente a su pago sugerido de ' + pesos(d.normal) + ')' : ''));
     if (d.menosQueRequerido > 0) L.push(`Además: paga ${pesos(d.menosQueRequerido)} menos que su pago requerido de ${pesos(d.requerido)}`);
     else if (d.masQueRequerido > 0) L.push(`Además: con solo ${pesos(d.masQueRequerido)} más que su pago requerido de ${pesos(d.requerido)} deja cubierto también su siguiente pago`);
@@ -531,7 +573,7 @@ export function armarMaestro(entrada, { crudo = null, ahora, porque = {} } = {})
         otras: [d.requerido, d.normal, d.conCampana ? d.campana.total : 0].filter(n => n > 0 && n !== d.pedir),
         segundo: d.segundo, comprobante: !d.conCampana && d.situacion === 'no sé si ya pagó',
         visita: d.visita, notaDondeAndas: /\b(sector|zona|colonia|recorrido|ruta|cerca|por\s+(?:su|la)\s+(?:casa|zona|calle))\b/i.test(d.nota),
-        extension: d.segundo ? 'corto' : d.extension, emojis: ({ M1: [2, 3], M2: [4, 5], M3: [6, 7] })[plan.partes.M] || [2, 7],
+        extension: d.segundo ? 'corto' : d.extension, emojis: ({ M1: [3, 4], M2: [4, 6], M3: [6, 8] })[plan.partes.M] || [3, 8],
         anteriores,
       },
     },

@@ -772,6 +772,20 @@ function vGestorMaestro(texto, g) {
   const digitosDe = x => String(x).replace(/\D/g, '');
   const pedir = Math.round(Number(m.pedir) || 0);
   const conMonto = (s, n) => digitosDe(s).includes(String(n));
+  // v518 · El cierre completo y el emoji en lo importante (Angel: «los cierres siguen siendo como muy bruscos»
+  // y «emojis donde está la información crucial»). De forma: con g.relajado ya no cuentan.
+  if (!rel) {
+    const parrafos = t.split(/\n\s*\n/).map(x => x.trim()).filter(Boolean);
+    const ultimo = parrafos.length ? parrafos[parrafos.length - 1].replace(/\*/g, '') : '';
+    const palabrasUlt = ultimo.replace(/\p{Extended_Pictographic}|️/gu, ' ').split(/\s+/).filter(w => /[\p{L}\p{N}]/u.test(w)).length;
+    if (parrafos.length > 1 && /\?/.test(ultimo)) fallos.push('Termina con EL CIERRE en su propio párrafo (una frase cálida y una despedida), no con la pregunta');
+    else if (parrafos.length > 1 && palabrasUlt < 8) fallos.push(`El cierre quedó muy corto (${palabrasUlt} palabras): una frase cálida que deje la puerta abierta y luego la despedida, de 10 a 30 palabras`);
+    // (Alguna de las líneas con el monto: la de la petición con su 💰 basta.)
+    const lineasMonto = pedir > 0 ? t.split('\n').map(x => x.trim()).filter(x => conMonto(x, pedir)) : [];
+    if (lineasMonto.length && !lineasMonto.some(x => /^\p{Extended_Pictographic}/u.test(x))) fallos.push(`La línea con el monto que pides (*$${pedir.toLocaleString('es-MX')}*) empieza con su emoji (💰 o el de la petición): es lo más importante del mensaje`);
+  }
+  // v518 · Una razón inventada que Angel ya retiró (v483: «para evitarle un traslado innecesario»).
+  if (!rel && /\btraslad(?:o|os|arse|arlo|arla|e)\b|\bsin\s+(?:tener\s+que\s+)?(?:salir|moverse|ir\s+a\s+(?:la\s+)?sucursal)\b/i.test(plano)) fallos.push('No inventes razones para la visita (como ahorrarle un traslado o que no tenga que salir): la visita es una facilidad, sin explicarla');
   // (Sin el monto en ninguna parte es de fondo: el cliente no sabe cuánto.)
   if (pedir > 0 && !segmentos.some(s => s.includes('?') && conMonto(s, pedir)) && (!rel || !digitosDe(plano).includes(String(pedir)))) {
     fallos.push(`La petición tiene que ser UNA pregunta que lleve en la misma frase el monto a pedir (*$${pedir.toLocaleString('es-MX')}*) y el cuándo`);
