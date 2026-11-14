@@ -84,7 +84,7 @@ LO QUE SIEMPRE LLEVA
 CON CAMPAÑA (en el orden del PLAN)
 a) Siempre: qué cubre. Con ese pago se pone al corriente de sus pagos atrasados; si viene su pago sugerido, además deja cubierto su siguiente pago semanal.
 b) Si viene su pago sugerido: compara lo que normalmente pagaría (su pago sugerido) con lo que paga con la campaña.
-c) Si viene el ahorro: el ahorro, frente a su pago sugerido (nunca frente al requerido).
+c) Si viene el ahorro: el ahorro, frente a su pago sugerido (nunca frente al requerido), y por qué sale en menos, sin cifras: al ser en un solo pago, no se le cobran los moratorios y se le perdona la mayor parte de los intereses.
 d) Si viene el «Además»: esa idea, con esas cifras.
 e) Siempre: cómo se activa, dicho en primera persona: para aprovecharla, paso personalmente a su domicilio a recibir el abono y la activo desde mi equipo, siempre que la campaña siga disponible.
 Sin fechas de vencimiento ni porcentajes. No pidas comprobante ni digas «si ya pagó».

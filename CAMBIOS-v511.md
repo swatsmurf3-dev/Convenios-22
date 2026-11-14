@@ -19,6 +19,15 @@ El prompt, el plan que rota, la limpieza, la revisión, las correcciones y los b
   prompt maestro.
 - **OpenAI no guarda las conversaciones** (`store: false`).
 
+## La campaña de un solo pago, completa (Angel, 14-nov, con fotos de la PAX)
+
+«Hay clientes a los que con escanear PAX… no usa toda esa información que viene y no lo explica». La «Promoción» de
+la tarjeta de «Planes de pago» es el ahorro frente al pago sugerido ($513 − $339 = $174), que el prompt maestro ya
+calcula. Lo que faltaba: **por qué sale en menos**. El punto c) de la campaña ahora lo dice, sin cifras y con sus
+palabras de la v481: «al ser en un solo pago, no se le cobran los moratorios y se le perdona la mayor parte de los
+intereses». Probado con Gemini real en ese caso (cifras de sus fotos, nombre inventado): 3 de 3 con la campaña, qué
+cubre, el sugerido contra la campaña, el ahorro, lo de menos contra el requerido y la activación.
+
 ## Cómo prenderlo (en Netlify, sin desplegar código)
 
 En Netlify: Configuración del sitio → Variables de entorno.
