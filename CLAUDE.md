@@ -529,10 +529,15 @@ diseño en Figma: `https://www.figma.com/design/dn9JYPgwRKATf1YM7HDQ7p`.
   abrir la app (Angel, v492).
 - Un «seguimiento de otro día» en los mensajes (retomar el anterior, con ejemplos nuevos): «así
   déjalo» (Angel, v492).
-- Que la app sepa sola lo que contestó cada cliente (WhatsApp Web en un segundo celular, leer
-  notificaciones o la pantalla, o abrir WhatsApp Web en un navegador propio de la app): leer
-  WhatsApp con un programa —un WebView propio incluido— va contra sus reglas, vuelve la app un
-  cliente no oficial y arriesga el número; la captura a mano no le sirve en campo (Angel, v492).
+- Leer lo que contestó cada cliente con WhatsApp Web (en un segundo celular o en un navegador propio de la
+  app) o leyendo notificaciones: vuelve la app un cliente no oficial y arriesga el número (Angel, v492).
+  **Reabierto en la v523 solo así** (Angel, 15-nov, con el riesgo del número dicho): un lector de
+  accesibilidad en la app de WhatsApp del celular (`LectorWhatsApp`, `Gala.LECTOR_WHATSAPP`), como el de la
+  Bluebird; solo lee, nunca toca, escribe ni desliza; solo el chat que la app acaba de abrir desde el botón
+  de WhatsApp de un cliente (10 min; nunca referencias) y solo si el título del chat es el de ese cliente;
+  quién escribió, por el lado de la burbuja **y** las palomitas (si no coinciden, se descarta); el día por la
+  etiqueta de WhatsApp, sin inventarlo. Paso 1 (v523): solo se enseña en la ficha. Paso 2: se guarda en
+  `conversaciones/<cliente>` (aparte de la cartera) y lo recibe la IA.
 
 ---
 

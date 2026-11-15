@@ -586,6 +586,18 @@ object Gala {
      */
     const val AGENDA_WHATSAPP = true
 
+    /**
+     * v523 · El lector de los chats con tus clientes (LectorWhatsApp, otro servicio de
+     * accesibilidad que se prende a mano en el celular): el botón de WhatsApp de un
+     * cliente (GalaWhatsApp, la hoja Mensaje al enviar) deja anotado su chat por 10
+     * minutos (LectorWhatsAppEstado) y el lector lee lo que está en la pantalla de ese
+     * chat, sin tocar nada; de otro chat no guarda nada. Paso 1: lo leído solo se ve en
+     * la ficha («Lo que leyó en WhatsApp (prueba)», FichaWhatsAppGala, con «Copiar lo
+     * leído»); no va a Firebase ni a la IA. false = el lector no hace nada aunque esté
+     * prendido y la ficha queda como en la v522. PLAN-GALA §57.
+     */
+    const val LECTOR_WHATSAPP = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */

@@ -83,7 +83,7 @@ object GalaWhatsApp {
             return
         }
         avisadoFueraDeHorario = null
-        val fallo = abrirEn(act, tel, null)
+        val fallo = abrirEn(act, tel, null, clave)
         if (fallo != null) Traza.avisa("gala.whatsapp", fallo)
         // v498 · Angel escribe él mismo en WhatsApp: abrirlo cuenta como Escrito (Gala.WHATSAPP_ES_ESCRITO).
         else if (Gala.WHATSAPP_ES_ESCRITO) GalaEstado.anotarMarca(act, clave, MarcasHoy.Tipo.ESCRITO, Contacto.DE_WHATSAPP)
@@ -97,9 +97,12 @@ object GalaWhatsApp {
      * siempre con cuál app (WhatsApp o WhatsApp Business); si el selector no
      * se puede abrir, cae al enlace wa.me de antes. null = abrió; si no, el
      * texto del error para el gestor (lo enseña quien llama).
+     * v523 · Con `clave` (un cliente, no una referencia), el lector de WhatsApp queda
+     * esperando su chat (Gala.LECTOR_WHATSAPP, LectorWhatsAppEstado).
      */
-    fun abrirEn(act: Activity, telefono: String, texto: String?): String? {
+    fun abrirEn(act: Activity, telefono: String, texto: String?, clave: String? = null): String? {
         val tel = telefono.filter { it.isDigit() }
+        if (Gala.LECTOR_WHATSAPP && !clave.isNullOrBlank()) esperarChat(clave, tel)
         if (Gala.ELEGIR_WHATSAPP) {
             try {
                 val conTexto = if (texto.isNullOrEmpty()) "" else "&text=" + Uri.encode(texto)
@@ -117,6 +120,16 @@ object GalaWhatsApp {
             null
         } catch (err: Throwable) {
             "No se pudo abrir WhatsApp: " + (err.message ?: err.javaClass.simpleName)
+        }
+    }
+
+    /** v523 · El siguiente chat es de este cliente: su nombre (para confirmar el chat) sale de la cartera nativa. */
+    private fun esperarChat(clave: String, tel: String) {
+        try {
+            val c = FirebaseNativeBridge.clientesCrudosParaEspejo()?.firstOrNull { it.first == clave }?.second
+            LectorWhatsAppEstado.armar(clave, (c?.get("nombre") as? String).orEmpty(), tel, System.currentTimeMillis())
+        } catch (err: Throwable) {
+            Traza.anota("gala.whatsapp.lector", err)
         }
     }
 }

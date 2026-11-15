@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v523 · Lo que se ve en Ajustes → Accesibilidad del celular (LectorWhatsApp, PLAN-GALA §57). -->
+<resources>
+    <string name="lector_whatsapp_nombre">Conv·AU · WhatsApp</string>
+    <string name="lector_whatsapp_descripcion">Lee el chat de un cliente solo cuando lo abres desde el botón de WhatsApp de Conv·AU, para saber qué te contestó. Lee solo lo que está en la pantalla: no toca, no escribe y no lee otros chats ni notificaciones. Lo leído se ve en la ficha del cliente.</string>
+</resources>
