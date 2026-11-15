@@ -34,29 +34,39 @@ object GalaWhatsApp {
     /** El cliente al que ya se le avisó que es fuera de horario (el segundo toque abre). */
     private var avisadoFueraDeHorario: String? = null
 
-    /** Viste el botón (el contenedor que se toca y el ícono dentro) y le pone su toque. */
-    fun vestir(boton: View, icono: ImageView, conTelefono: Boolean, nombre: String, alTocar: () -> Unit) {
+    /**
+     * Viste el botón (el contenedor que se toca y el ícono dentro) y le pone su toque.
+     * v520 · `sinWhatsApp`: el cliente no tiene WhatsApp (AgendaWhatsApp): el botón va en
+     * el rojo de GalaSinWhatsApp. Solo donde la etiqueta «SIN WHATSAPP» va al lado (el
+     * renglón de Clientes): el color nunca va solo. Tocarlo abre igual.
+     */
+    fun vestir(boton: View, icono: ImageView, conTelefono: Boolean, nombre: String, sinWhatsApp: Boolean = false, alTocar: () -> Unit) {
         val ctx = boton.context
-        val salvia = ContextCompat.getColor(ctx, R.color.gala_salvia)
+        // El verde salvia de siempre; v520, el rojo si no tiene WhatsApp.
+        val tono = if (conTelefono && sinWhatsApp) GalaSinWhatsApp.rojo(ctx) else ContextCompat.getColor(ctx, R.color.gala_salvia)
         icono.setImageResource(R.drawable.gala_ic_whatsapp)
         icono.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             if (conTelefono) {
-                setColor(Gala.conAlfa(salvia, 0x1F))
-                setStroke(Gala.dp(ctx, 1f), Gala.conAlfa(salvia, 0x8C))
+                setColor(Gala.conAlfa(tono, 0x1F))
+                setStroke(Gala.dp(ctx, 1f), Gala.conAlfa(tono, 0x8C))
             } else {
                 setColor(0)
                 setStroke(Gala.dp(ctx, 1f), ContextCompat.getColor(ctx, R.color.gala_borde_fuerte), Gala.dpF(ctx, 3f), Gala.dpF(ctx, 3f))
             }
         }
-        icono.setColorFilter(if (conTelefono) salvia else ContextCompat.getColor(ctx, R.color.gala_apagado))
+        icono.setColorFilter(if (conTelefono) tono else ContextCompat.getColor(ctx, R.color.gala_apagado))
         boton.background = RippleDrawable(
-            ColorStateList.valueOf(Gala.conAlfa(salvia, 0x33)), null,
+            ColorStateList.valueOf(Gala.conAlfa(tono, 0x33)), null,
             GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(ContextCompat.getColor(ctx, R.color.gala_tinta)) }
         )
         boton.isClickable = true
         boton.isFocusable = true
-        boton.contentDescription = if (conTelefono) "WhatsApp a $nombre" else "WhatsApp a $nombre: sin teléfono de 10 dígitos"
+        boton.contentDescription = when {
+            !conTelefono -> "WhatsApp a $nombre: sin teléfono de 10 dígitos"
+            sinWhatsApp -> "WhatsApp a $nombre: " + AgendaWhatsApp.LEER
+            else -> "WhatsApp a $nombre"
+        }
         boton.setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
             alTocar()
