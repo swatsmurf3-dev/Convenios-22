@@ -750,6 +750,8 @@ const FIJAS_MAESTRO_RX = [
   /\bsiempre\s+(?:y\s+cuando\s+)?que\s+(?:la\s+campa[ñn]a\s+)?siga\s+disponible\b/gi,
   /\bpaso\s+(?:personalmente\s+)?a\s+su\s+domicilio\s+(?:a\s+recibir|por)\s+(?:el|su)\s+abono\b/gi,
   /\bla\s+activo\s+desde\s+mi\s+equipo\b/gi,
+  /\b(?:selecciono|aplico)\s+(?:la\s+campa[ñn]a\s+)?(?:en|desde)\s+mi\s+equipo\b/gi,
+  /\bregistr\w*\s+su\s+abono\b/gi,
   /\bal\s+ser\s+en\s+un\s+solo\s+pago\b/gi,
   /\bno\s+se\s+le\s+cobran\s+los\s+moratorios\b/gi,
   /\bse\s+le\s+perdona\s+la\s+mayor\s+parte\s+de\s+los\s+intereses\b/gi,
@@ -842,7 +844,8 @@ function vGestorMaestro(texto, g) {
     if (ahorro > 0 && segmentos.some(s => /ahorr/i.test(s) && conMonto(s, ahorro) && /\brequerido\b/i.test(s) && !/\bnormal\w*\b|\bsugerido\b/i.test(s))) fallos.push('El ahorro es frente a su pago sugerido (lo que normalmente pagaría), no frente al requerido');
     if (!DISPONIBLE_MAESTRO_RX.test(plano)) fallos.push('Falta decir que la campaña se activa siempre que siga disponible');
     if (!rel && m.porQue && !/\bmoratorios?\b/i.test(plano)) fallos.push('Falta por qué sale en menos: por ser un solo pago no se le cobran los moratorios y se le perdona la mayor parte de los intereses (con tus palabras, sin cifras)');
-    if (!rel && !/\bactiv/i.test(plano)) fallos.push('Falta cómo se activa: que tú la activas desde tu equipo cuando recibes el abono');
+    // v531 · Angel: se aplica al seleccionarla en tu equipo y registrar el abono (un solo paso): «activo», «aplico», «registro».
+    if (!rel && !/\bactiv|\baplic|\bregistr|\bseleccion/i.test(plano)) fallos.push('Falta cómo se aplica: que tú seleccionas la campaña en tu equipo y queda aplicada al registrar su abono');
   }
   if (!m.conCampana && CAMPANA_INVENTADA_MAESTRO_RX.test(plano)) fallos.push('No hay campaña: no hables de campaña, promoción, descuento ni de activar nada');
   if (!m.conCampana && /\bahorr/i.test(plano)) fallos.push('No hay campaña: no hay ningún ahorro, no digas que se ahorra algo');
@@ -900,7 +903,7 @@ function vGestorMaestroForma(texto, g) {
   if (!m.conCampana && m.enJuego === false && /\bmoratori|\bhistorial\s+crediticio\b|\bbur[oó](?![\p{L}])/iu.test(plano))
     notas.push('usa moratorios o historial como razón y no venían en el CONTEXTO (poco atraso: la razón es de su caso)');
   // v530 · El negociador planea la objeción y la razón: lo que no planeó no lo desarrolla.
-  else if (!m.conCampana && String(m.estrategia || '').trim()) {
+  else if ((!m.conCampana || m.negociada) && String(m.estrategia || '').trim()) {
     const es = String(m.estrategia);
     if (!/\braz[oó]n\s*:/i.test(es)) notas.push('la ESTRATEGIA no dice la razón que le da para pagar');
     if (!/\bobjeci[oó]n\s*:/i.test(es)) notas.push('la ESTRATEGIA no planeó la objeción probable');
