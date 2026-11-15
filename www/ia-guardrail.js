@@ -786,6 +786,8 @@ const ACUERDO_INVENTADO_MAESTRO_RX = /\bcomo\s+(?:quedamos|acordamos|lo\s+acorda
 // v529 · El pago en partes dicho como arreglo autorizado («puede darme una parte hoy y el resto otro día»).
 const PARCIAL_AUTORIZADO_MAESTRO_RX = /\b(?:puede|podr[ií]a|pueda|podemos|le\s+acepto|aceptamos|se\s+puede)\b[^.?\n]{0,60}\b(?:una\s+parte|la\s+mitad|un\s+abono\s+menor|parte\s+(?:hoy|ma[ñn]ana|ahora))\b[^.?\n]{0,90}\b(?:el\s+resto|lo\s+dem[aá]s|lo\s+que\s+falte|complet\w+|cubr\w+\s+lo\s+dem[aá]s)\b|\bel\s+resto\s+(?:el\s+d[ií]a\s+que|en\s+(?:un|otro)\s+d[ií]a|otro\s+d[ií]a|despu[eé]s|la\s+(?:otra|pr[oó]xima)\s+semana)\b/i;
 // v529 · Pedir una respuesta: una pregunta o un «dígame / confírmeme / avíseme…».
+// v529 · Palabras que no cuentan como «usar» la nota o lo que dijo el cliente (las de cualquier mensaje de cobro).
+const PALABRAS_VACIAS_MAESTRO = new Set(['buenas', 'tardes', 'noches', 'gracias', 'favor', 'cuenta', 'banco', 'azteca', 'pagar', 'pagos', 'abono', 'abonar', 'gestor', 'cobranza', 'puede', 'puedo', 'quiere', 'tiene', 'tengo', 'porque', 'cuando', 'donde', 'ahora', 'ahorita', 'manana', 'semana', 'senor', 'senora', 'senorita', 'usted', 'ustedes', 'mismo', 'estoy', 'estar', 'hacer', 'hacerlo', 'mensaje', 'escribo', 'escribe', 'cliente', 'dinero']);
 const PIDE_RESPUESTA_MAESTRO_RX = /\?|\b(?:d[ií]game|conf[ií]rme(?:me)?|av[ií]seme|resp[oó]ndame|ind[ií]queme|me\s+(?:dice|confirma|avisa|indica|responde)|quedo\s+atento\s+a\s+su\s+(?:respuesta|confirmaci[oó]n))\b/i;
 
 function vGestorMaestro(texto, g) {
@@ -878,8 +880,14 @@ function vGestorMaestroForma(texto, g) {
   if (ctx || m.hayConversacion || m.hayNota) {
     const dia = (ctx.match(/Su día de pago: (\w+)/) || [])[1];
     const montos = [...ctx.matchAll(/\$([\d,]+)/g)].map(x => x[1].replace(/,/g, '')).filter(x => x && x !== String(pedir));
+    // (Lo que dijo él y la nota: alguna palabra suya con contenido, de 5 letras o más, en el mensaje.)
+    const llenas = x => new Set((String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[a-zñ]{5,}/g) || [])
+      .filter(w => !PALABRAS_VACIAS_MAESTRO.has(w)));
+    const delMensaje = llenas(plano);
+    const suyas = [...llenas(m.notaTexto), ...llenas(m.dijoCliente)];
     const usa = (dia && new RegExp('\\b' + dia, 'i').test(plano))
       || montos.some(x => digitos.includes(x))
+      || suyas.some(w => delMensaje.has(w))
       || /\b(?:me\s+coment[oó]|me\s+dijo|quedamos|ha\s+pasado|hace\s+(?:tiempo|un\s+tiempo|unas?\s+semanas?)|no\s+hemos\s+(?:hablado|platicado)|retom|su\s+[uú]ltimo\s+abono|ha\s+(?:venido\s+)?pagando|avance|lleva\s+\w+\s+pagos|le\s+pagan|su\s+d[ií]a\s+de\s+pago)\b/i.test(plano);
     if (!usa) notas.push('no usa nada del contexto del cliente (lo que dijo, cómo ha pagado, su día de pago o la nota)');
   }
