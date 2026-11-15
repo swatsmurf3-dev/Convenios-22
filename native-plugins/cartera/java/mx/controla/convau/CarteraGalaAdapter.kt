@@ -47,6 +47,8 @@ class CarteraGalaAdapter(
     private val cifras: (ClientesGala.Cli) -> FichaConsulta.Renglon? = { null },
     /** v509 · Sus cifras siguen al día (Gala.ACTUALIZADOS, Actualizado); null = no. */
     private val actualizado: (ClientesGala.Cli) -> Actualizado.Marca? = { null },
+    /** v520 · No tiene WhatsApp (Gala.AGENDA_WHATSAPP, AgendaWhatsApp): el renglón en rojo con «SIN WHATSAPP». */
+    private val sinWhatsApp: (ClientesGala.Cli) -> Boolean = { false },
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     private companion object {
@@ -277,7 +279,10 @@ class CarteraGalaAdapter(
             // «Sin deuda» manda, y un liquidado no se marca (sus cifras no se enseñan).
             val sd = if (Gala.SIN_DEUDA) sinDeuda(c) else null
             val act = if (Gala.ACTUALIZADOS && sd == null && c.estado != "liquidado") actualizado(c) else null
+            // v520 · Sin WhatsApp (Gala.AGENDA_WHATSAPP): el rojo gana sobre el oro y el turquesa.
+            val sw = Gala.AGENDA_WHATSAPP && sinWhatsApp(c)
             val tono = when {
+                sw -> GalaSinWhatsApp.rojo(ctx)
                 !Gala.ACTUALIZADOS -> null
                 sd != null -> GalaSinDeuda.turquesa(ctx)
                 act != null -> GalaActualizado.oro(ctx)
@@ -287,8 +292,11 @@ class CarteraGalaAdapter(
             if (forma != f) {
                 // v509 · Marcado: el vidrio teñido con la barra a la izquierda, de la misma forma.
                 fila.background = if (tono == null) GalaPiezas.renglon(ctx, r.primera, r.ultima)
-                else GalaPiezas.renglon(ctx, r.primera, r.ultima, tono,
-                    if (sd != null) GalaActualizado.TINTE_TURQUESA else GalaActualizado.TINTE_ORO)
+                else GalaPiezas.renglon(ctx, r.primera, r.ultima, tono, when {
+                    sw -> GalaSinWhatsApp.TINTE
+                    sd != null -> GalaActualizado.TINTE_TURQUESA
+                    else -> GalaActualizado.TINTE_ORO
+                })
                 forma = f
             }
 
@@ -296,8 +304,9 @@ class CarteraGalaAdapter(
             // v445 · Se apaga lo de adentro, no el renglón: la entrada y GalaMov.quieta
             // le regresan el alfa 1 a la vista entera (el eco nunca se veía apagado).
             var alfa = if (c.eco) 0.55f else 1f
-            if (tono != null) {
+            if (tono != null && !sw) {
                 // v509 · La palomita en lugar de las iniciales: oro (actualizado) o turquesa (sin deuda).
+                // v520 · Sin WhatsApp no lleva palomita: las iniciales de siempre.
                 GalaActualizado.joya(joya, tono, if (sd != null) GalaSinDeuda.letra(ctx) else GalaActualizado.sobreOro(ctx))
             } else {
                 joya.text = GalaPiezas.iniciales(r.nombre)
@@ -336,7 +345,11 @@ class CarteraGalaAdapter(
             // v499 · Lo del banco a la derecha de la tercera línea. Con «Sin deuda» vigente
             // o liquidado no: lo del banco ya no es lo que debe.
             val cf = if (Gala.CIFRAS_EN_RENGLON && sd == null && c.estado != "liquidado") cifras(c) else null
-            if (sd != null) {
+            if (sw) {
+                // v520 · «SIN WHATSAPP» manda sobre todo lo de la tercera línea: el rojo nunca va solo.
+                puntos.visibility = View.GONE
+                GalaSinWhatsApp.etiqueta(mensaje)
+            } else if (sd != null) {
                 puntos.visibility = View.GONE
                 GalaSinDeuda.etiqueta(mensaje, sd)
             } else if (Gala.MARCAS_HOY && textoHoy != null) {
@@ -371,7 +384,7 @@ class CarteraGalaAdapter(
             fila.foreground = if (aqui) GradientDrawable().apply {
                 cornerRadius = Gala.dpF(ctx, 16f)
                 setStroke(Gala.dp(ctx, 2f), ContextCompat.getColor(ctx, R.color.gala_oro))
-            } else if (sd != null && !Gala.ACTUALIZADOS) GalaSinDeuda.tinte(ctx, 16f) else null
+            } else if (sd != null && !Gala.ACTUALIZADOS && !sw) GalaSinDeuda.tinte(ctx, 16f) else null
             pintarCifras(cf)
             if (Gala.CIFRAS_EN_RENGLON) {
                 tercera.visibility = if (mensaje.visibility == View.VISIBLE || cf != null) View.VISIBLE else View.GONE
@@ -379,13 +392,14 @@ class CarteraGalaAdapter(
             // v509 · «actualizado hasta el miércoles 18» aunque la etiqueta no salga (va la marca de hoy).
             fila.contentDescription = listOf(
                 if (aqui) "Aquí ibas" else "", r.nombre, "número " + r.numero, r.zona, r.etiqueta.lowercase(),
+                if (sw) AgendaWhatsApp.LEER else "",
                 sd?.lowercase() ?: textoHoy ?: notaDe?.leer ?: "", act?.leer ?: "", cf?.leer ?: "", texto
             ).filter { it.isNotBlank() }.joinToString(", ")
             fila.setOnClickListener {
                 it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                 alTocar(c)
             }
-            pintarWhats(c, r.nombre)
+            pintarWhats(c, r.nombre, sw)
             val g = fila as ViewGroup
             for (i in 0 until g.childCount) g.getChildAt(i).alpha = alfa
         }
@@ -441,13 +455,14 @@ class CarteraGalaAdapter(
         }
 
         /** v442 · El botón de WhatsApp (GalaWhatsApp), en el mismo lugar en todos los renglones. */
-        private fun pintarWhats(c: ClientesGala.Cli, nombre: String) {
+        private fun pintarWhats(c: ClientesGala.Cli, nombre: String, sinWhatsApp: Boolean) {
             if (!Gala.WHATSAPP_EN_RENGLON) {
                 whats.visibility = View.GONE
                 return
             }
             whats.visibility = View.VISIBLE
-            GalaWhatsApp.vestir(whats, whatsIcono, !ClientesGala.sinTelefono(c), nombre) { alWhatsApp(c) }
+            // v520 · En rojo si no tiene WhatsApp (la etiqueta va en el mismo renglón).
+            GalaWhatsApp.vestir(whats, whatsIcono, !ClientesGala.sinTelefono(c), nombre, sinWhatsApp) { alWhatsApp(c) }
         }
 
         /**

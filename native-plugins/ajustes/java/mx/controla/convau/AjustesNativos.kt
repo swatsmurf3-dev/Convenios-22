@@ -129,6 +129,14 @@ object AjustesNativos {
         // nodo, subir lo que falta arriba (aquí porque esto corre al cargar los
         // plugins, con WebView o sin él).
         try { IntentosCompartidos.instalar(ctx) } catch (e: Throwable) { Traza.anota("AjustesNativos.intentos", e) }
+        // v520 · La agenda y WhatsApp (Gala.AGENDA_WHATSAPP): revisar con cada lectura de
+        // `clientes`, y la fila de Ajustes se repinta cuando cambia lo que dice.
+        try {
+            AgendaContactos.instalar(ctx)
+            if (Gala.AGENDA_WHATSAPP) AgendaContactos.alCambiar("ajustesNativos") { repintarSiCambioAgenda() }
+        } catch (e: Throwable) {
+            Traza.anota("AjustesNativos.agenda", e)
+        }
     }
 
     // ═════════════════════════════════════════════════════════════════
@@ -178,7 +186,7 @@ object AjustesNativos {
         }
         val c = ctx()
         val memoria = if (c != null) try { MemoriaIA.todo(c) } catch (e: Throwable) { Traza.anota("AjustesNativos.memoria", e); emptyMap() } else emptyMap()
-        return AjustesContrato.elementosAjustes(
+        val lista = AjustesContrato.elementosAjustes(
             subZonas = AjustesContrato.subZonas(zonasActuales().size),
             subPermisos = if (c != null) AjustesContrato.permisosResumen(DiagnosticoNativo.estadoCamara(c), DiagnosticoNativo.estadoUbicacion(c))
                 else "Toca para revisar o pedirlos",
@@ -187,6 +195,65 @@ object AjustesNativos {
             subGestor = AjustesContrato.subGestor(nombreGestor()),
             subVersion = AjustesContrato.subVersion(build()),
         )
+        // v520 · «Quitar mis clientes de la agenda», con su estado, debajo de Permisos
+        // (Gala.AGENDA_WHATSAPP). Va aquí y no en AjustesContrato: esa lista es el espejo de JS.
+        val agenda = if (Gala.AGENDA_WHATSAPP && c != null) filaAgenda(c) else null
+        filaAgendaPintada = agenda?.let { JsonPuro.escribir(it) }
+        if (agenda == null) return lista
+        val i = lista.indexOfFirst { it["clave"] == "permisos" }
+        return if (i < 0) lista + agenda else lista.subList(0, i + 1) + agenda + lista.subList(i + 1, lista.size)
+    }
+
+    // ── v520 · La agenda y WhatsApp (Gala.AGENDA_WHATSAPP) ──────────
+
+    /** Lo último que se pintó de la fila de la agenda (para repintar solo si cambia). */
+    @Volatile private var filaAgendaPintada: String? = null
+
+    private fun filaAgenda(c: Context): Map<String, Any?>? = try {
+        AgendaContactos.fila(c)
+    } catch (e: Throwable) {
+        Traza.anota("AjustesNativos.filaAgenda", e)
+        null
+    }
+
+    /** La lista de Ajustes abierta y la fila de la agenda dice otra cosa: se repinta. */
+    private fun repintarSiCambioAgenda() {
+        if (!ACTIVO || !Gala.AGENDA_WHATSAPP || destinoLista != ShellNav.TAB_AJUSTES || !AjustesSheet.yaEstaAbierta()) return
+        val c = ctx() ?: return
+        val f = filaAgenda(c) ?: return
+        if (JsonPuro.escribir(f) != filaAgendaPintada) repintarLista()
+    }
+
+    /** AjustesSheet.onResume: al volver (de los ajustes de Android, de otra pantalla) la fila puede haber cambiado. */
+    fun alVolverALista() {
+        if (!ACTIVO || !Gala.AGENDA_WHATSAPP) return
+        try {
+            val c = ctx() ?: return
+            if (AgendaContactos.permitido(c)) AgendaContactos.revisarLuego()
+            repintarSiCambioAgenda()
+        } catch (e: Throwable) {
+            Traza.anota("AjustesNativos.alVolverALista", e)
+        }
+    }
+
+    private fun agendaPermitir(act: Activity) {
+        val a = act as? AjustesSheet
+        if (a == null) {
+            avisar(act, "Abre Ajustes para dar el permiso de contactos.")
+            return
+        }
+        AgendaContactos.permitir(a, { permisos, alTerminar -> a.pedirPermisos(permisos, alTerminar) }) { texto ->
+            avisar(a, texto)
+            repintarLista()
+        }
+    }
+
+    private fun agendaQuitar(act: Activity) {
+        AgendaContactos.quitar { texto ->
+            avisar(act, texto)
+            repintarLista()
+        }
+        repintarLista()
     }
 
     fun bundleLista(destino: String): Bundle = Bundle().apply {
@@ -284,6 +351,13 @@ object AjustesNativos {
             "firma", "avisos", "permisos" -> abrirPanel(act, clave)
             "solCambiar" -> cambiarModoSol()
             "memoriaVaciar" -> vaciarMemoria()
+            // v520 · La fila de la agenda (Gala.AGENDA_WHATSAPP). «Quitar» ya preguntó (AjustesSheet).
+            AgendaWhatsApp.CLAVE_PERMITIR -> agendaPermitir(act)
+            AgendaWhatsApp.CLAVE_QUITAR -> agendaQuitar(act)
+            AgendaWhatsApp.CLAVE_VOLVER -> {
+                AgendaContactos.volverAGuardar()
+                avisar(act, "Tus clientes se vuelven a guardar en la agenda; en unos segundos lo dice esta fila.")
+            }
             else -> Traza.anota("AjustesNativos.alTocarFila", "fila sin acción: $clave")
         }
     }

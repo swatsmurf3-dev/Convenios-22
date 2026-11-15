@@ -573,6 +573,19 @@ object Gala {
      */
     const val ACTUALIZADOS = true
 
+    /**
+     * v520 · Quién no tiene WhatsApp, por la agenda del teléfono (AgendaWhatsApp,
+     * AgendaContactos), sin leer la pantalla de WhatsApp: cada cliente con
+     * teléfono se guarda en la agenda local como «Nombre (Conv·AU)» (con una
+     * marca invisible), y el que WhatsApp no reconoce sale en rojo con «SIN
+     * WHATSAPP» en Clientes y en la ficha (GalaSinWhatsApp), por encima del oro y
+     * del turquesa. El permiso de contactos se pide una vez, en Clientes; en
+     * Ajustes, «Quitar mis clientes de la agenda» con su estado. false = la app
+     * nunca toca la agenda ni pide el permiso, y no sale ninguna marca, como en
+     * la v519.
+     */
+    const val AGENDA_WHATSAPP = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */

@@ -308,4 +308,49 @@ object GalaEstado {
         Traza.anota("GalaEstado.guardarPax", err)
         false
     }
+
+    // ── v520 · LA AGENDA Y WHATSAPP (Gala.AGENDA_WHATSAPP) ───────────
+    //
+    // Los contactos son del teléfono, no de la cartera: lo que se guardó en
+    // la agenda de ESTE teléfono (por cliente: sus números, el contacto, cuándo,
+    // la tanda y lo decidido) va aquí, por gestor (AgendaWhatsApp.leer/escribir).
+    // Que ya se pidió el permiso de contactos es del teléfono, sin gestor.
+
+    private fun claveAgenda(gestor: String) = "agenda:" + gestor
+
+    private const val AGENDA_PERMISO_PEDIDO = "agendaPermisoPedido"
+
+    /** Lo guardado de la agenda de la cartera `gestor` (o null). */
+    fun agenda(ctx: Context, gestor: String): String? = try {
+        if (gestor.isBlank()) null else prefs(ctx).getString(claveAgenda(gestor), null)
+    } catch (err: Throwable) {
+        Traza.anota("GalaEstado.agenda", err)
+        null
+    }
+
+    /** Guarda lo de la agenda de la cartera `gestor`. Lo escribe el hilo de AgendaContactos. */
+    fun ponerAgenda(ctx: Context, gestor: String, texto: String) {
+        if (gestor.isBlank()) return
+        try {
+            prefs(ctx).edit().putString(claveAgenda(gestor), texto).apply()
+        } catch (err: Throwable) {
+            Traza.anota("GalaEstado.ponerAgenda", err)
+        }
+    }
+
+    /** ¿Ya se pidió el permiso de contactos en este teléfono? (se pide una vez; después, desde Ajustes). */
+    fun agendaPermisoPedido(ctx: Context): Boolean = try {
+        prefs(ctx).getBoolean(AGENDA_PERMISO_PEDIDO, false)
+    } catch (err: Throwable) {
+        Traza.anota("GalaEstado.agendaPermisoPedido", err)
+        true
+    }
+
+    fun anotarAgendaPermisoPedido(ctx: Context) {
+        try {
+            prefs(ctx).edit().putBoolean(AGENDA_PERMISO_PEDIDO, true).apply()
+        } catch (err: Throwable) {
+            Traza.anota("GalaEstado.anotarAgendaPermisoPedido", err)
+        }
+    }
 }

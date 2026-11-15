@@ -248,6 +248,48 @@ jobs:
               print('Bluetooth: agregado\n' + '\n'.join(lineas))
           PYEOF
 
+      # v520 · Quién no tiene WhatsApp, por la agenda (AgendaContactos): la app
+      # guarda a los clientes en la agenda local del teléfono y lee qué números
+      # tienen contacto de WhatsApp. READ_CONTACTS y WRITE_CONTACTS son
+      # peligrosos y no se auto-mezclan (CLAUDE.md §6): paso propio. Se pide en
+      # Clientes la primera vez, y en Ajustes si falta. Se busca el nombre
+      # EXACTO, como en el de Bluetooth.
+      - name: Declarar los permisos de contactos en el manifest
+        run: |
+          python3 << 'PYEOF'
+          import re
+          import xml.etree.ElementTree as ET
+
+          MANIFEST = 'android/app/src/main/AndroidManifest.xml'
+          PERMISOS = [
+              'android.permission.READ_CONTACTS',
+              'android.permission.WRITE_CONTACTS',
+          ]
+          try:
+              s = open(MANIFEST, encoding='utf-8').read()
+          except Exception as e:
+              raise SystemExit('Contactos: no se pudo leer el manifest -> ' + str(e))
+          lineas = []
+          for p in PERMISOS:
+              if re.search(r'android:name="' + re.escape(p) + '"', s):
+                  print('Contactos: ya estaba', p)
+              else:
+                  lineas.append(f'    <uses-permission android:name="{p}" />')
+          if not lineas:
+              print('Contactos: ya estaba todo declarado')
+          else:
+              m = re.search(r'<manifest\b[^>]*>', s)
+              if not m:
+                  raise SystemExit('Contactos: no se encontró la etiqueta <manifest>')
+              nuevo = s[:m.end()] + '\n' + '\n'.join(lineas) + s[m.end():]
+              try:
+                  ET.fromstring(nuevo)
+              except Exception as e:
+                  raise SystemExit('Contactos: el parche habría roto el XML -> ' + str(e))
+              open(MANIFEST, 'w', encoding='utf-8').write(nuevo)
+              print('Contactos: agregado\n' + '\n'.join(lineas))
+          PYEOF
+
       # Ideas #24 y #28 del MD: orientación vertical fija (que no se voltee
       # si alguien gira el teléfono sin querer) y la barra de navegación de
       # Android coloreada para que combine con el tema oscuro. Son ajustes
