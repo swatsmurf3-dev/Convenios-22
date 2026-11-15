@@ -20,7 +20,7 @@ En Firebase desplegar no se cobra y ese uso cabe en el nivel gratis de Blaze.
 
 ## Lo que hace Angel una sola vez (sin esto la app sigue con Netlify, sin fallar)
 
-1. **Firebase, proyecto `ruta-angel` → pasar a Blaze** (con tarjeta) y poner una alerta de presupuesto
+1. **Firebase, proyecto `ruta-angel` → pasar a Blaze** (ya está) y poner una alerta de presupuesto
    de $5 (Google Cloud → Facturación → Presupuestos y alertas). La alerta avisa; no corta.
 2. **Google Cloud → IAM y administración → Cuentas de servicio** (proyecto `ruta-angel`): crear una
    llamada `despliegue-github`, con el rol **Propietario**, y en su pestaña Claves → Agregar clave → JSON.
@@ -28,8 +28,9 @@ En Firebase desplegar no se cobra y ese uso cabe en el nivel gratis de Blaze.
 3. **GitHub → el repo → Settings → Secrets and variables → Actions:**
    - Secretos: `FIREBASE_CUENTA_SERVICIO` (el contenido completo del JSON), `OPENAI_API_KEY`,
      `GEMINI_API_KEY`.
-   - Variables (o secretos): `CONVAU_MODELO`, `CONVAU_OPENAI_MODELO`, `CONVAU_OPENAI_SOLO`,
-     `CONVAU_OPENAI_ESFUERZO`, con los mismos valores que en Netlify.
+   - Variable (o secreto): `CONVAU_OPENAI_MODELO`, con el mismo valor que en Netlify. Las otras tres
+     traen su valor por omisión en el workflow (`CONVAU_MODELO=openai`, `CONVAU_OPENAI_SOLO=angel`,
+     `CONVAU_OPENAI_ESFUERZO=none`); si se ponen en GitHub, mandan las de GitHub.
 4. **GitHub → Actions → «Desplegar funciones a Firebase» → Run workflow.** Si sale en verde, el último
    paso ya probó que armar-prompt contesta en Firebase.
 

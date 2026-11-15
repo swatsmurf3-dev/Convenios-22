@@ -6,8 +6,10 @@
 # Lo que necesita en GitHub (Settings → Secrets and variables → Actions), una sola vez:
 #   Secretos:  FIREBASE_CUENTA_SERVICIO  (el JSON de la cuenta de servicio, completo)
 #              OPENAI_API_KEY · GEMINI_API_KEY
-#   Variables (o secretos, sirve igual): CONVAU_MODELO · CONVAU_OPENAI_MODELO ·
-#              CONVAU_OPENAI_SOLO · CONVAU_OPENAI_ESFUERZO (los mismos valores que en Netlify)
+#   Variable (o secreto, sirve igual): CONVAU_OPENAI_MODELO (el mismo valor que en Netlify).
+#   Opcionales, con su valor por omisión (CLAUDE.md §9): CONVAU_MODELO=openai,
+#   CONVAU_OPENAI_SOLO=angel, CONVAU_OPENAI_ESFUERZO=none. Si se ponen, mandan las de GitHub.
+#   (Quitar OpenAI sin desplegar el APK: variable CONVAU_MODELO=gemini y correr este workflow.)
 # Cambiar una variable = cambiarla aquí y correr este workflow a mano. Sin desplegar el APK.
 #
 # Las llaves van del secreto al .env de firebase/armado/ (que no se sube al repo) y de ahí a
@@ -59,10 +61,10 @@ jobs:
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          CONVAU_MODELO: ${{ vars.CONVAU_MODELO || secrets.CONVAU_MODELO }}
+          CONVAU_MODELO: ${{ vars.CONVAU_MODELO || secrets.CONVAU_MODELO || 'openai' }}
           CONVAU_OPENAI_MODELO: ${{ vars.CONVAU_OPENAI_MODELO || secrets.CONVAU_OPENAI_MODELO }}
-          CONVAU_OPENAI_SOLO: ${{ vars.CONVAU_OPENAI_SOLO || secrets.CONVAU_OPENAI_SOLO }}
-          CONVAU_OPENAI_ESFUERZO: ${{ vars.CONVAU_OPENAI_ESFUERZO || secrets.CONVAU_OPENAI_ESFUERZO }}
+          CONVAU_OPENAI_SOLO: ${{ vars.CONVAU_OPENAI_SOLO || secrets.CONVAU_OPENAI_SOLO || 'angel' }}
+          CONVAU_OPENAI_ESFUERZO: ${{ vars.CONVAU_OPENAI_ESFUERZO || secrets.CONVAU_OPENAI_ESFUERZO || 'none' }}
           CONVAU_MAESTRO: ${{ vars.CONVAU_MAESTRO }}
           CONVAU_EJEMPLOS: ${{ vars.CONVAU_EJEMPLOS }}
           CONVAU_BANCO: ${{ vars.CONVAU_BANCO }}

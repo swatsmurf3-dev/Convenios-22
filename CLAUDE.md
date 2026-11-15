@@ -270,8 +270,9 @@ Fallos preexistentes conocidos, fuera del CI: `frases-dictadas`,
   Netlify solo si Firebase no está (404, 401/403, sin conexión, 502–504 sin el JSON de la función):
   `www/servidor-funciones.js` y `ServidorFunciones.kt`, interruptor `USAR_FIREBASE`, validador
   `servidor-funciones.mjs`. Lo despliega `deploy-firebase.yml` con cada push a `main` que toque el
-  servidor; las llaves y variables van en los secretos y variables de GitHub (las mismas que en
-  Netlify, que sigue con las suyas para el respaldo). Cambiar una variable = cambiarla en GitHub y
+  servidor; las llaves van en los secretos de GitHub y `CONVAU_OPENAI_MODELO` en sus variables
+  (`CONVAU_MODELO=openai`, `CONVAU_OPENAI_SOLO=angel` y `CONVAU_OPENAI_ESFUERZO=none` vienen por omisión
+  en el workflow; una variable de GitHub las cambia). Netlify sigue con las suyas para el respaldo. Cambiar una variable = cambiarla en GitHub y
   correr ese workflow a mano. En Firebase el diagnóstico termina con «servidor: Firebase».
 - Los avisos por WhatsApp de los compromisos (CallMeBot: reloj de cada hora, timbre y prueba) se
   retiraron en la v526 (Angel: «no los necesito»). Las notificaciones del teléfono siguen.
