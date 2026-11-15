@@ -431,7 +431,22 @@ nuevos y su zona: `herramientas/archivos-del-banco.md`.**
   (M), el rango de palabras de la Extensión y la razón rotada de la v466; sin campaña, también el esqueleto de líneas
   (qué línea lleva qué emoji). La revisión ya no cuenta emojis ni palabras ni marca la salida parcial; marca, de
   forma, «que él reciba el abono», «¿a qué hora le recibe?», decirle lo que no le pides y frases de trámite que suenan
-  a instrucción («cómo proceder», «atender el pendiente»). Encendido, esto manda en el cobro al deudor
+  a instrucción («cómo proceder», «atender el pendiente»). **El negociador (Angel, v529):** «No quiero otro parche
+  sobre el prompt»; «separa las validaciones obligatorias de las evaluaciones de calidad»; «no obligues a que la última
+  línea sea una pregunta ni a que el monto y la fecha aparezcan en una misma frase»; «No ofrecer pagos parciales como
+  una facilidad autorizada si no existe confirmación». Sin campaña el prompt es otro (`SISTEMA_NEGOCIADOR`, interruptor
+  `NEGOCIADOR`; la v528 queda viva debajo): LOS HECHOS que protege el código, la ESTRATEGIA en cuatro partes (cliente |
+  obstáculo | enfoque | respuesta) antes del mensaje, CÓMO NEGOCIAS (negociar desde lo que dijo, razón real, propuesta,
+  respuesta concreta, la objeción probable; las consecuencias reales se pueden usar si son la razón de peso) y qué
+  significa cada chip (Media = directo y seguro con calidez; Detallado = la negociación desarrollada; Visita = se
+  ofrece, no está acordada). El pago en partes **no** está autorizado (retira la «salida autorizada» de la v528): se
+  puede preguntar qué sí puede hacer y cuándo completaría, para revisarlo; con el chip «Abono parcial» o la nota, sí.
+  La revisión del maestro va en dos niveles: **obligatorias** (importes; la situación y las condiciones del chip; nada
+  inventado: campaña, ahorro, acuerdos o visitas confirmadas, razones; el pago en partes sin autorización; quién paga y
+  quién recibe; lo legal) piden la corrección; **calidad** (pide una respuesta, propuesta, usa el contexto, el desarrollo
+  de Detallado, la ESTRATEGIA, anuncio, frases de trámite, repetir lo dicho y las revisiones de estilo de los generadores
+  viejos) va al diagnóstico como «Calidad:» y no pide otra vuelta. La corrección le pide reescribir donde está el
+  problema conservando su estrategia (ya no «los mismos emojis y saltos de línea»). Encendido, esto manda en el cobro al deudor
   sobre las reglas de la v464 a la v483 que siguen; esas valen para el motor de la v509 (las demás
   formas, lo que no aplica y el interruptor apagado).
 - **Excepción (Angel, v432 y v460):** sus 60 mensajes (desde la v466,
