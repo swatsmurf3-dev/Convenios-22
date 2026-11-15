@@ -77,8 +77,8 @@ object MensajeNativo {
     /** v419: en false la hoja Mensaje vuelve a ser la de JS (v418). */
     const val DESDE_KOTLIN = true
 
-    /** El mismo SITIO_FUNCIONES de www/ia-mensajes.js (PendientesDirectos lo trae comprobado). */
-    private const val SITIO = PendientesDirectos.SITIO_FUNCIONES
+    /** v526: Firebase, con Netlify de respaldo (ServidorFunciones; el mismo de www/servidor-funciones.js). */
+    private val SITIO = ServidorFunciones.SITIO
 
     /**
      * armar-prompt: la función se rinde sola a los 8,5 s y contesta un JSON
@@ -730,12 +730,24 @@ object MensajeNativo {
     // ══════════════════════════════════════════════════════════════════
     // LA RED
     // ══════════════════════════════════════════════════════════════════
-    private class Respuesta(val codigo: Int, val json: Map<*, *>?, val errorRed: String?) {
+    private class Respuesta(val codigo: Int, val json: Map<*, *>?, val errorRed: String?, val vencio: Boolean = false) {
         val ok: Boolean get() = errorRed == null && codigo in 200..299
     }
 
-    /** POST JSON. Nunca lanza: lo que falle viaja en errorRed. res.ok se mira siempre (Respuesta.ok). */
+    /**
+     * v526 · POST a una función: Firebase primero y, si Firebase no está
+     * (ServidorFunciones.pasarAlRespaldo), la misma petición a Netlify.
+     */
     private fun post(url: String, cuerpo: String, topeMs: Int): Respuesta {
+        val r = postUna(url, cuerpo, topeMs)
+        val respaldo = ServidorFunciones.respaldoDe(url) ?: return r
+        val pasar = ServidorFunciones.pasarAlRespaldo(r.codigo, r.errorRed != null, r.vencio, r.json != null)
+        ServidorFunciones.anotar(r.codigo, r.errorRed != null, pasar)
+        return if (pasar) postUna(respaldo, cuerpo, topeMs) else r
+    }
+
+    /** POST JSON. Nunca lanza: lo que falle viaja en errorRed. res.ok se mira siempre (Respuesta.ok). */
+    private fun postUna(url: String, cuerpo: String, topeMs: Int): Respuesta {
         var c: HttpURLConnection? = null
         return try {
             c = URL(url).openConnection() as HttpURLConnection
@@ -752,7 +764,7 @@ object MensajeNativo {
             val texto = flujo?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
             Respuesta(codigo, JsonJs.parseONulo(texto) as? Map<*, *>, null)
         } catch (err: java.net.SocketTimeoutException) {
-            Respuesta(0, null, "el servidor no contestó en " + (topeMs / 1000) + " s. Revisa la señal y vuelve a intentar.")
+            Respuesta(0, null, "el servidor no contestó en " + (topeMs / 1000) + " s. Revisa la señal y vuelve a intentar.", vencio = true)
         } catch (err: java.io.IOException) {
             Respuesta(0, null, "sin conexión con el servidor (" + err.javaClass.simpleName + (err.message?.let { ": $it" } ?: "") + ")")
         } catch (err: Throwable) {
@@ -778,6 +790,7 @@ object MensajeNativo {
         o.put("memoriaEscrita", memoriaEscrita)
         o.put("clienteEscrito", clienteEscrito)
         o.put("ultimoFalloEscritura", ultimoFalloEscritura)
+        o.put("servidor", ServidorFunciones.ultimo)   // v526: Firebase o Netlify de respaldo
         return o
     }
 }

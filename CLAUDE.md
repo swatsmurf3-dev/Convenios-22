@@ -12,7 +12,8 @@
   Controla Mx. Ciudad Victoria, Tamaulipas, más Jaumave dos días por semana.
 - Stack: **Capacitor 6 + plugins nativos en Kotlin + JS vanilla (módulos ES)**.
   Firebase Realtime Database, **un proyecto por gestor**, un solo APK.
-  IA: Gemini vía proxy en Netlify.
+  IA: Gemini (y OpenAI en el cobro) desde funciones en Firebase (`ruta-angel`, v526),
+  con Netlify de respaldo.
 - Gestores: Angel (índigo, además la programa), García (ciruela),
   Romero (óxido) y otros. Package: `mx.controla.convau`.
 - **No hay computadora.** Todo sale del teléfono → zip → GitHub Actions →
@@ -101,8 +102,8 @@ No se modifican sin una razón escrita y explícita:
 - **`BUILD_IA` en `www/ia-mensajes.js` y `CACHE` en `www/sw.js` suben en
   CADA entrega.** Formato: `"build DD-mes-X · descripción corta"`.
 - Cambiar un `.js` de `www/` **exige APK nuevo**. `webDir: "www"` y sin
-  `server.url`: el JS sale del APK. Desplegar Netlify NO actualiza el
-  teléfono (solo la web y las funciones).
+  `server.url`: el JS sale del APK. Desplegar las funciones (Firebase o
+  Netlify) NO actualiza el teléfono (solo el servidor).
 - Sin archivos sueltos salvo que se pidan.
 
 ---
@@ -260,11 +261,24 @@ Fallos preexistentes conocidos, fuera del CI: `frases-dictadas`,
 
 ---
 
-## 9. Servidor (Netlify) e IA
+## 9. Servidor (Firebase, Netlify de respaldo) e IA
 
-- La key de Gemini vive en el **proxy de Netlify**. No se regresa al APK.
+- **Firebase primero (Angel, v526):** Netlify cobraba 15 créditos por despliegue y el plan gratis
+  (300) se acababa con los merges. armar-prompt y gemini-proxy corren en Firebase (`ruta-angel`,
+  Cloud Functions 2ª gen, `us-central1`, plan Blaze) con el MISMO código de `netlify/functions/`
+  (`firebase/funciones/index.js` solo traduce la petición). El teléfono va a Firebase y repite en
+  Netlify solo si Firebase no está (404, 401/403, sin conexión, 502–504 sin el JSON de la función):
+  `www/servidor-funciones.js` y `ServidorFunciones.kt`, interruptor `USAR_FIREBASE`, validador
+  `servidor-funciones.mjs`. Lo despliega `deploy-firebase.yml` con cada push a `main` que toque el
+  servidor; las llaves y variables van en los secretos y variables de GitHub (las mismas que en
+  Netlify, que sigue con las suyas para el respaldo). Cambiar una variable = cambiarla en GitHub y
+  correr ese workflow a mano. En Firebase el diagnóstico termina con «servidor: Firebase».
+- Los avisos por WhatsApp de los compromisos (CallMeBot: reloj de cada hora, timbre y prueba) se
+  retiraron en la v526 (Angel: «no los necesito»). Las notificaciones del teléfono siguen.
+- La key de Gemini vive en el **servidor** (Firebase y Netlify). No se regresa al APK.
 - Topes que el teléfono no tenía: **6 MB de cuerpo** (ni se invoca) y
-  **10 s** de ejecución (plan gratuito).
+  **10 s** de ejecución en Netlify (plan gratuito). En Firebase el tope es de 60 s, pero el reloj
+  propio sigue en 8,5 s: la hoja del teléfono espera 15 s y Netlify es el respaldo.
 - **Nada con imagen sale a la red sin pasar por `ia-imagen.js`**
   (4 MB → 150–250 KB).
 - La función **se rinde sola a 8,5 s** con un JSON que el cliente sabe
@@ -280,7 +294,7 @@ Fallos preexistentes conocidos, fuera del CI: `frases-dictadas`,
 - Antes de mover algo al servidor: **mirar qué límites tiene que no tenía
   el teléfono.**
 - **OpenAI (Angel, v511):** puede escribir el cobro del prompt maestro (`netlify/lib/openai.mjs`).
-  Se prende solo en Netlify, con tres variables: `OPENAI_API_KEY` (secreta), `CONVAU_OPENAI_MODELO`
+  Se prende solo en el servidor (Firebase: variables de GitHub; Netlify: las suyas), con tres variables: `OPENAI_API_KEY` (secreta), `CONVAU_OPENAI_MODELO`
   (el nombre tal cual lo da el catálogo de la cuenta: `herramientas/openai-modelos.mjs`; no hay
   modelo por omisión) y `CONVAU_MODELO=openai` (quitarla = Gemini, sin desplegar). Producción es una
   para todos y la llave es de Angel: `CONVAU_OPENAI_SOLO=angel` (por comas) deja a los demás con Gemini. Mismo prompt,
@@ -581,6 +595,11 @@ Cada versión que mueva un paso lo actualiza.
   release (`vN`) es la corrida del workflow, no la versión de la app.
 - Cada PR genera una vista previa de Netlify: sirve para la web y las
   funciones, no para el APK.
+- **Funciones en Firebase (v526):** `deploy-firebase.yml` corre con push a `main` que toque
+  `netlify/`, `www/ia-*.js`, `firebase/` o `netlify.toml` (y a mano). Probar local: `node
+  herramientas/armar-firebase.mjs`, `npm install` en `firebase/armado/` y el emulador de
+  funciones de `firebase-tools` desde `firebase/`. Si `armar-prompt` gana un import de `www/`, va
+  en `included_files` de `netlify.toml`: de ahí lo toma también el armado de Firebase.
 - El paso «Guardar como artefacto» es `continue-on-error`: la cuota de
   artefactos de GitHub ya se llenó dos veces y tumbaba la publicación de
   un APK que había compilado bien.

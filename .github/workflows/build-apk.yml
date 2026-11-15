@@ -2847,6 +2847,16 @@ jobs:
         run: |
           node herramientas/openai.mjs
 
+      # Paso propio (v526): las funciones se mudaron a Firebase con Netlify de
+      # respaldo. Mismas direcciones e interruptor en JS (servidor-funciones.js)
+      # y Kotlin (ServidorFunciones.kt), la misma regla del respaldo, el proyecto
+      # de firebase/.firebaserc, lo que exporta firebase/funciones/index.js y
+      # ninguna llamada al servidor sin respaldo. Con su prueba negativa.
+      - name: Validar el servidor de funciones (servidor-funciones)
+        run: |
+          node herramientas/servidor-funciones.mjs
+          node herramientas/servidor-funciones.mjs --negativo
+
       # Paso propio (v418): el modo crudo de armar-prompt. La ficha, la
       # negociacion v1 y el numero libre de la hoja mandan los datos tal
       # cual y el servidor arma la entrada con www/ia-entrada.js, el mismo

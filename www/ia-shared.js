@@ -15,6 +15,7 @@ import { BUILD_IA, renderPanelV2 } from './ia-mensajes.js';
 // del que había escrito el mensaje. Una sola línea manda, en
 // ia-nucleo.js.
 import { MODELO_IA } from './ia-nucleo.js';
+import { fetchFunciones } from './servidor-funciones.js';   // v526: Firebase, Netlify de respaldo
 
 export let _iaPanelV2 = (function(){ try{ return localStorage.getItem('iaPanelV2')==='1'; }catch(e){ return false; } })();
 
@@ -78,7 +79,7 @@ export async function segundaVueltaIA({ proxyUrl, systemPrompt, contents, genCfg
     const cuerpo = { modelo, contents, generationConfig: genCfg };
     // Respuesta legal no usa systemInstruction: manda todo en un bloque.
     if (systemPrompt) cuerpo.systemInstruction = { parts: [{ text: systemPrompt + bloqueCorreccion }] };
-    const res = await fetch(proxyUrl, {
+    const res = await fetchFunciones(proxyUrl, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       signal: ctrl.signal, body: JSON.stringify(cuerpo),
     });

@@ -1,0 +1,10 @@
+{
+  "functions": [
+    {
+      "source": "armado",
+      "codebase": "convau",
+      "runtime": "nodejs22",
+      "ignore": ["node_modules/.cache", "*.log"]
+    }
+  ]
+}

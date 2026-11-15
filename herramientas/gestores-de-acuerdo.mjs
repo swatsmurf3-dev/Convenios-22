@@ -8,7 +8,10 @@
  *   native-plugins/firebase/…Bridge.kt  -> val CONFIGS
  *   native-plugins/login/…LoginSheet.kt -> NUMERO_ / NOMBRE_ / APELLIDO_GESTOR
  *
- * Y tres viven en el servidor, en el subsistema del aviso de WhatsApp:
+ * v526: las tres del servidor se borraron con el aviso de WhatsApp (Angel: «no los
+ * necesito»); el validador solo comprueba que no regresen. Lo de abajo es la historia.
+ *
+ * Y tres vivían en el servidor, en el subsistema del aviso de WhatsApp:
  *
  *   netlify/lib/callmebot.mjs        -> const GESTORES    (a quién avisar)
  *   netlify/lib/firebase-lectura.mjs -> const PROYECTOS   (qué base leer)
@@ -41,7 +44,7 @@
  * (AjustesContrato.NOMBRE_GESTOR) cuando no hay JS que diga el nombre. Si
  * falta, la fila dice «—» en vez del nombre, sin error.
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 
 const raiz = new URL('..', import.meta.url).pathname;
 const leer = r => readFileSync(raiz + r, 'utf8');
@@ -180,62 +183,15 @@ for (const id of ids) {
   console.log(`  ${ok ? 'OK ' : '✗  '} ${id.padEnd(9)} talón ${g.num} · ${g.nombre} · ${g.projectId}`);
 }
 
-// ── 4. Las tres listas del servidor (aviso de WhatsApp) ──────────────
-// La llave allá es el id en MAYÚSCULAS: 'josue' -> 'JOSUE'. Los ids son
-// solo a-z, así que toUpperCase() basta y no hay acentos que traducir.
-const cmb = leer('netlify/lib/callmebot.mjs');
-const avisados = new Set(
-  [...((cmb.match(/const GESTORES = \[([^\]]*)\]/) || [, ''])[1]).matchAll(/'([A-Z]+)'/g)].map(m => m[1])
-);
-
-const lec = leer('netlify/lib/firebase-lectura.mjs');
-const proyectosSrv = {};
-for (const [, k, apiKey, db] of (lec.match(/const PROYECTOS = \{([\s\S]*?)\n\};/) || [, ''])[1]
-    .matchAll(/([A-Z]+):\s*\{\s*apiKey:\s*'([^']*)',\s*db:\s*'([^']*)',?\s*\}/g))
-  proyectosSrv[k] = { apiKey, db };
-
-const txt = leer('netlify/lib/texto-aviso.mjs');
-const apellidosSrv = {};
-for (const [, k, v] of (txt.match(/const APELLIDOS = \{([\s\S]*?)\n\};/) || [, ''])[1]
-    .matchAll(/([A-Z]+):\s*'([^']*)'/g))
-  apellidosSrv[k] = v;
-
-if (!avisados.size)             fallo('no se pudo leer GESTORES de netlify/lib/callmebot.mjs');
-if (!Object.keys(proyectosSrv).length) fallo('no se pudo leer PROYECTOS de netlify/lib/firebase-lectura.mjs');
-if (!Object.keys(apellidosSrv).length) fallo('no se pudo leer APELLIDOS de netlify/lib/texto-aviso.mjs');
-
-console.log('\n  Aviso de WhatsApp (servidor):\n');
-for (const id of ids) {
-  const K = id.toUpperCase();
-  const g = js[id];
-
-  if (!avisados.has(K)) fallo(`${id}: falta en GESTORES de callmebot.mjs — NO recibiría el aviso de la mañana`);
-
-  const pr = proyectosSrv[K];
-  if (!pr) fallo(`${id}: falta en PROYECTOS de firebase-lectura.mjs — su aviso saldría corto, sin detalle`);
-  else {
-    if (pr.apiKey !== g.apiKey) fallo(`${id}: apiKey distinta — JS "${g.apiKey}" vs firebase-lectura "${pr.apiKey}"`);
-    if (pr.db !== g.dbUrl)      fallo(`${id}: db distinta — JS "${g.dbUrl}" vs firebase-lectura "${pr.db}"`);
-  }
-
-  if (!apellidosSrv[K]) fallo(`${id}: falta en APELLIDOS de texto-aviso.mjs — el aviso saldría encabezado "Gestor ${K}"`);
-  else if (apellidosSrv[K] !== g.apellido)
-    fallo(`${id}: apellido distinto — JS "${g.apellido}" vs texto-aviso "${apellidosSrv[K]}"`);
-
-  const okSrv = avisados.has(K) && pr && pr.db === g.dbUrl && apellidosSrv[K] === g.apellido;
-  console.log(`  ${okSrv ? 'OK ' : '✗  '} ${id.padEnd(9)} avisa · lee · encabeza`);
-}
+// ── 4. (v526) Las tres listas del servidor se fueron con el aviso de WhatsApp ──
+// callmebot.mjs, firebase-lectura.mjs y texto-aviso.mjs se borraron: ya no hay aviso.
+// Si alguna regresa sin querer, que se note.
+for (const r of ['netlify/lib/callmebot.mjs', 'netlify/lib/firebase-lectura.mjs', 'netlify/lib/texto-aviso.mjs'])
+  if (existsSync(raiz + r)) fallo(`${r} volvió: el aviso por WhatsApp se retiró en la v526`);
 
 // Sobrantes: un gestor que quedó en Kotlin y ya no está en JS.
 for (const id of Object.keys(nativo)) if (!js[id]) fallo(`${id}: está en CONFIGS pero ya no en GESTORES`);
 for (const id of Object.keys(numero)) if (!js[id]) fallo(`${id}: está en LoginSheet pero ya no en GESTORES`);
-
-// Y lo mismo del lado del servidor: un gestor retirado que siguiera en
-// callmebot recibiría avisos de una cartera que ya no trabaja.
-const idsAlto = new Set(ids.map(i => i.toUpperCase()));
-for (const K of avisados)                    if (!idsAlto.has(K)) fallo(`${K}: está en callmebot.mjs pero ya no en GESTORES`);
-for (const K of Object.keys(proyectosSrv))   if (!idsAlto.has(K)) fallo(`${K}: está en firebase-lectura.mjs pero ya no en GESTORES`);
-for (const K of Object.keys(apellidosSrv))   if (!idsAlto.has(K)) fallo(`${K}: está en texto-aviso.mjs pero ya no en GESTORES`);
 
 // Talones y proyectos irrepetibles.
 const vistos = {};
@@ -253,5 +209,5 @@ for (const id of ids) {
 if (/sel-gestor-boleto:nth-child\(\d+\)\{animation-delay/.test(html))
   fallo('el selector volvió a tener retardos :nth-child fijos — se quedan cortos al llegar otro gestor');
 
-console.log(`\n════ gestores: ${ids.length} · sitios: 7 · PROBLEMAS: ${problemas.length} ════\n`);
+console.log(`\n════ gestores: ${ids.length} · sitios: 4 · PROBLEMAS: ${problemas.length} ════\n`);
 if (problemas.length) { problemas.forEach(p => console.log('  ✗ ' + p)); console.log(); process.exit(1); }

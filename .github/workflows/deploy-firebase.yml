@@ -1,0 +1,110 @@
+# v526 · Despliega las funciones (armar-prompt y gemini-proxy) a Firebase, proyecto ruta-angel.
+#
+# Corre con cada push a main que toque el servidor, y a mano en Actions ("Run workflow").
+# No toca el APK: build-apk.yml sigue igual y no depende de este.
+#
+# Lo que necesita en GitHub (Settings → Secrets and variables → Actions), una sola vez:
+#   Secretos:  FIREBASE_CUENTA_SERVICIO  (el JSON de la cuenta de servicio, completo)
+#              OPENAI_API_KEY · GEMINI_API_KEY
+#   Variables (o secretos, sirve igual): CONVAU_MODELO · CONVAU_OPENAI_MODELO ·
+#              CONVAU_OPENAI_SOLO · CONVAU_OPENAI_ESFUERZO (los mismos valores que en Netlify)
+# Cambiar una variable = cambiarla aquí y correr este workflow a mano. Sin desplegar el APK.
+#
+# Las llaves van del secreto al .env de firebase/armado/ (que no se sube al repo) y de ahí a
+# las variables de la función. Ningún paso imprime un valor.
+
+name: Desplegar funciones a Firebase
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'netlify/functions/**'
+      - 'netlify/lib/**'
+      - 'www/ia-*.js'
+      - 'netlify.toml'
+      - 'firebase/**'
+      - 'herramientas/armar-firebase.mjs'
+      - '.github/workflows/deploy-firebase.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-firebase
+  cancel-in-progress: false
+
+jobs:
+  desplegar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Bajar el repo
+        uses: actions/checkout@v4
+
+      - name: Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Revisar que esté la cuenta de servicio
+        env:
+          CUENTA: ${{ secrets.FIREBASE_CUENTA_SERVICIO }}
+        run: |
+          if [ -z "$CUENTA" ]; then
+            echo "::error::Falta el secreto FIREBASE_CUENTA_SERVICIO (el JSON de la cuenta de servicio de ruta-angel). Sin el, no se puede desplegar; la app sigue usando Netlify de respaldo."
+            exit 1
+          fi
+          echo "$CUENTA" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{let j;try{j=JSON.parse(s)}catch(e){console.log('::error::FIREBASE_CUENTA_SERVICIO no es un JSON valido: hay que pegar el archivo completo, desde la primera llave hasta la ultima.');process.exit(1)}if(j.type!=='service_account'||!j.client_email||!j.private_key){console.log('::error::FIREBASE_CUENTA_SERVICIO no es una llave de cuenta de servicio (falta type, client_email o private_key).');process.exit(1)}if(j.project_id!=='ruta-angel'){console.log('::error::La cuenta de servicio es del proyecto '+j.project_id+', no de ruta-angel.');process.exit(1)}console.log('cuenta de servicio: '+j.client_email)})"
+
+      - name: Armar las funciones
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          CONVAU_MODELO: ${{ vars.CONVAU_MODELO || secrets.CONVAU_MODELO }}
+          CONVAU_OPENAI_MODELO: ${{ vars.CONVAU_OPENAI_MODELO || secrets.CONVAU_OPENAI_MODELO }}
+          CONVAU_OPENAI_SOLO: ${{ vars.CONVAU_OPENAI_SOLO || secrets.CONVAU_OPENAI_SOLO }}
+          CONVAU_OPENAI_ESFUERZO: ${{ vars.CONVAU_OPENAI_ESFUERZO || secrets.CONVAU_OPENAI_ESFUERZO }}
+          CONVAU_MAESTRO: ${{ vars.CONVAU_MAESTRO }}
+          CONVAU_EJEMPLOS: ${{ vars.CONVAU_EJEMPLOS }}
+          CONVAU_BANCO: ${{ vars.CONVAU_BANCO }}
+          CONVAU_RECADOS: ${{ vars.CONVAU_RECADOS }}
+        run: node herramientas/armar-firebase.mjs --env
+
+      - name: Instalar dependencias
+        working-directory: firebase/armado
+        run: npm install --no-audit --no-fund
+
+      - name: Probar que cargan (antes de subir)
+        working-directory: firebase/armado
+        run: |
+          node -e "import('./index.js').then(m=>{if(!m.armar||!m.armar.prompt||!m.gemini||!m.gemini.proxy){console.log('::error::index.js no exporta armar.prompt y gemini.proxy');process.exit(1)}console.log('exporta: armar-prompt, gemini-proxy')}).catch(e=>{console.log('::error::index.js no carga: '+e.message);process.exit(1)})"
+          node -e "import('./netlify/functions/armar-prompt.mjs').then(m=>{if(typeof m.handler!=='function')process.exit(1);console.log('armar-prompt carga')}).catch(e=>{console.log('::error::armar-prompt no carga (falta un archivo en included_files de netlify.toml?): '+e.message);process.exit(1)})"
+
+      - name: Credenciales
+        env:
+          CUENTA: ${{ secrets.FIREBASE_CUENTA_SERVICIO }}
+        run: |
+          printf '%s' "$CUENTA" > "$RUNNER_TEMP/cuenta.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/cuenta.json" >> "$GITHUB_ENV"
+
+      - name: Desplegar
+        working-directory: firebase
+        run: npx --yes firebase-tools@15.33.0 deploy --only functions --project ruta-angel --non-interactive --force
+
+      - name: Probar en vivo
+        run: |
+          B=https://us-central1-ruta-angel.cloudfunctions.net
+          sleep 10
+          c=$(curl -s -o /dev/null -w '%{http_code}' -X OPTIONS "$B/armar-prompt")
+          echo "OPTIONS armar-prompt: HTTP $c"
+          r=$(curl -s -X POST "$B/armar-prompt" -H 'Content-Type: application/json' -d '{"tipo":"escaneo","cual":"alta","cliente":{}}' -w '\nHTTP %{http_code}')
+          echo "$r" | tail -1
+          if [ "$c" != "204" ] || ! echo "$r" | grep -q '"prompt"'; then
+            echo "::error::Se desplego pero armar-prompt no contesta como debe (OPTIONS $c). La app sigue con Netlify de respaldo. Revisar en la consola de Firebase: Functions, Registros."
+            echo "$r" | head -c 600
+            exit 1
+          fi
+          echo "armar-prompt contesta en Firebase"
+
+      - name: Borrar las credenciales
+        if: always()
+        run: rm -f "$RUNNER_TEMP/cuenta.json" firebase/armado/.env

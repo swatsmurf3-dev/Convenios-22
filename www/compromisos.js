@@ -515,9 +515,8 @@ async function _fichaAccion(d) {
     });
     if (!key) { _avisoFicha('No se pudo guardar. Revisa tu conexión.'); return; }
     if (window.vibrarExito) window.vibrarExito();
-    // El timbre del aviso por WhatsApp, igual que al guardar desde el
-    // modal HTML: los dos caminos tienen que comportarse igual.
-    _tocarTimbre(d.fecha);
+    // v526: aquí se tocaba el timbre del aviso por WhatsApp (aviso-ahora); los avisos por
+    // WhatsApp se retiraron (Angel: «no los necesito»). Las notificaciones del teléfono siguen.
   } else if (a === 'cerrar') {
     if (!ESTADOS.includes(d.estado) || d.estado === 'pendiente') return;
     const ok = await cerrarCompromiso(d.key, d.estado);
@@ -655,10 +654,7 @@ window.guardarCompromisoUI = async function (clienteKey) {
 
   if (!key) { alert('No se pudo guardar. Revisa tu conexión.'); return; }
   if (window.vibrarExito) window.vibrarExito();
-  // El aviso inmediato va DESPUÉS de confirmar que se guardó: si el
-  // guardado falló no hay nada que avisar. Y no se espera su resultado
-  // —el repintado de abajo no debe quedarse esperando a la red.
-  _tocarTimbre(fecha);
+  // v526: el timbre del aviso por WhatsApp (aviso-ahora) se retiró con los avisos.
   // El listener de Firebase repinta solo; esto es para que se vea al
   // instante aunque la red tarde en devolver el eco.
   pintarCompromisos(clienteKey);
@@ -1167,49 +1163,12 @@ window.reprogramarAvisosCompromisos = function () {
   if (intento < 15) setTimeout(() => engancharToqueAviso(intento + 1), 400);
 })();
 
-// ── EL TIMBRE ────────────────────────────────────────────────────────
-// Una función programada de Netlify es un RELOJ, no un timbre: no puede
-// enterarse de que acabas de guardar algo, solo despierta cada cuarto de
-// hora y mira si hay novedad. Esperar hasta quince minutos con la app en
-// la mano se siente roto aunque técnicamente funcione.
-//
-// Esto toca el timbre: al guardar un compromiso CON FECHA DE HOY, el
-// teléfono llama a la función y el WhatsApp llega en segundos.
-//
-// EL RELOJ SE QUEDA IGUAL, porque hay tres casos que el timbre no
-// alcanza:
-//   · Un compromiso creado el lunes PARA EL MIÉRCOLES. Ese miércoles a
-//     las 00:00 pasa a ser "de hoy" y no hay nadie despierto para
-//     avisar.
-//   · Guardado sin señal: la llamada falla, pero el compromiso ya está
-//     en Firebase y el reloj lo recoge después.
-//   · Cada gestor guarda desde su propio teléfono.
-//
-// LOS DOS NO SE ESTORBAN, y para eso sirve avisadoWa: el que llegue
-// primero manda el aviso y lo marca; el otro se encuentra con que ya no
-// hay nada que hacer. Es la misma memoria que evita que llegue
-// repetido, aplicada a dos disparadores en vez de a uno.
-//
-// SIN SECRETOS NUEVOS EN EL APK. Este endpoint no recibe datos ni los
-// devuelve: mira Firebase y manda solo si hay algo sin avisar. Llamarlo
-// de más no hace nada, así que no necesita token — es menos abusable
-// que el proxy de Gemini, que ya está abierto por el mismo motivo.
-async function _tocarTimbre(fecha) {
-  // Solo lo de hoy. Un compromiso para el viernes no tiene nada que
-  // mandar hoy, y llamar sería gastar una invocación para nada.
-  if (String(fecha || '') !== hoyStr()) return;
-  try {
-    // Sin await sobre el resultado ni reintento: si falla, el reloj lo
-    // recoge en su siguiente pase. Guardar el compromiso NUNCA debe
-    // depender de que el aviso salga.
-    // Del window, no de un import — ver la nota en ia-mensajes.js.
-    const base = window.SITIO_FUNCIONES;
-    if (!base) return;
-    await fetch(`${base}/aviso-ahora`, { method: 'POST' });
-  } catch (e) {
-    console.warn('[avisos] el aviso inmediato no salió; el cron lo recogerá:', e);
-  }
-}
+// ── EL TIMBRE (retirado en la v526) ─────────────────────────────────
+// Aquí vivía _tocarTimbre: al guardar un compromiso de HOY, un POST a
+// aviso-ahora para que el aviso por WhatsApp (CallMeBot) llegara en
+// segundos. Angel retiró los avisos por WhatsApp («no los necesito»): ya
+// no hay reloj ni timbre en el servidor. Las notificaciones del teléfono
+// (reprogramarAvisos, AvisosCompromisos) no dependen de esto y siguen.
 
 // Repintado automático cuando Firebase avisa de un cambio — por ejemplo
 // si el pendiente se cerró desde otro lado. Aquí también se refresca la

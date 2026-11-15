@@ -8,3 +8,8 @@
 *.env
 .env
 .env.*
+
+# v526 · lo arma herramientas/armar-firebase.mjs (lleva el .env con llaves en el CI)
+firebase/armado/
+firebase/.firebase/
+firebase-debug.log

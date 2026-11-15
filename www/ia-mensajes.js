@@ -16,6 +16,8 @@ import { instalarCampos, campoTexto, campoNum, camposRestaurar, camposLimpiar,
 // función de Netlify no admite más de 6 MB y la cámara da 3–8.
 // Ver la cabecera de ia-imagen.js.
 import { prepararImagen, archivoADataUrl, ESCANEO_NORMAL, ESCANEO_DEGRADADO } from './ia-imagen.js';
+// v526: el sitio de las funciones (Firebase, Netlify de respaldo) vive en servidor-funciones.js.
+import { SITIO_FUNCIONES, fetchFunciones } from './servidor-funciones.js';
 // La entrada del mensaje (v418): lo que se calcula antes de armar el
 // prompt, sin navegador, para que el servidor lo pueda calcular igual.
 import {
@@ -102,7 +104,9 @@ window.campoTexto = campoTexto;
 // Se exporta para que compromisos.js dispare el aviso inmediato sin
 // repetir el dominio: dos copias del sitio en dos archivos es una que
 // se queda vieja el día que cambie.
-export const SITIO_FUNCIONES = 'https://magenta-chaja-f4a2b0.netlify.app/.netlify/functions';
+// v526: se define en servidor-funciones.js (Firebase primero, Netlify de respaldo) y se
+// re-exporta aquí para los que ya lo importaban de este archivo.
+export { SITIO_FUNCIONES };
 
 // Se expone en window en vez de que compromisos.js lo importe.
 //
@@ -154,7 +158,8 @@ export async function fetchConTope(url, opciones, ms){
     else ajeno.addEventListener('abort', puente);
   }
   try {
-    return await fetch(url, Object.assign({}, opciones, {signal: ctrl.signal}));
+    // v526: fetchFunciones prueba Firebase y, si no está, la misma petición a Netlify.
+    return await fetchFunciones(url, Object.assign({}, opciones, {signal: ctrl.signal}));
   } finally {
     clearTimeout(reloj);
     if(ajeno && puente) ajeno.removeEventListener('abort', puente);
@@ -1018,7 +1023,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 15-nov-F · v525 · una palabra ya no manda el banco; el contexto del cliente también con campaña';
+const BUILD_IA = 'build 15-nov-G · v526 · funciones en Firebase con Netlify de respaldo; sin avisos por WhatsApp';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
@@ -1503,7 +1508,7 @@ window.generarMensajeIA = async function(){
     try{
       const ctrl = new AbortController();
       const reloj = setTimeout(()=>ctrl.abort(), 12000);   // 12 s y se arma aquí
-      const resS = await fetch(ARMAR_PROMPT_URL, {
+      const resS = await fetchFunciones(ARMAR_PROMPT_URL, {   // v526: Firebase, Netlify de respaldo
         method:'POST', headers:{'Content-Type':'application/json'}, signal:ctrl.signal,
         body: JSON.stringify(MENSAJE_CRUDO_SERVIDOR
           // Los datos TAL CUAL (v418): el servidor arma la entrada con

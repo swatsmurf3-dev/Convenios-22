@@ -895,6 +895,16 @@ export function armarSms(entrada) {
 // le queda contra un tope que ya no es el de la función.
 const RELOJ_GEMINI_MS = 8500;
 
+// v526 · Las funciones se mudaron a Firebase (ruta-angel) y Netlify queda de respaldo del
+// teléfono. En Firebase (Cloud Run pone K_SERVICE) el diagnóstico lo dice en su última línea,
+// para saber desde la hoja dónde se escribió; en Netlify no cambia nada (los validadores que
+// comparan el diagnóstico del teléfono con el del servidor corren sin K_SERVICE).
+const EN_FIREBASE = !!process.env.K_SERVICE;
+function conServidor(diagnostico) {
+  if (!EN_FIREBASE || !diagnostico) return diagnostico;
+  return diagnostico + (diagnostico.includes('\n') ? '\n  servidor: Firebase' : ' · servidor: Firebase');
+}
+
 async function llamarGemini(systemPrompt, contenidos, apiKey, modeloPedido, tipo, relojMs) {
   // El servidor solo hace redacción: los escaneos y las extracciones no
   // pasan por aquí. Así que su omisión es el modelo grande, no el Lite.
@@ -1450,7 +1460,7 @@ function salidaDelCrudo(dc, prompts, json, final, modelo) {
     base,
     extras: {
       memoriaEscrita, clienteEscrito: d.clienteEscrito || null,
-      diagnostico: diagnosticoIA(base, final, modelo),
+      diagnostico: conServidor(diagnosticoIA(base, final, modelo)),
       ...(memoriaError ? { memoriaError } : {}),
     },
   };
@@ -1748,7 +1758,7 @@ async function responderCorreccion(paquete, t0) {
   }
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
-    return responder(500, { error: { message: 'Falta configurar GEMINI_API_KEY en las variables de entorno de Netlify.' } });
+    return responder(500, { error: { message: 'Falta configurar GEMINI_API_KEY en ' + (process.env.K_SERVICE ? 'Firebase (secretos de GitHub, deploy-firebase.yml).' : 'las variables de entorno de Netlify.') } });
   }
   const modelo = paquete.modelo || MODELOS_REDACCION[0];
   const final = await revisarComoElTelefono({
@@ -1766,7 +1776,7 @@ async function responderCorreccion(paquete, t0) {
     if (diagnostico && g && typeof g === 'object' && g.forma === 'angel') diagnostico = diagnostico.replace(/^  ángulo: .*$/m, lineaEjemplos(g));
     if (diagnostico && esGestorRecadoIA(g)) diagnostico = diagnostico.replace(/^  ángulo: .*$/m, lineaEjemplosRecado(g));
     if (diagnostico && final.reparo) diagnostico += '\n\n' + lineaReparo(final.reparo);
-    return responder(200, { modelo, final, diagnostico });
+    return responder(200, { modelo, final, diagnostico: conServidor(diagnostico) });
   }
   return responder(200, { modelo, final });
 }
@@ -1999,7 +2009,7 @@ export const handler = async (event) => {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     return responder(500, {
-      error: { message: 'Falta configurar GEMINI_API_KEY en las variables de entorno de Netlify.' },
+      error: { message: 'Falta configurar GEMINI_API_KEY en ' + (process.env.K_SERVICE ? 'Firebase (secretos de GitHub, deploy-firebase.yml).' : 'las variables de entorno de Netlify.') },
       ...prompts,
     });
   }

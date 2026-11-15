@@ -57,8 +57,8 @@ object CentroEnvioNativo {
     /** Interruptor. false = el Centro de envío lo arma JS (v418) aunque Ajustes sea de Kotlin. */
     const val ACTIVO = true
 
-    /** El mismo SITIO_FUNCIONES de www/ia-mensajes.js (y de PendientesDirectos.kt). */
-    private const val ARMAR_PROMPT_URL = PendientesDirectos.SITIO_FUNCIONES + "/armar-prompt"
+    /** v526: Firebase, con Netlify de respaldo (ServidorFunciones; el mismo de www/servidor-funciones.js). */
+    private val ARMAR_PROMPT_URL = ServidorFunciones.SITIO + "/armar-prompt"
     private const val TOPE_MS = 12_000
 
     /** Las variables del módulo de JS: viven mientras viva el proceso. */
@@ -202,9 +202,25 @@ object CentroEnvioNativo {
 
     private class Respuesta(val codigo: Int, val cuerpo: String)
 
-    /** POST con tope de `topeMs` en TOTAL (conectar + leer), como el AbortController de JS. */
+    /**
+     * v526 · Firebase primero; si Firebase no está (ServidorFunciones.pasarAlRespaldo), la
+     * misma petición a Netlify. Un tope vencido no se repite (postUna lanza «timeout»).
+     */
     private fun post(cuerpo: String, topeMs: Int): Respuesta {
-        val c = URL(ARMAR_PROMPT_URL).openConnection() as HttpURLConnection
+        val respaldo = ServidorFunciones.respaldoDe(ARMAR_PROMPT_URL) ?: return postUna(ARMAR_PROMPT_URL, cuerpo, topeMs)
+        val r = try { postUna(ARMAR_PROMPT_URL, cuerpo, topeMs) } catch (e: RuntimeException) {
+            if (e.message?.contains("(timeout)") == true) throw e
+            ServidorFunciones.anotar(0, true, true)
+            return postUna(respaldo, cuerpo, topeMs)
+        }
+        val pasar = ServidorFunciones.pasarAlRespaldo(r.codigo, false, false, JsonPuro.leerONulo(r.cuerpo) != null)
+        ServidorFunciones.anotar(r.codigo, false, pasar)
+        return if (pasar) postUna(respaldo, cuerpo, topeMs) else r
+    }
+
+    /** POST con tope de `topeMs` en TOTAL (conectar + leer), como el AbortController de JS. */
+    private fun postUna(url: String, cuerpo: String, topeMs: Int): Respuesta {
+        val c = URL(url).openConnection() as HttpURLConnection
         val alarma = vigia.schedule({
             try { c.disconnect() } catch (e: Throwable) { Traza.anota("CentroEnvioNativo.reloj", e) }
         }, topeMs.toLong(), TimeUnit.MILLISECONDS)
