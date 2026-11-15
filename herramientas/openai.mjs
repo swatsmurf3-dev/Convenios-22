@@ -58,7 +58,8 @@ const crudoDe = (hoja = {}, num = 1, nombreGestor = 'Angel Ubaldo') => ({ v: 1, 
 const BIEN = '👋 Buen día, señor Alberto. Le saluda Angel Ubaldo, gestor de cobranza de Banco Azteca.\n\nLe escribo porque le doy seguimiento a su cuenta.\n\n'
   + '💰 Su pago requerido es de *$1,200*. Con su pago sugerido de *$1,705* dejaría cubierto también su siguiente pago semanal.\n\n'
   + '🏠 Paso yo a su domicilio por el abono. ¿Me confirma si hoy puede tener listo su pago de *$1,200* y a qué hora me puede recibir?\n\n🤝 Estoy para apoyarle en lo que necesite. Que tenga muy buen día.';
-const SIN_HORA = BIEN.replace(' y a qué hora me puede recibir?', '?');
+// v529 · El defecto que pide la corrección tiene que ser obligatorio (la hora ya no lo es): sin presentarse.
+const SIN_HORA = BIEN.replace(' Le saluda Angel Ubaldo, gestor de cobranza de Banco Azteca.', '');
 const DE_GEMINI = BIEN.replace('Le escribo porque le doy seguimiento a su cuenta.', 'Estuve revisando su cuenta.');
 
 // ── Los modelos simulados ──────────────────────────────────────────────
@@ -103,7 +104,7 @@ ok(aOpenAI().length === 1 && !aGemini().length && p1.url === 'https://api.openai
    'el cobro del prompt maestro va a OpenAI (chat/completions) y no a Gemini', JSON.stringify(pedidos.map(p => p.a + ' ' + p.url)));
 ok(p1.headers.Authorization === 'Bearer ' + LLAVE && p1.body.model === 'modelo-de-prueba', 'con la llave de OPENAI_API_KEY y el modelo de CONVAU_OPENAI_MODELO');
 const msgs = p1.body.messages || [];
-ok(msgs.length === 2 && msgs[0].role === 'system' && /EL PLAN DE ESTE MENSAJE/.test(msgs[0].content) && msgs[1].role === 'user' && /^DATOS$/m.test(msgs[1].content) && /^PLAN$/m.test(msgs[1].content),
+ok(msgs.length === 2 && msgs[0].role === 'system' && /PIENSA ANTES DE ESCRIBIR/.test(msgs[0].content) && msgs[1].role === 'user' && /^DATOS$/m.test(msgs[1].content) && /^PLAN$/m.test(msgs[1].content),
    'el prompt maestro como sistema, y los DATOS y el PLAN como usuario', JSON.stringify(msgs.map(m => m.role + ': ' + String(m.content).slice(0, 60))));
 ok(p1.body.store === false, 'store: false: OpenAI no guarda la conversación (lleva datos de clientes)');
 ok(p1.body.max_completion_tokens === O.MAX_TOKENS_OPENAI && !('temperature' in p1.body) && !('top_p' in p1.body) && !('reasoning_effort' in p1.body),
@@ -138,7 +139,7 @@ simular({ openai: [SIN_HORA, BIEN] });
 const r2 = await final(crudoDe({}, 3));
 ok(aOpenAI().length === 2 && !aGemini().length && /Tu intento fue este/.test(String((aOpenAI()[1].body.messages || [])[0] && aOpenAI()[1].body.messages[0].content))
    && r2.final && r2.final.revision && r2.final.revision.ok && r2.final.mejoro,
-   'sin la hora: la corrección también va a OpenAI, con su intento, y la segunda pasa', JSON.stringify(pedidos.map(p => p.a)));
+   'sin presentarse: la corrección también va a OpenAI, con su intento, y la segunda pasa', JSON.stringify(pedidos.map(p => p.a)));
 for (const [nombre, respuesta, rx] of [
   ['sin saldo (429)', okRes({ error: { message: 'You exceeded your current quota', type: 'insufficient_quota' } }, 429), /HTTP 429: You exceeded your current quota/],
   ['una página HTML (502)', { ok: false, status: 502, json: async () => { throw new Error('no es JSON'); }, text: async () => '<html><body>Bad gateway</body></html>' }, /HTTP 502: Bad gateway/],

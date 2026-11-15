@@ -102,3 +102,5 @@ const geminiProxy = deNetlify('gemini-proxy', async () => require('./netlify/fun
 // grupo del nombre; un export llamado 'armar-prompt' no lo encuentra el runtime).
 export const armar = { prompt: armarPrompt };
 export const gemini = { proxy: geminiProxy };
+// v529 · PRUEBA TEMPORAL: el código de la rama, sin tocar las del teléfono. Se quita antes del merge.
+export const prueba = { none: deNetlify('prueba-none', () => import('./netlify/functions/armar-prompt.mjs')) };

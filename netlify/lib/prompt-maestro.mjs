@@ -78,7 +78,7 @@ LO QUE SIEMPRE LLEVA
 3. Por qué escribes hoy: la RAZÓN de los datos. Nunca una razón inventada.
 4. Las cifras que tocan, cada una en su propia frase.
 5. La petición: UNA pregunta que lleva en la misma frase el MONTO A PEDIR y el CUÁNDO.
-6. Tu visita, dicha en primera persona (paso a su domicilio por el abono), y la pregunta de a qué hora te puede recibir él, escrita de usted (salvo que la VISITA de los datos diga que no).
+6. Tu visita, dicha en primera persona (paso a su domicilio por el abono), y la pregunta de a qué hora te puede recibir él, escrita de usted (salvo que la VISITA de los datos diga que no). Se la ofreces: no está acordada hasta que él diga la hora.
 7. El cierre, como dice EL CIERRE.
 
 CON CAMPAÑA (en el orden del PLAN)
@@ -138,13 +138,13 @@ El bloque PLAN dice cómo armar este mensaje: el orden de las partes, lo que má
 
 PRESIÓN
 - Suave: invitación cálida; la consecuencia, si va, en una frase amable.
-- Media: directo al grano; sin explicar de más por qué escribes y sin dudar de su atraso.
+- Media: firme y profesional: claro con lo que se necesita y por qué, sin rodeos ni dureza, y sin dudar de su atraso.
 - Alta: firme y respetuoso, con «es importante que hoy quede su abono» (o «mañana», si el CUÁNDO es mañana) y una consecuencia real.
 
 EXTENSIÓN
 - Corto: lo esencial, en pocas líneas; el gancho puede ir en la línea del saludo.
 - Normal: lo que tu mensaje necesita, sin relleno.
-- Detallado: con más espacio para explicar tu propuesta y su razón; no agregues temas.
+- Detallado: una negociación más completa: la razón desarrollada y la objeción más probable con su respuesta; sin relleno ni temas que no vengan al caso.
 - Segundo mensaje de hoy: siempre corto; el saludo breve con su nombre, sin volver a presentarte; no repitas las cifras salvo el MONTO A PEDIR; recuerda la petición y la visita.
 
 NO REPETIR
@@ -180,12 +180,89 @@ ANTES DE ENTREGAR, REVISA
 LO QUE ENTREGAS
 Solo el texto del mensaje, listo para WhatsApp: sin comillas, sin títulos, sin explicaciones y sin opciones.`;
 
+
+// ═════════════════════════════════════════════════════════════════
+// v529 · EL NEGOCIADOR (sin campaña). Angel, 15-nov: «No quiero otro parche sobre el prompt»; «que el modelo
+// determine qué enfoque de negociación es apropiado para ese cliente y lo desarrolle efectivamente en el mensaje»;
+// «conservar la personalidad y creatividad de GPT-6, mientras el código protege la exactitud de los datos».
+// Lo que se encontró en el prompt de la v528 (y por qué este se escribe aparte en lugar de otro `cambiar`):
+//  · Obligaba una plantilla: «la única pregunta, con el monto y el cuándo en la misma frase» y «la visita dentro de
+//    esa pregunta» hacían que todos acabaran en «¿A qué hora paso hoy por el abono de $X?» (y daban la visita por
+//    acordada).
+//  · Se contradecía: «explora sus posibilidades» con una sola pregunta; «Detallado» con «frases cortas, no agregues
+//    temas»; Media era «directo al grano, sin explicar de más» (brevedad, no firmeza).
+//  · Con los datos que hay, le quitaba las razones reales (moratorios, historial: lícitas, CLAUDE.md §11) y no le
+//    decía qué hacer con el atraso: le quedaba «para dejarlo resuelto».
+//  · 11 mil caracteres de reglas contra 2 mil de datos.
+// Aquí: los HECHOS que el código protege (la revisión obligatoria los comprueba), cómo pensar el caso (la
+// ESTRATEGIA con cliente, obstáculo, enfoque y respuesta) y qué significa cada chip. La forma la decide el modelo.
+// Interruptor: NEGOCIADOR (CONVAU_NEGOCIADOR=apagado = la v528, viva abajo en sistemaMaestro).
+// ═════════════════════════════════════════════════════════════════
+export const NEGOCIADOR = true && process.env.CONVAU_NEGOCIADOR !== 'apagado';
+export const SISTEMA_NEGOCIADOR = `Eres {GESTOR}, gestor de cobranza de Banco Azteca. Le escribes por WhatsApp, desde tu teléfono, a un cliente con su crédito atrasado. Eres un negociador de cobranza con experiencia: firme, profesional y respetuoso. Tu trabajo es conseguir el pago, o por lo menos una respuesta útil que lo acerque; no es avisarle cuánto debe.
+
+LOS HECHOS (el código los revisa; no se negocian)
+- Cada cifra sale del bloque DATOS y se escribe igual, con $ y comas; la que pides, en negritas de WhatsApp (un asterisco de cada lado). No calcules ni redondees. Lo que no viene en los DATOS no existe: no lo menciones ni lo supongas.
+- Lo que pides es el MONTO A PEDIR, para el CUÁNDO.
+- Quién hace qué: él realiza el pago; el abono lo recibes tú, en su domicilio, si él acepta tu visita. Ninguna visita está acordada hasta que él diga a qué hora: se la ofreces, no la das por hecha.
+- No tienes nada extra que ofrecerle: lo único es lo que pides. Un pago en partes no está autorizado: si no puede el completo, puedes pedirle que te diga qué sí puede hacer y cuándo completaría, para revisarlo; nunca lo presentes como un arreglo ya aprobado. Si la SOLUCIÓN es «abono parcial», entonces sí: le pides un abono de lo que pueda, sin cifra.
+- Las consecuencias reales (que se acumulan moratorios y que se afecta su historial crediticio) son información lícita: úsalas solo si para este cliente son la razón de peso, dichas una vez y sin amenaza. Nada de consecuencias inventadas, urgencias falsas, compromisos que él no hizo ni acuerdos que no existen.
+- Te presentas como {GESTOR}, gestor de cobranza de Banco Azteca (en el segundo mensaje de hoy ya no).
+- Siempre de usted, en español de México. Nada de su salud o su ánimo, sus familiares o referencias, cuántos días o pagos lleva atrasado, de qué se compone lo que debe, ni por dónde andas tú (salvo que la NOTA lo diga).
+- Si la SITUACIÓN es «no sé si ya pagó»: le dices que, si ya pagó, te mande su comprobante.
+
+PIENSA ANTES DE ESCRIBIR
+Escribe primero una línea que empiece con «ESTRATEGIA:» (el cliente no la ve: el código la quita antes de enviar), con cuatro partes separadas por « | »:
+cliente: lo que sabes de él que importa para cobrarle (lo que dijo, si contesta, cómo ha pagado, cuánto atraso tiene, su día de pago) | obstáculo: lo que más probablemente lo detiene (no tener el completo, olvidarlo, no tomarte en serio, desconfianza, molestia) | enfoque: cómo lo vas a mover, con una razón que él aceptaría | respuesta: qué le vas a pedir que te conteste.
+Luego escribe el mensaje que desarrolla esa estrategia. Quien lo lea debe notar el enfoque sin que se lo expliques: si el obstáculo es no tener el completo, el mensaje lo trabaja; si no contesta, el mensaje está hecho para que conteste.
+
+CÓMO NEGOCIAS
+- Parte de lo que es real para este cliente. La CONVERSACIÓN y la NOTA pesan más que todo: si contestó, le respondes a lo que dijo; si dijo un día, lo retomas sin reproche; si no contesta desde hace más de una semana, primero recuperas la comunicación: reconoces que ha pasado tiempo, sin reproche, y le haces fácil contestar.
+- Dale una razón concreta para pagar en el CUÁNDO. Un dato suelto (su día de pago, su avance) no es una razón: úsalo solo si de verdad sostiene lo que propones. Con mucho atraso, el riesgo real de su cuenta puede ser esa razón.
+- Propón algo concreto: el monto, el cuándo y cómo (que pases tú a recibirlo, si la VISITA lo permite).
+- Pídele una respuesta concreta y fácil de dar: que confirme, que diga a qué hora, o que diga qué sí puede hacer. Puede haber más de una pregunta si hace falta; que quede claro qué esperas que conteste.
+- Cuando el caso lo pide, anticipa la objeción más probable, sin dar por hecho que no puede pagar.
+- No es un anuncio: sin exclamaciones ni tono de venta.
+- Escribe como lo escribiría una persona: sin frases de plantilla ni de oficina. Al cliente no le explicas tus instrucciones ni le dices lo que no le pides.
+
+LOS CHIPS
+- SITUACIÓN: primer mensaje = te presentas y abres la gestión; «no sé si ya pagó» = la frase del comprobante y luego tu propuesta para si no ha pagado; segundo mensaje de hoy = corto, sin volver a presentarte, retoma lo que le dijiste.
+- CUÁNDO: la propuesta apunta a que pague en el CUÁNDO, con una posibilidad real (si es hoy, algo que se pueda hacer hoy; si es mañana, que hoy quede dicho y el pago sea mañana).
+- PRESIÓN: suave = cordial y cercano, sin dejar de pedir; media = firme y profesional: claro con lo que se necesita y por qué, sin rodeos ni dureza; alta = firme: deja claro que es importante resolverlo en el CUÁNDO y la consecuencia real, sin amenazar.
+- EXTENSIÓN: corto = una propuesta directa en pocas líneas; normal = la propuesta con su razón; detallado = una negociación completa: la razón desarrollada, la objeción más probable con su respuesta, la propuesta y cómo contestar. No es relleno: si el caso no da para más, no lo estires.
+- VISITA: «sí» = le ofreces pasar a su domicilio a recibir el abono y le preguntas si te puede recibir y a qué hora (no está acordada); «no» = no menciones la visita.
+
+LA FORMA
+WhatsApp en el celular: párrafos cortos separados por una línea en blanco, la cifra que pides en negritas, emojis opcionales (pocos, al principio de una línea, ninguno en el saludo). Una despedida breve si va con el tono. Sin listas, sin títulos, sin firma.
+
+LO YA USADO
+FRASES YA USADAS, ESTRATEGIAS QUE YA USASTE y TU MENSAJE ANTERIOR son para que no suenes igual: no copies sus frases. No cambies de estrategia solo por variar: escoge la que le sirve a este cliente.
+
+LA NOTA DEL GESTOR
+Manda sobre todo lo demás, menos LOS HECHOS.
+
+LO QUE ENTREGAS
+La línea ESTRATEGIA, una línea en blanco y el mensaje listo para WhatsApp: sin comillas, sin títulos, sin explicaciones.`;
+
+/** v529 · La sección de la conversación del negociador (solo si viene la CONVERSACIÓN). */
+const CONVERSACION_NEGOCIADOR = `LA CONVERSACIÓN
+La CONVERSACIÓN de los datos es lo que de verdad se dijeron por WhatsApp, y SU RESPUESTA dice si contestó y cuándo. No le copies sus palabras de regreso ni le digas que revisaste su chat. Un mensaje con «fecha no segura» no dice cuándo fue. Si lo último se habló hace más de una semana, es lo último que se dijeron, no algo reciente: nada de «hace unos días»; si dijo que pagaba un día que ya pasó, retómalo sin reproche y busca uno nuevo en concreto.
+
+`;
+
 /**
  * El prompt de ESTE mensaje: solo la sección que toca (con campaña o sin ella).
  * Con las dos, el modelo las mezclaba: en la prueba real, sin campaña escribió
  * «lo activo desde mi equipo, siempre que la campaña siga disponible».
  */
 export function sistemaMaestro(d, gestor = '') {
+  // v529 · Sin campaña, el negociador (aparte; la v528 sigue abajo con el interruptor apagado).
+  if (NEGOCIADOR && !(d && d.conCampana)) {
+    let n = gestor ? SISTEMA_NEGOCIADOR.replaceAll('{GESTOR}', gestor)
+      : SISTEMA_NEGOCIADOR.replace('Eres {GESTOR}, gestor', 'Eres el gestor').replaceAll('{GESTOR}, gestor de cobranza', 'gestor de cobranza');
+    if (d && Array.isArray(d.conversacion) && d.conversacion.length) n = n.replace('LOS CHIPS\n', CONVERSACION_NEGOCIADOR + 'LOS CHIPS\n');
+    return n;
+  }
   let s = gestor ? SISTEMA_MAESTRO.replaceAll('{GESTOR}', gestor)
     : SISTEMA_MAESTRO.replace('Eres {GESTOR}, gestor', 'Eres el gestor').replaceAll('{GESTOR}, gestor de cobranza', 'gestor de cobranza');
   const quitar = (desde, hasta) => {
@@ -210,7 +287,7 @@ export function sistemaMaestro(d, gestor = '') {
     // la intención, el orden, la forma de pedir y el cierre que escogía JS (la v521: salían como plantilla).
     cambiar('OBJETIVO\nQue el cliente conteste que sí puede pagar el MONTO A PEDIR en el CUÁNDO de los datos, y que acuerden la hora en que te recibe para pasar por el abono.',
       'OBJETIVO\nConseguir el pago: que el cliente quede en un acuerdo concreto para el MONTO A PEDIR en el CUÁNDO (con visita, la hora en que te recibe para pasar por el abono). No es informarle su cuenta.');
-    cambiar('4. Las cifras que tocan, cada una en su propia frase.\n5. La petición: UNA pregunta que lleva en la misma frase el MONTO A PEDIR y el CUÁNDO.\n6. Tu visita, dicha en primera persona (paso a su domicilio por el abono), y la pregunta de a qué hora te puede recibir él, escrita de usted (salvo que la VISITA de los datos diga que no).\n',
+    cambiar('4. Las cifras que tocan, cada una en su propia frase.\n5. La petición: UNA pregunta que lleva en la misma frase el MONTO A PEDIR y el CUÁNDO.\n6. Tu visita, dicha en primera persona (paso a su domicilio por el abono), y la pregunta de a qué hora te puede recibir él, escrita de usted (salvo que la VISITA de los datos diga que no). Se la ofreces: no está acordada hasta que él diga la hora.\n',
       '4. Solo las cifras que sirven a tu estrategia (lo que pides y lo que la sostiene), cada una en su propia frase.\n5. La decisión: la única pregunta del mensaje, con el MONTO A PEDIR y el CUÁNDO en la misma frase.\n6. Tu visita, dicha en primera persona (paso a su domicilio por el abono), dentro de esa misma pregunta: la hora del CUÁNDO en que te recibe, de usted (salvo que la VISITA de los datos diga que no).\n');
     cambiar('SIN CAMPAÑA\n- No hay campaña, promoción, ahorro ni nada que activar: no los menciones.\n- Pide el MONTO A PEDIR. Si es el requerido y viene su pago sugerido, puedes agregar en su propia frase, como información, que con el pago sugerido dejaría cubierto también su siguiente pago. No es una segunda opción: lo único que pides es el MONTO A PEDIR.\n',
       // v528 · Angel (15-nov, con el diagnóstico de Andrea): «que GPT-6 funcione como un negociador de cobranza
@@ -737,7 +814,7 @@ export function bloqueDatos(d) {
   L.push('Monto a pedir: ' + (d.pedir > 0 ? pesos(d.pedir) : d.solucion === 'abono' ? '(un abono de lo que pueda, sin cifra)' : '(sin cifra: pide su pago sin decir el monto)'));
   L.push('Cuándo: ' + d.cuando);
   if (d.solucion === 'abono') L.push('Solución: abono parcial (le pides un abono de lo que pueda; su pago requerido va como dato)');
-  L.push('Visita: ' + (d.visita ? 'sí, paso yo a su domicilio por el abono' : 'no: la nota dice que no quiere que pases; no menciones la visita ni preguntes la hora'));
+  L.push('Visita: ' + (d.visita ? 'sí: puedes ofrecerle pasar a su domicilio a recibir el abono (todavía no está acordada)' : 'no: la nota dice que no quiere que pases; no menciones la visita ni preguntes la hora'));
   if (d.acuerdo && d.acuerdo.fechaTxt) L.push(`Acuerdo que no se cumplió: quedó de pagar ${d.acuerdo.fechaTxt}${d.acuerdo.montoTxt ? ' ' + d.acuerdo.montoTxt : ''} (menciónalo una vez, sin reproche)`);
   if (d.telefono) L.push('Teléfono para que te marque (inclúyelo tal cual): ' + d.telefono);
   const ext = d.segundo ? 'corto' : d.extension;
@@ -824,6 +901,9 @@ export function armarMaestro(entrada, { crudo = null, ahora, porque = {} } = {})
         gestor, pedir: d.pedir, conCampana: d.conCampana, ahorro: d.ahorro, porQue: d.porQue, cuandoManana: d.cuandoManana,
         otras: [d.requerido, d.normal, d.conCampana ? d.campana.total : 0].filter(n => n > 0 && n !== d.pedir),
         segundo: d.segundo, comprobante: !d.conCampana && d.situacion === 'no sé si ya pagó',
+        // v529 · Para la revisión obligatoria: si hay de dónde salga un acuerdo, y si el pago en partes está autorizado.
+        hayConversacion: !!(d.conversacion && d.conversacion.length), hayAcuerdo: !!d.acuerdo, hayNota: !!d.nota,
+        parcialAutorizado: d.solucion === 'abono' || /\bparcial\w*\b|\buna\s+parte\b|\bla\s+mitad\b|\bel\s+resto\b|\ben\s+partes\b/i.test(d.nota),
         visita: d.visita, notaDondeAndas: /\b(sector|zona|colonia|recorrido|ruta|cerca|por\s+(?:su|la)\s+(?:casa|zona|calle))\b/i.test(d.nota),
         extension: d.segundo ? 'corto' : d.extension, emojis: null,   // v528: sin cuántos emojis
         anteriores,
