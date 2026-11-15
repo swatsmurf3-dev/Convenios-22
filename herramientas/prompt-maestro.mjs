@@ -257,7 +257,7 @@ if (!M.PROMPT_MAESTRO) {
        && /^Su día de pago: [a-zé]+$/m.test(laura.userPrompt) && /^f\) La NOTA y la CONVERSACIÓN, si vienen, entran en el mensaje/m.test(laura.systemPrompt),
        'v525 · el CONTEXTO DEL CLIENTE va en los dos: sin campaña para la estrategia; con campaña para hablarle a él, sin cambiar lo que la campaña manda decir');
     ok(/^PIENSA ANTES DE ESCRIBIR$/m.test(ramon.systemPrompt) && /cliente: [^\n]* \| objeción: [^\n]* \| razón: [^\n]* \| respuesta: /.test(ramon.systemPrompt)
-       && /detallado = la negociación completa[^\n]*la objeción de tu ESTRATEGIA/.test(ramon.systemPrompt) && /razón de respaldo/.test(ramon.systemPrompt)
+       && /detallado = la negociación completa[^\n]*la objeción de tu ESTRATEGIA/.test(ramon.systemPrompt) && /LO QUE ESTÁ EN JUEGO, si viene, solo cuando su caso no da otra/.test(ramon.systemPrompt)
        && /^CÓMO NEGOCIAS$/m.test(ramon.systemPrompt) && /^LOS CHIPS$/m.test(ramon.systemPrompt) && /^LOS HECHOS/m.test(ramon.systemPrompt)
        && !/ESTRATEGIA:/.test(laura.systemPrompt) && ramon.systemPrompt.length < 7500,
        'v529 · sin campaña, el negociador: los HECHOS, la ESTRATEGIA (cliente, objeción, razón —la de su caso primero—, respuesta) antes del mensaje, cómo negociar y qué significa cada chip, en menos de 7,500 caracteres; con campaña no', String(ramon.systemPrompt.length));
@@ -408,6 +408,17 @@ if (!M.PROMPT_MAESTRO) {
   ok(M.estrategiaParaMemoria('cliente: ' + 'x'.repeat(190) + ' | objeción: esperar al martes | razón: lo que ya avanzó | respuesta: la hora') === 'objeción: esperar al martes | razón: lo que ya avanzó | respuesta: la hora'
      && M.estrategiaParaMemoria('retomar el contacto') === 'retomar el contacto',
      'v530 · la memoria guarda la ESTRATEGIA sin la parte del cliente (con el recorte se perdía la razón)');
+  calNeg('poco atraso y la razón son los moratorios (no venían en el CONTEXTO)', bien.replace('Paso yo', 'Mientras siga el atraso se acumulan moratorios. Paso yo'), { enJuego: false }, /no venían en el CONTEXTO/);
+  ok(!/no venían en el CONTEXTO/.test(cal(bien.replace('Paso yo', 'Mientras siga el atraso se acumulan moratorios. Paso yo'), { enJuego: true })), 'v530 · con el riesgo en el CONTEXTO, nombrar los moratorios no da la nota');
+  {
+    const poco = await soloPrompt(crudoDe(RAMON));
+    const mucho = await soloPrompt(crudoDe({ ...RAMON, hoja: { ...RAMON.hoja, atraso: '45' } }));
+    const alta = await soloPrompt(crudoDe({ ...RAMON, hoja: { ...RAMON.hoja, tono: 'alta' } }));
+    const rx = /^Lo que está en juego: /m;
+    ok(!rx.test(poco.userPrompt) && rx.test(mucho.userPrompt) && rx.test(alta.userPrompt) && !/moratorios y que se afecta|acumulan moratorios/.test(poco.systemPrompt),
+       'v530 · el riesgo (moratorios, historial) va como dato con 30 días o más o con Alta; con poco atraso no está en ninguna parte del prompt',
+       [rx.test(poco.userPrompt), rx.test(mucho.userPrompt), rx.test(alta.userPrompt)].join(','));
+  }
   // v530 · Lo que el negociador no planeó en su ESTRATEGIA no lo desarrolla: sin razón (o sin objeción con Detallado) se dice en Calidad.
   const esCompleta = 'cliente: primer contacto | objeción: cree que puede esperar a su martes; le digo qué gana con hoy | razón: hoy queda al corriente antes de su martes | respuesta: que confirme la hora';
   calNeg('la ESTRATEGIA sin la razón', bien, { estrategia: 'cliente: primer contacto | objeción: olvido; se lo recuerdo | enfoque: recordarle | respuesta: la hora' }, /no dice la razón/);
@@ -577,6 +588,9 @@ if (!M.PROMPT_MAESTRO) {
   const conEs = await soloPrompt(crudoDe({ ...RAMON, memoria: { 'iaVar:ficha': JSON.stringify({ a: [], c: [], es: ['cerrar el pendiente antes de su día de pago'] }) } }));
   ok(/ESTRATEGIAS QUE YA USASTE[^\n]*\n· cerrar el pendiente antes de su día de pago/.test(conEs.userPrompt) && !/ESTRATEGIAS QUE YA USASTE/.test(laura.userPrompt),
      'sin campaña el modelo ve las estrategias recientes de otros clientes; con campaña no');
+  const parcial = await soloPrompt(crudoDe({ ...RAMON, memoria: { 'iaVar:ficha': JSON.stringify({ es: ['objeción: esperar al martes | razón: lo que ya avanzó'] }) } }));
+  ok(parcial && parcial.systemPrompt && /ESTRATEGIAS QUE YA USASTE[^\n]*\n· objeción: esperar al martes/.test(parcial.userPrompt),
+     'v530 · la memoria de variedad sin `a` ni `c` (solo `es`) ya no tumba el mensaje con 400', JSON.stringify(parcial).slice(0, 160));
   const sinQuien = textoRamon.replace(' Le saluda Angel Ubaldo, gestor de cobranza de Banco Azteca.', '');
   const f3 = await final(crudoDe(RAMON), [sinQuien, textoRamon]);
   ok(f3.pedidos.length === 2 && /Tu intento fue este/.test(f3.pedidos[1].sys) && /Conserva tu estrategia y lo que sí funciona/.test(f3.pedidos[1].sys) && /Falta quién eres/.test(f3.pedidos[1].sys)

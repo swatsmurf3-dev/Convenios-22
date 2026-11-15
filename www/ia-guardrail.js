@@ -896,6 +896,9 @@ function vGestorMaestroForma(texto, g) {
   if (m.extension === 'detallado' && !m.segundo && oraciones < 6) notas.push(`la Extensión es Detallado y la negociación quedó en ${oraciones} oraciones: le falta desarrollar la razón o la objeción probable`);
   // La estrategia que escribió el modelo.
   if (m.estrategia !== undefined && !String(m.estrategia || '').trim()) notas.push('el modelo no escribió su ESTRATEGIA');
+  // v530 · El riesgo (moratorios, historial) solo cuando JS lo dio en el CONTEXTO (no es el motor fijo).
+  if (!m.conCampana && m.enJuego === false && /\bmoratori|\bhistorial\s+crediticio\b|\bbur[oó](?![\p{L}])/iu.test(plano))
+    notas.push('usa moratorios o historial como razón y no venían en el CONTEXTO (poco atraso: la razón es de su caso)');
   // v530 · El negociador planea la objeción y la razón: lo que no planeó no lo desarrolla.
   else if (!m.conCampana && String(m.estrategia || '').trim()) {
     const es = String(m.estrategia);

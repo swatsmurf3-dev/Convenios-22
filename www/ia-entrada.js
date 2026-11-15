@@ -248,8 +248,12 @@ export function claveHistorialDeIA(cliente, clienteKey) {
 }
 
 /** {a, c} de la memoria de variedad; vacía si no hay o no se entiende. */
+// v530 · Con `a` o `c` ausentes (la memoria con solo `es` o `pm`) cada mensaje tronaba con 400 al armarse.
 export function variedadDesdeIA(guardado) {
-  try { return JSON.parse(guardado) || { a: [], c: [] }; } catch (e) { return { a: [], c: [] }; }
+  let v = null;
+  try { v = JSON.parse(guardado); } catch (e) { v = null; }
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return { a: [], c: [] };
+  return { ...v, a: Array.isArray(v.a) ? v.a : [], c: Array.isArray(v.c) ? v.c : [] };
 }
 
 // ── LA MEMORIA ENTRE CLIENTES (ver la historia larga en ia-mensajes.js,

@@ -205,15 +205,15 @@ LOS HECHOS (el código los revisa; no se negocian)
 - Cada cifra sale del bloque DATOS y se escribe igual, con $ y comas; la que pides, en negritas de WhatsApp (un asterisco de cada lado). No calcules ni redondees. Lo que no viene en los DATOS no existe: no lo menciones ni lo supongas.
 - Lo que pides es el MONTO A PEDIR, para el CUÁNDO.
 - Quién hace qué: él realiza el pago; el abono lo recibes tú, en su domicilio, si él acepta tu visita. Ninguna visita está acordada hasta que él diga a qué hora: se la ofreces, no la das por hecha.
-- No tienes nada extra que ofrecerle: lo único es lo que pides. Un pago en partes no está autorizado: si no puede el completo, puedes pedirle que te diga qué sí puede hacer y cuándo completaría, para revisarlo; nunca lo presentes como un arreglo ya aprobado. Si la SOLUCIÓN es «abono parcial», entonces sí: le pides un abono de lo que pueda, sin cifra.
-- Lo que es cierto de toda cuenta atrasada: con el pago requerido queda al corriente (con el sugerido, además, deja cubierto su siguiente pago); mientras siga el atraso se acumulan moratorios y se refleja en su historial crediticio. Es información lícita y es la razón de respaldo: para cuando su caso no da otra, o con mucho atraso; dila una vez y sin amenaza. Nada de consecuencias inventadas, urgencias falsas, compromisos que él no hizo ni acuerdos que no existen.
+- No tienes nada extra que ofrecerle: lo único es lo que pides. Un pago en partes no está autorizado: si sabes que no tiene el completo (por lo que dijo, la NOTA o cómo ha pagado), puedes pedirle que te diga qué sí puede hacer y cuándo completaría, para revisarlo; nunca lo presentes como un arreglo ya aprobado. Sin esa señal, no lo supongas. Si la SOLUCIÓN es «abono parcial», entonces sí: le pides un abono de lo que pueda, sin cifra.
+- Con el pago requerido su cuenta queda al corriente (con el sugerido, además, deja cubierto su siguiente pago). Las consecuencias del atraso (moratorios, historial crediticio) solo si vienen en el CONTEXTO como LO QUE ESTÁ EN JUEGO: son información lícita, una vez y sin amenaza. Nada de consecuencias inventadas, urgencias falsas, compromisos que él no hizo ni acuerdos que no existen.
 - Te presentas como {GESTOR}, gestor de cobranza de Banco Azteca (en el segundo mensaje de hoy ya no).
 - Siempre de usted, en español de México. Nada de su salud o su ánimo, sus familiares o referencias, cuántos días o pagos lleva atrasado, de qué se compone lo que debe, ni por dónde andas tú (salvo que la NOTA lo diga).
 - Si la SITUACIÓN es «no sé si ya pagó»: le dices que, si ya pagó, te mande su comprobante.
 
 PIENSA ANTES DE ESCRIBIR
 Escribe primero una línea que empiece con «ESTRATEGIA:» (el cliente no la ve: el código la quita antes de enviar), con sus partes separadas por « | »:
-cliente: lo que sabes de él que importa para cobrarle (lo que dijo, si contesta, cómo ha pagado, cuánto atraso tiene, su día de pago) | objeción: lo que este cliente probablemente te contestaría o lo detiene, por lo que sabes de él (esperar a su día de pago, no tener el completo, olvidarlo, no tomarte en serio, molestia), y cómo se lo respondes | razón: qué gana o qué evita él si paga en el CUÁNDO, sacada de su caso; lo de toda cuenta atrasada solo si su caso no da otra | respuesta: qué le vas a pedir que te conteste.
+cliente: lo que sabes de él que importa para cobrarle (lo que dijo, si contesta, cómo ha pagado, cuánto atraso tiene, su día de pago) | objeción: lo que este cliente probablemente te contestaría o lo detiene, por lo que sabes de él (esperar a su día de pago, no tener el completo, olvidarlo, no tomarte en serio, molestia), y cómo se lo respondes | razón: qué gana o qué evita él si paga en el CUÁNDO, sacada de su caso; LO QUE ESTÁ EN JUEGO, si viene, solo cuando su caso no da otra mejor | respuesta: qué le vas a pedir que te conteste.
 Luego escribe el mensaje que desarrolla esa estrategia. Quien lo lea debe notar el enfoque sin que se lo expliques: si el obstáculo es no tener el completo, el mensaje lo trabaja; si no contesta, el mensaje está hecho para que conteste.
 
 CÓMO NEGOCIAS
@@ -520,6 +520,12 @@ export function estrategiasRecientesDe(crudo) {
     const v = typeof raw === 'string' ? JSON.parse(raw) : null;
     return v && Array.isArray(v.es) ? v.es.filter(x => typeof x === 'string' && x.trim()).map(x => x.slice(0, 200)).slice(0, VENTANA_ESTRATEGIAS) : [];
   } catch (e) { return []; }
+}
+
+/** v530 · El riesgo de la cuenta (moratorios, historial) entra al CONTEXTO con 30 días o más de atraso, o con Presión Alta. */
+export const DIAS_EN_JUEGO = 30;
+export function enJuegoMaestro(d) {
+  return !!d && (Number(d.dias) >= DIAS_EN_JUEGO || String(d.presion || '') === 'alta');
 }
 
 /**
@@ -845,6 +851,9 @@ export function bloqueDatos(d) {
   if (d.diaPago) L.push('Su día de pago: ' + d.diaPago);
   for (const x of (d.contexto && d.contexto.lineas) || []) L.push(x);
   if (d.dias > 0) L.push(`Atraso: ${d.dias} días (solo para tu razonamiento: no se menciona)`);
+  // v530 · El riesgo es dato de JS, no una regla de siempre (CLAUDE.md §11: mucho atraso → riesgo; poco → lo que
+  // conserva; los moratorios no son el motor fijo). Como regla general, el modelo lo usaba en 7 de 8 mensajes.
+  if (!d.conCampana && enJuegoMaestro(d)) L.push('Lo que está en juego: mientras siga el atraso se acumulan moratorios y se refleja en su historial crediticio');
   return L.join('\n');
 }
 
@@ -918,6 +927,7 @@ export function armarMaestro(entrada, { crudo = null, ahora, porque = {} } = {})
         notaTexto: String(d.nota || '').slice(0, 400),
         dijoCliente: (d.conversacion || []).filter(x => x.cliente && x.texto).map(x => x.texto).join(' ').slice(-400),
         parcialAutorizado: d.solucion === 'abono' || /\bparcial\w*\b|\buna\s+parte\b|\bla\s+mitad\b|\bel\s+resto\b|\ben\s+partes\b/i.test(d.nota),
+        enJuego: enJuegoMaestro(d),   // v530 · si el riesgo vino en el CONTEXTO (si no, nombrarlo es de calidad)
         visita: d.visita, notaDondeAndas: /\b(sector|zona|colonia|recorrido|ruta|cerca|por\s+(?:su|la)\s+(?:casa|zona|calle))\b/i.test(d.nota),
         extension: d.segundo ? 'corto' : d.extension, emojis: null,   // v528: sin cuántos emojis
         anteriores,
