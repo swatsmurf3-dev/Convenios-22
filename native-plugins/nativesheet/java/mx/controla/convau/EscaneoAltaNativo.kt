@@ -48,7 +48,7 @@ object EscaneoAltaNativo {
 
     const val ACTIVO = true
 
-    private const val SITIO = PendientesDirectos.SITIO_FUNCIONES
+    private val SITIO = ServidorFunciones.SITIO   // v526: Firebase, Netlify de respaldo
     private const val TOPE_TOTAL_MS = 40_000L
     private const val TOPE_GEMINI_MS = 45_000
     private const val TOPE_PROMPT_MS = 8_000
@@ -240,12 +240,21 @@ object EscaneoAltaNativo {
         return out
     }
 
-    private class Respuesta(val codigo: Int, val texto: String, val json: Any?, val errorRed: String?) {
+    private class Respuesta(val codigo: Int, val texto: String, val json: Any?, val errorRed: String?, val vencio: Boolean = false) {
         val ok: Boolean get() = errorRed == null && codigo in 200..299
     }
 
-    /** POST JSON. Nunca lanza: lo que falle viaja en errorRed. */
+    /** v526 · Firebase primero; si Firebase no está, la misma petición a Netlify (ServidorFunciones). */
     private fun post(url: String, cuerpo: String, topeMs: Int): Respuesta {
+        val r = postUna(url, cuerpo, topeMs)
+        val respaldo = ServidorFunciones.respaldoDe(url) ?: return r
+        val pasar = ServidorFunciones.pasarAlRespaldo(r.codigo, r.errorRed != null, r.vencio, r.json != null)
+        ServidorFunciones.anotar(r.codigo, r.errorRed != null, pasar)
+        return if (pasar) postUna(respaldo, cuerpo, topeMs) else r
+    }
+
+    /** POST JSON. Nunca lanza: lo que falle viaja en errorRed. */
+    private fun postUna(url: String, cuerpo: String, topeMs: Int): Respuesta {
         var c: HttpURLConnection? = null
         return try {
             c = URL(url).openConnection() as HttpURLConnection
@@ -262,7 +271,7 @@ object EscaneoAltaNativo {
             val texto = flujo?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
             Respuesta(codigo, texto, JsonJs.parseONulo(texto), null)
         } catch (err: java.net.SocketTimeoutException) {
-            Respuesta(0, "", null, "el servidor no contestó en " + (topeMs / 1000) + " s. Revisa la señal y vuelve a intentar.")
+            Respuesta(0, "", null, "el servidor no contestó en " + (topeMs / 1000) + " s. Revisa la señal y vuelve a intentar.", vencio = true)
         } catch (err: java.io.IOException) {
             Respuesta(0, "", null, "No se pudo leer la imagen (revisa tu conexión). " + err.javaClass.simpleName + (err.message?.let { ": $it" } ?: ""))
         } catch (err: Throwable) {

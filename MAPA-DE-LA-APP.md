@@ -16,8 +16,9 @@
   JS en el WebView (www/)           TODA la lógica: Firebase, fechas, dinero, prompts
         │                                │
         ▼ SDK Web de Firebase            ▼ fetch
-  Firebase RTDB (un proyecto         Netlify (netlify/): arma prompts, llama a
-  por gestor)                        Gemini con la key, y manda avisos por WhatsApp
+  Firebase RTDB (un proyecto         Funciones (netlify/): arman prompts y llaman a
+  por gestor)                        Gemini/OpenAI con la key. v526: corren en Firebase
+                                     (ruta-angel) y Netlify queda de respaldo
 ```
 
 - **Desde la v419 la app arranca SIN WebView** (`ArranqueNativo`, §2): Kotlin
@@ -26,7 +27,7 @@
   carga (primer arranque de la v419, gestor sin sesión nativa, respaldo tras
   un crash o `SIN_WEBVIEW` en false): ahí JS queda de testigo.
 - El APK lleva `www/` dentro (`webDir: "www"`, sin `server.url`). **Desplegar
-  Netlify no actualiza el teléfono**: solo la web y las funciones.
+  las funciones (Firebase o Netlify) no actualiza el teléfono**: solo el servidor.
 - Firebase también tiene una segunda conexión **nativa** en paralelo
   (`FirebaseNativeBridge.kt`), por ahora solo para diagnóstico y espejos.
 
@@ -68,10 +69,10 @@ nativa** (`_cerrarTodoLoNativo`): el proceso Android sigue vivo.
 
 | Nodo | Qué guarda | Quién lo usa |
 |---|---|---|
-| `clientes/{key}` | El cliente (campos abajo) | Toda la app; servidor lo lee para el aviso |
+| `clientes/{key}` | El cliente (campos abajo) | Toda la app |
 | `zonas/{key}` | Nombres de zona | Selectores, Ajustes → Zonas |
 | `plantillasMensajes` (+ `/personalizadas`) | Plantillas de WhatsApp | Ajustes, modal de WhatsApp |
-| `compromisos/{key}` | Promesas de pago y notas con fecha; `avisadoWa` lo escribe el servidor | `compromisos.js`, campana, Netlify |
+| `compromisos/{key}` | Promesas de pago y notas con fecha; `avisadoWa` lo escribía el aviso por WhatsApp (retirado en la v526) | `compromisos.js`, campana |
 | `fotosClientes/{id}` · `fotosMini/{id}` | Fotos aparte para no bajarlas con la cartera | `fotos-cliente.js` |
 | `importRecibo` | Recibo de la última importación (el importador se retiró en v415) | Nadie |
 | `rutas/{fecha}` | Rutas de días pasados (la pantalla de ruta se retiró en v187) | Nadie: el historial se retiró en la v416 |
@@ -149,7 +150,8 @@ los puentes `window._gem*`. No pueden importar de `index.html`.
 | `ia-entrada.js` · `ia-salida.js` · `ia-memoria.js` | Módulos puros que usan teléfono y servidor: la entrada desde los datos crudos (v418) y lo que se escribe en la memoria y el diagnóstico (v419); la memoria en `MemoriaIA` |
 | `prefs-nativas.js` | (v419) copia a `PrefsNativas` las claves de localStorage que Kotlin lee, sin tocar index.html. Primer `<script>` después del candado |
 | `centro-envio.js` | Envío en serie a la cartera del día (avance en localStorage) |
-| `compromisos.js` | Promesas y notas con fecha; llama a `aviso-ahora` al guardar algo de hoy |
+| `compromisos.js` | Promesas y notas con fecha (v526: ya no llama a `aviso-ahora`; los avisos por WhatsApp se retiraron) |
+| `servidor-funciones.js` | (v526) Dónde viven las funciones: `SITIO_FIREBASE` primero y `SITIO_NETLIFY` de respaldo (`fetchFunciones`, `pasarAlRespaldo`, interruptor `USAR_FIREBASE`). Sin dependencias; lo importan ia-mensajes (re-exporta `SITIO_FUNCIONES`), ia-shared y centro-envio |
 | `fotos-cliente.js` | Fotos de persona/domicilio (30–90 KB) |
 | `agrupar-zonas.js` · `zonas-grupos.js` | Agrupa colonias en zonas de trabajo con coordenadas medidas (cálculo puro) · su puente con Firebase y el panel de Ajustes → Zonas |
 | `eval-motor.mjs` · `auditoria-legal.mjs` | Bancos de prueba en node (no se cargan en la app) |
@@ -182,7 +184,25 @@ los puentes `window._gem*`. No pueden importar de `index.html`.
 
 ---
 
-## 6. Netlify (`netlify/`)
+## 6. Las funciones del servidor (`netlify/`, y desde la v526 `firebase/`)
+
+**v526 · Firebase primero, Netlify de respaldo.** armar-prompt y gemini-proxy
+corren en Firebase (proyecto `ruta-angel`, Cloud Functions 2ª gen,
+`us-central1`): Netlify cobraba 15 créditos por despliegue. El código es el
+mismo: `firebase/funciones/index.js` solo traduce la petición de Firebase al
+`event` de Netlify y llama al handler de `netlify/functions/`.
+`herramientas/armar-firebase.mjs` arma `firebase/armado/` (ignorada en git)
+con esos archivos, `netlify/lib/` y los `www/` de `included_files`, y el
+workflow `deploy-firebase.yml` la sube con cada push a `main` que toque el
+servidor (llaves y variables: secretos y variables de GitHub, al `.env` del
+armado). El teléfono llama a `SITIO_FIREBASE` y solo si Firebase no está
+(404, 401/403, sin conexión, 502–504 sin el JSON de la función) repite la
+petición en Netlify: `www/servidor-funciones.js` (`fetchFunciones`, lo usan
+`fetchConTope`, `segundaVueltaIA` y centro-envio) y `ServidorFunciones.kt`
+(nucleo; lo usan MensajeNativo, EscaneoAltaNativo y CentroEnvioNativo; lo
+último en Ajustes → Permisos, `servidor`). Interruptor `USAR_FIREBASE` en los
+dos. En Firebase el diagnóstico termina con «servidor: Firebase». Validador:
+`servidor-funciones.mjs` (CI, con prueba negativa).
 
 Dos sitios publican este repo: **magenta-chaja-f4a2b0** (el que usa la app
 para las funciones desde la v430, y el del marcador de `aviso-prueba`) y
@@ -201,10 +221,7 @@ La historia de los sitios está en el comentario de `SITIO_FUNCIONES`
 | `lib/prompt-maestro.mjs` | (v510) **El prompt maestro del cobro** (Angel: «no quiero ejemplos, quiero un prompt bien diseñado»; «que la mayoría de los mensajes sean diferentes»). Interruptor `PROMPT_MAESTRO` (`CONVAU_MAESTRO=apagado` = la v509, también en Netlify). Aplica a la forma 'cobro' al deudor (Visita hoy y No sé si ya pagó, ficha y número libre) con Automático o Abono parcial, sin oferta o con una campaña de un solo pago que se lea (`campanaDeOferta`); lo demás (comprobante, «Saber qué pasó», la notificación, el recado, un plan o liquidación de la PAX, el cliente molesto) sigue con la v509. El modelo no ve ejemplos: `SISTEMA_MAESTRO` fijo (qué lograr, qué lleva siempre, qué nunca, cómo se escribe), y `sistemaMaestro` deja solo la sección que toca (con campaña o sin ella: con las dos las mezclaba). **JS calcula** (`datosMaestro`, `bloqueDatos`): el semanal (sugerido − requerido), el ahorro (sugerido − campaña), lo que paga de menos o de más contra su requerido, el monto que se pide (la campaña, el sugerido del chip, el requerido; con «Abono parcial», sin cifra), el saludo por la hora, «mañana» desde las 19:00, la razón (la campaña, su día de pago o una de las dos de Angel), el comprobante, la visita (la nota «no quiere que pases») y el segundo mensaje del día (`SEGUNDO_DESDE_MIN`, 20 min). **La variedad**: el PLAN (`DIMENSIONES`: saludo y presentación, orden, lo que más pesa, gancho, petición, dónde va la visita, lista, emojis y cierre) escoge en cada dimensión la opción menos usada entre TODOS los clientes (`elegirPlan`, memoria `iaVar:ficha` campo `pm`, `VENTANA_PLANES` 40) y va en palabras (`lineaPlan`; los códigos se copiaban). `limpiarMaestro`: los emojis a principio de renglón y del plan, sin etiquetas, sin renglones repetidos, sin «a sus órdenes» ni «Recuerde que», y el punto final. Su revisión: `vGestorMaestro` y `vGestorMaestroForma` en ia-guardrail.js. v521: sin campaña, la **intención** (dimensión I del PLAN, `situacionIntencion`, `intencionDelPlan`): acción, argumento, dificultad sin suponerla y la decisión como única pregunta; el diagnóstico (`baseDiagnosticoIA`) muestra la ESTRATEGIA (intención y plan) en lugar del SORTEO de la v509. v522: sin campaña ya no hay intención ni orden de JS: `contextoCliente` (el CONTEXTO DEL CLIENTE de los datos), CÓMO NEGOCIAS en el prompt y la línea «ESTRATEGIA:» del modelo, que `limpiarMaestro` quita del texto y deja en `gestor.maestro.estrategia` (diagnóstico) y `variedadConPlan` en la memoria (`es`, `VENTANA_ESTRATEGIAS` 8, `estrategiasRecientesDe`) |
 | `lib/openai.mjs` | (v511) **OpenAI escribe el cobro del prompt maestro** (Angel pagó la API para afinar los mensajes). Interruptor de código `USAR_OPENAI`; prendido solo con las tres variables de Netlify: `OPENAI_API_KEY`, `CONVAU_OPENAI_MODELO` (del catálogo de la cuenta, sin uno por omisión) y `CONVAU_MODELO=openai`; opcional `CONVAU_OPENAI_ESFUERZO` (reasoning_effort) y `CONVAU_OPENAI_SOLO` (los gestores que escriben con OpenAI, por comas; `openaiParaGestor`: el nombre trae esas palabras, sin acentos; los demás, Gemini, con «no aplica a…» en el diagnóstico). `llamarOpenAI` (chat/completions, sin temperature ni top_p, con su reloj y res.ok antes del cuerpo) devuelve la respuesta con la forma de la de Gemini (`aFormaGemini`: texto, MAX_TOKENS, negativa, tokens), así el resto de armar-prompt no cambia; `motivoOpenAI` dice por qué no sirvió |
 | `gemini-proxy.js` | Reenvía a Gemini poniendo la key. No decide nada |
-| `aviso-pendientes.mjs` | Cron cada hora (`netlify.toml`): compromisos de hoy no avisados → WhatsApp |
-| `aviso-ahora.mjs` | Igual, disparado por la app al guardar |
-| `aviso-prueba.mjs` | Manda el aviso ya (lleva `AVISO_TOKEN`) |
-| `lib/repartir.mjs` · `callmebot.mjs` · `firebase-lectura.mjs` · `texto-aviso.mjs` | Reparto, envío por CallMeBot, lectura REST de Firebase como el gestor, texto del aviso |
+| ~~`aviso-pendientes` · `aviso-ahora` · `aviso-prueba` · `lib/repartir` · `callmebot` · `firebase-lectura` · `texto-aviso`~~ | Retirados en la v526 (Angel: «no los necesito»): el aviso por WhatsApp de los compromisos de hoy (reloj de cada hora, timbre al guardar y prueba). Las notificaciones del teléfono (`avisos/`) siguen |
 
 Variables de entorno: `GEMINI_API_KEY`, `AVISO_TOKEN`, y por gestor
 `FB_<ID>_EMAIL`, `FB_<ID>_PASSWORD`, `CMB_<ID>_PHONE`, `CMB_<ID>_KEY`
@@ -291,7 +308,7 @@ Enganches entre piezas (se llenan al cargar cada plugin): `ArranqueNativo.sesion
 
 | Qué | Dónde | Lo vigila |
 |---|---|---|
-| Un gestor | `index.html` `GESTORES` · `FirebaseNativeBridge.kt` `CONFIGS` (**en el orden de GESTORES**: decide el desempate nativo) · `LoginSheet.kt` (3 tablas) · `AjustesContrato.NOMBRE_GESTOR` · `netlify/lib/callmebot.mjs` · `firebase-lectura.mjs` · `texto-aviso.mjs` + variables de Netlify | `gestores-de-acuerdo.mjs` (CI) |
+| Un gestor | `index.html` `GESTORES` · `FirebaseNativeBridge.kt` `CONFIGS` (**en el orden de GESTORES**: decide el desempate nativo) · `LoginSheet.kt` (3 tablas) · `AjustesContrato.NOMBRE_GESTOR` (v526: las tres listas del servidor se fueron con el aviso por WhatsApp) | `gestores-de-acuerdo.mjs` (CI) |
 | Contrato de Hoy | `_hoyContratoNativo` (JS) · `HoyContrato.kt` | `espejo-hoy.mjs`, `HoyContratoTest.kt` |
 | Cálculos de Cartera | JS · `nucleo/Cartera.kt` | `espejo-cartera.mjs`, `CarteraTest.kt` |
 | Contrato de Cartera | `_kpisCarteraAJson`, `_grupo*AJson`, `_mapa*` (JS) · `CarteraContrato.kt` | `espejo-cartera-contrato.mjs`, `CarteraContratoTest.kt` |
@@ -308,7 +325,8 @@ Enganches entre piezas (se llenan al cargar cada plugin): `ArranqueNativo.sesion
 | El prompt maestro del cobro (v510) | `netlify/lib/prompt-maestro.mjs` · `vGestorMaestro` y `vGestorMaestroForma` en ia-guardrail.js | `prompt-maestro.mjs` (CI): los datos que calcula JS, el plan que rota (ningún plan se repite en una jornada; cada dimensión da la vuelta completa), el prompt sin las frases que caza la revisión, la limpieza, la revisión con sus negativas, el recorrido por armar-prompt con el modelo simulado y el interruptor (apagado = v509 byte por byte, con la historia de git) · `maestro-real.mjs` (fuera del CI: una jornada de 16 clientes inventados con el modelo real por el gemini-proxy de producción; mide planes y primeras líneas distintas, correcciones, respaldo y tiempos). Los pasos de la v460 a la v481 prueban el motor de la v509 con el maestro apagado |
 | OpenAI en el cobro (v511) | `netlify/lib/openai.mjs` · `llamarRedaccion` en armar-prompt.mjs | `openai.mjs` (CI, sin red): lo que se le manda, cómo se lee, la misma revisión y corrección, el paso a Gemini (429, HTML, tiempo, vacía) con su diagnóstico, lo que sigue con Gemini, el filtro de gestor (`CONVAU_OPENAI_SOLO`), el interruptor y ninguna llave en el repo · `maestro-real.mjs --openai <modelo>` (fuera del CI: la jornada con OpenAI de verdad, con tokens) · `openai-modelos.mjs` (fuera del CI: los modelos de la cuenta) |
 | Entrada de los mensajes | `www/ia-entrada.js` (teléfono y servidor) · copias de `calidadPago` (index.html) y `acuerdoIncumplidoIA` (compromisos.js) | `entrada-cruda.mjs` (CI), `neg-libre-servidor.mjs` |
-| Pendientes y campana | `compromisos.js` (`_itemPanel`, `_datosFicha`, avisos) · `PendientesContrato.kt`, `AvisosCompromisos.kt` · `SITIO_FUNCIONES` en `PendientesDirectos.kt` | `espejo-pendientes.mjs`, `PendientesContratoTest.kt` |
+| Pendientes y campana | `compromisos.js` (`_itemPanel`, `_datosFicha`, avisos) · `PendientesContrato.kt`, `AvisosCompromisos.kt` (v526: sin timbre) | `espejo-pendientes.mjs`, `PendientesContratoTest.kt` |
+| Dónde viven las funciones (v526: Firebase primero, Netlify de respaldo; las direcciones, el interruptor `USAR_FIREBASE` y cuándo se pasa al respaldo) | `www/servidor-funciones.js` · `ServidorFunciones.kt` (nucleo) · `firebase/.firebaserc` · lo que exporta `firebase/funciones/index.js` | `servidor-funciones.mjs` (CI, con `--negativo`), `ServidorFuncionesTest.kt` |
 | Ficha: fotos, pendientes, botones y menú | `_fichaPendientes`, `_fotoFicha`, `accionCliente`, `_abrirMenuCliente` · `FichaCompleta.kt`, `AccionesFicha.kt` | `espejo-ficha-acciones.mjs`, `FichaAccionesTest.kt` |
 | Navegación de Hoy y filtros de Cartera | `_hoyContratoNativo` con día/búsqueda · `_listaFiltradaCartera` · `HoyContrato.armarEn`, `CarteraContrato` | `espejo-hoy.mjs`, `espejo-cartera-contrato.mjs` |
 | Búsqueda de Cartera (v428: por palabras, sin acentos y por teléfono) | `_BUSQUEDA_POR_PALABRAS`, `_normalBusquedaCartera`, `_telefonoDeBusquedaCartera`, `_coincideBusquedaCartera` (index.html) · `CarteraContrato.BUSQUEDA_POR_PALABRAS`, `normalBusqueda`, `telefonoDeBusqueda`, `coincideBusqueda`. **Los dos interruptores valen igual** | `sin-webview.mjs` (CI: los dos interruptores), `espejo-cartera-contrato.mjs`, `CarteraContratoTest.kt` |

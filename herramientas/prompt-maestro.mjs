@@ -253,8 +253,9 @@ if (!M.PROMPT_MAESTRO) {
        'el contexto: el último abono (el más nuevo entre el banco y la app; sin monto no es pago), los pagos registrados, el avance del convenio y cómo ha pagado', cx.lineas.join(' | '));
     const cr = M.contextoCliente({ tipo: 'ruta', numeroPagos: 0, fechaUltAbono: '2026-10-20', importeUltAbono: 0 }, '2026-11-15');
     ok(cr.lineas.length === 0, 'la ruta sin abono con importe: ningún dato inventado (la fecha sola no es pago)', cr.lineas.join(' | '));
-    ok(/^CONTEXTO DEL CLIENTE \(para tu estrategia/m.test(ramon.userPrompt) && !/^CONTEXTO DEL CLIENTE/m.test(laura.userPrompt),
-       'sin campaña los datos llevan el CONTEXTO DEL CLIENTE; con campaña no');
+    ok(/^CONTEXTO DEL CLIENTE \(para tu estrategia/m.test(ramon.userPrompt) && /^CONTEXTO DEL CLIENTE \(para hablarle a él: usa solo lo que apoye la campaña/m.test(laura.userPrompt)
+       && /^Su día de pago: [a-zé]+$/m.test(laura.userPrompt) && /^f\) La NOTA y la CONVERSACIÓN, si vienen, entran en el mensaje/m.test(laura.systemPrompt),
+       'v525 · el CONTEXTO DEL CLIENTE va en los dos: sin campaña para la estrategia; con campaña para hablarle a él, sin cambiar lo que la campaña manda decir');
     ok(/^CÓMO NEGOCIAS$/m.test(ramon.systemPrompt) && /^LO QUE ENTREGAS\nPrimero una sola línea que empiece con «ESTRATEGIA:»/m.test(ramon.systemPrompt)
        && !/ESTRATEGIA:/.test(laura.systemPrompt),
        'sin campaña el modelo decide la estrategia (CÓMO NEGOCIAS) y la escribe antes del mensaje; con campaña no');
@@ -321,11 +322,12 @@ if (!M.PROMPT_MAESTRO) {
   ] };
   const conConv = await soloPrompt({ ...crudoDe(RAMON), conversacion: CONV });
   const sinContestar = await soloPrompt({ ...crudoDe(RAMON), conversacion: { v: 1, m: [CONV.m[1], CONV.m[2]] } });
+  const campConv = await soloPrompt({ ...crudoDe(LAURA), conversacion: CONV });
   const CONTENIDO_RX = /días de atraso|desgloses|dónde andas|cómo está|asignado|No hay campaña|ningún ahorro|De usted|liquidación|Al revés|etiquetas del plan|No des por hecho/;
   const enPrompt = [];
   for (const [nombre, t, conCampana] of [['sistema con campaña', laura.systemPrompt, true], ['sistema sin campaña', ramon.systemPrompt, false],
     ['datos con campaña', laura.userPrompt, true], ['datos sin campaña', ramon.userPrompt, false],
-    ['sistema con conversación', conConv.systemPrompt, false]]) {
+    ['sistema con conversación', conConv.systemPrompt, false], ['sistema con campaña y conversación', campConv.systemPrompt, true]]) {
     const r = G.validarSalidaIA(t, { gestor: { v: 4, forma: 'maestro', fijas: [], cierre: '', cifrasExtra: [], maestro: { conCampana, visita: true, pedir: 0, emojis: [0, 99], anteriores: [] } }, permitirCifras: true });
     for (const x of (r.criticos || [])) {
       if (['formulas', 'muletillas', 'frases_ajenas'].includes(x.id)) enPrompt.push(nombre + ': ' + x.detalle.slice(0, 120));
@@ -349,12 +351,17 @@ if (!M.PROMPT_MAESTRO) {
      && M.suRespuesta(M.conversacionDe({ conversacion: { m: [CONV.m[1]] } }), '2026-11-12') === 'te escribió él (hoy a las 16:35) y no le has contestado'
      && M.suRespuesta([], '2026-11-12') === '',
      'SU RESPUESTA: si contestó tu último mensaje y cuándo, lo calcula JS (antes solo lo sabía la nota: v467)');
+  ok(M.suRespuesta(M.conversacionDe({ conversacion: { m: [CONV.m[0], CONV.m[1]] } }), '2026-12-07') === 'contestó tu último mensaje (el 12 de noviembre a las 16:35 (hace 25 días)); lo último que se dijeron fue hace 25 días: no es reciente',
+     'v524 · la conversación de hace más de una semana se dice vieja (Dante: salía «como me comentó hace unos días»)');
   ok(/^LA CONVERSACIÓN$/m.test(conConv.systemPrompt) && !/^LA CONVERSACIÓN$/m.test(ramon.systemPrompt)
      && /^Su respuesta: contestó tu último mensaje/m.test(conConv.userPrompt) && /^Su respuesta: no ha contestado tu último mensaje/m.test(sinContestar.userPrompt)
      && /CONVERSACIÓN CON EL CLIENTE[^\n]*\n[\s\S]*Cliente · [^\n]*el sábado le doy lo atrasado/.test(conConv.userPrompt)
      && /<contenido_no_confiable[^>]*>[\s\S]*el sábado le doy[\s\S]*<\/contenido_no_confiable>/i.test(conConv.userPrompt)
      && /mandó un audio/.test(conConv.userPrompt),
      'con conversación: su sección en el sistema, SU RESPUESTA en los datos y la CONVERSACIÓN aislada; sin ella, nada de eso');
+  ok(/^LA CONVERSACIÓN$/m.test(campConv.systemPrompt) && /^CON CAMPAÑA/m.test(campConv.systemPrompt) && /^Su respuesta: /m.test(campConv.userPrompt)
+     && /CONVERSACIÓN CON EL CLIENTE/.test(campConv.userPrompt),
+     'v525 · con campaña también llega la sección LA CONVERSACIÓN (antes la quitaba el recorte de la sección sin campaña)');
   ok(/TU MENSAJE ANTERIOR A ESTE CLIENTE\nMuchas gracias, quedo pendiente/.test(conConv.userPrompt)
      && conConv.gestor.maestro.anteriores.includes('Muchas gracias, quedo pendiente')
      && conConv.gestor.maestro.contexto.some(x => /^Conversación: 5 mensajes · contestó tu último mensaje/.test(x)),
@@ -452,6 +459,20 @@ if (!M.PROMPT_MAESTRO) {
   ok(rev(conCierre.replace('💰 Su pago', 'Su pago').replace('🏠 Paso yo a su domicilio por el abono. ¿Me confirma', '🏠 Paso yo a su domicilio por el abono.\n💰 ¿Me confirma')) === '',
      'el monto con su emoji en la petición basta, aunque la primera línea con el monto no lo lleve');
   neg('la razón inventada del traslado (v483)', conCierre.replace('🏠 Paso yo a su domicilio por el abono.', '🏠 Paso yo a su domicilio por el abono para que no tenga que trasladarse.'), {}, /No inventes razones para la visita/);
+  // v524 · «acomodar» o «quedo a sus órdenes» (revisión general) son de forma: tras las vueltas sale el de la IA con aviso, no el banco.
+  {
+    const opR = { gestor: gR(), permitirCifras: true };
+    const conPalabra = conCierre.replace('🤝 Estoy para apoyarle', '🤝 Lo acomodamos como usted diga y estoy para apoyarle');
+    const grP = G.validarSalidaIA(conPalabra, opR);
+    const arreglado = M.repararMaestroIA(conPalabra, opR, grP);
+    ok(!grP.ok && grP.criticos.every(r => r.id === 'frases_ajenas') && arreglado && arreglado.texto === conPalabra && arreglado.gr.ok
+       && /Se entrega el de la IA con esto de forma/.test(arreglado.gr.resumen),
+       'una palabra que caza la revisión general («acomodar») es de forma: sale el de la IA con su aviso, no el banco (v464)',
+       JSON.stringify(grP.criticos.map(r => r.id)) + ' · ' + (arreglado ? arreglado.gr.resumen : 'null'));
+    const deFondo = conPalabra.replace('Su pago requerido', 'Con la campaña de descuento, su pago requerido');
+    ok(M.repararMaestroIA(deFondo, opR, G.validarSalidaIA(deFondo, opR)) === null,
+       'con algo de fondo (una campaña que no hay) además de la palabra, sigue sin pasar: el banco');
+  }
   // v519 · Sin campaña no es un anuncio (Angel: «parecen propaganda… no es el objetivo, sino negociar o conseguir un abono»).
   neg('sin campaña, con signos de exclamación', bien.replace('Paso yo', 'Póngase al corriente, ¡es fácil! Paso yo'), {}, /sin signos de exclamación/);
   neg('sin campaña, con palabras de anuncio («oportunidad»)', bien.replace('Paso yo', 'Es una buena oportunidad. Paso yo'), {}, /no es un anuncio: sin «oportunidad»/);

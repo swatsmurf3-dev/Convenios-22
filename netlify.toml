@@ -43,20 +43,9 @@
 # Angel en el prompt del cobro; el banco queda de respaldo). Si faltara, la
 # función no cargaría y la hoja de Kotlin se quedaría sin mensaje.
 [functions]
-  included_files = ["www/ia-nucleo.js", "www/ia-guardrail.js", "www/ia-entrada.js", "www/ia-salida.js", "www/ia-nucleo-neg.js", "www/ia-nucleo-dir.js", "www/ia-nucleo-legal.js", "www/ia-nucleo-escaneo.js", "netlify/lib/callmebot.mjs", "netlify/lib/firebase-lectura.mjs", "netlify/lib/texto-aviso.mjs", "netlify/lib/repartir.mjs", "netlify/lib/prompt-gestor.mjs", "netlify/lib/banco-angel.mjs", "netlify/lib/recados-banco.mjs", "netlify/lib/ejemplos-angel.mjs", "netlify/lib/prompt-maestro.mjs", "netlify/lib/openai.mjs"]
+  included_files = ["www/ia-nucleo.js", "www/ia-guardrail.js", "www/ia-entrada.js", "www/ia-salida.js", "www/ia-nucleo-neg.js", "www/ia-nucleo-dir.js", "www/ia-nucleo-legal.js", "www/ia-nucleo-escaneo.js", "netlify/lib/prompt-gestor.mjs", "netlify/lib/banco-angel.mjs", "netlify/lib/recados-banco.mjs", "netlify/lib/ejemplos-angel.mjs", "netlify/lib/prompt-maestro.mjs", "netlify/lib/openai.mjs"]
 
-# ── AVISO AUTOMÁTICO POR WHATSAPP ───────────────────────────────────
-# Cada hora en punto, todo el día. En la mayoría de los pases no manda
-# nada: solo escribe cuando hay un compromiso CON FECHA DE HOY que aún
-# no se haya avisado (ver avisadoWa en netlify/lib/firebase-lectura.mjs).
-#
-# Por eso NO hace falta acertar una hora concreta, que era el error
-# clásico de la versión anterior: el cron corre en UTC y México es
-# UTC−6. Lo que sí se calcula en hora de México es el DÍA, dentro de la
-# función.
-#
-# Si el aviso de madrugada llega a molestar, se acota la ventana —pero
-# las horas del cron son UTC, así que "6-23" son las 00:00 a 17:00 de
-# México. La tabla está en la cabecera de aviso-pendientes.mjs.
-[functions."aviso-pendientes"]
-  schedule = "0 * * * *"
+# ── AVISO AUTOMÁTICO POR WHATSAPP (retirado en la v526) ─────────────
+# El reloj de cada hora (aviso-pendientes), el timbre (aviso-ahora) y la
+# prueba (aviso-prueba) se borraron: Angel no los necesita. Sus variables
+# (CMB_*, FB_*, AVISO_TOKEN) ya no se leen y se pueden quitar de Netlify.

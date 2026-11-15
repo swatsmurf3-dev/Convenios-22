@@ -1280,16 +1280,11 @@ async function unaZona() {
         tA.campana[0].n === tN.campana[0].n && tA.campana[0].panelJson === tN.campana[0].panelJson &&
         JSON.stringify(Object.keys(tN.campana[0])) === '["n","panelJson","datosListos"]');
     }
-    // el timbre
+    // v526 · el timbre (aviso-ahora) se retiró con los avisos por WhatsApp: guardar no llama al servidor
     {
-      const ahora = new REAL_DATE(2026, 8, 29, 12).getTime();
       const t = telefono(CMP_ACTUAL);
-      t.ahora = ahora;
-      await t.ctx._tocarTimbre(k_reloj(ahora).hoy);
-      await t.ctx._tocarTimbre(k_reloj(ahora).manana);
-      comprueba('el timbre (aviso-ahora): POST sin cuerpo a SITIO_FUNCIONES/aviso-ahora, y solo con fecha de HOY',
-        t.fetch.length === 1 && t.fetch[0].url === 'https://magenta-chaja-f4a2b0.netlify.app/.netlify/functions/aviso-ahora' &&
-        t.fetch[0].metodo === 'POST' && t.fetch[0].cuerpo === undefined, JSON.stringify(t.fetch));
+      comprueba('sin timbre (v526): compromisos.js ya no tiene _tocarTimbre ni llama a aviso-ahora',
+        typeof t.ctx._tocarTimbre === 'undefined' && !/fetch\([^)]*aviso-ahora/.test(CMP_ACTUAL) && t.fetch.length === 0, JSON.stringify(t.fetch));
     }
   }
 
@@ -1332,7 +1327,6 @@ function estaticas() {
   const alarma = K('avisos', 'AvisoAlarma.kt'), reinicio = K('avisos', 'AvisosReinicio.kt');
   const panel = K('panel', 'PanelPendientesSheet.kt'), hojaCliente = K('panel', 'PendientesClienteSheet.kt');
   const puerta = K('firebase', 'EspejosDesdeJs.kt'), puente = K('firebase', 'FirebaseNativeBridge.kt');
-  const iaMensajes = leer('www', 'ia-mensajes.js');
   const flujo = leer('.github', 'workflows', 'build-apk.yml');
   const cuerpo = (fuente, inicio) => { try { return recortar(fuente, inicio); } catch (e) { return ''; } };
 
@@ -1368,15 +1362,11 @@ function estaticas() {
     /Escrituras\.reabrirCompromiso\(extras\["key"\]\)/.test(accCliente) && /FirebaseNativeBridge\.escribir\("remove", ruta, null\)/.test(directos) &&
     /motivoParaJs\(EspejoPendientes\.cliente\)/.test(accCliente) && /Escrituras\.ESCRIBIR_NATIVO/.test(directos) &&
     /if \(PendientesDirectos\.accionCliente\(accion, extras\)\) return\s*\n\s*CampanaPlugin\.emitirEvento\("fichaAccion"/.test(hojaCliente));
-  comprueba('sin sesión nativa (Emision con motivo) la acción se deja a JS; el guardado toca el timbre solo al confirmarse',
+  comprueba('sin sesión nativa (Emision con motivo) la acción se deja a JS; el guardado vibra y repinta al confirmarse (v526: sin timbre)',
     (directos.match(/if \(em\.motivo != null\) return aJs\(em\.motivo\)/g) || []).length === 2 &&
-    /alListo = \{ vibrarExito\(\); tocarTimbre\(fecha\); repintar\(\) \}/.test(accCliente));
-  const sitio = (iaMensajes.match(/export const SITIO_FUNCIONES = '([^']+)'/) || [])[1];
-  comprueba('el timbre de Kotlin: la MISMA URL (SITIO_FUNCIONES de ia-mensajes.js)/aviso-ahora, POST sin cuerpo, solo con fecha de hoy',
-    !!sitio && directos.includes(`const val SITIO_FUNCIONES = "${sitio}"`) && /URL\("\$SITIO_FUNCIONES\/aviso-ahora"\)/.test(directos) &&
-    /requestMethod = "POST"/.test(directos) && /setFixedLengthStreamingMode\(0\)/.test(directos) &&
-    /if \(fecha != PendientesContrato\.hoy\(System\.currentTimeMillis\(\)\)\) return/.test(directos) &&
-    FUENTE_CMP.includes("await fetch(`${base}/aviso-ahora`, { method: 'POST' });"), sitio);
+    /alListo = \{ vibrarExito\(\); repintar\(\) \}/.test(accCliente));
+  comprueba('sin timbre en Kotlin (v526): PendientesDirectos ya no llama a aviso-ahora',
+    !/aviso-ahora/.test(directos.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')) && !/fun tocarTimbre/.test(directos));
   comprueba('la vibración de éxito es el patrón de Haptics (SUCCESS)',
     /longArrayOf\(0, 35, 65, 21\), intArrayOf\(0, 250, 0, 180\)/.test(directos));
   const grupo = (FUENTE_CMP.match(/const AVISO_GRUPO = '([^']+)'/) || [])[1];

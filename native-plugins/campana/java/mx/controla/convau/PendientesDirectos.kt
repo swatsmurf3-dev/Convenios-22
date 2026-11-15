@@ -13,8 +13,6 @@ import com.getcapacitor.JSObject
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
@@ -49,8 +47,8 @@ import java.util.concurrent.TimeUnit
  *     reabrirCompromiso; ya comprobado por espejo-escrituras) y
  *     FirebaseNativeBridge.escribir lo manda con el SDK nativo (sin señal
  *     queda en cola en disco). Los avisos son los mismos textos de JS, la
- *     vibración es la de Haptics (SUCCESS) y, al guardar algo de HOY, se
- *     toca el timbre de aviso-ahora. Si el SDK nativo no puede (sin
+ *     vibración es la de Haptics (SUCCESS). (v526: el timbre de aviso-ahora
+ *     se retiró con los avisos por WhatsApp.) Si el SDK nativo no puede (sin
  *     sesión nativa), la acción se deja a JS como siempre.
  *     «Escribirle» y «Ver ficha» siguen viajando a JS: abren pantallas
  *     de JS (Mensaje, la ficha con fotos).
@@ -75,8 +73,6 @@ object PendientesDirectos {
     const val DIRECTO = true
     const val ACCIONES_NATIVAS = true
 
-    /** El mismo SITIO_FUNCIONES de www/ia-mensajes.js (espejo-pendientes.mjs lo compara). */
-    const val SITIO_FUNCIONES = "https://magenta-chaja-f4a2b0.netlify.app/.netlify/functions"
 
     private val hilo = Executors.newSingleThreadScheduledExecutor(java.util.concurrent.ThreadFactory { r ->
         Thread(r, "Pendientes").apply { isDaemon = true; priority = Thread.MIN_PRIORITY }
@@ -131,8 +127,6 @@ object PendientesDirectos {
     @Volatile private var accionesAJs = 0
     @Volatile private var ultimoMotivoAccion = ""
     @Volatile private var ultimoFalloAccion = ""
-    @Volatile private var timbres = 0
-    @Volatile private var ultimoTimbre = ""
     @Volatile private var avisosTocados = 0
 
     /** CampanaPlugin.load(): se engancha a los cambios de los dos nodos. */
@@ -481,10 +475,9 @@ object PendientesDirectos {
             val repintar = { enHilo { repintarCliente(true) } }
             return when (accion) {
                 "guardar" -> {
-                    val fecha = extras["fecha"] ?: ""
                     // Si falla, _fichaAccion avisa y sale SIN refrescar.
                     escribir(Escrituras.crearCompromiso(extras, ahora), accion,
-                        alListo = { vibrarExito(); tocarTimbre(fecha); repintar() },
+                        alListo = { vibrarExito(); repintar() },
                         alFallar = { avisar("No se pudo guardar. Revisa tu conexión.") })
                 }
                 "cerrar" -> {
@@ -602,37 +595,6 @@ object PendientesDirectos {
         }
     }
 
-    /**
-     * _tocarTimbre(fecha): solo si el compromiso es de HOY, un POST sin
-     * cuerpo a aviso-ahora, sin esperar ni reintentar (si falla, el reloj
-     * de Netlify lo recoge). Se llama cuando Firebase ya confirmó el
-     * guardado: la función lee Firebase desde el servidor.
-     */
-    private fun tocarTimbre(fecha: String) {
-        if (fecha != PendientesContrato.hoy(System.currentTimeMillis())) return
-        val t = Thread {
-            try {
-                val c = URL("$SITIO_FUNCIONES/aviso-ahora").openConnection() as HttpURLConnection
-                c.requestMethod = "POST"
-                c.connectTimeout = 10_000
-                c.readTimeout = 10_000
-                c.doOutput = true
-                c.setFixedLengthStreamingMode(0)
-                c.outputStream.close()
-                val codigo = c.responseCode
-                try { c.inputStream.close() } catch (err: Throwable) { Traza.anota("pendientes.timbre.cerrar", err) }
-                c.disconnect()
-                timbres++
-                ultimoTimbre = "HTTP $codigo"
-            } catch (err: Throwable) {
-                ultimoTimbre = err.javaClass.simpleName + ": " + (err.message ?: "")
-                Traza.anota("pendientes.timbre", err)
-            }
-        }
-        t.isDaemon = true
-        t.start()
-    }
-
     // ═══ EL TOQUE DE UN AVISO ═══
 
     /**
@@ -707,8 +669,6 @@ object PendientesDirectos {
         o.put("accionesAJs", accionesAJs)
         o.put("ultimoMotivoAccion", ultimoMotivoAccion)
         o.put("ultimoFalloAccion", ultimoFalloAccion)
-        o.put("timbres", timbres)
-        o.put("ultimoTimbre", ultimoTimbre)
         o.put("avisosTocados", avisosTocados)
         try { o.put("avisos", AvisosCompromisos.resumen()) } catch (err: Throwable) { Traza.anota("pendientes.resumen", err) }
         return o

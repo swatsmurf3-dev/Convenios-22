@@ -46,8 +46,8 @@ export function configOpenAI(env = process.env) {
   const pedido = String((env && env.CONVAU_MODELO) || '').trim().toLowerCase() === 'openai';
   const motivo = !USAR_OPENAI ? 'apagado en el código (USAR_OPENAI)'
     : !pedido ? 'CONVAU_MODELO no es openai'
-    : !llave ? 'falta OPENAI_API_KEY en Netlify'
-    : !modelo ? 'falta CONVAU_OPENAI_MODELO en Netlify'
+    : !llave ? 'falta OPENAI_API_KEY en ' + (env && env.K_SERVICE ? 'Firebase (secretos de GitHub)' : 'Netlify')
+    : !modelo ? 'falta CONVAU_OPENAI_MODELO en ' + (env && env.K_SERVICE ? 'Firebase (variables de GitHub)' : 'Netlify')
     : '';
   return { activo: !motivo, llave, modelo, esfuerzo, motivo };
 }

@@ -87,6 +87,7 @@ b) Si viene su pago sugerido: compara lo que normalmente pagaría (su pago suger
 c) Si viene el ahorro: el ahorro, frente a su pago sugerido (nunca frente al requerido), y por qué sale en menos. Hecho — pago único: sin moratorios y con la mayor parte de los intereses perdonados. Con tus palabras y sin cifras.
 d) Si viene el «Además»: esa idea, con esas cifras.
 e) Siempre: cómo se activa. Hechos — activación: la haces tú, desde el equipo con el que cobras, al recibir su pago (con visita: en su domicilio). Condición: solo mientras la campaña siga disponible, dicha como condición y no como promesa. Con tus palabras, en primera persona y de usted. Ya lleva tu visita: en la petición no la repitas, solo la pregunta de a qué hora te puede recibir.
+f) La NOTA y la CONVERSACIÓN, si vienen, entran en el mensaje: si dicen cuándo le pagan, a qué hora te puede recibir o qué te dijo, eso va en la hora que le propones o en una frase (sin cambiar el MONTO A PEDIR ni el CUÁNDO). El CONTEXTO DEL CLIENTE, solo si hace la campaña más suya (su avance, su último abono). Nada de esto cambia las cifras ni quita lo que va siempre.
 Sin fechas de vencimiento ni porcentajes. No pidas comprobante ni digas «si ya pagó».
 
 SIN CAMPAÑA
@@ -196,17 +197,6 @@ export function sistemaMaestro(d, gestor = '') {
     if (!s.includes(a)) throw new Error('sistemaMaestro: no está «' + a.slice(0, 40) + '»');
     s = s.replace(a, b);
   };
-  // v524 · Lo que de verdad se dijeron por WhatsApp (el lector, `crudo.conversacion`): solo si viene.
-  if (d && Array.isArray(d.conversacion) && d.conversacion.length) {
-    cambiar('LA VISITA\n- Es una facilidad', 'LA CONVERSACIÓN\n'
-      + 'La CONVERSACIÓN de los datos es lo que de verdad se dijeron por WhatsApp, y SU RESPUESTA dice si contestó. Pesa más que lo demás (menos la NOTA y NUNCA):\n'
-      + '- Si contestó, tu mensaje le responde a lo último que dijo, sin repetirle lo que ya sabe.\n'
-      + '- Si dijo que paga un día o una cantidad, parte de eso sin reproche y déjalo en concreto (el día, la hora, el monto que se pide).\n'
-      + '- Si no ha contestado, no le repitas tu último mensaje: otra entrada y otro camino.\n'
-      + '- No le copies sus palabras de regreso ni le digas que revisaste su chat.\n'
-      + '- Un mensaje con «fecha no segura» no dice cuándo fue: no lo des por de hoy.\n\n'
-      + 'LA VISITA\n- Es una facilidad');
-  }
   if (d && d.conCampana) {
     quitar('SIN CAMPAÑA\n', 'LA VISITA\n');
     cambiar('- «No sé si ya pagó» sin campaña: va lo del comprobante.\n', '');
@@ -282,6 +272,20 @@ export function sistemaMaestro(d, gestor = '') {
     // La estrategia, en una línea aparte que el código quita (limpiarMaestro) y lleva al diagnóstico.
     cambiar('LO QUE ENTREGAS\nSolo el texto del mensaje, listo para WhatsApp: sin comillas, sin títulos, sin explicaciones y sin opciones.',
       'LO QUE ENTREGAS\nPrimero una sola línea que empiece con «ESTRATEGIA:» y diga, en 25 palabras o menos, qué estrategia escogiste y de qué datos del CONTEXTO te agarras (el cliente no la ve: se quita antes de enviar). Luego una línea en blanco y el texto del mensaje, listo para WhatsApp: sin comillas, sin títulos, sin explicaciones y sin opciones.');
+  }
+  // v524 · Lo que de verdad se dijeron por WhatsApp (el lector, `crudo.conversacion`): solo si viene.
+  // v525 · Después de escoger la rama: antes iba entre SIN CAMPAÑA y LA VISITA y, con campaña, el
+  // quitar de esa sección se la llevaba (con campaña el modelo no recibía cómo usar la conversación).
+  if (d && Array.isArray(d.conversacion) && d.conversacion.length) {
+    cambiar('LA VISITA\n- Es una facilidad', 'LA CONVERSACIÓN\n'
+      + 'La CONVERSACIÓN de los datos es lo que de verdad se dijeron por WhatsApp, y SU RESPUESTA dice si contestó. Pesa más que lo demás (menos la NOTA y NUNCA):\n'
+      + '- Si contestó, tu mensaje le responde a lo último que dijo, sin repetirle lo que ya sabe.\n'
+      + '- Si dijo que paga un día o una cantidad, parte de eso sin reproche y déjalo en concreto (el día, la hora, el monto que se pide).\n'
+      + '- Si no ha contestado, no le repitas tu último mensaje: otra entrada y otro camino.\n'
+      + '- No le copies sus palabras de regreso ni le digas que revisaste su chat.\n'
+      + '- Un mensaje con «fecha no segura» no dice cuándo fue: no lo des por de hoy.\n'
+      + '- Si SU RESPUESTA dice que lo último se habló hace más de una semana, es lo último que se dijeron, no algo reciente: nada de «hace unos días». Si dijo que pagaba un día que ya pasó, retómalo sin reproche y deja uno nuevo en concreto.\n\n'
+      + 'LA VISITA\n- Es una facilidad');
   }
   return s;
 }
@@ -587,6 +591,14 @@ function renglonConv(m, hoy) {
 /** SU RESPUESTA: si contestó tu último mensaje y cuándo (lo calcula JS, CLAUDE.md §1); '' sin conversación. */
 export function suRespuesta(conv, hoy) {
   if (!conv.length) return '';
+  // v524 · Qué tan vieja es (Dante, 15-nov: de hace 25 días, salió «como me comentó hace unos días»).
+  const ultimoConFecha = conv.slice().reverse().find(m => m.fecha);
+  const dias = ultimoConFecha ? Math.round((Date.parse(hoy + 'T12:00:00Z') - Date.parse(ultimoConFecha.fecha + 'T12:00:00Z')) / 86_400_000) : null;
+  const vieja = dias != null && dias > 7 ? `; lo último que se dijeron fue hace ${dias} días: no es reciente` : '';
+  return suRespuestaSola(conv, hoy) + vieja;
+}
+
+function suRespuestaSola(conv, hoy) {
   const iTuyo = conv.map(m => !m.cliente).lastIndexOf(true);
   if (iTuyo < 0) return `te escribió él (${cuandoConv(conv[conv.length - 1], hoy)}) y no le has contestado`;
   const despues = conv.slice(iTuyo + 1).filter(m => m.cliente);
@@ -663,10 +675,12 @@ export function datosMaestro(c, { entrada, crudo = null, ahora } = {}) {
     dias: Number(c.dias) || 0, acuerdo: c.acuerdo || null, telefono: String(c.telefono || ''),
     porQue: conCampana && ahorro > 0,
     // v522 · Sin campaña, lo que se sabe del cliente (con campaña, la campaña ya es la razón).
-    contexto: conCampana ? { lineas: [], cifras: [] } : contextoCliente(cliente, hoyFecha),
+    // v525 · También con campaña (Angel: «que el contexto de la información del cliente se use correctamente,
+    // ya sea en campaña o normal»).
+    contexto: contextoCliente(cliente, hoyFecha),
     // v524 · Lo que de verdad se dijeron por WhatsApp (el lector), si el teléfono lo mandó.
     conversacion: conversacionDe(crudo),
-    diaPago: String(c.diaPago || ''),
+    diaPago: String(c.diaPago || '').trim().toLowerCase(),
   };
 }
 
@@ -712,19 +726,20 @@ export function bloqueDatos(d) {
   const ext = d.segundo ? 'corto' : d.extension;
   const pal = PALABRAS_MAESTRO[ext];
   L.push(`Presión: ${d.presion} · Extensión: ${ext}${pal ? ` (de ${pal[0]} a ${pal[1]} palabras)` : ''}`);
-  L.push('Nota del gestor: ' + (d.nota ? '(abajo)' : '(sin nota)'));
+  // v525 · Como dato (con solo la instrucción, con campaña la nota se ignoraba: «le pagan los viernes», «trabaja de noche»).
+  L.push('Nota del gestor: ' + (d.nota ? '(abajo; va en este mensaje: si dice cuándo le pagan, a qué hora puede o qué dijo, tómalo en cuenta)' : '(sin nota)'));
   // v524 · SU RESPUESTA (calculada aquí) y la CONVERSACIÓN, abajo.
   if (Array.isArray(d.conversacion) && d.conversacion.length) {
     L.push('Su respuesta: ' + suRespuesta(d.conversacion, d.hoyFecha));
     L.push(`Conversación: los últimos ${d.conversacion.length} mensajes de su chat (abajo, CONVERSACIÓN)`);
   }
-  if (!d.conCampana) {
-    // v522 · La materia prima de la estrategia: lo real de este cliente (el modelo escoge qué le sirve).
-    L.push('', 'CONTEXTO DEL CLIENTE (para tu estrategia: usa solo lo que la sostenga; lo demás no se menciona)');
-    if (d.diaPago) L.push('Su día de pago: ' + d.diaPago);
-    for (const x of (d.contexto && d.contexto.lineas) || []) L.push(x);
-    if (d.dias > 0) L.push(`Atraso: ${d.dias} días (solo para tu razonamiento: no se menciona)`);
-  }
+  // v522 · La materia prima de la estrategia: lo real de este cliente (el modelo escoge qué le sirve).
+  // v525 · También con campaña: para hablarle a él, sin cambiar lo que la campaña manda decir.
+  L.push('', d.conCampana ? 'CONTEXTO DEL CLIENTE (para hablarle a él: usa solo lo que apoye la campaña; lo demás no se menciona)'
+    : 'CONTEXTO DEL CLIENTE (para tu estrategia: usa solo lo que la sostenga; lo demás no se menciona)');
+  if (d.diaPago) L.push('Su día de pago: ' + d.diaPago);
+  for (const x of (d.contexto && d.contexto.lineas) || []) L.push(x);
+  if (d.dias > 0) L.push(`Atraso: ${d.dias} días (solo para tu razonamiento: no se menciona)`);
   return L.join('\n');
 }
 
@@ -798,7 +813,7 @@ export function armarMaestro(entrada, { crudo = null, ahora, porque = {} } = {})
         // v522 · Para el diagnóstico (no los lee la revisión): la estrategia la escribe el modelo y la recoge
         // limpiarMaestro; el contexto, el que se le dio.
         estrategia: '', planTexto,
-        contexto: [...(d.conCampana ? [] : ((d.contexto && d.contexto.lineas) || [])),
+        contexto: [...((d.contexto && d.contexto.lineas) || []),
           ...(d.conversacion && d.conversacion.length ? [`Conversación: ${d.conversacion.length} mensajes · ${suRespuesta(d.conversacion, d.hoyFecha)}`] : [])],
       },
     },
@@ -815,6 +830,11 @@ export function armarMaestro(entrada, { crudo = null, ahora, porque = {} } = {})
 // sale con el aviso `gestor_forma`, que dice qué quedó. Si ninguna pasa (algo
 // de fondo: una cifra que no se pide, una campaña inventada, dónde andas…),
 // null: con banco, el banco (responderFinal en armar-prompt.mjs).
+// v524 · Las palabras y fórmulas que caza la revisión general (frases ajenas, muletillas, fórmulas gastadas)
+// también son de forma (CLAUDE.md §11, v464: «una palabra… el código lo arregla o lo entrega con un aviso»). En
+// producción (15-nov) un «acomodar» o un «quedo a sus órdenes» sin tiempo para la 2ª vuelta mandaba el banco.
+const FORMA_GENERAL = new Set(['frases_ajenas', 'muletillas', 'formulas']);
+
 export function repararMaestroIA(texto, opciones, gr, intentos = null) {
   const g = opciones && opciones.gestor;
   if (!g || Number(g.v) < 4 || g.forma !== 'maestro' || !gr || gr.ok) return null;
@@ -822,7 +842,11 @@ export function repararMaestroIA(texto, opciones, gr, intentos = null) {
   const cands = [{ texto, gr }, ...todos.slice().reverse()].filter((c, i, a) => c && c.texto && a.findIndex(d => d.texto === c.texto) === i);
   const gRel = { ...g, relajado: true };
   for (const c of cands) {
-    const grR = validarSalidaIA(c.texto, { ...opciones, gestor: gRel });
+    const grR0 = validarSalidaIA(c.texto, { ...opciones, gestor: gRel });
+    // Lo que queda solo de forma general: pasa, con su aviso abajo (se dice qué quedó).
+    const grR = !grR0.ok && grR0.criticos.every(r => FORMA_GENERAL.has(r.id))
+      ? { ...grR0, ok: true, criticos: [], avisos: [...grR0.avisos, ...grR0.criticos.map(r => ({ ...r, nivel: 'aviso' }))] }
+      : grR0;
     if (!grR.ok) continue;
     const grC = c.gr && Array.isArray(c.gr.criticos) ? c.gr : validarSalidaIA(c.texto, opciones);
     const quedo = grC.criticos.map(r => String(r.detalle || '').replace(/[.\s]+$/, '')).join(' | ');

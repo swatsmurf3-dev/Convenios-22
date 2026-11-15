@@ -11,6 +11,7 @@
 import { validarSalidaIA, revisarYCorregirIA, cifrasAutorizadasIA } from './ia-guardrail.js';
 import { MODELOS_REDACCION, configGeneracionIA, extensionEfectivaIA } from './ia-nucleo.js';
 import { segundaVueltaIA } from './ia-shared.js';
+import { fetchFunciones } from './servidor-funciones.js';   // v526: Firebase, Netlify de respaldo
 import {
   TONOS_IA, ETAPAS_IA, EXTENSIONES_IA, GEMINI_PROXY_URL, ARMAR_PROMPT_URL,
   pedirFinalIA, finalDelServidorIA, etiquetaRevisionIA,
@@ -432,7 +433,7 @@ async function _smsGenerarUnoIA(c){
     const reloj=setTimeout(()=>ctrl.abort(), 12000);
     let js;
     try{
-      const resS=await fetch(ARMAR_PROMPT_URL, {
+      const resS=await fetchFunciones(ARMAR_PROMPT_URL, {
         method:'POST', headers:{'Content-Type':'application/json'}, signal:ctrl.signal,
         body: JSON.stringify({
           tipo:'sms',
@@ -475,7 +476,7 @@ async function _smsGenerarUnoIA(c){
       const relojM=setTimeout(()=>ctrlM.abort(), 20000);
       let json;
       try{
-        const res=await fetch(
+        const res=await fetchFunciones(
           GEMINI_PROXY_URL,
           {method:'POST', headers:{'Content-Type':'application/json'}, signal:ctrlM.signal,
            body:JSON.stringify({modelo, systemInstruction:{parts:[{text:systemPrompt}]}, contents:[{parts:[{text:userPrompt}]}], generationConfig:genCfg})}

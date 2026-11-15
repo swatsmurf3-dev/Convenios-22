@@ -77,7 +77,7 @@ exports.handler = async (event) => {
       statusCode: 500,
       headers: CORS,
       body: JSON.stringify({
-        error: { message: 'Falta configurar GEMINI_API_KEY en las variables de entorno de Netlify.' },
+        error: { message: 'Falta configurar GEMINI_API_KEY en ' + (process.env.K_SERVICE ? 'Firebase (secretos de GitHub, deploy-firebase.yml).' : 'las variables de entorno de Netlify.') },
       }),
     };
   }
