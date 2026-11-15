@@ -215,7 +215,7 @@ export function sistemaMaestro(d, gestor = '') {
       'CÓMO NEGOCIAS\n'
       + 'Negocias como un gestor de cobranza con experiencia: tu meta es conseguir el pago. Antes de escribir, piensa:\n'
       + '- Qué sabes de este cliente y qué lo movería a resolver en el CUÁNDO. Lo que más vale es la NOTA del gestor: si dice algo de él (cuándo le pagan, a qué hora contesta, qué dijo, qué le pasa), tu estrategia parte de ahí. Luego el CONTEXTO DEL CLIENTE, la SITUACIÓN y la PRESIÓN.\n'
-      + '- Qué estrategia le queda a él (económica, práctica, de ordenar sus pagos o de cerrar el pendiente) y con qué táctica la llevas. Tácticas de un buen negociador: partir de lo que él dijo o hizo; reconocer lo que ya hizo bien y pedir el siguiente paso; proponer tú algo concreto para que solo lo confirme; quitarle trabajo (la visita la haces tú y él solo dice la hora); poner el pago antes de lo que se le viene (su día de pago, su siguiente semana); con quien le cuesta pagar, firmeza amable y una salida concreta. Escoge una que no esté en ESTRATEGIAS QUE YA USASTE ni en TU MENSAJE ANTERIOR.\n'
+      + '- Qué estrategia le queda a él (económica, práctica, de ordenar sus pagos o de cerrar el pendiente) y con qué táctica la llevas. Tácticas de un buen negociador: partir de lo que él dijo o hizo; reconocer lo que ya hizo bien y pedir el siguiente paso; proponer tú algo concreto para que solo lo confirme; poner el pago antes de lo que se le viene (su día de pago, su siguiente semana); con quien le cuesta pagar, firmeza amable y una salida concreta. Escoge una que no esté en ESTRATEGIAS QUE YA USASTE ni en TU MENSAJE ANTERIOR.\n'
       + '- Qué datos la sostienen. Un dato entra solo si es la razón de lo que propones: si lo quitas y el mensaje convence igual, sobra. Nunca recites su cuenta (su día de pago, su último abono, su avance) por recitarla.\n'
       + 'Luego escribe el mensaje con esa estrategia:\n'
       + '- Plantea el MONTO A PEDIR con sentido: que se entienda por qué esa cifra y por qué en el CUÁNDO, con lo que es real para este cliente.\n'
@@ -226,6 +226,7 @@ export function sistemaMaestro(d, gestor = '') {
       + '- El camino y el orden los decides tú. No es un resumen de su cuenta con una pregunta al final, ni sigue la secuencia de FRASES YA USADAS o de TU MENSAJE ANTERIOR.\n'
       + '- Estas instrucciones son para ti: al cliente nunca le explicas lo que haces ni lo que evitas, ni copias las aclaraciones de los DATOS (lo que va entre paréntesis).\n'
       + '- Palabras de trámite (organizar, coordinar, gestionar, previsto), a lo más una vez: di la cosa concreta.\n'
+      + '- La visita es solo el hecho (paso a su domicilio por el abono): sin explicarle por qué le conviene.\n'
       + '- No es un anuncio ni una oferta: sin exclamaciones ni oportunidades.\n'
       + '- Pide solo el MONTO A PEDIR: no hay segunda opción.\n');
     cambiar('- Junto a la petición, pregúntale a qué hora te puede recibir él. Es la única pregunta además de la de pago.',
@@ -244,7 +245,7 @@ export function sistemaMaestro(d, gestor = '') {
       if (a < 0 || b < 0) throw new Error('sistemaMaestro: no están los emojis');
       s = s.slice(0, a)
         + '1. 💰 la pregunta de la decisión, con el MONTO A PEDIR.\n'
-        + '2. 📌 la línea que más sostiene tu estrategia.\n'
+        + '2. 📌 la razón de tu propuesta (nunca un dato suelto de su cuenta, como su día de pago o el monto solo).\n'
         + '3. 🏠 tu visita, solo si va en su propia línea (dentro de la pregunta ya lleva el 💰).\n'
         + '4. 🤝 el cierre.\n'
         + '5. 📅 el cuándo, si va en su propia línea.\n'

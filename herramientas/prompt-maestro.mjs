@@ -278,7 +278,7 @@ if (!M.PROMPT_MAESTRO) {
   ok(/apoyarle/.test(M.lineaPlan({ C: 'C2' }, { saludo: 'Buen día' })) && /EL CIERRE\n- Va al final, en su propio párrafo/.test(ramon.systemPrompt)
      && /despedida cordial \(un buen deseo para su día, de acuerdo con el SALUDO/.test(ramon.systemPrompt),
      'el cierre: la frase cálida que dice el PLAN y la despedida con la hora del saludo, en su párrafo');
-  ok(/DÓNDE VAN LOS EMOJIS/.test(ramon.systemPrompt) && /1\. 💰 la pregunta de la decisión, con el MONTO A PEDIR\.\n2\. 📌 la línea que más sostiene tu estrategia/.test(ramon.systemPrompt) && /3\. 🎉 la línea del ahorro/.test(laura.systemPrompt)
+  ok(/DÓNDE VAN LOS EMOJIS/.test(ramon.systemPrompt) && /1\. 💰 la pregunta de la decisión, con el MONTO A PEDIR\.\n2\. 📌 la razón de tu propuesta/.test(ramon.systemPrompt) && /3\. 🎉 la línea del ahorro/.test(laura.systemPrompt)
      && !/👋/.test(ramon.systemPrompt) && /En el saludo y en la presentación no va ninguno/.test(ramon.systemPrompt) && !/🌟/.test(ramon.systemPrompt) && /\n8\. 👋 el saludo, solo si/.test(laura.systemPrompt) && !/ahorro/.test(ramon.systemPrompt.split('DÓNDE VAN LOS EMOJIS')[1].split('EL CIERRE')[0])
      && /sus ojos se van directo a los emojis/.test(ramon.systemPrompt),
      'los emojis en las líneas de más impacto, en orden; con campaña el saludo al final, sin ella ninguno en el saludo (v521) ni el del ahorro');
