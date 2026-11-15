@@ -103,6 +103,18 @@ jobs:
           gcloud services enable firebase.googleapis.com cloudfunctions.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com run.googleapis.com eventarc.googleapis.com pubsub.googleapis.com cloudresourcemanager.googleapis.com --project "$PROYECTO" --quiet
           gcloud services list --enabled --project "$PROYECTO" --format="value(config.name)" | grep -E "firebase|cloudfunctions|run|cloudbuild|artifactregistry" || true
 
+      # v527: el proyecto de Blaze era de Google Cloud sin Firebase (adminSdkConfig: 404). Se le agrega
+      # Firebase (no cambia la facturación ni toca otra cosa); si ya lo tiene, lo dice y sigue.
+      - name: Que el proyecto tenga Firebase
+        working-directory: firebase
+        run: |
+          if npx --yes firebase-tools@15.33.0 apps:list --project "$PROYECTO" --non-interactive > /dev/null 2>&1; then
+            echo "el proyecto ya tiene Firebase"
+          else
+            echo "agregando Firebase al proyecto $PROYECTO"
+            npx --yes firebase-tools@15.33.0 projects:addfirebase "$PROYECTO" --non-interactive
+          fi
+
       - name: Desplegar
         working-directory: firebase
         run: npx --yes firebase-tools@15.33.0 deploy --only functions --project "$PROYECTO" --non-interactive --force
