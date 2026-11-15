@@ -726,7 +726,8 @@ const TU_TE_MAESTRO_RX = /\b(?:atender|recibir|ver|visitar|ayudar|llamar|buscar|
 // La etiqueta del plan («C1», «P4») que se cuela al texto (limpiarMaestro quita la del principio del renglón).
 // Una pregunta que pide pagar (o tener listo, entregar…) otra cifra que no es la que se pide.
 const PETICION_VERBO_MAESTRO_RX = /\b(?:puede|podr[ií]a|podr[aá]|posible|confirma|list[oa]s?|entreg\w*|cubrir|realizar|hacer|tener|abonar|apoyar\w*|contar)\b/i;
-const HORA_AL_REVES_MAESTRO_RX = /\bpuedo\s+recibir(?:me|le)\b|\brecibir\s+su\s+(?:amable\s+)?visita\b|\bpuedo\s+recibir\s+su\s+confirmaci[oó]n\b/i;
+// v528 · «¿A qué hora le recibe…?» (prueba del 15-nov): es él quien te recibe.
+const HORA_AL_REVES_MAESTRO_RX = /\ba\s+qu[eé]\s+hora\s+(?:de\s+\w+\s+)?le\s+recibe\b|\bpuedo\s+recibir(?:me|le)\b|\brecibir\s+su\s+(?:amable\s+)?visita\b|\bpuedo\s+recibir\s+su\s+confirmaci[oó]n\b/i;
 const ETIQUETA_PLAN_MAESTRO_RX = /(?:^|\s)[IHEAGPVLMC][1-9](?=[\s:.,)]|$)/m;
 // v521 · Sin campaña, la dificultad no se supone: ni ofrecerle de entrada pagar menos ni preguntar cuánto puede dar.
 // v528 · Que él reciba el abono (es al revés: él lo realiza y tú lo recibes), decirle lo que no le pides, y frases de

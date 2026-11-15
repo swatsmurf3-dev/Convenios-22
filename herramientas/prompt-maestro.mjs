@@ -485,6 +485,7 @@ if (!M.PROMPT_MAESTRO) {
      rev(bien + ' Si hoy no completa, puede darme una parte hoy y el resto otro día que usted me diga.', {}));
   neg('sin campaña (v528), que él reciba el abono', bien.replace(/\.\s*$/, '') + '. Si algo le impide recibir el abono hoy, dígamelo.', {}, /Al revés/);
   neg('sin campaña (v528), decirle lo que no le pides', bien + ' Esto es sin agregar el pago semanal siguiente.', {}, /lo que no incluye o no le pides/);
+  neg('sin campaña (v528), «¿a qué hora le recibe?»', bien.replace('a qué hora me puede recibir', 'a qué hora le recibe hoy para que pase'), {}, /Al revés/);
   neg('sin campaña (v528), frase de trámite interna', bien + ' Si algo pasa, me dice para saber cómo proceder.', {}, /instrucción interna/);
   ok(!/No des por hecho/.test(rev(bien + ' Si no le alcanza, dígame cuánto puede dar.', { pedir: 0, otras: [] })),
      'con «Abono parcial» (sin cifra a pedir) preguntar cuánto puede dar sí va: es lo que se pide');

@@ -420,7 +420,18 @@ nuevos y su zona: `herramientas/archivos-del-banco.md`.**
   (monto, cuándo y la hora en que lo recibe), que se contesta con un momento, no con sí o no; la dificultad no se
   supone (ni «si no le alcanza», ni ofrecer de entrada una parte, ni «cuánto puede dar» salvo el chip de abono): la
   puerta queda abierta en el cierre. Emojis en lo clave (💰 la decisión, 📌 la razón de la propuesta), ninguno en el
-  saludo. Esto retira la frase de negociar de la v519 y deja la regla de la v466 como estaba. Encendido, esto manda en el cobro al deudor
+  saludo. Esto retira la frase de negociar de la v519 y deja la regla de la v466 como estaba. **Negociador, no aviso (Angel,
+  v528):** «que GPT-6 funcione como un negociador de cobranza experimentado, no como un generador de avisos de pago»;
+  «quitar todo lo fijo»; «Podemos manejar el abonar parcialmente y concretar el resto en los días posteriores». Sin
+  campaña el modelo decide en qué punto está la relación (si no contesta hace más de una semana, primero que vuelva a
+  contestar), el argumento (una razón que él aceptaría; si no hay, propuesta directa) y la propuesta; pide el completo
+  y puede ofrecer la **salida autorizada**: una parte en el cuándo y el resto en un día de los siguientes que dice él
+  (la IA no pone la cantidad ni el día). Esto retira, para el prompt maestro, «no se ofrece de entrada una parte» (v522)
+  y el parcial solo con chip (v466). En los dos casos se quitan el saludo y la presentación del plan (H), cuántos emojis
+  (M), el rango de palabras de la Extensión y la razón rotada de la v466; sin campaña, también el esqueleto de líneas
+  (qué línea lleva qué emoji). La revisión ya no cuenta emojis ni palabras ni marca la salida parcial; marca, de
+  forma, «que él reciba el abono», «¿a qué hora le recibe?», decirle lo que no le pides y frases de trámite que suenan
+  a instrucción («cómo proceder», «atender el pendiente»). Encendido, esto manda en el cobro al deudor
   sobre las reglas de la v464 a la v483 que siguen; esas valen para el motor de la v509 (las demás
   formas, lo que no aplica y el interruptor apagado).
 - **Excepción (Angel, v432 y v460):** sus 60 mensajes (desde la v466,
