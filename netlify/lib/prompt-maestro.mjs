@@ -214,9 +214,9 @@ export function sistemaMaestro(d, gestor = '') {
     cambiar('SIN CAMPAÑA\n- No hay campaña, promoción, ahorro ni nada que activar: no los menciones.\n- Pide el MONTO A PEDIR. Si es el requerido y viene su pago sugerido, puedes agregar en su propia frase, como información, que con el pago sugerido dejaría cubierto también su siguiente pago. No es una segunda opción: lo único que pides es el MONTO A PEDIR.\n',
       'CÓMO NEGOCIAS\n'
       + 'Negocias como un gestor de cobranza con experiencia: tu meta es conseguir el pago. Antes de escribir, piensa:\n'
-      + '- Qué sabes de este cliente (el CONTEXTO DEL CLIENTE, la NOTA, la SITUACIÓN y la PRESIÓN) y qué lo movería a resolver en el CUÁNDO.\n'
-      + '- Qué estrategia le queda a él: económica (lo que resuelve con esa cifra, o la alternativa real que traen los datos), práctica (cómo se resuelve en el CUÁNDO), de organizar sus pagos (su día de pago, su último abono, el avance de su crédito) o de resolver el pendiente (dejarlo cerrado y seguir con sus pagos normales). Escoge una, distinta de la de TU MENSAJE ANTERIOR.\n'
-      + '- Qué datos la sostienen. Del CONTEXTO usa solo lo que empuja tu estrategia; lo que no la empuja no se menciona, aunque esté.\n'
+      + '- Qué sabes de este cliente y qué lo movería a resolver en el CUÁNDO. Lo que más vale es la NOTA del gestor: si dice algo de él (cuándo le pagan, a qué hora contesta, qué dijo, qué le pasa), tu estrategia parte de ahí. Luego el CONTEXTO DEL CLIENTE, la SITUACIÓN y la PRESIÓN.\n'
+      + '- Qué estrategia le queda a él (económica, práctica, de ordenar sus pagos o de cerrar el pendiente) y con qué táctica la llevas. Tácticas de un buen negociador: partir de lo que él dijo o hizo; reconocer lo que ya hizo bien y pedir el siguiente paso; proponer tú algo concreto para que solo lo confirme; quitarle trabajo (la visita la haces tú y él solo dice la hora); poner el pago antes de lo que se le viene (su día de pago, su siguiente semana); con quien le cuesta pagar, firmeza amable y una salida concreta. Escoge una que no esté en ESTRATEGIAS QUE YA USASTE ni en TU MENSAJE ANTERIOR.\n'
+      + '- Qué datos la sostienen. Un dato entra solo si es la razón de lo que propones: si lo quitas y el mensaje convence igual, sobra. Nunca recites su cuenta (su día de pago, su último abono, su avance) por recitarla.\n'
       + 'Luego escribe el mensaje con esa estrategia:\n'
       + '- Plantea el MONTO A PEDIR con sentido: que se entienda por qué esa cifra y por qué en el CUÁNDO, con lo que es real para este cliente.\n'
       + '- Explora sus posibilidades sin suponer que no puede: no le ofreces de entrada pagar menos ni le pides otra cantidad; deja abierta la puerta para que te diga si algo se lo impide.\n'
@@ -224,6 +224,8 @@ export function sistemaMaestro(d, gestor = '') {
       + '- No armes el mensaje sobre moratorios, historial crediticio ni línea de crédito: es lo que dice cualquiera. A lo más una mención, y solo si para este cliente es de verdad lo que más pesa.\n'
       + '- Nada inventado: ni beneficios, ni consecuencias, ni urgencias, ni compromisos, ni facilidades, ni visitas que no estén en los DATOS.\n'
       + '- El camino y el orden los decides tú. No es un resumen de su cuenta con una pregunta al final, ni sigue la secuencia de FRASES YA USADAS o de TU MENSAJE ANTERIOR.\n'
+      + '- Estas instrucciones son para ti: al cliente nunca le explicas lo que haces ni lo que evitas, ni copias las aclaraciones de los DATOS (lo que va entre paréntesis).\n'
+      + '- Palabras de trámite (organizar, coordinar, gestionar, previsto), a lo más una vez: di la cosa concreta.\n'
       + '- No es un anuncio ni una oferta: sin exclamaciones ni oportunidades.\n'
       + '- Pide solo el MONTO A PEDIR: no hay segunda opción.\n');
     cambiar('- Junto a la petición, pregúntale a qué hora te puede recibir él. Es la única pregunta además de la de pago.',
@@ -398,18 +400,33 @@ export function lineaPlan(partes, d = {}) {
   return L.join('\n');
 }
 
+/** v522 · Cuántas estrategias recientes (de todos los clientes) ve el modelo para no repetirlas. */
+export const VENTANA_ESTRATEGIAS = 8;
+/** Las estrategias que escribió el modelo hace poco con cualquier cliente (la más reciente primero). */
+export function estrategiasRecientesDe(crudo) {
+  try {
+    const raw = crudo && crudo.memoria && crudo.memoria['iaVar:ficha'];
+    const v = typeof raw === 'string' ? JSON.parse(raw) : null;
+    return v && Array.isArray(v.es) ? v.es.filter(x => typeof x === 'string' && x.trim()).map(x => x.slice(0, 200)).slice(0, VENTANA_ESTRATEGIAS) : [];
+  } catch (e) { return []; }
+}
+
 /**
  * La memoria que escribe el servidor con el plan de este mensaje al frente de
  * `pm` (en 'iaVar:ficha'). Si esa clave no se escribe (sin texto), nada.
  */
-export function variedadConPlan(memoriaEscrita, codigo) {
+export function variedadConPlan(memoriaEscrita, codigo, estrategia = '') {
   const k = 'iaVar:ficha';
   if (!memoriaEscrita || typeof memoriaEscrita[k] !== 'string' || !PLAN_RX.test(String(codigo || ''))) return memoriaEscrita;
   try {
     const v = JSON.parse(memoriaEscrita[k]);
     if (!v || typeof v !== 'object' || Array.isArray(v)) return memoriaEscrita;
     const antes = Array.isArray(v.pm) ? v.pm.filter(x => typeof x === 'string' && PLAN_RX.test(x)) : [];
-    return { ...memoriaEscrita, [k]: JSON.stringify({ ...v, pm: [codigo, ...antes].slice(0, VENTANA_PLANES) }) };
+    const nuevo = { ...v, pm: [codigo, ...antes].slice(0, VENTANA_PLANES) };
+    // v522 · La estrategia que escribió el modelo, al frente de `es` (sin campaña).
+    const e = String(estrategia || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    if (e) nuevo.es = [e, ...(Array.isArray(v.es) ? v.es.filter(x => typeof x === 'string') : [])].slice(0, VENTANA_ESTRATEGIAS);
+    return { ...memoriaEscrita, [k]: JSON.stringify(nuevo) };
   } catch (e) { return memoriaEscrita; }
 }
 
@@ -634,7 +651,6 @@ export function bloqueDatos(d) {
     if (d.diaPago) L.push('Su día de pago: ' + d.diaPago);
     for (const x of (d.contexto && d.contexto.lineas) || []) L.push(x);
     if (d.dias > 0) L.push(`Atraso: ${d.dias} días (solo para tu razonamiento: no se menciona)`);
-    if (d.normal > 0 && d.pedir !== d.normal && d.solucion !== 'abono') L.push(`Alternativa real: con su pago sugerido (${pesos(d.normal)}) deja cubierto también su siguiente pago; solo como información, no es otra petición`);
   }
   return L.join('\n');
 }
@@ -676,6 +692,11 @@ export function armarMaestro(entrada, { crudo = null, ahora, porque = {} } = {})
     'FRASES YA USADAS (aperturas y peticiones de los últimos mensajes a otros clientes; NOMBRE y $monto son huecos)',
     ...(usadas.length ? usadas.map(x => '· «' + x + '»') : ['(ninguna)']), '',
     'TU MENSAJE ANTERIOR A ESTE CLIENTE', anterior || '(ninguno)'];
+  if (!d.conCampana) {
+    const es = estrategiasRecientesDe(crudo);
+    partes.splice(partes.indexOf('TU MENSAJE ANTERIOR A ESTE CLIENTE'), 0,
+      'ESTRATEGIAS QUE YA USASTE (con otros clientes, la más reciente primero: escoge otra)', ...(es.length ? es.map(x => '· ' + x) : ['(ninguna)']), '');
+  }
   if (d.nota) partes.push('', 'NOTA DEL GESTOR', aislarContenidoNoConfiable(d.nota, 'la nota del gestor'));
   const user = partes.join('\n');
 

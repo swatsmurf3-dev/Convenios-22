@@ -492,6 +492,12 @@ if (!M.PROMPT_MAESTRO) {
   const dgE = String((fE.r.extras && fE.r.extras.diagnostico) || fE.r.diagnostico || '');
   ok(fE.r.final && fE.r.final.revision && fE.r.final.revision.ok && !/ESTRATEGIA/.test(fE.r.final.texto) && /estrategia \(la escogió el modelo\): resolver el pendiente con su día de pago/.test(dgE),
      'v522 · la línea ESTRATEGIA del modelo no llega al cliente y sale en el diagnóstico', (fE.r.final && fE.r.final.texto || '').slice(0, 80) + ' · ' + (dgE.match(/estrategia[^\n]*/) || [Object.keys(fE.r).join(',')])[0]);
+  let esE = [];
+  try { esE = JSON.parse(((fE.r.memoriaEscrita || (fE.r.extras && fE.r.extras.memoriaEscrita) || {})['iaVar:ficha']) || '{}').es || []; } catch (e) { esE = []; }
+  ok(esE[0] === 'resolver el pendiente con su día de pago', 'v522 · la estrategia queda en la memoria de todos (`es`) para que el siguiente cliente escoja otra', JSON.stringify(esE));
+  const conEs = await soloPrompt(crudoDe({ ...RAMON, memoria: { 'iaVar:ficha': JSON.stringify({ a: [], c: [], es: ['cerrar el pendiente antes de su día de pago'] }) } }));
+  ok(/ESTRATEGIAS QUE YA USASTE[^\n]*\n· cerrar el pendiente antes de su día de pago/.test(conEs.userPrompt) && !/ESTRATEGIAS QUE YA USASTE/.test(laura.userPrompt),
+     'sin campaña el modelo ve las estrategias recientes de otros clientes; con campaña no');
   const f3 = await final(crudoDe(RAMON), [textoRamon.replace(' y a qué hora me puede recibir?', '?'), textoRamon]);
   ok(f3.pedidos.length === 2 && /Tu intento fue este/.test(f3.pedidos[1].sys) && /con el mismo PLAN/.test(f3.pedidos[1].sys) && /Falta la hora: dentro de la pregunta de la decisión/.test(f3.pedidos[1].sys),
      'sin la hora: la corrección ve su intento, lo marcado y «con el mismo PLAN»', f3.pedidos[1] && f3.pedidos[1].sys.slice(-600));
