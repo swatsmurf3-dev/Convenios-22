@@ -85,11 +85,15 @@ En `native-plugins/gala/java/mx/controla/convau/Gala.kt`:
 - El paso nuevo del CI, corrido aquí sobre un manifest de muestra: agrega los dos permisos una sola vez, la
   segunda corrida no duplica nada, y con `READ_CONTACTS` ya puesto agrega solo `WRITE_CONTACTS` (busca el nombre
   exacto). `pasos-del-ci.py` en verde.
-- RESULTADO_COMPILAR
+- `herramientas/compilar-local.py` completo **en verde** (8.2 min): los pasos del CI que corren aquí, con el paso
+  nuevo del manifest y las 51 clases de pruebas JUnit (650 pruebas, ninguna falla), hasta el APK y su
+  verificación. En el manifest que arma el CI quedan `READ_CONTACTS` y `WRITE_CONTACTS`; `AgendaContactos`,
+  `AgendaWhatsApp` y `GalaSinWhatsApp` van en el APK.
 - Validadores en verde: `balance-kotlin`, `override-en-clase`, `miembros-fuera`, `referencias-xml`,
   `referencias-kotlin`, `ciclo-de-vida`, `claves-prefs` (con su prueba negativa: lo nuevo va en `GalaEstado`, no
   en `PrefsNativas`), `silencios`, `hilos`, `sol-gala` (el rojo pasa por `Gala.tono`), `calientes` (igual que en
-  la v519) y los demás de Kotlin y XML. RESULTADO_NODE
+  la v519) y los demás de Kotlin y XML. Los 39 validadores node del CI en verde y `node --check`
+  de `www/ia-mensajes.js` y `www/sw.js`.
 
 ## Límites
 
@@ -106,6 +110,11 @@ En `native-plugins/gala/java/mx/controla/convau/Gala.kt`:
 - En Hoy (la zona y la ruta del banco) el botón de WhatsApp no cambia: ahí no cabe la etiqueta, y el rojo no va
   solo.
 - La marca es de **este teléfono**: otro celular del mismo gestor la sabe cuando él también guarda la agenda.
+- Los contactos van en la cuenta local del teléfono, sin cuenta de Google. Si tu app de Contactos solo enseña
+  los de Google, no los vas a ver ahí; WhatsApp los lee igual. En algunos teléfonos esa cuenta local se llama
+  «Teléfono» o «Dispositivo».
+- No hay fotos de Paparazzi nuevas: el renglón rojo, la ficha y la fila de Ajustes se armaron con las mismas
+  piezas del oro (v509), pero no se revisaron en imagen.
 
 ## Qué cambió
 
