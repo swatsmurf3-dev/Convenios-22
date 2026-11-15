@@ -281,44 +281,43 @@ const libreI = d => situacionIntencion(d) === '';
 const decisionI = d => (d.visita ? `la hora de ${cuandoI(d)} en que te recibe en su domicilio para entregarte ${montoI(d)}`
   : `el momento de ${cuandoI(d)} en que realiza su pago de ${montoI(d)}`);
 const intencionI = (accion, argumento, dificultad, decision) =>
-  `Acción — ${accion}. Argumento — ${argumento}. Dificultad posible (no la supongas: el cierre le deja la puerta abierta) — ${dificultad}. Decisión (la única pregunta) — ${decision}.`;
+  `Acción — ${accion}. Argumento (hechos: dilo con tus palabras, distinto en cada mensaje) — ${argumento}. Dificultad posible (no la supongas: el cierre le deja la puerta abierta) — ${dificultad}. Decisión (la única pregunta) — ${decision}.`;
 
 export const DIMENSIONES = [
   { k: 'I', nombre: 'La intención de este mensaje', si: d => !d.conCampana, ops: [
     { id: 'I1', titulo: 'Cerrar su pago en su día', si: d => libreI(d) && d.razon === 'hoy es su día de pago' && d.dias < 15,
       txt: d => intencionI(`dejar resuelto ${montoI(d)} ${d.cuandoManana ? 'mañana, recién pasado su día de pago' : 'hoy, en su mismo día de pago'}`,
-        'pagando en su día, su cuenta queda al corriente y deja de acumular moratorios',
+        'pagar en su día; queda al corriente; sin más moratorios',
         'que en su día de pago se le junten otros gastos', decisionI(d)) },
     { id: 'I2', titulo: 'Adelantar su siguiente semana', si: d => libreI(d) && d.normal > 0 && d.pedir === d.normal && d.semanal > 0,
       txt: d => intencionI(`que entregue ${pesos(d.normal)} ${cuandoI(d)}`,
-        `con esa cifra se pone al corriente y deja cubierto también su siguiente pago semanal de ${pesos(d.semanal)}: la semana que viene ese pago ya está hecho`,
+        `esa cifra = al corriente + su siguiente pago semanal (${pesos(d.semanal)}) ya cubierto; la semana que viene, ese pago ya no está pendiente`,
         'que la cifra le parezca alta porque incluye la semana que sigue', decisionI(d)) },
     { id: 'I3', titulo: 'Frenar lo que se acumula', si: d => libreI(d) && (d.dias >= 15 || d.presion === 'alta'),
       txt: d => intencionI(`que entregue ${montoI(d)} ${cuandoI(d)} para que su cuenta deje de crecer`,
-        'mientras siga pendiente se le siguen sumando moratorios y su historial crediticio se sigue afectando; con ese pago lo detiene',
+        'pendiente = más moratorios y su historial crediticio afectado; el pago lo frena',
         'que lleve tiempo sin ponerse al corriente y vea difícil juntarlo', decisionI(d)) },
     { id: 'I4', titulo: 'Retomar lo que acordaron', si: d => situacionIntencion(d) === 'acuerdo',
       txt: d => intencionI(`retomar el pago que quedó de hacer ${d.acuerdo.fechaTxt}, con ${montoI(d)} ${cuandoI(d)}`,
-        'ya lo había decidido él: retomarlo es lo más corto para dejar su cuenta al corriente (sin reproche)',
+        'la fecha la propuso él; retomarla = al corriente; sin reproche',
         'que ese día se le haya atravesado algo', decisionI(d)) },
     { id: 'I5', titulo: 'Confirmar o resolver', si: d => situacionIntencion(d) === 'confirmar',
       txt: d => intencionI(`saber si ya pagó y, si no, dejar acordado ${montoI(d)} ${cuandoI(d)}`,
-        `si ya pagó, con la foto de su comprobante queda aclarado; si no, con ${montoI(d)} su cuenta queda al corriente`,
+        `ya pagó → la foto del comprobante y queda resuelto; no ha pagado → ${montoI(d)} = al corriente`,
         'que ya haya pagado: lo del comprobante va primero, en una frase que no es pregunta y sin dudar de él',
         'si no ha pagado, ' + decisionI(d)) },
     { id: 'I6', titulo: 'Ponerle hora al pago', si: d => situacionIntencion(d) === 'segundo',
       txt: d => intencionI(`solo acordar ${d.visita ? 'la hora en que te recibe' : 'el momento en que paga'} ${cuandoI(d)}`,
-        'ya le escribiste hoy con su monto: es el mismo pago, solo falta ponerle hora',
+        'el mismo pago del mensaje de hoy; solo falta la hora',
         'que no haya visto tu primer mensaje', decisionI(d)) },
     { id: 'I7', titulo: 'Un abono para empezar', si: d => situacionIntencion(d) === 'abono',
       txt: d => intencionI(`un primer abono de lo que pueda ${cuandoI(d)}, sin cifra`,
-        'cualquier abono ya cuenta a su favor y es el primer paso para ponerse al corriente',
+        'cualquier abono cuenta a su favor; primer paso para ponerse al corriente',
         'que le dé pena ofrecer poco',
         `cuánto abona y ${d.visita ? `a qué hora de ${cuandoI(d)} te recibe en su domicilio` : `en qué momento de ${cuandoI(d)} lo hace`}`) },
     { id: 'I8', titulo: 'Dejarlo al corriente', si: libreI,
       txt: d => intencionI(`que entregue ${montoI(d)} ${cuandoI(d)}`,
-        'con ese pago su cuenta queda al corriente' + (d.pedir === d.normal && d.semanal > 0 ? ' y con su siguiente pago cubierto' : '')
-          + ': deja de acumular moratorios y conserva su historial y su línea de crédito',
+        'al corriente' + (d.pedir === d.normal && d.semanal > 0 ? ' + su siguiente pago cubierto' : '') + '; sin más moratorios; historial y línea de crédito a salvo',
         'que esta semana traiga otros gastos', decisionI(d)) },
   ] },
   { k: 'H', nombre: 'El saludo y la presentación', si: d => !d.segundo, ops: [
