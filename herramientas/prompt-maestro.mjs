@@ -405,6 +405,12 @@ if (!M.PROMPT_MAESTRO) {
   // v529 · Lo de calidad: no es crítico (no pide vuelta) y sale como aviso «Calidad:» en el diagnóstico.
   const cal = (t, o) => ((G.validarSalidaIA(t, { gestor: gR(o), permitirCifras: true }).avisos) || []).map(x => x.detalle).join(' ');
   const calNeg = (txt, t, o, rx) => ok(rev(t, o) === '' && rx.test(cal(t, o)), 'calidad (v529), aviso y no vuelta: ' + txt, rev(t, o) + ' · ' + cal(t, o));
+  // v530 · Lo que el negociador no planeó en su ESTRATEGIA no lo desarrolla: sin razón (o sin objeción con Detallado) se dice en Calidad.
+  const esCompleta = 'cliente: primer contacto | obstáculo: cree que puede esperar | razón: hoy queda al corriente antes de su martes | respuesta: que confirme la hora | objeción: no tiene el completo; que diga qué sí puede';
+  calNeg('la ESTRATEGIA sin la razón', bien, { estrategia: 'cliente: primer contacto | obstáculo: olvido | enfoque: recordarle | respuesta: la hora' }, /no dice la razón/);
+  calNeg('Detallado con la ESTRATEGIA sin la objeción', bien, { extension: 'detallado', estrategia: esCompleta.replace(/ \| objeción:.*$/, '') }, /no planeó la objeción/);
+  ok(!/no dice la razón|no planeó la objeción/.test(cal(bien, { extension: 'detallado', estrategia: esCompleta })), 'v530 · la ESTRATEGIA con razón y objeción no da esas notas', cal(bien, { extension: 'detallado', estrategia: esCompleta }));
+  ok(!/no dice la razón/.test(cal(bienCamp, { ...campOk, estrategia: 'con la campaña, que pague hoy' })), 'v530 · con campaña la ESTRATEGIA es otra (no se le pide la razón)', cal(bienCamp, { ...campOk, estrategia: 'con la campaña, que pague hoy' }));
   ok(rev(bien.replace('¿Me confirma si hoy puede tener listo su pago de *$1,200* y', 'Son *$1,200*. ¿Me confirma si hoy puede tenerlo listo y'), {}) === '', 'v529: el monto puede ir en otra frase (se evalúa el sentido completo)');
   neg('sin el monto en ninguna parte', bien.replace(/\*\$1,200\*/g, 'su pago'), {}, /Falta el monto que pides/);
   ok(rev(bien.replace(' y a qué hora me puede recibir?', '?'), {}) === '', 'v529: la pregunta de la hora no es obligatoria (la visita se ofrece)');

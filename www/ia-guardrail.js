@@ -896,6 +896,12 @@ function vGestorMaestroForma(texto, g) {
   if (m.extension === 'detallado' && !m.segundo && oraciones < 6) notas.push(`la Extensión es Detallado y la negociación quedó en ${oraciones} oraciones: le falta desarrollar la razón o la objeción probable`);
   // La estrategia que escribió el modelo.
   if (m.estrategia !== undefined && !String(m.estrategia || '').trim()) notas.push('el modelo no escribió su ESTRATEGIA');
+  // v530 · El negociador planea la razón (y con Detallado la objeción): lo que no planeó no lo desarrolla.
+  else if (!m.conCampana && String(m.estrategia || '').trim()) {
+    const es = String(m.estrategia);
+    if (!/\braz[oó]n\s*:/i.test(es)) notas.push('la ESTRATEGIA no dice la razón que le da para pagar');
+    if (m.extension === 'detallado' && !m.segundo && !/\bobjeci[oó]n\s*:/i.test(es)) notas.push('la Extensión es Detallado y la ESTRATEGIA no planeó la objeción probable');
+  }
   // Naturalidad.
   if (!m.conCampana) {
     if (/[¡!]/.test(plano)) notas.push('sin campaña no es un anuncio: lleva signos de exclamación');
