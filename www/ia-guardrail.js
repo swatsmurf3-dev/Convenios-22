@@ -888,7 +888,7 @@ function vGestorMaestroForma(texto, g) {
     const usa = (dia && new RegExp('\\b' + dia, 'i').test(plano))
       || montos.some(x => digitos.includes(x))
       || suyas.some(w => delMensaje.has(w))
-      || /\b(?:me\s+coment[oó]|me\s+dijo|quedamos|ha\s+pasado|hace\s+(?:tiempo|un\s+tiempo|unas?\s+semanas?)|no\s+hemos\s+(?:hablado|platicado)|retom|su\s+[uú]ltimo\s+abono|ha\s+(?:venido\s+)?pagando|avance|lleva\s+\w+\s+pagos|le\s+pagan|su\s+d[ií]a\s+de\s+pago)\b/i.test(plano);
+      || /\b(?:me\s+coment[oó]|me\s+dijo|quedamos|ha\s+pasado|hace\s+(?:tiempo|un\s+tiempo|unas?\s+semanas?)|no\s+hemos\s+(?:hablado|platicado)|retom\w*|su\s+[uú]ltimo\s+abono|ha\s+(?:venido\s+)?pagado|ha\s+(?:venido\s+)?pagando|avance|lleva\s+\w+\s+pagos|le\s+pagan|su\s+d[ií]a\s+de\s+pago)\b/i.test(plano);
     if (!usa) notas.push('no usa nada del contexto del cliente (lo que dijo, cómo ha pagado, su día de pago o la nota)');
   }
   // El desarrollo de la Extensión (no es contar palabras: si el detallado quedó como un aviso corto, se dice).

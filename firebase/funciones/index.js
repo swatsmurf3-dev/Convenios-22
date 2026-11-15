@@ -103,4 +103,8 @@ const geminiProxy = deNetlify('gemini-proxy', async () => require('./netlify/fun
 export const armar = { prompt: armarPrompt };
 export const gemini = { proxy: geminiProxy };
 // v529 · PRUEBA TEMPORAL: el código de la rama, sin tocar las del teléfono. Se quita antes del merge.
-export const prueba = { none: deNetlify('prueba-none', () => import('./netlify/functions/armar-prompt.mjs')) };
+export const prueba = {
+  none: deNetlify('prueba-none', () => import('./netlify/functions/armar-prompt.mjs')),
+  low: deNetlify('prueba-low', () => import('./netlify/functions/armar-prompt.mjs')),
+};
+if (process.env.K_SERVICE === 'prueba-low') { process.env.CONVAU_OPENAI_ESFUERZO = 'low'; process.env.CONVAU_RELOJ_MS = '14000'; }
