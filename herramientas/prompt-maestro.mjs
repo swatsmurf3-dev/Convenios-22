@@ -257,7 +257,7 @@ if (!M.PROMPT_MAESTRO) {
        && /^Su día de pago: [a-zé]+$/m.test(laura.userPrompt) && /^f\) La NOTA y la CONVERSACIÓN, si vienen, entran en el mensaje/m.test(laura.systemPrompt),
        'v525 · el CONTEXTO DEL CLIENTE va en los dos: sin campaña para la estrategia; con campaña para hablarle a él, sin cambiar lo que la campaña manda decir');
     ok(/^PIENSA ANTES DE ESCRIBIR$/m.test(ramon.systemPrompt) && /cliente: [^\n]* \| objeción: [^\n]* \| razón: [^\n]* \| respuesta: /.test(ramon.systemPrompt)
-       && /detallado = la negociación completa[^\n]*la objeción de tu ESTRATEGIA/.test(ramon.systemPrompt) && /LO QUE ESTÁ EN JUEGO, si viene, solo cuando su caso no da otra/.test(ramon.systemPrompt)
+       && /detallado = la negociación completa[^\n]*la objeción de tu ESTRATEGIA/.test(ramon.systemPrompt) && /^Con EXTENSIÓN detallado, en la misma línea, una parte más: párrafos: /m.test(ramon.systemPrompt) && /LO QUE ESTÁ EN JUEGO, si viene, solo cuando su caso no da otra/.test(ramon.systemPrompt)
        && /^CÓMO NEGOCIAS$/m.test(ramon.systemPrompt) && /^LOS CHIPS$/m.test(ramon.systemPrompt) && /^LOS HECHOS/m.test(ramon.systemPrompt)
        && !/ESTRATEGIA:/.test(laura.systemPrompt) && ramon.systemPrompt.length < 7500,
        'v529 · sin campaña, el negociador: los HECHOS, la ESTRATEGIA (cliente, objeción, razón —la de su caso primero—, respuesta) antes del mensaje, cómo negociar y qué significa cada chip, en menos de 7,500 caracteres; con campaña no', String(ramon.systemPrompt.length));
@@ -405,7 +405,7 @@ if (!M.PROMPT_MAESTRO) {
   // v529 · Lo de calidad: no es crítico (no pide vuelta) y sale como aviso «Calidad:» en el diagnóstico.
   const cal = (t, o) => ((G.validarSalidaIA(t, { gestor: gR(o), permitirCifras: true }).avisos) || []).map(x => x.detalle).join(' ');
   const calNeg = (txt, t, o, rx) => ok(rev(t, o) === '' && rx.test(cal(t, o)), 'calidad (v529), aviso y no vuelta: ' + txt, rev(t, o) + ' · ' + cal(t, o));
-  ok(M.estrategiaParaMemoria('cliente: ' + 'x'.repeat(190) + ' | objeción: esperar al martes | razón: lo que ya avanzó | respuesta: la hora') === 'objeción: esperar al martes | razón: lo que ya avanzó | respuesta: la hora'
+  ok(M.estrategiaParaMemoria('cliente: ' + 'x'.repeat(190) + ' | objeción: esperar al martes | razón: lo que ya avanzó | respuesta: la hora | párrafos: 1) uno / 2) dos') === 'objeción: esperar al martes | razón: lo que ya avanzó | respuesta: la hora'
      && M.estrategiaParaMemoria('retomar el contacto') === 'retomar el contacto',
      'v530 · la memoria guarda la ESTRATEGIA sin la parte del cliente (con el recorte se perdía la razón)');
   calNeg('poco atraso y la razón son los moratorios (no venían en el CONTEXTO)', bien.replace('Paso yo', 'Mientras siga el atraso se acumulan moratorios. Paso yo'), { enJuego: false }, /no venían en el CONTEXTO/);
@@ -419,11 +419,18 @@ if (!M.PROMPT_MAESTRO) {
        'v530 · el riesgo (moratorios, historial) va como dato con 30 días o más o con Alta; con poco atraso no está en ninguna parte del prompt',
        [rx.test(poco.userPrompt), rx.test(mucho.userPrompt), rx.test(alta.userPrompt)].join(','));
   }
+  {
+    const gP = { maestro: { emojis: null, conCampana: false, estrategia: '' } };
+    const l = M.limpiarMaestro('ESTRATEGIA: cliente: x | razón: y\nPárrafos:\n1) el martes\n2) la razón\n\nBuen día, señor Alberto.\n¿Me confirma si hoy puede tener listo su pago de *$344*?', gP);
+    ok(/^Buen día/.test(l.trim()) && !/rrafos|1\)/.test(l) && /párrafos: 1\) el martes 2\) la razón|Párrafos: 1\) el martes 2\) la razón/.test(gP.maestro.estrategia),
+       'v530 · los «párrafos:» en líneas aparte no llegan al cliente y quedan en la estrategia', l.slice(0, 60) + ' · ' + gP.maestro.estrategia);
+  }
   // v530 · Lo que el negociador no planeó en su ESTRATEGIA no lo desarrolla: sin razón (o sin objeción con Detallado) se dice en Calidad.
   const esCompleta = 'cliente: primer contacto | objeción: cree que puede esperar a su martes; le digo qué gana con hoy | razón: hoy queda al corriente antes de su martes | respuesta: que confirme la hora';
   calNeg('la ESTRATEGIA sin la razón', bien, { estrategia: 'cliente: primer contacto | objeción: olvido; se lo recuerdo | enfoque: recordarle | respuesta: la hora' }, /no dice la razón/);
   calNeg('la ESTRATEGIA sin la objeción', bien, { estrategia: esCompleta.replace(/ \| objeción: [^|]*/, '') }, /no planeó la objeción/);
-  ok(!/no dice la razón|no planeó la objeción/.test(cal(bien, { extension: 'detallado', estrategia: esCompleta })), 'v530 · la ESTRATEGIA con razón y objeción no da esas notas', cal(bien, { extension: 'detallado', estrategia: esCompleta }));
+  calNeg('Detallado con la ESTRATEGIA sin sus párrafos', bien, { extension: 'detallado', estrategia: esCompleta }, /no planeó sus párrafos/);
+  ok(!/no dice la razón|no planeó/.test(cal(bien, { extension: 'detallado', estrategia: esCompleta + ' | párrafos: 1) el martes / 2) la razón' })), 'v530 · la ESTRATEGIA con razón, objeción y párrafos no da esas notas', cal(bien, { extension: 'detallado', estrategia: esCompleta + ' | párrafos: 1) el martes / 2) la razón' }));
   ok(!/no dice la razón/.test(cal(bienCamp, { ...campOk, estrategia: 'con la campaña, que pague hoy' })), 'v530 · con campaña la ESTRATEGIA es otra (no se le pide la razón)', cal(bienCamp, { ...campOk, estrategia: 'con la campaña, que pague hoy' }));
   ok(rev(bien.replace('¿Me confirma si hoy puede tener listo su pago de *$1,200* y', 'Son *$1,200*. ¿Me confirma si hoy puede tenerlo listo y'), {}) === '', 'v529: el monto puede ir en otra frase (se evalúa el sentido completo)');
   neg('sin el monto en ninguna parte', bien.replace(/\*\$1,200\*/g, 'su pago'), {}, /Falta el monto que pides/);

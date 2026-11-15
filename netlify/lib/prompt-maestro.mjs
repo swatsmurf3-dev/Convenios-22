@@ -214,6 +214,7 @@ LOS HECHOS (el código los revisa; no se negocian)
 PIENSA ANTES DE ESCRIBIR
 Escribe primero una línea que empiece con «ESTRATEGIA:» (el cliente no la ve: el código la quita antes de enviar), con sus partes separadas por « | »:
 cliente: lo que sabes de él que importa para cobrarle (lo que dijo, si contesta, cómo ha pagado, cuánto atraso tiene, su día de pago) | objeción: lo que este cliente probablemente te contestaría o lo detiene, por lo que sabes de él (esperar a su día de pago, no tener el completo, olvidarlo, no tomarte en serio, molestia), y cómo se lo respondes | razón: qué gana o qué evita él si paga en el CUÁNDO, sacada de su caso; LO QUE ESTÁ EN JUEGO, si viene, solo cuando su caso no da otra mejor | respuesta: qué le vas a pedir que te conteste.
+Con EXTENSIÓN detallado, en la misma línea, una parte más: párrafos: lo que hará cada párrafo del mensaje, con lo concreto que lleva cada uno (1) … / 2) … / 3) … / 4) …).
 Luego escribe el mensaje que desarrolla esa estrategia. Quien lo lea debe notar el enfoque sin que se lo expliques: si el obstáculo es no tener el completo, el mensaje lo trabaja; si no contesta, el mensaje está hecho para que conteste.
 
 CÓMO NEGOCIAS
@@ -529,12 +530,12 @@ export function enJuegoMaestro(d) {
 }
 
 /**
- * v530 · Lo que se guarda de la ESTRATEGIA para los siguientes clientes: sin la parte «cliente:» (es de este
- * cliente y la más larga; con el recorte a 200 se perdía la razón, que es lo que el siguiente no debe repetir).
+ * v530 · Lo que se guarda de la ESTRATEGIA para los siguientes clientes: sin «cliente:» ni «párrafos:» (son de este
+ * cliente y lo más largo; con el recorte a 200 se perdía la razón, que es lo que el siguiente no debe repetir).
  */
 export function estrategiaParaMemoria(estrategia = '') {
   const e = String(estrategia || '').replace(/\s+/g, ' ').trim();
-  const sin = e.split(/\s*\|\s*/).filter(x => !/^cliente\s*:/i.test(x)).join(' | ');
+  const sin = e.split(/\s*\|\s*/).filter(x => !/^(?:cliente|p[aá]rrafos)\s*:/i.test(x)).join(' | ');
   return (sin || e).slice(0, 200);
 }
 
@@ -1016,6 +1017,7 @@ export function sinFormulasMaestro(texto) {
 
 // v522 · La estrategia que escribe el modelo antes del mensaje (sin campaña): el cliente no la ve.
 const ESTRATEGIA_RX = /^[ \t]*[*_]*\s*estrategia\s*[*_]*\s*[:—–-][^\n]*\n?/im;
+const PARRAFOS_RX = /^\s*[*_]*\s*p[aá]rrafos\s*[*_]*\s*:[^\n]*(?:\n[ \t]*(?:\d+[).]|[-•·])[^\n]*)*\n?/i;
 export function limpiarMaestro(texto, g) {
   const m = (g && g.maestro) || {};
   const max = Array.isArray(m.emojis) ? Number(m.emojis[1]) || 7 : 7;
@@ -1025,6 +1027,12 @@ export function limpiarMaestro(texto, g) {
   if (est) {
     t0 = t0.replace(ESTRATEGIA_RX, '');
     if (g && g.maestro && typeof g.maestro === 'object') g.maestro.estrategia = est[0].replace(/^[ \t]*[*_]*\s*estrategia\s*[*_]*\s*[:—–-]\s*/i, '').replace(/[*_]+$/, '').trim();
+    // v530 · Los «párrafos:» de Detallado, si el modelo los puso en sus propias líneas, tampoco llegan al cliente.
+    const par = t0.match(PARRAFOS_RX);
+    if (par) {
+      t0 = t0.replace(PARRAFOS_RX, '');
+      if (g && g.maestro && typeof g.maestro === 'object') g.maestro.estrategia = (g.maestro.estrategia + ' | ' + par[0].replace(/\s*\n\s*/g, ' ').replace(/[*_]+/g, '').trim()).trim();
+    }
   }
   const lineas = sinFormulasMaestro(t0).split('\n').map(linea => {
     let l = linea.replace(ETIQUETA_PLAN_RX, '$1');

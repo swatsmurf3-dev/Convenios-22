@@ -904,6 +904,7 @@ function vGestorMaestroForma(texto, g) {
     const es = String(m.estrategia);
     if (!/\braz[oó]n\s*:/i.test(es)) notas.push('la ESTRATEGIA no dice la razón que le da para pagar');
     if (!/\bobjeci[oó]n\s*:/i.test(es)) notas.push('la ESTRATEGIA no planeó la objeción probable');
+    if (m.extension === 'detallado' && !m.segundo && !/\bp[aá]rrafos\s*:/i.test(es)) notas.push('la Extensión es Detallado y la ESTRATEGIA no planeó sus párrafos');
   }
   // Naturalidad.
   if (!m.conCampana) {
