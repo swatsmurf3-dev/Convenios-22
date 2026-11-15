@@ -202,31 +202,37 @@ export function sistemaMaestro(d, gestor = '') {
     cambiar('- No suena a anuncio (sin exclamaciones ni oportunidades) y, salvo el abono de lo que pueda, abre la puerta a negociar cuánto puede abonar y cuándo cubre el resto.\n', '');
   } else {
     quitar('CON CAMPAÑA (en el orden del PLAN)\n', 'SIN CAMPAÑA\n');
-    // v521 · Sin campaña, cada mensaje persigue una INTENCIÓN (Angel, 15-nov: «Cada mensaje debe tener una
-    // intención comercial de cobranza claramente definida… conducir al cliente hacia una decisión verificable»;
-    // «La información de la cuenta es materia prima para negociar»; «No debe existir una estructura fija»).
-    // La escoge JS (la dimensión I del PLAN). Reemplaza a la negociación de la v519, que suponía la dificultad
-    // («si no le alcanza…») y preguntaba dos veces.
+    // v522 · Sin campaña, la estrategia la decide el modelo con el contexto real del cliente (Angel, 15-nov:
+    // «negociación inteligente basada en el contexto real de cada cliente»; «la inteligencia debe estar en cómo
+    // negocia, no solamente en qué información comparte»; «que GPT-6 tenga libertad para razonar y redactar como un
+    // gestor experimentado, no que JavaScript le imponga frases, argumentos o estructuras repetitivas»). Se retiran
+    // la intención, el orden, la forma de pedir y el cierre que escogía JS (la v521: salían como plantilla).
     cambiar('OBJETIVO\nQue el cliente conteste que sí puede pagar el MONTO A PEDIR en el CUÁNDO de los datos, y que acuerden la hora en que te recibe para pasar por el abono.',
-      'OBJETIVO\nUn acuerdo que se pueda comprobar: que el cliente te conteste con un momento concreto del CUÁNDO para el MONTO A PEDIR (con visita, la hora en que te recibe para pasar por el abono).');
-    cambiar('5. La petición: UNA pregunta que lleva en la misma frase el MONTO A PEDIR y el CUÁNDO.\n6. Tu visita, dicha en primera persona (paso a su domicilio por el abono), y la pregunta de a qué hora te puede recibir él, escrita de usted (salvo que la VISITA de los datos diga que no).\n',
-      '5. La decisión: la única pregunta del mensaje, con el MONTO A PEDIR y el CUÁNDO en la misma frase, en la forma del PLAN.\n6. Tu visita, dicha en primera persona (paso a su domicilio por el abono), dentro de esa misma pregunta: la hora del CUÁNDO en que te recibe, de usted (salvo que la VISITA de los datos diga que no).\n');
+      'OBJETIVO\nConseguir el pago: que el cliente quede en un acuerdo concreto para el MONTO A PEDIR en el CUÁNDO (con visita, la hora en que te recibe para pasar por el abono). No es informarle su cuenta.');
+    cambiar('4. Las cifras que tocan, cada una en su propia frase.\n5. La petición: UNA pregunta que lleva en la misma frase el MONTO A PEDIR y el CUÁNDO.\n6. Tu visita, dicha en primera persona (paso a su domicilio por el abono), y la pregunta de a qué hora te puede recibir él, escrita de usted (salvo que la VISITA de los datos diga que no).\n',
+      '4. Solo las cifras que sirven a tu estrategia (lo que pides y lo que la sostiene), cada una en su propia frase.\n5. La decisión: la única pregunta del mensaje, con el MONTO A PEDIR y el CUÁNDO en la misma frase.\n6. Tu visita, dicha en primera persona (paso a su domicilio por el abono), dentro de esa misma pregunta: la hora del CUÁNDO en que te recibe, de usted (salvo que la VISITA de los datos diga que no).\n');
     cambiar('SIN CAMPAÑA\n- No hay campaña, promoción, ahorro ni nada que activar: no los menciones.\n- Pide el MONTO A PEDIR. Si es el requerido y viene su pago sugerido, puedes agregar en su propia frase, como información, que con el pago sugerido dejaría cubierto también su siguiente pago. No es una segunda opción: lo único que pides es el MONTO A PEDIR.\n',
-      'LO QUE BUSCAS: UN ACUERDO DE PAGO\n'
-      + '- La INTENCIÓN del PLAN manda en todo el mensaje: la acción que buscas, el argumento que la justifica, la dificultad que podría tener y la decisión que le pides. Todo lo que escribas sirve a esa intención; lo que no le sirve, no va.\n'
-      + '- La información de su cuenta es material para negociar, no un reporte: cada cifra que escribas es lo que pides o es el argumento. La que no sirve a ninguna de las dos no va, aunque venga en los DATOS.\n'
-      + '- El argumento es económico o práctico y real (lo que gana o lo que evita con ese pago), en una o dos frases con tus palabras. Nada de urgencias, promociones, consecuencias, compromisos ni facilidades que no estén en los DATOS.\n'
-      + '- La dificultad posible no se supone ni se menciona como un hecho: no le ofreces de entrada pagar menos ni le pides otra cantidad. Basta con que el cierre le deje la puerta abierta para que, si la tiene, te lo diga.\n'
-      + '- Una sola pregunta en todo el mensaje: la de la decisión. Que la pueda contestar con un momento concreto, no con un «sí» o un «no». Lo demás va en frases que no son pregunta.\n'
-      + '- No es un anuncio ni una oferta: sin exclamaciones ni oportunidades, y lo único que ofreces es tu visita. Eres un gestor que le da seguimiento a su cuenta y busca dejar acordado su pago.\n'
+      'CÓMO NEGOCIAS\n'
+      + 'Negocias como un gestor de cobranza con experiencia: tu meta es conseguir el pago. Antes de escribir, piensa:\n'
+      + '- Qué sabes de este cliente (el CONTEXTO DEL CLIENTE, la NOTA, la SITUACIÓN y la PRESIÓN) y qué lo movería a resolver en el CUÁNDO.\n'
+      + '- Qué estrategia le queda a él: económica (lo que resuelve con esa cifra, o la alternativa real que traen los datos), práctica (cómo se resuelve en el CUÁNDO), de organizar sus pagos (su día de pago, su último abono, el avance de su crédito) o de resolver el pendiente (dejarlo cerrado y seguir con sus pagos normales). Escoge una, distinta de la de TU MENSAJE ANTERIOR.\n'
+      + '- Qué datos la sostienen. Del CONTEXTO usa solo lo que empuja tu estrategia; lo que no la empuja no se menciona, aunque esté.\n'
+      + 'Luego escribe el mensaje con esa estrategia:\n'
+      + '- Plantea el MONTO A PEDIR con sentido: que se entienda por qué esa cifra y por qué en el CUÁNDO, con lo que es real para este cliente.\n'
+      + '- Explora sus posibilidades sin suponer que no puede: no le ofreces de entrada pagar menos ni le pides otra cantidad; deja abierta la puerta para que te diga si algo se lo impide.\n'
+      + '- Conduce a un acuerdo concreto: una sola pregunta, la de la decisión, que se conteste con un momento, no con un «sí» o un «no». Lo demás va en frases que no son pregunta.\n'
+      + '- No armes el mensaje sobre moratorios, historial crediticio ni línea de crédito: es lo que dice cualquiera. A lo más una mención, y solo si para este cliente es de verdad lo que más pesa.\n'
+      + '- Nada inventado: ni beneficios, ni consecuencias, ni urgencias, ni compromisos, ni facilidades, ni visitas que no estén en los DATOS.\n'
+      + '- El camino y el orden los decides tú. No es un resumen de su cuenta con una pregunta al final, ni sigue la secuencia de FRASES YA USADAS o de TU MENSAJE ANTERIOR.\n'
+      + '- No es un anuncio ni una oferta: sin exclamaciones ni oportunidades.\n'
       + '- Pide solo el MONTO A PEDIR: no hay segunda opción.\n');
     cambiar('- Junto a la petición, pregúntale a qué hora te puede recibir él. Es la única pregunta además de la de pago.',
       '- La hora en que te recibe va dentro de la pregunta de la decisión: no es otra pregunta.');
     // Las secciones de forma, sin la campaña (con las dos, el modelo las mezclaba: v518).
     cambiar('- La primera línea es el gancho del PLAN: corta (12 palabras o menos) y con lo que más le conviene al cliente, no con un trámite.',
-      '- La primera línea es la entrada del PLAN: corta (12 palabras o menos) y directa, como un gestor que le escribe por su cuenta; nunca como un anuncio.');
+      '- La primera línea es tu entrada: corta (12 palabras o menos) y directa, como un gestor que le escribe por su cuenta; nunca como un anuncio.');
     cambiar('el MONTO A PEDIR (o lo que paga con la campaña), el ahorro si lo hay, y tu visita con la pregunta de la hora.',
-      'la pregunta de la decisión (con el MONTO A PEDIR) y el argumento de la INTENCIÓN.');
+      'la pregunta de la decisión (con el MONTO A PEDIR) y la línea que más sostiene tu estrategia.');
     cambiar('- La petición va sola en su párrafo, para que sea lo último que lea antes del cierre.',
       '- La pregunta de la decisión va sola en su párrafo, para que sea lo último que lea antes del cierre.');
     {
@@ -236,7 +242,7 @@ export function sistemaMaestro(d, gestor = '') {
       if (a < 0 || b < 0) throw new Error('sistemaMaestro: no están los emojis');
       s = s.slice(0, a)
         + '1. 💰 la pregunta de la decisión, con el MONTO A PEDIR.\n'
-        + '2. 📌 la línea del argumento de la INTENCIÓN.\n'
+        + '2. 📌 la línea que más sostiene tu estrategia.\n'
         + '3. 🏠 tu visita, solo si va en su propia línea (dentro de la pregunta ya lleva el 💰).\n'
         + '4. 🤝 el cierre.\n'
         + '5. 📅 el cuándo, si va en su propia línea.\n'
@@ -246,18 +252,22 @@ export function sistemaMaestro(d, gestor = '') {
     }
     cambiar('- Signos de exclamación: de 1 a 3, en el gancho o en un beneficio; nunca junto a lo que debe.', '- Sin signos de exclamación.');
     cambiar('- Una lista va en líneas que empiezan con ✅; nunca con guiones, puntos ni números.\n', '');
-    cambiar('4. Las cifras que tocan, cada una en su propia frase.', '4. Las cifras que le sirven a la INTENCIÓN (lo que pides y el argumento), cada una en su propia frase.');
     cambiar('- Corto: 60 a 90 palabras; el gancho puede ir en la línea del saludo.', '- Corto: 60 a 90 palabras; la entrada puede ir en la línea del saludo.');
-    cambiar('El bloque PLAN dice cómo armar este mensaje: el orden de las partes, lo que más pesa, cómo es el gancho, cómo pides, dónde va la visita,',
-      'El bloque PLAN dice cómo armar este mensaje: la intención, el orden de las partes, cómo es la entrada, cómo pides,');
+    cambiar('primero una frase cálida que deje la puerta abierta, la que dice el CIERRE del PLAN;',
+      'primero una frase cálida que deje la puerta abierta, con tus palabras;');
+    cambiar('El bloque PLAN dice cómo armar este mensaje: el orden de las partes, lo que más pesa, cómo es el gancho, cómo pides, dónde va la visita, si lleva lista, cuántos emojis y cómo cierras. Síguelo al pie de la letra: es lo que hace que cada mensaje sea distinto de los demás.',
+      'El bloque PLAN solo dice el saludo y la presentación y cuántos emojis. Lo demás (la estrategia, el orden, cómo pides y cómo cierras) lo decides tú para este cliente.');
     cambiar('- La petición es una sola pregunta y lleva el MONTO A PEDIR y el CUÁNDO.\n- Está la pregunta de a qué hora te puede recibir él, de usted (salvo que la VISITA diga que no).\n',
       '- Hay una sola pregunta en todo el mensaje: la de la decisión, con el MONTO A PEDIR, el CUÁNDO y la hora en que te recibe, de usted (salvo que la VISITA diga que no).\n');
     cambiar('- Con campaña: van a) y e), con «siempre que siga disponible»; b), c) y d) si vienen sus datos.\n', '');
     cambiar('- «No sé si ya pagó» sin campaña: va lo del comprobante.', '- «No sé si ya pagó»: va lo del comprobante, en una frase que no es pregunta.');
     cambiar('- No suena a anuncio (sin exclamaciones ni oportunidades) y, salvo el abono de lo que pueda, abre la puerta a negociar cuánto puede abonar y cuándo cubre el resto.\n',
-      '- Sigue la INTENCIÓN: cada cifra es lo que pides o el argumento; no da por hecho que no puede pagar; no suena a anuncio.\n');
+      '- Tiene una estrategia para este cliente y todo el mensaje la sigue: cada cifra es lo que pides o lo que la sostiene; no da por hecho que no puede pagar; no suena a anuncio ni a resumen de cuenta.\n');
     cambiar('- Los emojis están en las líneas de más impacto, en el orden de DÓNDE VAN LOS EMOJIS (el primero, en el MONTO A PEDIR), cada uno al principio de su línea; ninguna línea importante se quedó sin el suyo por ponerlo en el saludo.\n- La línea con el MONTO A PEDIR, la del ahorro y la de la hora se ven solas, cortas y con su emoji.\n',
-      '- Los emojis están en las líneas de más impacto, en el orden de DÓNDE VAN LOS EMOJIS (el primero, en la decisión), cada uno al principio de su línea; ninguno en el saludo.\n- La pregunta de la decisión y el argumento se ven solos, cortos y con su emoji.\n');
+      '- Los emojis están en las líneas de más impacto, en el orden de DÓNDE VAN LOS EMOJIS (el primero, en la decisión), cada uno al principio de su línea; ninguno en el saludo.\n- La pregunta de la decisión y la línea que sostiene tu estrategia se ven solas, cortas y con su emoji.\n');
+    // La estrategia, en una línea aparte que el código quita (limpiarMaestro) y lleva al diagnóstico.
+    cambiar('LO QUE ENTREGAS\nSolo el texto del mensaje, listo para WhatsApp: sin comillas, sin títulos, sin explicaciones y sin opciones.',
+      'LO QUE ENTREGAS\nPrimero una sola línea que empiece con «ESTRATEGIA:» y diga, en 25 palabras o menos, qué estrategia escogiste y de qué datos del CONTEXTO te agarras (el cliente no la ve: se quita antes de enviar). Luego una línea en blanco y el texto del mensaje, listo para WhatsApp: sin comillas, sin títulos, sin explicaciones y sin opciones.');
   }
   return s;
 }
@@ -266,60 +276,9 @@ export function sistemaMaestro(d, gestor = '') {
 // EL PLAN: la variedad entre clientes
 // ═════════════════════════════════════════════════════════════════
 // Cada dimensión con sus opciones y cuándo valen (d = los datos del mensaje).
-// v521 · LA INTENCIÓN (Angel, 15-nov): «identificar qué acción concreta busca conseguir, desarrollar un
-// argumento económico o práctico que justifique esa acción, anticipar las dificultades pertinentes sin asumirlas
-// y conducir al cliente hacia una decisión verificable». Sin campaña (con ella, la campaña ya es la intención).
-// La escoge JS con los datos del cliente: la de su situación manda (segundo mensaje de hoy, abono parcial, «no sé
-// si ya pagó», un acuerdo que no se cumplió); si no, rotan las que le aplican, como el resto del plan. Al modelo
-// le llegan cuatro hechos con las cifras ya puestas, no frases para copiar.
-const montoI = d => (d.pedir > 0 ? pesos(d.pedir) : 'su pago');
-const cuandoI = d => (d.cuandoManana ? 'mañana' : 'hoy');
-/** Lo que manda la situación (o '' si la intención rota). */
-export const situacionIntencion = d => (d.conCampana ? 'campaña' : d.segundo ? 'segundo' : d.solucion === 'abono' ? 'abono'
-  : d.situacion === 'no sé si ya pagó' ? 'confirmar' : (d.acuerdo && d.acuerdo.fechaTxt) ? 'acuerdo' : '');
-const libreI = d => situacionIntencion(d) === '';
-const decisionI = d => (d.visita ? `la hora de ${cuandoI(d)} en que te recibe en su domicilio para entregarte ${montoI(d)}`
-  : `el momento de ${cuandoI(d)} en que realiza su pago de ${montoI(d)}`);
-const intencionI = (accion, argumento, dificultad, decision) =>
-  `Acción — ${accion}. Argumento (hechos: dilo con tus palabras, distinto en cada mensaje) — ${argumento}. Dificultad posible (no la supongas: el cierre le deja la puerta abierta) — ${dificultad}. Decisión (la única pregunta) — ${decision}.`;
-
 export const DIMENSIONES = [
-  { k: 'I', nombre: 'La intención de este mensaje', si: d => !d.conCampana, ops: [
-    { id: 'I1', titulo: 'Cerrar su pago en su día', si: d => libreI(d) && d.razon === 'hoy es su día de pago' && d.dias < 15,
-      txt: d => intencionI(`dejar resuelto ${montoI(d)} ${d.cuandoManana ? 'mañana, recién pasado su día de pago' : 'hoy, en su mismo día de pago'}`,
-        'pagar en su día; queda al corriente; sin más moratorios',
-        'que en su día de pago se le junten otros gastos', decisionI(d)) },
-    { id: 'I2', titulo: 'Adelantar su siguiente semana', si: d => libreI(d) && d.normal > 0 && d.pedir === d.normal && d.semanal > 0,
-      txt: d => intencionI(`que entregue ${pesos(d.normal)} ${cuandoI(d)}`,
-        `esa cifra = al corriente + su siguiente pago semanal (${pesos(d.semanal)}) ya cubierto; la semana que viene, ese pago ya no está pendiente`,
-        'que la cifra le parezca alta porque incluye la semana que sigue', decisionI(d)) },
-    { id: 'I3', titulo: 'Frenar lo que se acumula', si: d => libreI(d) && (d.dias >= 15 || d.presion === 'alta'),
-      txt: d => intencionI(`que entregue ${montoI(d)} ${cuandoI(d)} para que su cuenta deje de crecer`,
-        'pendiente = más moratorios y su historial crediticio afectado; el pago lo frena',
-        'que lleve tiempo sin ponerse al corriente y vea difícil juntarlo', decisionI(d)) },
-    { id: 'I4', titulo: 'Retomar lo que acordaron', si: d => situacionIntencion(d) === 'acuerdo',
-      txt: d => intencionI(`retomar el pago que quedó de hacer ${d.acuerdo.fechaTxt}, con ${montoI(d)} ${cuandoI(d)}`,
-        'la fecha la propuso él; retomarla = al corriente; sin reproche',
-        'que ese día se le haya atravesado algo', decisionI(d)) },
-    { id: 'I5', titulo: 'Confirmar o resolver', si: d => situacionIntencion(d) === 'confirmar',
-      txt: d => intencionI(`saber si ya pagó y, si no, dejar acordado ${montoI(d)} ${cuandoI(d)}`,
-        `ya pagó → la foto del comprobante y queda resuelto; no ha pagado → ${montoI(d)} = al corriente`,
-        'que ya haya pagado: lo del comprobante va primero, en una frase que no es pregunta y sin dudar de él',
-        'si no ha pagado, ' + decisionI(d)) },
-    { id: 'I6', titulo: 'Ponerle hora al pago', si: d => situacionIntencion(d) === 'segundo',
-      txt: d => intencionI(`solo acordar ${d.visita ? 'la hora en que te recibe' : 'el momento en que paga'} ${cuandoI(d)}`,
-        'el mismo pago del mensaje de hoy; solo falta la hora',
-        'que no haya visto tu primer mensaje', decisionI(d)) },
-    { id: 'I7', titulo: 'Un abono para empezar', si: d => situacionIntencion(d) === 'abono',
-      txt: d => intencionI(`un primer abono de lo que pueda ${cuandoI(d)}, sin cifra`,
-        'cualquier abono cuenta a su favor; primer paso para ponerse al corriente',
-        'que le dé pena ofrecer poco',
-        `cuánto abona y ${d.visita ? `a qué hora de ${cuandoI(d)} te recibe en su domicilio` : `en qué momento de ${cuandoI(d)} lo hace`}`) },
-    { id: 'I8', titulo: 'Dejarlo al corriente', si: libreI,
-      txt: d => intencionI(`que entregue ${montoI(d)} ${cuandoI(d)}`,
-        'al corriente' + (d.pedir === d.normal && d.semanal > 0 ? ' + su siguiente pago cubierto' : '') + '; sin más moratorios; historial y línea de crédito a salvo',
-        'que esta semana traiga otros gastos', decisionI(d)) },
-  ] },
+  // v522 · Sin campaña solo rotan el saludo y los emojis: la estrategia, el orden, cómo pide y cómo cierra los
+  // decide el modelo (Angel: «no que JavaScript le imponga frases, argumentos o estructuras repetitivas»).
   { k: 'H', nombre: 'El saludo y la presentación', si: d => !d.segundo, ops: [
     { id: 'H1', txt: 'el saludo de la hora y su nombre; luego «Soy …»' },
     { id: 'H2', txt: 'empieza con «Hola» y el saludo de la hora; luego «Le escribe …»' },
@@ -328,7 +287,6 @@ export const DIMENSIONES = [
     { id: 'H5', txt: 'empieza con «Hola», su nombre y el saludo de la hora; luego «Le habla …»' },
   ] },
   { k: 'E', nombre: 'El orden de las partes', ops: [
-    // v521 · E1 a E6, de la campaña; sin ella, E7 a E9 (la intención, no un reporte de saldo).
     { id: 'E1', txt: 'gancho → saludo y quién eres → razón → cifras → beneficios → visita y cuándo → petición → cierre', si: d => d.conCampana },
     { id: 'E2', txt: 'saludo y quién eres → razón → cifras → el gancho en forma de pregunta → beneficios → petición con la visita → cierre', si: d => d.conCampana },
     { id: 'E3', txt: 'saludo y quién eres → la petición primero, con su monto → por qué le conviene (cifras y beneficios) → visita y cuándo → cierre', si: d => d.conCampana },
@@ -336,11 +294,8 @@ export const DIMENSIONES = [
       si: d => d.conCampana && d.normal > 0 },
     { id: 'E5', txt: 'saludo y quién eres → una pregunta que lo ponga a pensar en el beneficio → la respuesta, con las cifras → visita → petición → cierre', si: d => d.conCampana },
     { id: 'E6', txt: 'saludo y quién eres → razón y cifras en un solo párrafo → beneficio → petición y visita en un solo párrafo → cierre', si: d => d.conCampana },
-    { id: 'E7', txt: d => 'saludo y quién eres → lo que buscas acordar' + (d.pedir > 0 ? ', con su cifra' : '') + ' → el argumento → la decisión → cierre', si: d => !d.conCampana },
-    { id: 'E8', txt: 'saludo y quién eres → el argumento primero (lo que gana o evita) → lo que buscas acordar → la decisión → cierre', si: d => !d.conCampana },
-    { id: 'E9', txt: 'saludo, quién eres y la razón en un solo párrafo → el argumento, en una línea → la decisión → cierre', si: d => !d.conCampana },
   ] },
-  // v521 · Sin campaña lo que pesa es el argumento de la INTENCIÓN.
+  // v521 · Sin campaña no hay «lo que más pesa»: lo decide el modelo (v522).
   { k: 'A', nombre: 'Lo que más pesa en todo el mensaje (lo demás, si va, en una frase)', si: d => d.conCampana, ops: [
     { id: 'A1', txt: 'el ahorro', si: d => d.conCampana && d.ahorro > 0 },
     { id: 'A2', txt: 'que deja cubierto también su siguiente pago', si: d => d.normal > 0 && (d.conCampana || d.pedir === d.normal) },
@@ -354,21 +309,14 @@ export const DIMENSIONES = [
     // v519 · Los de anuncio, solo con campaña; sin ella, una entrada directa de gestor.
     { id: 'G1', txt: 'una pregunta con su nombre sobre lo que le conviene', si: d => d.conCampana },
     { id: 'G2', txt: 'una exclamación con el beneficio', si: d => d.conCampana },
-    { id: 'G3', txt: d => (d.conCampana && d.ahorro > 0 ? 'el ahorro' : 'la cifra del MONTO A PEDIR') + ' al frente, dicho como dato (la pregunta va después)', si: d => d.pedir > 0 },
+    { id: 'G3', txt: d => (d.ahorro > 0 ? 'el ahorro' : 'la cifra del MONTO A PEDIR') + ' al frente, dicho como dato (la pregunta va después)', si: d => d.conCampana && d.pedir > 0 },
     { id: 'G4', txt: 'una frase cálida de oportunidad', si: d => d.conCampana },
-    { id: 'G5', txt: 'su nombre y la razón de escribir, directa, sin rodeos', si: d => !d.conCampana },
-    { id: 'G6', txt: 'que buscas dejar acordado su pago de hoy', si: d => !d.conCampana && !d.cuandoManana },
-    { id: 'G7', txt: 'que le escribes para ver cómo resolvemos su pago', si: d => !d.conCampana },
   ] },
   { k: 'P', nombre: 'Cómo pides el pago', ops: [
     { id: 'P1', txt: 'una pregunta directa de sí o no', si: d => d.conCampana },
     { id: 'P2', txt: 'una propuesta con el día, para que te la confirme', si: d => d.conCampana },
     { id: 'P3', txt: 'preguntar qué tan posible le es', si: d => d.conCampana },
     { id: 'P4', txt: 'preguntar si para ese día puede tener listo el monto', si: d => d.conCampana },
-    // v521 · Sin campaña, la decisión se contesta con un momento, no con un sí o un no.
-    { id: 'P5', txt: d => 'darle a escoger entre dos momentos del CUÁNDO (dos partes del día o dos horas) ' + (d.visita ? 'para pasar por el monto' : 'para que realice su pago') + ', en la misma pregunta', si: d => !d.conCampana },
-    { id: 'P6', txt: d => 'proponerle tú una hora del CUÁNDO ' + (d.visita ? 'para pasar por el monto' : 'para que realice su pago') + ' y que te la confirme o te diga otra, en la misma pregunta', si: d => !d.conCampana },
-    { id: 'P7', txt: d => 'preguntarle a qué hora del CUÁNDO tiene listo el monto' + (d.visita ? ' para pasar por él' : ''), si: d => !d.conCampana },
   ] },
   // v521 · Sin campaña la visita va dentro de la pregunta de la decisión (una sola pregunta).
   { k: 'V', nombre: 'Dónde va la visita', si: d => d.visita && d.conCampana, ops: [
@@ -392,10 +340,7 @@ export const DIMENSIONES = [
   { k: 'C', nombre: 'Cómo cierras', ops: [
     // v518 · La frase cálida del cierre; la despedida va siempre después (EL CIERRE). Angel: «los cierres
     // siguen siendo como muy bruscos».
-    { id: 'C1', txt: 'agradecerle su tiempo y ofrecerle resolver cualquier duda de su cuenta', si: d => !d.conCampana },
-    { id: 'C2', txt: 'que estás para apoyarle en lo que necesite para ponerse al corriente' },
-    { id: 'C3', txt: 'que con lo que le diga, lo dejan acordado', si: d => !d.conCampana },
-    { id: 'C4', txt: d => d.visita ? 'que quedas al pendiente de su respuesta para organizar tu visita' : 'que quedas al pendiente de su respuesta', si: d => !d.conCampana },
+    { id: 'C2', txt: 'que estás para apoyarle en lo que necesite para ponerse al corriente', si: d => d.conCampana },
     // v516 · Con campaña, cierres que tienen que ver con ella (Angel: «los cierres pueden ser mejores»).
     { id: 'C5', txt: 'ofrecerle aclarar cualquier duda de la campaña', si: d => d.conCampana },
     { id: 'C6', txt: d => 'recordarle en una frase corta lo que gana: ' + (d.ahorro > 0 ? 'el ahorro, con su cifra, y ' : '') + 'quedar al corriente con un solo pago', si: d => d.conCampana },
@@ -403,7 +348,7 @@ export const DIMENSIONES = [
   ] },
 ];
 // El segundo mensaje del día: corto, sin lista, con la petición pronto.
-const SOLO_SEGUNDO = { E: ['E3', 'E6', 'E7', 'E9'] };
+const SOLO_SEGUNDO = { E: ['E3', 'E6'] };
 
 /** Cuántos planes recientes se recuerdan (de todos los clientes). */
 export const VENTANA_PLANES = 40;
@@ -448,21 +393,9 @@ export function lineaPlan(partes, d = {}) {
   const L = [];
   for (const dim of DIMENSIONES) {
     const op = partes[dim.k] && dim.ops.find(o => o.id === partes[dim.k]);
-    if (op) L.push('- ' + dim.nombre + ': ' + (op.titulo ? op.titulo.toUpperCase() + '. ' : '') + (typeof op.txt === 'function' ? op.txt(d) : op.txt));
+    if (op) L.push('- ' + dim.nombre + ': ' + (typeof op.txt === 'function' ? op.txt(d) : op.txt));
   }
   return L.join('\n');
-}
-
-/** v521 · La intención escogida y por qué, para el diagnóstico (Angel: el SORTEO de la v509 engañaba). */
-export function intencionDelPlan(partes, d = {}) {
-  const dim = DIMENSIONES.find(x => x.k === 'I');
-  const op = partes && partes.I && dim.ops.find(o => o.id === partes.I);
-  if (!op) return null;
-  const sit = situacionIntencion(d);
-  const porque = { segundo: 'la manda la situación: segundo mensaje de hoy', abono: 'la manda la solución: abono parcial',
-    confirmar: 'la manda la situación: no sé si ya pagó', acuerdo: 'la manda el acuerdo que no se cumplió' }[sit]
-    || 'rotan ' + dim.ops.filter(o => !o.si || o.si(d)).map(o => o.titulo).join(' / ') + ': la menos usada';
-  return { id: op.id, titulo: op.titulo, porque };
 }
 
 /**
@@ -526,6 +459,56 @@ function sugeridoGuardado(cliente, fechaHoy) {
   if (!(s > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(pf)) return 0;
   const dias = (Date.parse(fechaHoy + 'T12:00:00Z') - Date.parse(pf + 'T12:00:00Z')) / 86_400_000;
   return dias >= 0 && dias <= 7 ? s : 0;
+}
+
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+/** «2026-10-15» o «15/10/2026» → 'AAAA-MM-DD', o '' si no se lee. */
+function fechaISO(v) {
+  const t = String(v || '').trim();
+  let m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+  m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+  if (m) return `${m[3].length === 2 ? '20' + m[3] : m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  return '';
+}
+const diasEntre = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 86_400_000);
+const fechaTxt = (iso, hoy) => {
+  const [y, mm, dd] = iso.split('-').map(Number);
+  const hace = diasEntre(iso, hoy);
+  return `el ${dd} de ${MESES[mm - 1]}${String(y) !== hoy.slice(0, 4) ? ' de ' + y : ''}` + (hace === 0 ? ' (hoy)' : hace === 1 ? ' (ayer)' : hace > 1 ? ` (hace ${hace} días)` : '');
+};
+
+/**
+ * v522 · Lo que se sabe de verdad de este cliente, para que el modelo arme su estrategia (Angel: «si existen datos
+ * relevantes, como pagos anteriores, saldo pendiente, avance del crédito o una alternativa de pago realmente
+ * disponible, el modelo puede aprovecharlos… pero no quiero que mencione esos datos solamente por tenerlos»).
+ * Solo datos guardados en el cliente; lo que falta, no va.
+ */
+export function contextoCliente(cliente, hoyFecha) {
+  const c = cliente && typeof cliente === 'object' ? cliente : {};
+  const out = { lineas: [], cifras: [] };
+  // El último abono: el del banco (fecha con importe: la fecha sola no es pago) o el último registrado en la app.
+  const hist = (Array.isArray(c.historialPagos) ? c.historialPagos : Object.values(c.historialPagos || {}))
+    .filter(x => x && typeof x === 'object' && fechaISO(x.fecha) && Number(x.monto) > 0)
+    .map(x => ({ iso: fechaISO(x.fecha), monto: Math.round(Number(x.monto)) }))
+    .filter(x => diasEntre(x.iso, hoyFecha) >= 0)
+    .sort((a, b) => (a.iso < b.iso ? -1 : a.iso > b.iso ? 1 : 0));
+  const bIso = fechaISO(c.fechaUltAbono), bImp = Math.round(Number(c.importeUltAbono) || 0);
+  let ult = bIso && bImp > 0 && diasEntre(bIso, hoyFecha) >= 0 ? { iso: bIso, monto: bImp } : null;
+  const hUlt = hist.length ? hist[hist.length - 1] : null;
+  if (hUlt && (!ult || hUlt.iso > ult.iso)) ult = hUlt;
+  if (ult) { out.lineas.push(`Su último abono: ${pesos(ult.monto)}, ${fechaTxt(ult.iso, hoyFecha)}`); out.cifras.push(ult.monto); }
+  if (hist.length >= 2) out.lineas.push(`Pagos que te ha entregado (registrados en la app): ${hist.length}`);
+  // El avance de un convenio (la ruta del banco no trae número de pagos).
+  const np = Math.round(Number(c.numeroPagos) || 0), pr = Math.round(Number(c.pagosRealizados) || 0);
+  if (c.tipo !== 'ruta' && np > 0 && pr > 0 && pr < np) {
+    out.lineas.push(`Avance de su crédito: lleva ${pr} de ${np} pagos (si lo usas, como avance; nunca cuántos debe)`);
+    out.cifras.push(pr, np);
+  }
+  const cal = String(c.calidadPagoManual || '');
+  const calTxt = { buena: 'ha pagado bien', regular: 'ha pagado con algunos retrasos', batallozo: 'le ha costado pagar' }[cal];
+  if (calTxt) out.lineas.push(`Cómo ha pagado (lo anotó el gestor; dilo con tus palabras, si sirve): ${calTxt}`);
+  return out;
 }
 
 /** El día de la semana que sigue a `dia` («viernes» → «sábado»). */
@@ -596,12 +579,16 @@ export function datosMaestro(c, { entrada, crudo = null, ahora } = {}) {
     presion, extension, solucion: c.solucion, visita: !noVisita, nota: String(c.nota || ''),
     dias: Number(c.dias) || 0, acuerdo: c.acuerdo || null, telefono: String(c.telefono || ''),
     porQue: conCampana && ahorro > 0,
+    // v522 · Sin campaña, lo que se sabe del cliente (con campaña, la campaña ya es la razón).
+    contexto: conCampana ? { lineas: [], cifras: [] } : contextoCliente(cliente, hoyFecha),
+    diaPago: String(c.diaPago || ''),
   };
 }
 
 /** Las cifras que el mensaje puede llevar (la revisión tumba cualquier otra). */
 export function cifrasPermitidas(d) {
-  return [d.requerido, d.normal, d.semanal, d.conCampana ? d.campana.total : 0, d.ahorro, d.menosQueRequerido, d.masQueRequerido, d.pedir]
+  return [d.requerido, d.normal, d.semanal, d.conCampana ? d.campana.total : 0, d.ahorro, d.menosQueRequerido, d.masQueRequerido, d.pedir,
+    ...((d.contexto && d.contexto.cifras) || [])]
     .filter(n => n > 0).map(n => String(Math.round(n)));
 }
 
@@ -641,6 +628,14 @@ export function bloqueDatos(d) {
   const pal = PALABRAS_MAESTRO[ext];
   L.push(`Presión: ${d.presion} · Extensión: ${ext}${pal ? ` (de ${pal[0]} a ${pal[1]} palabras)` : ''}`);
   L.push('Nota del gestor: ' + (d.nota ? '(abajo)' : '(sin nota)'));
+  if (!d.conCampana) {
+    // v522 · La materia prima de la estrategia: lo real de este cliente (el modelo escoge qué le sirve).
+    L.push('', 'CONTEXTO DEL CLIENTE (para tu estrategia: usa solo lo que la sostenga; lo demás no se menciona)');
+    if (d.diaPago) L.push('Su día de pago: ' + d.diaPago);
+    for (const x of (d.contexto && d.contexto.lineas) || []) L.push(x);
+    if (d.dias > 0) L.push(`Atraso: ${d.dias} días (solo para tu razonamiento: no se menciona)`);
+    if (d.normal > 0 && d.pedir !== d.normal && d.solucion !== 'abono') L.push(`Alternativa real: con su pago sugerido (${pesos(d.normal)}) deja cubierto también su siguiente pago; solo como información, no es otra petición`);
+  }
   return L.join('\n');
 }
 
@@ -677,7 +672,6 @@ export function armarMaestro(entrada, { crudo = null, ahora, porque = {} } = {})
   const anterior = anteriores.length ? anteriores[anteriores.length - 1] : '';
 
   const planTexto = lineaPlan(plan.partes, d);
-  const intencion = intencionDelPlan(plan.partes, d);
   const partes = [bloqueDatos(d), '', 'PLAN', planTexto, '',
     'FRASES YA USADAS (aperturas y peticiones de los últimos mensajes a otros clientes; NOMBRE y $monto son huecos)',
     ...(usadas.length ? usadas.map(x => '· «' + x + '»') : ['(ninguna)']), '',
@@ -701,8 +695,9 @@ export function armarMaestro(entrada, { crudo = null, ahora, porque = {} } = {})
         visita: d.visita, notaDondeAndas: /\b(sector|zona|colonia|recorrido|ruta|cerca|por\s+(?:su|la)\s+(?:casa|zona|calle))\b/i.test(d.nota),
         extension: d.segundo ? 'corto' : d.extension, emojis: ({ M1: [3, 4], M2: [4, 6], M3: [6, 8] })[plan.partes.M] || [3, 8],
         anteriores,
-        // v521 · Para el diagnóstico (no los lee la revisión).
-        intencion: intencion ? intencion.titulo + ' (' + intencion.porque + ')' : '', planTexto,
+        // v522 · Para el diagnóstico (no los lee la revisión): la estrategia la escribe el modelo y la recoge
+        // limpiarMaestro; el contexto, el que se le dio.
+        estrategia: '', planTexto, contexto: d.conCampana ? [] : ((d.contexto && d.contexto.lineas) || []).slice(),
       },
     },
   };
@@ -772,11 +767,19 @@ export function sinFormulasMaestro(texto) {
     .replace(/\ben\s+un\s+solo\s+pago\s*:\s*/gi, 'en un solo pago, ');
 }
 
+// v522 · La estrategia que escribe el modelo antes del mensaje (sin campaña): el cliente no la ve.
+const ESTRATEGIA_RX = /^[ \t]*[*_]*\s*estrategia\s*[*_]*\s*[:—–-][^\n]*\n?/im;
 export function limpiarMaestro(texto, g) {
   const m = (g && g.maestro) || {};
   const max = Array.isArray(m.emojis) ? Number(m.emojis[1]) || 7 : 7;
   let usados = 0;
-  const lineas = sinFormulasMaestro(texto).split('\n').map(linea => {
+  let t0 = String(texto || '');
+  const est = t0.match(ESTRATEGIA_RX);
+  if (est) {
+    t0 = t0.replace(ESTRATEGIA_RX, '');
+    if (g && g.maestro && typeof g.maestro === 'object') g.maestro.estrategia = est[0].replace(/^[ \t]*[*_]*\s*estrategia\s*[*_]*\s*[:—–-]\s*/i, '').replace(/[*_]+$/, '').trim();
+  }
+  const lineas = sinFormulasMaestro(t0).split('\n').map(linea => {
     let l = linea.replace(ETIQUETA_PLAN_RX, '$1');
     let cabeza = '';
     const m0 = l.match(/^\s*((?:\p{Extended_Pictographic}️?\s*)+)/u);

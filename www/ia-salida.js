@@ -306,13 +306,16 @@ export function armarDiagnosticoIA(d) {
             || prompt.match(/Apóyate sobre todo en ([^\n.]{10,150})/i)
             || prompt.match(/\[POR DÓNDE ENTRAS ESTA VEZ\]\s*([^\n]{10,150})/);
   const mEj  = prompt.match(/\[ASÍ SUENA\][^\n]*\n(.{0,90})/);
-  // v521 · Con el prompt maestro, la estrategia de verdad (la intención y el plan) en lugar del SORTEO del
-  // motor de la v509, y la extensión que usó (Angel: «extensión detallado → largo SOBRESCRITO» engañaba).
+  // v521 · Con el prompt maestro, la estrategia de verdad en lugar del SORTEO del motor de la v509, y la
+  // extensión que usó (Angel: «extensión detallado → largo SOBRESCRITO» engañaba). v522: sin campaña, la
+  // estrategia la escribe el modelo (y el contexto que se le dio).
   const ma = d.maestro && typeof d.maestro === 'object' ? d.maestro : null;
   const estrategia = ma ? [
     'ESTRATEGIA  (prompt maestro)',
-    '  intención: ' + (ma.intencion || '— (con campaña: la campaña es la intención)'),
-    ...String(ma.plan || '—').split('\n').map(x => '  ' + x.replace(/^- /, '')),
+    '  estrategia (la escogió el modelo): ' + (ma.estrategia || (ma.conCampana ? '— (con campaña: la campaña y el plan)' : '(no la escribió)')),
+    ...(Array.isArray(ma.contexto) && ma.contexto.length ? ['  contexto que se le dio:', ...ma.contexto.map(x => '    · ' + x)] : []),
+    '  plan:',
+    ...String(ma.plan || '—').split('\n').map(x => '    ' + x.replace(/^- /, '')),
   ] : [
     'SORTEO  (lo que rotó esta vez)',
     '  ángulo:   ' + (mAng ? mAng[1].trim()
@@ -377,7 +380,7 @@ export function lineaNegociacionIA(d) {
 /** La línea del número libre (ia-directos.js, generarMensajeDirecto). */
 export function lineaLibreIA(d) {
   return `${d.resumen} · ${d.build} · ${d.via}${d.revision}${_segunda(d.seRepitio, d.mejoro, true)} · ${d.panel || ''}manual leído: ${d.montoManual > 0 ? '$' + d.montoManual : '—'} · días: ${d.diasManual > 0 ? d.diasManual : '—'}`
-    + (d.maestro && d.maestro.intencion ? ` · intención: ${d.maestro.intencion}` : '');
+    + (d.maestro && d.maestro.estrategia ? ` · estrategia: ${d.maestro.estrategia}` : '');
 }
 
 /** La línea de la negociación directa (ia-directos.js, generarNegociacionDirecto). */
@@ -395,7 +398,8 @@ export function baseDiagnosticoIA({ tipo, hoja, calc, prompts, build, turnos }) 
   const b = { tipo, build: String(build || '?') };
   // v521 · Con el prompt maestro: la intención, el plan en palabras y la extensión que usó.
   const gm = prompts && prompts.gestor && prompts.gestor.forma === 'maestro' && prompts.gestor.maestro;
-  if (gm) b.maestro = { intencion: String(gm.intencion || ''), plan: String(gm.planTexto || ''), extension: String(gm.extension || '') };
+  if (gm) b.maestro = { estrategia: String(gm.estrategia || ''), conCampana: !!gm.conCampana, contexto: Array.isArray(gm.contexto) ? gm.contexto.map(String) : [],
+                        plan: String(gm.planTexto || ''), extension: String(gm.extension || '') };
   if (tipo === 'cobranza') {
     const lin = k.lineasCustom > 0 ? (k.lineasCustom + ' líneas') : null;
     Object.assign(b, {

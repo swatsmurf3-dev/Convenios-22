@@ -220,7 +220,7 @@ if (!M.PROMPT_MAESTRO) {
     return planes;
   }
   const dia = await jornada(RAMON, 20, i => ({ hora: 10 + (i % 8) }));
-  ok(new Set(dia).size === 20, 'veinte clientes seguidos (sin campaña): veinte planes distintos', dia.join(' '));
+  ok(dia.every(p => /^H\d\.L0\.M\d$/.test(p)), 'sin campaña (v522) el plan solo rota el saludo y los emojis: la estrategia, el orden, cómo pide y cómo cierra los decide el modelo', dia.join(' '));
   const partesDe = p => Object.fromEntries(String(p).split('.').map(x => [x[0], x]));
   const vueltas = [];
   for (const k of ['I', 'H', 'E', 'G', 'P', 'V', 'C', 'L', 'M']) {
@@ -231,7 +231,7 @@ if (!M.PROMPT_MAESTRO) {
     vueltas.push(k + nOps);
     ok(repite < 0, `${k}: las ${nOps} opciones dan la vuelta completa antes de repetir`, serie.join(' '));
   }
-  ok(vueltas.join(' ') === 'I2 H5 E3 G4 P3 C4 L1 M2', 'sin campaña (v521): 2 intenciones que le aplican a Ramón, 5 saludos, 3 órdenes, 4 entradas, 3 formas de la decisión, la visita dentro de la decisión (sin V), 4 cierres, solo párrafos, dos tamaños de emojis', vueltas.join(' '));
+  ok(vueltas.join(' ') === 'H5 L1 M2', 'sin campaña (v522): 5 saludos, solo párrafos, dos tamaños de emojis', vueltas.join(' '));
   const camp = await jornada(LAURA, 8);
   const vistos = new Set(camp.flatMap(p => p.split('.')));
   ok(['E4', 'A1', 'A2', 'A7'].every(x => vistos.has(x)), 'con campaña y sugerido, en ocho mensajes salen la diferencia (E4), el ahorro (A1), lo que cubre (A2) y lo que paga de menos (A7)', camp.join(' '));
@@ -241,35 +241,44 @@ if (!M.PROMPT_MAESTRO) {
   ok(det.some(p => /\bM3\b/.test(p)), 'Detallado: también de 6 a 7 emojis', det.join(' '));
   const sinCamp = new Set(dia.flatMap(p => p.split('.')));
   ok(!sinCamp.has('E4') && !sinCamp.has('A1') && !sinCamp.has('A7') && !sinCamp.has('A2'), 'sin campaña: ni la diferencia, ni el ahorro, ni lo que paga de menos, ni «cubre también su siguiente pago» como lo que más pesa');
-  ok(/\bG[567]\b/.test(abono.gestor.plan) && !/\bG3\b/.test(abono.gestor.plan), 'con «Abono parcial», la entrada no es una cifra (v519: una de gestor, sin anuncio)', abono.gestor.plan);
   const pSeg = String(seg30.gestor.plan);
-  ok(!/\bH\d\b/.test(pSeg) && /\bE[79]\b/.test(pSeg) && /\bI6\b/.test(pSeg) && /\bL0\b/.test(pSeg) && /\bM1\b/.test(pSeg),
-     'el segundo mensaje: sin presentarse (sin saludo del plan), ponerle hora (I6), la decisión pronto (E7 o E9), sin lista y pocos emojis', pSeg);
-  // v521 · La intención (Angel, 15-nov): la de la situación manda; si no, rota entre las que le aplican.
-  const intDe = j => (String(j.gestor.plan).match(/\bI\d\b/) || [''])[0];
-  ok(intDe(seg30) === 'I6' && intDe(abono) === 'I7' && intDe(seg) === 'I5' && /^I[1238]$/.test(intDe(ramon)) && !/\bI\d\b/.test(laura.gestor.plan),
-     'la intención: segundo mensaje → ponerle hora (I6), abono parcial → un abono (I7), no sé si ya pagó → confirmar (I5), si no rota (I1, I2, I3, I8); con campaña no hay',
-     [seg30, abono, seg, ramon, laura].map(intDe).join(' '));
-  ok(/^Confirmar o resolver \(la manda la situación: no sé si ya pagó\)$/.test(seg.gestor.maestro.intencion) && /^rotan /.test(ramon.gestor.maestro.intencion.split(' (')[1] || '')
-     && /^- La intención de este mensaje: /.test(ramon.gestor.maestro.planTexto),
-     'la intención y el plan en palabras viajan para el diagnóstico', seg.gestor.maestro.intencion + ' · ' + ramon.gestor.maestro.intencion);
-  ok(!/\bP[1-4]\b|\bV\d\b|\bA\d\b|\bE[1-6]\b/.test(dia.join(' ')), 'sin campaña no salen las peticiones de sí o no, la visita aparte, «lo que más pesa» ni los órdenes de la campaña', dia.join(' '));
+  ok(!/\bH\d\b/.test(pSeg) && /\bL0\b/.test(pSeg) && /\bM1\b/.test(pSeg),
+     'el segundo mensaje: sin presentarse (sin saludo del plan), sin lista y pocos emojis', pSeg);
+  // v522 · El contexto real del cliente (Angel: «negociación inteligente basada en el contexto real de cada cliente»).
+  {
+    const cx = M.contextoCliente({ tipo: 'convenio', numeroPagos: 20, pagosRealizados: 12, calidadPagoManual: 'buena', fechaUltAbono: '2026-10-20', importeUltAbono: 300,
+      historialPagos: [{ fecha: '1/11/2026', monto: 250, nota: '' }, { fecha: '8/11/2026', monto: 250, nota: '' }, { fecha: '3/11/2026', monto: 0 }] }, '2026-11-15');
+    ok(cx.lineas.join(' | ') === 'Su último abono: $250, el 8 de noviembre (hace 7 días) | Pagos que te ha entregado (registrados en la app): 2 | Avance de su crédito: lleva 12 de 20 pagos (si lo usas, como avance; nunca cuántos debe) | Cómo ha pagado (lo anotó el gestor; dilo con tus palabras, si sirve): ha pagado bien'
+       && cx.cifras.join(',') === '250,12,20',
+       'el contexto: el último abono (el más nuevo entre el banco y la app; sin monto no es pago), los pagos registrados, el avance del convenio y cómo ha pagado', cx.lineas.join(' | '));
+    const cr = M.contextoCliente({ tipo: 'ruta', numeroPagos: 0, fechaUltAbono: '2026-10-20', importeUltAbono: 0 }, '2026-11-15');
+    ok(cr.lineas.length === 0, 'la ruta sin abono con importe: ningún dato inventado (la fecha sola no es pago)', cr.lineas.join(' | '));
+    ok(/^CONTEXTO DEL CLIENTE \(para tu estrategia/m.test(ramon.userPrompt) && !/^CONTEXTO DEL CLIENTE/m.test(laura.userPrompt),
+       'sin campaña los datos llevan el CONTEXTO DEL CLIENTE; con campaña no');
+    ok(/^CÓMO NEGOCIAS$/m.test(ramon.systemPrompt) && /^LO QUE ENTREGAS\nPrimero una sola línea que empiece con «ESTRATEGIA:»/m.test(ramon.systemPrompt)
+       && !/ESTRATEGIA:/.test(laura.systemPrompt),
+       'sin campaña el modelo decide la estrategia (CÓMO NEGOCIAS) y la escribe antes del mensaje; con campaña no');
+    const gE = { maestro: { emojis: [3, 4], conCampana: false, estrategia: '' } };
+    const limpio = M.limpiarMaestro('ESTRATEGIA: organizar sus pagos con su último abono\n\nBuen día, señor Alberto.\n💰 ¿A qué hora le recibo *$344* mañana?', gE);
+    ok(limpio === 'Buen día, señor Alberto.\n💰 ¿A qué hora le recibo *$344* mañana?' && gE.maestro.estrategia === 'organizar sus pagos con su último abono',
+       'la línea ESTRATEGIA se quita del mensaje y se guarda para el diagnóstico', limpio + ' · ' + gE.maestro.estrategia);
+  }
   {
     const S = await import(de('www/ia-salida.js'));
     const base = S.baseDiagnosticoIA({ tipo: 'cobranza', hoja: { extension: 'normal', etapa: 'visita' }, calc: { _arb: { extensionEf: 'largo' } }, prompts: ramon, build: 'b' });
     const dg = S.diagnosticoIA(base, { ok: true, texto: 'x', revision: { resumen: 'ok' } }, 'm');
-    ok(/ESTRATEGIA  \(prompt maestro\)/.test(dg) && /intención: /.test(dg) && !/SORTEO|SOBRESCRITO/.test(dg),
-       'el diagnóstico del maestro: la estrategia (intención y plan) y la extensión que usó, sin el SORTEO ni el «SOBRESCRITO» de la v509', dg.split('CHIPS')[1]?.slice(0, 600));
+    ok(/ESTRATEGIA  \(prompt maestro\)/.test(dg) && /estrategia \(la escogió el modelo\): /.test(dg) && !/SORTEO|SOBRESCRITO/.test(dg),
+       'el diagnóstico del maestro: la estrategia del modelo, el contexto y el plan, con la extensión que usó, sin el SORTEO ni el «SOBRESCRITO» de la v509', dg.split('CHIPS')[1]?.slice(0, 600));
   }
   const otra = await soloPrompt(crudoDe(RAMON));
   ok(otra.gestor.plan === ramon.gestor.plan && otra.userPrompt === ramon.userPrompt, 'el mismo cliente, el mismo día y la misma memoria: el mismo plan y el mismo prompt');
-  ok(/^PLAN\n- La intención de este mensaje: [A-ZÁÉÍÓÚÑ ]+\. Acción — /m.test(ramon.userPrompt) && !PLAN_COD_RX.test(ramon.userPrompt) && !PLAN_COD_RX.test(ramon.systemPrompt),
+  ok(/^PLAN\n- El saludo y la presentación: /m.test(ramon.userPrompt) && !PLAN_COD_RX.test(ramon.userPrompt) && !PLAN_COD_RX.test(ramon.systemPrompt),
      'el plan va en palabras: ni el prompt ni los datos llevan sus códigos (el modelo los copiaba)');
   // v518 · El cierre: la frase cálida del PLAN y luego la despedida, con la hora del SALUDO (EL CIERRE).
   ok(/apoyarle/.test(M.lineaPlan({ C: 'C2' }, { saludo: 'Buen día' })) && /EL CIERRE\n- Va al final, en su propio párrafo/.test(ramon.systemPrompt)
      && /despedida cordial \(un buen deseo para su día, de acuerdo con el SALUDO/.test(ramon.systemPrompt),
      'el cierre: la frase cálida que dice el PLAN y la despedida con la hora del saludo, en su párrafo');
-  ok(/DÓNDE VAN LOS EMOJIS/.test(ramon.systemPrompt) && /1\. 💰 la pregunta de la decisión, con el MONTO A PEDIR\.\n2\. 📌 la línea del argumento/.test(ramon.systemPrompt) && /3\. 🎉 la línea del ahorro/.test(laura.systemPrompt)
+  ok(/DÓNDE VAN LOS EMOJIS/.test(ramon.systemPrompt) && /1\. 💰 la pregunta de la decisión, con el MONTO A PEDIR\.\n2\. 📌 la línea que más sostiene tu estrategia/.test(ramon.systemPrompt) && /3\. 🎉 la línea del ahorro/.test(laura.systemPrompt)
      && !/👋/.test(ramon.systemPrompt) && /En el saludo y en la presentación no va ninguno/.test(ramon.systemPrompt) && !/🌟/.test(ramon.systemPrompt) && /\n8\. 👋 el saludo, solo si/.test(laura.systemPrompt) && !/ahorro/.test(ramon.systemPrompt.split('DÓNDE VAN LOS EMOJIS')[1].split('EL CIERRE')[0])
      && /sus ojos se van directo a los emojis/.test(ramon.systemPrompt),
      'los emojis en las líneas de más impacto, en orden; con campaña el saludo al final, sin ella ninguno en el saludo (v521) ni el del ahorro');
@@ -289,7 +298,7 @@ if (!M.PROMPT_MAESTRO) {
      'con campaña, ninguna oración escrita para copiar (la activación, por qué sale en menos y la razón van como hechos)',
      ((laura.systemPrompt + laura.userPrompt).match(/.{30}(?:la activo desde mi equipo|no se le cobran los moratorios y se le perdona|paso personalmente a su domicilio a recibir el abono|encontré una campaña|Cómo se activa: «|Por qué sale en menos: «).{30}/) || [''])[0]);
 
-  ok(!/campa|ahorr|activ/i.test(ramon.systemPrompt) && /^LO QUE BUSCAS: UN ACUERDO DE PAGO$/m.test(ramon.systemPrompt),
+  ok(!/campa|ahorr|activ/i.test(ramon.systemPrompt) && /^CÓMO NEGOCIAS$/m.test(ramon.systemPrompt),
      'sin campaña: ni «campaña», ni «ahorro», ni «activar» en el prompt (con las dos secciones, el modelo las mezclaba)',
      (ramon.systemPrompt.match(/.{40}(?:campa|ahorr|activ).{40}/i) || [''])[0]);
   ok(/^Eres Angel Ubaldo, gestor de cobranza de Banco Azteca/.test(ramon.systemPrompt) && !/\{GESTOR\}/.test(ramon.systemPrompt)
@@ -479,6 +488,10 @@ if (!M.PROMPT_MAESTRO) {
     + '🏠 Paso yo a su domicilio por el abono. ¿Me confirma si hoy puede tener listo su pago de *$1,200* y a qué hora me puede recibir?\n\n🤝 Estoy para apoyarle en lo que necesite. Que tenga muy buen día.';
   const f2 = await final(crudoDe(RAMON), [textoRamon]);
   ok(f2.r.final && f2.r.final.revision && f2.r.final.revision.ok && !f2.r.final.seRepitio, 'sin campaña, bien hecho: pasa la revisión completa a la primera', JSON.stringify(f2.r.final && f2.r.final.revision && f2.r.final.revision.criticos));
+  const fE = await final(crudoDe(RAMON), ['ESTRATEGIA: resolver el pendiente con su día de pago\n\n' + textoRamon]);
+  const dgE = String((fE.r.extras && fE.r.extras.diagnostico) || fE.r.diagnostico || '');
+  ok(fE.r.final && fE.r.final.revision && fE.r.final.revision.ok && !/ESTRATEGIA/.test(fE.r.final.texto) && /estrategia \(la escogió el modelo\): resolver el pendiente con su día de pago/.test(dgE),
+     'v522 · la línea ESTRATEGIA del modelo no llega al cliente y sale en el diagnóstico', (fE.r.final && fE.r.final.texto || '').slice(0, 80) + ' · ' + (dgE.match(/estrategia[^\n]*/) || [Object.keys(fE.r).join(',')])[0]);
   const f3 = await final(crudoDe(RAMON), [textoRamon.replace(' y a qué hora me puede recibir?', '?'), textoRamon]);
   ok(f3.pedidos.length === 2 && /Tu intento fue este/.test(f3.pedidos[1].sys) && /con el mismo PLAN/.test(f3.pedidos[1].sys) && /Falta la hora: dentro de la pregunta de la decisión/.test(f3.pedidos[1].sys),
      'sin la hora: la corrección ve su intento, lo marcado y «con el mismo PLAN»', f3.pedidos[1] && f3.pedidos[1].sys.slice(-600));
