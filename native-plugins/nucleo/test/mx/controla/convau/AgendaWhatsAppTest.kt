@@ -338,6 +338,20 @@ class AgendaWhatsAppTest {
         assertEquals(Estado.PENDIENTE, cong.clientes["c2"]!!.estado)
     }
 
+    @Test fun vuelveARevisarSolaALos15Minutos() {
+        val r = Recuerdo(mapOf(
+            "c1" to g(listOf(A), 101, T0, "t1"),
+            "c2" to g(listOf(B), 102, T0 + 5 * MIN, "t2"),
+            "c3" to g(listOf(C), 103, T0 - 60 * MIN, "t0", Estado.SIN),
+            "c4" to Guardado(listOf(D), emptyList(), 0L, 0L, "", Estado.PENDIENTE),
+        ))
+        // El primero que cumple sus 15 minutos: c1, en 11 minutos.
+        assertEquals(11 * MIN, AgendaWhatsApp.proximaRevision(r, T0 + 4 * MIN))
+        // Ya cumplieron todos (o no tienen contacto de la app): nada que esperar.
+        assertNull(AgendaWhatsApp.proximaRevision(r, T0 + 20 * MIN))
+        assertNull(AgendaWhatsApp.proximaRevision(AgendaWhatsApp.quitar(r, T0), T0 + 4 * MIN))
+    }
+
     // ── Lo guardado y lo que dice Ajustes ───────────────────────────
 
     @Test fun loGuardadoSeLeeIgual() {

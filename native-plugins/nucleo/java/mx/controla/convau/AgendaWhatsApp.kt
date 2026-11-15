@@ -416,6 +416,18 @@ object AgendaWhatsApp {
         return Recuerdo(out, recuerdo.quitadaMs)
     }
 
+    /**
+     * Cuánto falta (ms) para que el primer contacto de la app que sigue
+     * pendiente cumpla sus 15 minutos, para volver a revisar sola; null si no
+     * hay ninguno esperando.
+     */
+    fun proximaRevision(recuerdo: Recuerdo, ahoraMs: Long): Long? {
+        if (recuerdo.quitada) return null
+        return recuerdo.clientes.values
+            .filter { it.raw != 0L && it.estado == Estado.PENDIENTE && ahoraMs - it.ms < ESPERA_MS }
+            .minOfOrNull { ESPERA_MS - (ahoraMs - it.ms).coerceAtLeast(0L) }
+    }
+
     /** Con la cartera quitada: las marcas se quedan, salvo la de un cliente cuyo número cambió. */
     fun congelar(recuerdo: Recuerdo, clientes: List<Cliente>): Recuerdo {
         val out = LinkedHashMap(recuerdo.clientes)

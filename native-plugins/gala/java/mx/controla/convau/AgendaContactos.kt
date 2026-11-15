@@ -61,6 +61,8 @@ object AgendaContactos {
         Thread(r, "agenda-whatsapp").apply { isDaemon = true }
     }
     private val pendiente = AtomicBoolean(false)
+    /** Una revisión ya programada para cuando los pendientes cumplan sus 15 minutos. */
+    private val esperando = AtomicBoolean(false)
     private val manos = Handler(Looper.getMainLooper())
 
     @Volatile private var ctxApp: Context? = null
@@ -353,6 +355,7 @@ object AgendaContactos {
             resumen = AgendaWhatsApp.resumen(r, clientes, agenda, gestor)
             resumenDe = gestor
             avisar(ponerMarcas(gestor, r))
+            programarSiFalta(r)
         } catch (err: Throwable) {
             Traza.anota("AgendaContactos.revisar", err)
             error = err.message ?: err.javaClass.simpleName
@@ -409,6 +412,24 @@ object AgendaContactos {
         val texto = aviso
         manos.post {
             try { alTerminar(texto) } catch (err: Throwable) { Traza.anota("AgendaContactos.quitar.aviso", err) }
+        }
+    }
+
+    /**
+     * Si hay contactos esperando sus 15 minutos, una sola revisión para entonces
+     * (y 30 s de margen): la marca sale sin tener que volver a Clientes.
+     */
+    private fun programarSiFalta(r: AgendaWhatsApp.Recuerdo) {
+        val falta = AgendaWhatsApp.proximaRevision(r, System.currentTimeMillis()) ?: return
+        if (!esperando.compareAndSet(false, true)) return
+        try {
+            hilo.schedule(Runnable {
+                esperando.set(false)
+                revisar()
+            }, falta + 30_000L, TimeUnit.MILLISECONDS)
+        } catch (err: Throwable) {
+            esperando.set(false)
+            Traza.anota("AgendaContactos.programar", err)
         }
     }
 
