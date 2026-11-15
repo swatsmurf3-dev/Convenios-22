@@ -256,10 +256,11 @@ if (!M.PROMPT_MAESTRO) {
     ok(/^CONTEXTO DEL CLIENTE \(para tu estrategia/m.test(ramon.userPrompt) && /^CONTEXTO DEL CLIENTE \(para hablarle a él: usa solo lo que apoye la campaña/m.test(laura.userPrompt)
        && /^Su día de pago: [a-zé]+$/m.test(laura.userPrompt) && /^f\) La NOTA y la CONVERSACIÓN, si vienen, entran en el mensaje/m.test(laura.systemPrompt),
        'v525 · el CONTEXTO DEL CLIENTE va en los dos: sin campaña para la estrategia; con campaña para hablarle a él, sin cambiar lo que la campaña manda decir');
-    ok(/^PIENSA ANTES DE ESCRIBIR$/m.test(ramon.systemPrompt) && /cliente: [^\n]* \| obstáculo: [^\n]* \| enfoque: [^\n]* \| respuesta: /.test(ramon.systemPrompt)
+    ok(/^PIENSA ANTES DE ESCRIBIR$/m.test(ramon.systemPrompt) && /cliente: [^\n]* \| obstáculo: [^\n]* \| razón: [^\n]* \| respuesta: /.test(ramon.systemPrompt)
+       && /^Con EXTENSIÓN detallado agrega una quinta parte: objeción: /m.test(ramon.systemPrompt) && /detallado = la negociación completa[^\n]*la objeción de tu ESTRATEGIA/.test(ramon.systemPrompt)
        && /^CÓMO NEGOCIAS$/m.test(ramon.systemPrompt) && /^LOS CHIPS$/m.test(ramon.systemPrompt) && /^LOS HECHOS/m.test(ramon.systemPrompt)
        && !/ESTRATEGIA:/.test(laura.systemPrompt) && ramon.systemPrompt.length < 7500,
-       'v529 · sin campaña, el negociador: los HECHOS, la ESTRATEGIA (cliente, obstáculo, enfoque, respuesta) antes del mensaje, cómo negociar y qué significa cada chip, en menos de 7,500 caracteres; con campaña no', String(ramon.systemPrompt.length));
+       'v529 · sin campaña, el negociador: los HECHOS, la ESTRATEGIA (cliente, obstáculo, razón, respuesta; con Detallado, la objeción) antes del mensaje, cómo negociar y qué significa cada chip, en menos de 7,500 caracteres; con campaña no', String(ramon.systemPrompt.length));
     const gE = { maestro: { emojis: [3, 4], conCampana: false, estrategia: '' } };
     const limpio = M.limpiarMaestro('ESTRATEGIA: organizar sus pagos con su último abono\n\nBuen día, señor Alberto.\n💰 ¿A qué hora le recibo *$344* mañana?', gE);
     ok(limpio === 'Buen día, señor Alberto.\n💰 ¿A qué hora le recibo *$344* mañana?' && gE.maestro.estrategia === 'organizar sus pagos con su último abono',
