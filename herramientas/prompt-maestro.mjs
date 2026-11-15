@@ -349,6 +349,8 @@ if (!M.PROMPT_MAESTRO) {
      && M.suRespuesta(M.conversacionDe({ conversacion: { m: [CONV.m[1]] } }), '2026-11-12') === 'te escribió él (hoy a las 16:35) y no le has contestado'
      && M.suRespuesta([], '2026-11-12') === '',
      'SU RESPUESTA: si contestó tu último mensaje y cuándo, lo calcula JS (antes solo lo sabía la nota: v467)');
+  ok(M.suRespuesta(M.conversacionDe({ conversacion: { m: [CONV.m[0], CONV.m[1]] } }), '2026-12-07') === 'contestó tu último mensaje (el 12 de noviembre a las 16:35 (hace 25 días)); lo último que se dijeron fue hace 25 días: no es reciente',
+     'v524 · la conversación de hace más de una semana se dice vieja (Dante: salía «como me comentó hace unos días»)');
   ok(/^LA CONVERSACIÓN$/m.test(conConv.systemPrompt) && !/^LA CONVERSACIÓN$/m.test(ramon.systemPrompt)
      && /^Su respuesta: contestó tu último mensaje/m.test(conConv.userPrompt) && /^Su respuesta: no ha contestado tu último mensaje/m.test(sinContestar.userPrompt)
      && /CONVERSACIÓN CON EL CLIENTE[^\n]*\n[\s\S]*Cliente · [^\n]*el sábado le doy lo atrasado/.test(conConv.userPrompt)
@@ -452,6 +454,20 @@ if (!M.PROMPT_MAESTRO) {
   ok(rev(conCierre.replace('💰 Su pago', 'Su pago').replace('🏠 Paso yo a su domicilio por el abono. ¿Me confirma', '🏠 Paso yo a su domicilio por el abono.\n💰 ¿Me confirma')) === '',
      'el monto con su emoji en la petición basta, aunque la primera línea con el monto no lo lleve');
   neg('la razón inventada del traslado (v483)', conCierre.replace('🏠 Paso yo a su domicilio por el abono.', '🏠 Paso yo a su domicilio por el abono para que no tenga que trasladarse.'), {}, /No inventes razones para la visita/);
+  // v524 · «acomodar» o «quedo a sus órdenes» (revisión general) son de forma: tras las vueltas sale el de la IA con aviso, no el banco.
+  {
+    const opR = { gestor: gR(), permitirCifras: true };
+    const conPalabra = conCierre.replace('🤝 Estoy para apoyarle', '🤝 Lo acomodamos como usted diga y estoy para apoyarle');
+    const grP = G.validarSalidaIA(conPalabra, opR);
+    const arreglado = M.repararMaestroIA(conPalabra, opR, grP);
+    ok(!grP.ok && grP.criticos.every(r => r.id === 'frases_ajenas') && arreglado && arreglado.texto === conPalabra && arreglado.gr.ok
+       && /Se entrega el de la IA con esto de forma/.test(arreglado.gr.resumen),
+       'una palabra que caza la revisión general («acomodar») es de forma: sale el de la IA con su aviso, no el banco (v464)',
+       JSON.stringify(grP.criticos.map(r => r.id)) + ' · ' + (arreglado ? arreglado.gr.resumen : 'null'));
+    const deFondo = conPalabra.replace('Su pago requerido', 'Con la campaña de descuento, su pago requerido');
+    ok(M.repararMaestroIA(deFondo, opR, G.validarSalidaIA(deFondo, opR)) === null,
+       'con algo de fondo (una campaña que no hay) además de la palabra, sigue sin pasar: el banco');
+  }
   // v519 · Sin campaña no es un anuncio (Angel: «parecen propaganda… no es el objetivo, sino negociar o conseguir un abono»).
   neg('sin campaña, con signos de exclamación', bien.replace('Paso yo', 'Póngase al corriente, ¡es fácil! Paso yo'), {}, /sin signos de exclamación/);
   neg('sin campaña, con palabras de anuncio («oportunidad»)', bien.replace('Paso yo', 'Es una buena oportunidad. Paso yo'), {}, /no es un anuncio: sin «oportunidad»/);

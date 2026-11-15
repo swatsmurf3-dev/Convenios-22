@@ -417,7 +417,10 @@ nuevos y su zona: `herramientas/archivos-del-banco.md`.**
   forma (una palabra, la puntuación, el largo, el tono, el calco), el código lo arregla o lo entrega
   con un aviso. El banco solo sale si la IA no contesta o su texto trae algo de fondo (una cuenta,
   un monto o un nombre que no son, lo que va tal cual, la ley). En la hoja nativa la marca de la
-  revisión solo sale en la línea gris: lo de fondo no se entrega marcado si hay banco.
+  revisión solo sale en la línea gris: lo de fondo no se entrega marcado si hay banco. **v525:** en el
+  prompt maestro, las palabras y fórmulas de la revisión general (frases ajenas como «acomodar», muletillas
+  como «quedo a sus órdenes», fórmulas gastadas) también son de forma: sin tiempo para la 2ª vuelta ya no
+  mandan el banco (en producción lo mandaban en 4 de 5).
 - **Su día de pago es la razón de escribir hoy (Angel, v464)**, en el primer mensaje: la visita de
   ese día y «No sé si ya pagó» («hoy es su día de pago» / «fue el lunes»). Es dato de JS.
 - **Pide su pago, sin decir dónde anda (Angel, v466):** lo que pide es su pago con su monto (el
