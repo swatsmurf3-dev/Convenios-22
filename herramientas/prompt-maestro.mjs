@@ -476,6 +476,17 @@ if (!M.PROMPT_MAESTRO) {
   neg('afirmando que «sigue disponible» (no es condicional)', bienCamp.replace('siempre que la campaña siga disponible', 'la campaña sigue disponible'), campOk, /siga disponible/);
   neg('sin la activación', bienCamp.replace(' y la activo desde mi equipo', ''), campOk, /cómo se aplica/);
   ok(rev(bienCamp.replace(' y la activo desde mi equipo', '; ahí selecciono la campaña en mi equipo y queda aplicada al registrar su abono'), campOk) === '', 'v531 · la activación como la dijo Angel (seleccionarla y registrar el abono) pasa');
+  {
+    // v531 · Lo que salió en la prueba real: «en un solo paso» no es la visita; «los $1,976 sugeridos» sí es el sugerido;
+    // con campaña, «en tienda» no (solo queda aplicada cuando el gestor registra el abono).
+    const sinVisita = bienCamp.replace(/ Para aprovecharla[^?]*disponible\./, ' Al recibir su pago selecciono la campaña en mi equipo y registro el abono: queda aplicada en un solo paso, siempre que la campaña siga disponible.').replace(' y a qué hora me puede recibir', '');
+    ok(rev(sinVisita, { ...campOk, visita: false }) === '', 'v531 · sin visita, «en un solo paso» de la campaña no cuenta como visita', rev(sinVisita, { ...campOk, visita: false }));
+    neg('sin visita, ofrecer pasar sigue marcándose', sinVisita.replace('Al recibir su pago', 'Paso a su domicilio y al recibir su pago'), { ...campOk, visita: false }, /no quiere que pases/);
+    const sugeridos = bienCamp.replace('se ahorra *$586* frente a su pago sugerido de *$1,976*', 'se ahorra *$586* frente a los *$1,976* sugeridos y paga *$232* menos que su requerido de *$1,622*');
+    ok(!/frente al requerido/.test(rev(sugeridos, campOk)), 'v531 · «frente a los $1,976 sugeridos» es el sugerido (antes se marcaba como ahorro frente al requerido)', rev(sugeridos, campOk));
+    neg('con campaña, el pago en tienda', bienCamp.replace('¿Me confirma si hoy puede tener listo su pago de *$1,390*', '¿Puede hacer hoy el pago de *$1,390* en tienda'), campOk, /en tienda, sucursal o depósito la campaña no se aplica/);
+    ok(!/tienda/.test(rev(bien.replace('Paso yo', 'Si prefiere, puede pagar en tienda. Paso yo'), {})), 'v531 · sin campaña, la tienda no es problema');
+  }
   neg('sin campaña, «la activo desde mi equipo»', bien.replace('Paso yo a su domicilio por el abono.', 'Paso yo a su domicilio por el abono y lo activo desde mi equipo.'), {}, /No hay campaña/);
   neg('sin campaña, un ahorro', bien.replace('dejaría cubierto', 'se ahorra algo y dejaría cubierto'), {}, /ningún ahorro/);
   neg('«liquidar»', bien.replace('Paso yo', 'Así podemos liquidarlo. Paso yo'), {}, /No es una liquidación/);

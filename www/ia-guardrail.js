@@ -818,7 +818,8 @@ function vGestorMaestro(texto, g) {
   const abonoAlReves = plano.match(ABONO_AL_REVES_MAESTRO_RX);
   if (abonoAlReves) fallos.push(`Al revés («${abonoAlReves[0]}»): él realiza su pago y tú recibes el abono`);
   // ── Las condiciones del chip y la situación ──────────────────────
-  if (!m.visita && /\b(?:paso|pasar|pase|visit\w*|domicilio)\b/i.test(plano)) fallos.push('La nota dice que no quiere que pases: sin visita ni domicilio');
+  // (v531 · «en un solo paso» de la campaña no es la visita.)
+  if (!m.visita && /\b(?:paso|pasar|pase|visit\w*|domicilio)\b/i.test(plano.replace(/\b(?:un\s+solo|el\s+mismo|ese\s+mismo|ese|un)\s+paso\b/gi, ' '))) fallos.push('La nota dice que no quiere que pases: sin visita ni domicilio');
   if (m.cuandoManana) {
     // (Lo que no puede ser hoy es el pago ni la visita: «le escribo hoy» o «lo busco hoy» está bien.)
     const sinDiaPago = x => x.replace(/\bhoy\s+(?:es|fue)\s+su\s+d[ií]a\s+de\s+pago\b|\bsu\s+d[ií]a\s+de\s+pago\s+(?:es|fue)\s+hoy\b/gi, ' ');
@@ -841,7 +842,10 @@ function vGestorMaestro(texto, g) {
   if (m.conCampana) {
     const ahorro = Math.round(Number(m.ahorro) || 0);
     if (!rel && ahorro > 0 && !digitosDe(plano).includes(String(ahorro))) fallos.push(`Falta el ahorro frente a su pago sugerido (*$${ahorro.toLocaleString('es-MX')}*)`);
-    if (ahorro > 0 && segmentos.some(s => /ahorr/i.test(s) && conMonto(s, ahorro) && /\brequerido\b/i.test(s) && !/\bnormal\w*\b|\bsugerido\b/i.test(s))) fallos.push('El ahorro es frente a su pago sugerido (lo que normalmente pagaría), no frente al requerido');
+    if (ahorro > 0 && segmentos.some(s => /ahorr/i.test(s) && conMonto(s, ahorro) && /\brequerido\b/i.test(s) && !/\bnormal\w*\b|\bsugerid\w*/i.test(s))) fallos.push('El ahorro es frente a su pago sugerido (lo que normalmente pagaría), no frente al requerido');
+    // v531 · La campaña solo queda aplicada cuando el gestor registra el abono en su equipo (Angel): en tienda no.
+    const fuera = plano.match(/\b(?:en|a\s+la|en\s+la)\s+(?:tienda|sucursal|ventanilla)\b|\bdep[oó]sit\w*|\btransferencia\b/i);
+    if (fuera) fallos.push(`Con campaña el pago lo recibes tú y lo registras en tu equipo («${fuera[0]}»): en tienda, sucursal o depósito la campaña no se aplica`);
     if (!DISPONIBLE_MAESTRO_RX.test(plano)) fallos.push('Falta decir que la campaña se activa siempre que siga disponible');
     if (!rel && m.porQue && !/\bmoratorios?\b/i.test(plano)) fallos.push('Falta por qué sale en menos: por ser un solo pago no se le cobran los moratorios y se le perdona la mayor parte de los intereses (con tus palabras, sin cifras)');
     // v531 · Angel: se aplica al seleccionarla en tu equipo y registrar el abono (un solo paso): «activo», «aplico», «registro».
