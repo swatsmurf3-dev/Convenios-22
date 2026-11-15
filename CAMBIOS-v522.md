@@ -50,7 +50,8 @@ Solo en los mensajes **sin campaña** del prompt maestro (con campaña queda igu
   con contexto distinto (de noche): todos con su estrategia; la nota se usa («trabaja de noche» → por la tarde); el
   avance con sentido («ya lleva 49 de 52 pagos»); ninguno armado sobre moratorios, historial o línea. Todavía se
   parecían entre sí («antes de su día de pago» en 5 de 8) y 1 no pasó la revisión. Se probó también con
-  `CONVAU_OPENAI_ESFUERZO=low` (solo en las vistas previas): se anota aquí.
+  `CONVAU_OPENAI_ESFUERZO=low` (solo en las vistas previas): **no cabe en el reloj** — en 7 de 8 OpenAI «no contestó a
+  tiempo» y escribió Gemini (de 7 a 10 s); el único de OpenAI tardó 5.5 s. El esfuerzo se queda en `none`.
 
 ## Qué cambió
 
