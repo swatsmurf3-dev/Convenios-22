@@ -1023,7 +1023,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 15-nov-K · v530 · Detallado: la estrategia planea razón, objeción y párrafos';
+const BUILD_IA = 'build 15-nov-L · v531 · la campaña negociada: hechos confirmados, sin plantilla';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)

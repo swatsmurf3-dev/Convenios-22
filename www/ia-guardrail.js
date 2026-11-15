@@ -844,8 +844,10 @@ function vGestorMaestro(texto, g) {
     if (!rel && ahorro > 0 && !digitosDe(plano).includes(String(ahorro))) fallos.push(`Falta el ahorro frente a su pago sugerido (*$${ahorro.toLocaleString('es-MX')}*)`);
     if (ahorro > 0 && segmentos.some(s => /ahorr/i.test(s) && conMonto(s, ahorro) && /\brequerido\b/i.test(s) && !/\bnormal\w*\b|\bsugerid\w*/i.test(s))) fallos.push('El ahorro es frente a su pago sugerido (lo que normalmente pagaría), no frente al requerido');
     // v531 · La campaña solo queda aplicada cuando el gestor registra el abono en su equipo (Angel): en tienda no.
-    const fuera = plano.match(/\b(?:en|a\s+la|en\s+la)\s+(?:tienda|sucursal|ventanilla)\b|\bdep[oó]sit\w*|\btransferencia\b/i);
-    if (fuera) fallos.push(`Con campaña el pago lo recibes tú y lo registras en tu equipo («${fuera[0]}»): en tienda, sucursal o depósito la campaña no se aplica`);
+    // (Solo cuando se PROPONE: «como suele pagar en tienda, para aplicarla necesito recibirlo yo» es justo lo correcto.)
+    const FUERA_RX = /\b(?:en|a\s+la|en\s+la)\s+(?:tienda|sucursal|ventanilla)\b|\bdep[oó]sit\w*|\btransferencia\b/i;
+    const fuera = segmentos.find(s => FUERA_RX.test(s) && !/\bno\b|\bnecesit|\btiene\s+que\b|\bsolo\s+(?:si|cuando)\b|\byo\b|\bregistr/i.test(s));
+    if (fuera) fallos.push(`Con campaña el pago lo recibes tú y lo registras en tu equipo («${fuera.slice(0, 70)}»): en tienda, sucursal o depósito la campaña no se aplica`);
     if (!DISPONIBLE_MAESTRO_RX.test(plano)) fallos.push('Falta decir que la campaña se activa siempre que siga disponible');
     if (!rel && m.porQue && !/\bmoratorios?\b/i.test(plano)) fallos.push('Falta por qué sale en menos: por ser un solo pago no se le cobran los moratorios y se le perdona la mayor parte de los intereses (con tus palabras, sin cifras)');
     // v531 · Angel: se aplica al seleccionarla en tu equipo y registrar el abono (un solo paso): «activo», «aplico», «registro».

@@ -37,7 +37,7 @@
 
 import { onRequest } from 'firebase-functions/v2/https';
 
-// v528-v530 · Las funciones de prueba (prueba-armar con «low», prueba-none, prueba-low) se usaron para medir y se
+// v528-v531 · Las funciones de prueba (prueba-armar con «low», prueba-none, prueba-low) se usaron para medir y se
 // retiraron: se queda «none». Al desplegar con --force, Firebase las borra.
 import { createRequire } from 'node:module';
 
@@ -102,5 +102,3 @@ const geminiProxy = deNetlify('gemini-proxy', async () => require('./netlify/fun
 // grupo del nombre; un export llamado 'armar-prompt' no lo encuentra el runtime).
 export const armar = { prompt: armarPrompt };
 export const gemini = { proxy: geminiProxy };
-// v531 · PRUEBA TEMPORAL: el código de la rama, sin tocar las del teléfono. Se quita antes del merge.
-export const prueba = { none: deNetlify('prueba-none', () => import('./netlify/functions/armar-prompt.mjs')) };

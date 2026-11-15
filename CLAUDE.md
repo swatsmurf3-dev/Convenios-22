@@ -452,6 +452,14 @@ nuevos y su zona: `herramientas/archivos-del-banco.md`.**
   hace cada uno; el código los quita). La razón se busca primero en su caso; el riesgo (moratorios, historial) es dato
   de JS en el CONTEXTO solo con 30 días o más o con Alta (como regla general salía en 7 de 8 mensajes; §11: los
   moratorios no son el motor fijo). El pago en partes se explora solo con señal (lo que dijo, la nota, cómo paga).
+  **La campaña negociada (Angel, v531):** tras comparar con su «motor único» de ChatGPT, la campaña deja la plantilla de
+  la v516 (líneas con emoji, orden de emojis, gancho, PLAN de JS, cierre fijo): `SISTEMA_CAMPANA`, interruptor
+  `CAMPANA_NEGOCIADA` (la v530 viva debajo), con LOS HECHOS DE LA CAMPAÑA, la ESTRATEGIA (objeción solo con respaldo:
+  «ninguna conocida») y los chips. Hechos que confirmó Angel: el requerido cubre el atraso y deja al corriente; la
+  campaña se aplica cuando él la selecciona en su equipo y registra el abono (un solo paso), por eso no cobra moratorios
+  y perdona la mayor parte de los intereses; por lo mismo, con campaña el pago lo recibe él: nunca en tienda, sucursal
+  ni depósito (obligatoria de la revisión). El ahorro va siempre (contra el sugerido); lo de menos o de más que su
+  requerido, opcional. Las estrategias de campaña y de sin campaña no se mezclan en la memoria (`MARCA_CAMPANA`).
   Encendido, esto manda en el cobro al deudor
   sobre las reglas de la v464 a la v483 que siguen; esas valen para el motor de la v509 (las demás
   formas, lo que no aplica y el interruptor apagado).

@@ -486,6 +486,8 @@ if (!M.PROMPT_MAESTRO) {
     ok(!/frente al requerido/.test(rev(sugeridos, campOk)), 'v531 · «frente a los $1,976 sugeridos» es el sugerido (antes se marcaba como ahorro frente al requerido)', rev(sugeridos, campOk));
     neg('con campaña, el pago en tienda', bienCamp.replace('¿Me confirma si hoy puede tener listo su pago de *$1,390*', '¿Puede hacer hoy el pago de *$1,390* en tienda'), campOk, /en tienda, sucursal o depósito la campaña no se aplica/);
     ok(!/tienda/.test(rev(bien.replace('Paso yo', 'Si prefiere, puede pagar en tienda. Paso yo'), {})), 'v531 · sin campaña, la tienda no es problema');
+    ok(rev(bienCamp.replace('Para aprovecharla,', 'Como suele pagar en tienda, le aclaro que para aplicar la campaña necesito recibirlo y registrarlo yo. Para aprovecharla,'), campOk) === '',
+       'v531 · aclarar que en tienda no se aplica (lo que escribió el modelo en la prueba real) no se marca');
   }
   neg('sin campaña, «la activo desde mi equipo»', bien.replace('Paso yo a su domicilio por el abono.', 'Paso yo a su domicilio por el abono y lo activo desde mi equipo.'), {}, /No hay campaña/);
   neg('sin campaña, un ahorro', bien.replace('dejaría cubierto', 'se ahorra algo y dejaría cubierto'), {}, /ningún ahorro/);
