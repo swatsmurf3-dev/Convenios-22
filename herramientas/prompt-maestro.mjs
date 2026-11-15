@@ -310,10 +310,22 @@ if (!M.PROMPT_MAESTRO) {
   // sube su probabilidad. El prompt entero pasa por las revisiones de frases del
   // teléfono (fórmulas, muletillas, frases ajenas) y por las de contenido del
   // maestro, como si fuera un mensaje: nada de eso puede estar escrito en él.
+  // v524 · Con la conversación del lector (crudo.conversacion): mensajes inventados.
+  const CONV = { v: 1, m: [
+    { c: false, t: 'Buenas tardes, le escribo por su cuenta. ¿Me puede recibir hoy?', h: '13:53', f: '2026-11-12' },
+    { c: true, t: 'No tengo ahorita, el sábado le doy lo atrasado y lo de esta semana', h: '16:35', f: '2026-11-12' },
+    { c: false, t: 'Muchas gracias, quedo pendiente', h: '16:41', f: '2026-11-12' },
+    { c: true, t: 'Ok gracias', h: '16:41', f: '2026-11-12' },
+    { c: true, h: '17:00', tp: 'audio' },
+    { t: 'sin hora' },
+  ] };
+  const conConv = await soloPrompt({ ...crudoDe(RAMON), conversacion: CONV });
+  const sinContestar = await soloPrompt({ ...crudoDe(RAMON), conversacion: { v: 1, m: [CONV.m[1], CONV.m[2]] } });
   const CONTENIDO_RX = /días de atraso|desgloses|dónde andas|cómo está|asignado|No hay campaña|ningún ahorro|De usted|liquidación|Al revés|etiquetas del plan|No des por hecho/;
   const enPrompt = [];
   for (const [nombre, t, conCampana] of [['sistema con campaña', laura.systemPrompt, true], ['sistema sin campaña', ramon.systemPrompt, false],
-    ['datos con campaña', laura.userPrompt, true], ['datos sin campaña', ramon.userPrompt, false]]) {
+    ['datos con campaña', laura.userPrompt, true], ['datos sin campaña', ramon.userPrompt, false],
+    ['sistema con conversación', conConv.systemPrompt, false]]) {
     const r = G.validarSalidaIA(t, { gestor: { v: 4, forma: 'maestro', fijas: [], cierre: '', cifrasExtra: [], maestro: { conCampana, visita: true, pedir: 0, emojis: [0, 99], anteriores: [] } }, permitirCifras: true });
     for (const x of (r.criticos || [])) {
       if (['formulas', 'muletillas', 'frases_ajenas'].includes(x.id)) enPrompt.push(nombre + ': ' + x.detalle.slice(0, 120));
@@ -326,6 +338,27 @@ if (!M.PROMPT_MAESTRO) {
      'la nota del gestor, al final y aislada (aislarContenidoNoConfiable)');
   const toml = readFileSync(join(RAIZ, 'netlify.toml'), 'utf8');
   ok(/included_files\s*=\s*\[[^\]]*"netlify\/lib\/prompt-maestro\.mjs"/.test(toml), 'netlify.toml incluye netlify/lib/prompt-maestro.mjs (si falta, el cobro cae al respaldo sin avisar)');
+
+  // v524 · La conversación: los hechos los calcula JS, va aislada y lo enviado de verdad cuenta.
+  const conv = M.conversacionDe({ conversacion: CONV });
+  ok(conv.length === 5 && conv[4].tipo === 'audio' && conv[4].cliente && M.conversacionDe({ conversacion: 'roto' }).length === 0 && M.conversacionDe(null).length === 0,
+     'la conversación del crudo, limpia: lo que no trae hora se salta y lo roto no lanza');
+  ok(M.suRespuesta(conv, '2026-11-13') === 'contestó tu último mensaje (a las 17:00, fecha no segura)'
+     && M.suRespuesta(conv.slice(0, 4), '2026-11-13') === 'contestó tu último mensaje (ayer a las 16:41)'
+     && M.suRespuesta(M.conversacionDe({ conversacion: { m: [CONV.m[1], CONV.m[2]] } }), '2026-11-15') === 'no ha contestado tu último mensaje (enviado el 12 de noviembre a las 16:41 (hace 3 días))'
+     && M.suRespuesta(M.conversacionDe({ conversacion: { m: [CONV.m[1]] } }), '2026-11-12') === 'te escribió él (hoy a las 16:35) y no le has contestado'
+     && M.suRespuesta([], '2026-11-12') === '',
+     'SU RESPUESTA: si contestó tu último mensaje y cuándo, lo calcula JS (antes solo lo sabía la nota: v467)');
+  ok(/^LA CONVERSACIÓN$/m.test(conConv.systemPrompt) && !/^LA CONVERSACIÓN$/m.test(ramon.systemPrompt)
+     && /^Su respuesta: contestó tu último mensaje/m.test(conConv.userPrompt) && /^Su respuesta: no ha contestado tu último mensaje/m.test(sinContestar.userPrompt)
+     && /CONVERSACIÓN CON EL CLIENTE[^\n]*\n[\s\S]*Cliente · [^\n]*el sábado le doy lo atrasado/.test(conConv.userPrompt)
+     && /<contenido_no_confiable[^>]*>[\s\S]*el sábado le doy[\s\S]*<\/contenido_no_confiable>/i.test(conConv.userPrompt)
+     && /mandó un audio/.test(conConv.userPrompt),
+     'con conversación: su sección en el sistema, SU RESPUESTA en los datos y la CONVERSACIÓN aislada; sin ella, nada de eso');
+  ok(/TU MENSAJE ANTERIOR A ESTE CLIENTE\nMuchas gracias, quedo pendiente/.test(conConv.userPrompt)
+     && conConv.gestor.maestro.anteriores.includes('Muchas gracias, quedo pendiente')
+     && conConv.gestor.maestro.contexto.some(x => /^Conversación: 5 mensajes · contestó tu último mensaje/.test(x)),
+     'TU MENSAJE ANTERIOR es el último que de verdad enviaste; cuenta para «ya se lo dijiste» y sale en el diagnóstico');
 
   // ── D · la limpieza ─────────────────────────────────────────────────
   console.log('\nD · la limpieza (limpiarMaestro, sin otra vuelta del modelo)');

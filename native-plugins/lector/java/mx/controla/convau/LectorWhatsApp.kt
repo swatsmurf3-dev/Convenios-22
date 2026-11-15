@@ -29,8 +29,9 @@ import kotlin.math.min
  * SOLO LEE, NUNCA TOCA: no aprieta, no escribe y no desliza. Lee lo que ya está en la
  * pantalla cuando deja de moverse (ESPERA_MS sin avisos, sin pasar de MAX_ESPERA_MS).
  *
- * QUÉ HACE CON LO LEÍDO: en la v523 (paso 1) se queda en la memoria del teléfono
- * (LectorWhatsAppEstado) y la ficha lo enseña («Lo que leyó en WhatsApp (prueba)»). Qué es
+ * QUÉ HACE CON LO LEÍDO: en la v523 (paso 1) se quedaba en la memoria del teléfono
+ * (LectorWhatsAppEstado) y la ficha lo enseñaba. v524 (paso 2): además se junta con lo
+ * guardado en `conversaciones/<cliente>` (ConversacionesNube), sin duplicar. Qué es
  * cada texto lo decide ConversacionWhatsApp (nucleo, JUnit): aquí solo se recorre la pantalla.
  */
 class LectorWhatsApp : AccessibilityService() {
@@ -84,7 +85,10 @@ class LectorWhatsApp : AccessibilityService() {
             val lectura = ConversacionWhatsApp.leer(nodos, ancho, alto, hoy)
             // Una pantalla sin título (un menú, la lista de chats) no se guarda: se espera el chat.
             if (lectura.titulo.isBlank()) return
-            LectorWhatsAppEstado.guardar(LectorWhatsAppEstado.aGuardar(esperado, lectura, nodos, hoy, ahoraMs))
+            val visto = LectorWhatsAppEstado.aGuardar(esperado, lectura, nodos, hoy, ahoraMs)
+            LectorWhatsAppEstado.guardar(visto)
+            // v524 · Paso 2: lo del chat de ese cliente se junta con lo guardado (ConversacionesNube).
+            if (visto.coincide) ConversacionesNube.juntarYGuardar(esperado.clave, visto.lectura.mensajes, hoy)
         } catch (err: Throwable) {
             Traza.anota("LectorWhatsApp.leer", err)
         } finally {

@@ -18,7 +18,7 @@ DÓNDE
 QUÉ PEGAR
   El bloque completo. Estos diez nodos son TODOS los que toca la app —
   se sacaron recorriendo cada llamada a ref() del código, no de memoria.
-  (v465: se agregó intentosContacto; v503: lecturaPax, el último.)
+  (v465: se agregó intentosContacto; v503: lecturaPax; v524: conversaciones, el último.)
 
     {
       "rules": {
@@ -62,6 +62,10 @@ QUÉ PEGAR
         "lecturaPax": {
           ".read": "auth != null",
           ".write": "auth != null"
+        },
+        "conversaciones": {
+          ".read": "auth != null",
+          ".write": "auth != null"
         }
       }
     }
@@ -83,6 +87,13 @@ QUÉ SE VE SI FALTA UNO
   banco y la sesión de lectura de la ficha («Leer de la PAX»). Solo hace
   falta en el proyecto del gestor que use el Bluebird; sin esa regla la
   ficha lo dice: «Falta la regla «lecturaPax» en Firebase».
+
+  CONVERSACIONES (v524): lo que el lector de WhatsApp leyó del chat de
+  cada cliente (los dos lados, hasta 100 mensajes o 90 días), para la
+  ficha, «Negociar» y la IA. Solo hace falta en el proyecto del gestor que
+  prenda «Conv·AU · WhatsApp» en Accesibilidad; sin esa regla la ficha
+  dice «No se guardó en Firebase: … falta la regla de «conversaciones»»
+  y lo leído solo se queda en el teléfono mientras la app siga abierta.
 
   INTENTOSCONTACTO (v465): los intentos de contacto (escrito, WhatsApp,
   ficha vista, recado) de todos los teléfonos del gestor. Sin esa regla

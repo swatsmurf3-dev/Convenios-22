@@ -195,7 +195,9 @@ object ConversacionWhatsApp {
         val arriba = if (nodoTitulo == null) alto * 0.10
             else nodos.filter { it.texto.isNotBlank() && it.arriba < nodoTitulo.abajo + alto * 0.02 && it.abajo <= barra }
                 .maxOfOrNull { it.abajo }?.toDouble()?.plus(1) ?: (nodoTitulo.abajo + 1.0)
-        val zona = nodos.filter { it.arriba >= arriba && it.abajo <= alto * 0.93 && it.idCorto != "entry" }
+        // v523 · El piso: la caja de escribir (su id es «entry»), o el 93 % de la pantalla.
+        val piso = nodos.firstOrNull { it.idCorto == "entry" }?.arriba?.toDouble() ?: (alto * 0.93)
+        val zona = nodos.filter { it.arriba >= arriba && it.abajo <= piso && it.idCorto != "entry" }
 
         data class Etiqueta(val y: Int, val fecha: String)
         val etiquetas = mutableListOf<Etiqueta>()
@@ -214,7 +216,8 @@ object ConversacionWhatsApp {
                     hora(t) != null -> { horas += n; if (ESTADO_RX.containsMatchIn(n.desc)) estados += n }
                     EDITADO_RX.matches(t) -> editados += n
                     NO_LEIDOS_RX.containsMatchIn(t) -> {}
-                    deLadoALado(n, ancho) -> descartes += "aviso de WhatsApp"
+                    // (v523 · En el WhatsApp de Angel el de cifrado trae el id «info» y no va de lado a lado.)
+                    n.idCorto == "info" || deLadoALado(n, ancho) -> descartes += "aviso de WhatsApp"
                     else -> textos += n to TEXTO
                 }
             } else if (n.desc.isNotBlank()) {
@@ -243,7 +246,11 @@ object ConversacionWhatsApp {
         for ((i, par) in ordenados.withIndex()) {
             val (n, tipo) = par
             val h = horaDe[i]
-            if (h == null) { descartes += "sin hora (¿una cita o un nombre?)"; continue }
+            if (h == null) {
+                // v523 · El último, cortado por la caja de escribir: su hora quedó fuera de la pantalla.
+                descartes += if (n.abajo >= piso - alto * 0.03) "cortado abajo: falta su hora" else "sin hora (¿una cita o un nombre?)"
+                continue
+            }
             val cerca = alto * 0.025
             val estadoNodo = estados.firstOrNull { e ->
                 kotlin.math.abs(e.cy - h.cy) < cerca && e.izq >= h.izq - ancho * 0.03 && e.izq <= h.der + ancho * 0.12
@@ -268,10 +275,13 @@ object ConversacionWhatsApp {
             val t = (if (tipo == TEXTO) n.texto else "").trim()
             val borrado = tipo == TEXTO && BORRADO_RX.matches(t)
             val fecha = fechas.lastOrNull { it.y < n.arriba }?.fecha ?: ""
-            mensajes += Mensaje(deCliente, if (borrado) "" else t.take(MAX_TEXTO), hora(h.texto)!!, fecha, editado, borrado, tipo)
+            mensajes += Mensaje(deCliente, if (borrado) "" else recortar(t), hora(h.texto)!!, fecha, editado, borrado, tipo)
         }
         return Lectura(titulo, mensajes, descartes)
     }
+
+    /** Lo más largo que se guarda de un mensaje, con «…» si se cortó. */
+    fun recortar(t: String): String = if (t.length <= MAX_TEXTO) t else t.take(MAX_TEXTO - 1).trimEnd() + "…"
 
     /** Las razones de lo descartado, contadas: «sin hora: 2 · a la derecha sin palomitas: 1». */
     fun resumenDescartes(descartes: List<String>): String =

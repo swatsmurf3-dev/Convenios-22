@@ -86,6 +86,8 @@ object MensajeNativo {
      * mala sin pasar de los 45 s del guardián de MensajeSheet con dos.
      */
     private const val TOPE_ARMAR_MS = 15_000
+    /** v524 · Lo más que se espera a la conversación guardada antes de pedir el mensaje (con caché, al instante). */
+    private const val TOPE_CONVERSACION_MS = 2_500L
     /** El prompt de la foto: los 12 s de _promptEscaneo. */
     private const val TOPE_PROMPT_MS = 12_000
     /** gemini-proxy con la foto: los 60 s de escanearOfertaPaxMensaje. */
@@ -220,6 +222,13 @@ object MensajeNativo {
                 }
             }
             ajuste?.invoke(e)
+            // v524 · La conversación guardada de este cliente (Gala.LECTOR_WHATSAPP): para la IA y «Negociar».
+            if (Gala.LECTOR_WHATSAPP && destinoEf == "cliente" && k != null) {
+                llenarNegociar(e)
+                ConversacionesNube.cargar(k) { _, _ ->
+                    try { if (llenarNegociar(estadoActual())) repintar() } catch (err: Throwable) { Traza.anota("mensajeNativo.conversacion", err) }
+                }
+            }
             guardarTono(e)
             val datos = bundle(e)
             if (MensajeSheet.yaEstaAbierta()) {
@@ -282,8 +291,24 @@ object MensajeNativo {
     fun alCombo(destino: String, proposito: String, valores: Map<String, Any?>) {
         val e = estadoActual()
         MensajeHoja.cambiarCombo(e, destino, proposito, valores)
+        if (Gala.LECTOR_WHATSAPP) llenarNegociar(e)
         guardarTono(e)
         repintar()
+    }
+
+    /**
+     * v524 · «Negociar» de un cliente con la caja vacía: lo que contestó después de tu último
+     * mensaje, de la conversación guardada (ConversacionGuardada.loQueContesto). true = la llenó.
+     * Lo que ya escribió el gestor no se toca.
+     */
+    private fun llenarNegociar(e: MensajeHoja.Estado): Boolean {
+        val k = e.clienteClave ?: return false
+        if (e.destino != "cliente" || e.proposito != "negociar") return false
+        if (MensajeHoja.campo(e, "ia-neg-input").isNotBlank()) return false
+        val texto = ConversacionGuardada.loQueContesto(ConversacionesNube.guardada(k) ?: return false)
+        if (texto.isBlank()) return false
+        MensajeHoja.escribirCampo(e, "ia-neg-input", texto)
+        return true
     }
 
     /** _msgGenerar: hasta la red aquí mismo; la red, en su hilo. */
@@ -334,6 +359,29 @@ object MensajeNativo {
         return JsonJs.stringify(c)
     }
 
+    /**
+     * v524 · El cobro a un cliente lleva su conversación guardada (`crudo.conversacion`, los últimos
+     * 20 mensajes: ConversacionGuardada.paraElServidor). En el hilo de la red: espera a Firebase
+     * hasta TOPE_CONVERSACION_MS; sin ella, el cuerpo va como antes.
+     */
+    private fun conConversacion(tipo: String, cuerpo: String, clave: String?): String {
+        if (!Gala.LECTOR_WHATSAPP || tipo != "cobranza" || clave.isNullOrBlank()) return cuerpo
+        return try {
+            val conv = ConversacionGuardada.paraElServidor(ConversacionesNube.esperar(clave, TOPE_CONVERSACION_MS) ?: return cuerpo)
+                ?: return cuerpo
+            @Suppress("UNCHECKED_CAST")
+            val todo = (JsonJs.parse(cuerpo) as? Map<String, Any?>)?.toMutableMap() ?: return cuerpo
+            @Suppress("UNCHECKED_CAST")
+            val crudo = (todo["crudo"] as? Map<String, Any?>)?.toMutableMap() ?: return cuerpo
+            crudo["conversacion"] = conv
+            todo["crudo"] = crudo
+            JsonJs.stringify(todo)
+        } catch (err: Throwable) {
+            Traza.anota("mensajeNativo.conConversacion", err)
+            cuerpo
+        }
+    }
+
     /** El texto de fallo de cada generador del teléfono. */
     private fun textoFalla(tipo: String, motivo: String): String =
         (if (tipo == "negociacionDirecta" || tipo == "legal") "❌ No se pudo generar la respuesta: " else "❌ No se pudo generar el mensaje: ") + motivo
@@ -375,7 +423,8 @@ object MensajeNativo {
         return if (m is String && m.isNotBlank()) m else null
     }
 
-    private fun pedirMensaje(ctx: Context, n: Int, tipo: String, cuerpo: String, clave: String?) {
+    private fun pedirMensaje(ctx: Context, n: Int, tipo: String, cuerpo0: String, clave: String?) {
+        val cuerpo = conConversacion(tipo, cuerpo0, clave)
         val r = post("$SITIO/armar-prompt", cuerpo, TOPE_ARMAR_MS)
         if (r.errorRed != null) { terminarConFalla(n, tipo, r.errorRed); return }
         val js = r.json
