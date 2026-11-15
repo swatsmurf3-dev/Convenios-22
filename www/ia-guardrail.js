@@ -727,7 +727,11 @@ const TU_TE_MAESTRO_RX = /\b(?:atender|recibir|ver|visitar|ayudar|llamar|buscar|
 // Una pregunta que pide pagar (o tener listo, entregar…) otra cifra que no es la que se pide.
 const PETICION_VERBO_MAESTRO_RX = /\b(?:puede|podr[ií]a|podr[aá]|posible|confirma|list[oa]s?|entreg\w*|cubrir|realizar|hacer|tener|abonar|apoyar\w*|contar)\b/i;
 const HORA_AL_REVES_MAESTRO_RX = /\bpuedo\s+recibir(?:me|le)\b|\brecibir\s+su\s+(?:amable\s+)?visita\b|\bpuedo\s+recibir\s+su\s+confirmaci[oó]n\b/i;
-const ETIQUETA_PLAN_MAESTRO_RX = /(?:^|\s)[HEAGPVLMC][1-7](?=[\s:.,)]|$)/m;
+const ETIQUETA_PLAN_MAESTRO_RX = /(?:^|\s)[IHEAGPVLMC][1-9](?=[\s:.,)]|$)/m;
+// v521 · Sin campaña, la dificultad no se supone: ni ofrecerle de entrada pagar menos ni preguntar cuánto puede dar.
+const SUPONE_MAESTRO_RX = /\bsi\s+no\s+le\s+(?:alcanza|ajusta|completa)\b|\bsi\s+no\s+(?:puede|pudiera|logra|alcanza)\s+(?:a\s+)?(?:cubrir|completar|juntar|pagar|reunir)\w*|\bcu[aá]nto\s+(?:puede|podr[ií]a|le\s+es\s+posible)\s+(?:dar|abonar|aportar|dejar|pagar|juntar)\b|\bcon\s+cu[aá]nto\s+(?:puede|podr[ií]a)\b|\bal\s+menos\s+una\s+parte\b|\buna\s+parte\s+(?:hoy|ma[ñn]ana|ahora)\b|\b(?:el\s+resto|lo\s+que\s+falte)\s+(?:despu[eé]s|otro\s+d[ií]a|la\s+(?:otra|pr[oó]xima)\s+semana)\b/i;
+// La hora en que te recibe: «¿a qué hora…?», o dos momentos, o una hora propuesta (la decisión de la v521).
+const HORA_MAESTRO_RX = /\bqu[eé]\s+(?:hora|momento)\b|\bhorario\b|\ba\s+la\s+hora\s+que\b|\botra\s+hora\b|\ba\s+las\s+\d|\b(?:en|por)\s+la\s+(?:ma[ñn]ana|tarde|noche)\b|\bmediod[ií]a\b/i;
 const EMOJI_MAESTRO_RX = /\p{Extended_Pictographic}/gu;
 // Lo que el prompt maestro MANDA decir con esas palabras no cuenta como «ya se lo
 // dijiste igual»: quién eres, cómo se activa la campaña, por qué sale en menos,
@@ -790,10 +794,13 @@ function vGestorMaestro(texto, g) {
     if (/[¡!]/.test(plano)) fallos.push('Sin campaña no es un anuncio: sin signos de exclamación');
     const anuncio = plano.match(/\boportunidad(?:es)?\b|\baprovech\w*|\bbeneficios?\b|\bno se lo pierda\b/i);
     if (anuncio) fallos.push(`Sin campaña no es un anuncio: sin «${anuncio[0]}»; es tu seguimiento de su cuenta para acordar su pago`);
-    if (pedir > 0 && !/\bcu[aá]nto\s+(?:puede|podr[ií]a|le\s+es\s+posible|alcanza|le\s+alcanza|tiene)|\bcon\s+cu[aá]nto\b|\bqu[eé]\s+(?:cantidad|parte)\b|\bel\s+resto\b|\bla\s+diferencia\b|\blo\s+que\s+falte\b|\buna\s+parte\b|\bcomplet(?:a|ar|aría|e)\b/i.test(plano)) {
-      // (Sin dictarle la frase: la corrección la copiaba tal cual y salía calcada en todos.)
-      fallos.push('Falta la negociación (después de la pregunta de pago, en una frase que no es pregunta): si no le alcanza para todo, cuánto puede dar y cuándo completa. Dila con tus palabras, distinta de las de FRASES YA USADAS');
-    }
+    // v521 · La intención (Angel, 15-nov): una sola pregunta, la de la decisión, y la dificultad no se supone
+    // (la v519 pedía «si no le alcanza…, cuánto puede dar»: daba por hecho que no podía y preguntaba dos veces).
+    // Sin dictarle frases: la corrección se copiaba tal cual.
+    const preguntas = (plano.match(/\?/g) || []).length;
+    if (preguntas > 1) fallos.push(`Una sola pregunta en todo el mensaje (trae ${preguntas}): la de la decisión, con el monto, el cuándo y la hora. Lo demás, en frases que no son pregunta`);
+    const supone = pedir > 0 && plano.match(SUPONE_MAESTRO_RX);
+    if (supone) fallos.push(`No des por hecho que no puede pagar todo («${supone[0]}»): pide su monto y deja que el cierre le abra la puerta, sin ofrecerle de entrada pagar menos`);
   }
   // v518 · Una razón inventada que Angel ya retiró (v483: «para evitarle un traslado innecesario»).
   if (!rel && /\btraslad(?:o|os|arse|arlo|arla|e)\b|\bsin\s+(?:tener\s+que\s+)?(?:salir|moverse|ir\s+a\s+(?:la\s+)?sucursal)\b/i.test(plano)) fallos.push('No inventes razones para la visita (como ahorrarle un traslado o que no tenga que salir): la visita es una facilidad, sin explicarla');
@@ -806,7 +813,10 @@ function vGestorMaestro(texto, g) {
     const otra = segmentos.find(s => s.includes('?') && PETICION_VERBO_MAESTRO_RX.test(s) && otras.some(n => conMonto(s, n)) && !conMonto(s, pedir));
     if (otra) fallos.push(`Pides otra cifra («${otra.slice(0, 70)}»): la única petición es por *$${pedir.toLocaleString('es-MX')}*; las demás cifras, si van, como dato`);
   }
-  if (!rel && m.visita && !/\bqu[eé]\s+hora\b|\bhorario\b|\ba\s+la\s+hora\s+que\b/i.test(plano)) fallos.push('Falta la pregunta de a qué hora te puede recibir en su domicilio, escrita de usted («¿A qué hora me puede recibir?»)');
+  if (!rel && m.visita && !HORA_MAESTRO_RX.test(plano)) {
+    fallos.push(m.conCampana ? 'Falta la pregunta de a qué hora te puede recibir en su domicilio, escrita de usted («¿A qué hora me puede recibir?»)'
+      : 'Falta la hora: dentro de la pregunta de la decisión, el momento del cuándo en que te recibe en su domicilio, de usted');
+  }
   const alReves = plano.match(HORA_AL_REVES_MAESTRO_RX);
   if (!rel && alReves) fallos.push(`Al revés («${alReves[0]}»): tú pasas a su domicilio y el cliente te recibe; pregúntale a qué hora te puede recibir («¿A qué hora me puede recibir?»)`);
   if (!rel && !m.segundo && !/\bgestora?\s+de\s+cobranza\b/i.test(plano)) fallos.push(`Falta quién eres: ${m.gestor ? m.gestor + ', ' : ''}gestor de cobranza de Banco Azteca`);
@@ -831,7 +841,10 @@ function vGestorMaestro(texto, g) {
   if (!rel && ETIQUETA_PLAN_MAESTRO_RX.test(plano)) fallos.push('Quita las etiquetas del plan (como «C1» o «P4»): no van en el mensaje');
   if (!rel && m.cuandoManana) {
     // (Lo que no puede ser hoy es el pago ni la visita: «le escribo hoy» o «lo busco hoy» está bien.)
-    const suelto = segmentos.find(s => /\bhoy\b/i.test(s) && !/\bma[ñn]ana\b/i.test(s)
+    // v521 · «Hoy es su día de pago» es un hecho (la RAZÓN), no el pago de hoy: marcarlo lo hacía decir, falso,
+    // «mañana domingo es su día de pago» (prueba real, 15-nov).
+    const sinDiaPago = x => x.replace(/\bhoy\s+(?:es|fue)\s+su\s+d[ií]a\s+de\s+pago\b|\bsu\s+d[ií]a\s+de\s+pago\s+(?:es|fue)\s+hoy\b/gi, ' ');
+    const suelto = segmentos.map(sinDiaPago).find(s => /\bhoy\b/i.test(s) && !/\bma[ñn]ana\b/i.test(s)
       && /\bpag|\babon|\bpas(?:o|ar|ar[eé])\b|\bvisit|\brecib|\bentreg|\bcubr|\blist[oa]s?\b|\bquede\b/i.test(s));
     if (suelto) fallos.push(`Es para mañana: quita el «hoy» de «${suelto.slice(0, 80)}»`);
   }

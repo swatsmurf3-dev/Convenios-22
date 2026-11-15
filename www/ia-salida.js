@@ -306,6 +306,20 @@ export function armarDiagnosticoIA(d) {
             || prompt.match(/Apóyate sobre todo en ([^\n.]{10,150})/i)
             || prompt.match(/\[POR DÓNDE ENTRAS ESTA VEZ\]\s*([^\n]{10,150})/);
   const mEj  = prompt.match(/\[ASÍ SUENA\][^\n]*\n(.{0,90})/);
+  // v521 · Con el prompt maestro, la estrategia de verdad (la intención y el plan) en lugar del SORTEO del
+  // motor de la v509, y la extensión que usó (Angel: «extensión detallado → largo SOBRESCRITO» engañaba).
+  const ma = d.maestro && typeof d.maestro === 'object' ? d.maestro : null;
+  const estrategia = ma ? [
+    'ESTRATEGIA  (prompt maestro)',
+    '  intención: ' + (ma.intencion || '— (con campaña: la campaña es la intención)'),
+    ...String(ma.plan || '—').split('\n').map(x => '  ' + x.replace(/^- /, '')),
+  ] : [
+    'SORTEO  (lo que rotó esta vez)',
+    '  ángulo:   ' + (mAng ? mAng[1].trim()
+                   : (/ANGULO|ÁNGULO|apóyate/i.test(prompt) ? '(no reconocido — avisar)' : '(sin ángulo: extensión corta lo omite)')),
+    '  palancas: ' + ((d.palancas || []).join(', ') || '—'),
+    '  ejemplo:  ' + (mEj ? mEj[1].trim().slice(0, 70) + '…' : '—'),
+  ];
   return [
     'CONV·AU · DIAGNÓSTICO DEL MENSAJE',
     String(d.build || '?'),
@@ -320,7 +334,7 @@ export function armarDiagnosticoIA(d) {
     _chipIA('situación', d.etapa, d.etapaEf),
     _chipIA('objetivo', d.objetivo, d.objetivoEf),
     _chipIA('tono', d.tono, d.tonoEf),
-    _chipIA('extensión', d.extension, d.extensionEf),
+    _chipIA('extensión', d.extension, ma ? (ma.extension || d.extension) : d.extensionEf),
     '',
     'DATOS',
     '  checkbox monto: ' + (d.checkboxMonto ? 'sí' : 'no') +
@@ -334,11 +348,7 @@ export function armarDiagnosticoIA(d) {
       bloques.length + ' bloques (' + new Set(bloques).size + ' distintos)',
     '  ' + [...new Set(bloques)].join(' '),
     '',
-    'SORTEO  (lo que rotó esta vez)',
-    '  ángulo:   ' + (mAng ? mAng[1].trim()
-                   : (/ANGULO|ÁNGULO|apóyate/i.test(prompt) ? '(no reconocido — avisar)' : '(sin ángulo: extensión corta lo omite)')),
-    '  palancas: ' + ((d.palancas || []).join(', ') || '—'),
-    '  ejemplo:  ' + (mEj ? mEj[1].trim().slice(0, 70) + '…' : '—'),
+    ...estrategia,
     '',
     'GUARDRAIL',
     '  ' + (d.guardrail || '—'),
@@ -366,7 +376,8 @@ export function lineaNegociacionIA(d) {
 
 /** La línea del número libre (ia-directos.js, generarMensajeDirecto). */
 export function lineaLibreIA(d) {
-  return `${d.resumen} · ${d.build} · ${d.via}${d.revision}${_segunda(d.seRepitio, d.mejoro, true)} · ${d.panel || ''}manual leído: ${d.montoManual > 0 ? '$' + d.montoManual : '—'} · días: ${d.diasManual > 0 ? d.diasManual : '—'}`;
+  return `${d.resumen} · ${d.build} · ${d.via}${d.revision}${_segunda(d.seRepitio, d.mejoro, true)} · ${d.panel || ''}manual leído: ${d.montoManual > 0 ? '$' + d.montoManual : '—'} · días: ${d.diasManual > 0 ? d.diasManual : '—'}`
+    + (d.maestro && d.maestro.intencion ? ` · intención: ${d.maestro.intencion}` : '');
 }
 
 /** La línea de la negociación directa (ia-directos.js, generarNegociacionDirecto). */
@@ -382,6 +393,9 @@ export function baseDiagnosticoIA({ tipo, hoja, calc, prompts, build, turnos }) 
   const h = hoja || {};
   const k = calc || {};
   const b = { tipo, build: String(build || '?') };
+  // v521 · Con el prompt maestro: la intención, el plan en palabras y la extensión que usó.
+  const gm = prompts && prompts.gestor && prompts.gestor.forma === 'maestro' && prompts.gestor.maestro;
+  if (gm) b.maestro = { intencion: String(gm.intencion || ''), plan: String(gm.planTexto || ''), extension: String(gm.extension || '') };
   if (tipo === 'cobranza') {
     const lin = k.lineasCustom > 0 ? (k.lineasCustom + ' líneas') : null;
     Object.assign(b, {
@@ -424,7 +438,7 @@ export function diagnosticoIA(base, final, modelo) {
         tono: base.tono, tonoEf: base.tonoEf, extension: base.extension, extensionEf: base.extensionEf,
         checkboxMonto: base.checkboxMonto, montoManual: base.montoManual, dias: base.dias,
         montoAlModelo: base.montoAlModelo, prompt: base.prompt, palancas: base.palancas,
-        guardrail: final.revision.resumen, texto: final.texto,
+        guardrail: final.revision.resumen, texto: final.texto, maestro: base.maestro || null,
       });
     }
     if (base.tipo === 'negociacion') return lineaNegociacionIA({ ...comun, ...base, panel: '' });
