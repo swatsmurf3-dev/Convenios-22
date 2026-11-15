@@ -446,7 +446,13 @@ nuevos y su zona: `herramientas/archivos-del-banco.md`.**
   quién recibe; lo legal) piden la corrección; **calidad** (pide una respuesta, propuesta, usa el contexto, el desarrollo
   de Detallado, la ESTRATEGIA, anuncio, frases de trámite, repetir lo dicho y las revisiones de estilo de los generadores
   viejos) va al diagnóstico como «Calidad:» y no pide otra vuelta. La corrección le pide reescribir donde está el
-  problema conservando su estrategia (ya no «los mismos emojis y saltos de línea»). Encendido, esto manda en el cobro al deudor
+  problema conservando su estrategia (ya no «los mismos emojis y saltos de línea»). **Detallado (Angel, v530):** «sigue
+  con la profundidad del detallado». El mensaje desarrolla lo que la ESTRATEGIA planea, y con «none» no había dónde
+  planear razón ni objeción: ahora es cliente | objeción | razón | respuesta, y con Detallado también «párrafos:» (qué
+  hace cada uno; el código los quita). La razón se busca primero en su caso; el riesgo (moratorios, historial) es dato
+  de JS en el CONTEXTO solo con 30 días o más o con Alta (como regla general salía en 7 de 8 mensajes; §11: los
+  moratorios no son el motor fijo). El pago en partes se explora solo con señal (lo que dijo, la nota, cómo paga).
+  Encendido, esto manda en el cobro al deudor
   sobre las reglas de la v464 a la v483 que siguen; esas valen para el motor de la v509 (las demás
   formas, lo que no aplica y el interruptor apagado).
 - **Excepción (Angel, v432 y v460):** sus 60 mensajes (desde la v466,
