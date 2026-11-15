@@ -791,7 +791,8 @@ function vGestorMaestro(texto, g) {
     else if (parrafos.length > 1 && palabrasUlt < 8) fallos.push(`El cierre quedó muy corto (${palabrasUlt} palabras): una frase cálida que deje la puerta abierta y luego la despedida, de 10 a 30 palabras`);
     // (Alguna de las líneas con el monto: la de la petición con su 💰 basta.)
     const lineasMonto = pedir > 0 ? t.split('\n').map(x => x.trim()).filter(x => conMonto(x, pedir)) : [];
-    if (lineasMonto.length && !lineasMonto.some(x => /^\p{Extended_Pictographic}/u.test(x))) fallos.push(`La línea con el monto que pides (*$${pedir.toLocaleString('es-MX')}*) empieza con su emoji (💰 o el de la petición): es lo más importante del mensaje`);
+    // v528 · Solo con campaña: sin ella la forma no es fija (la línea con su 💰 hacía el mismo esqueleto en todos).
+    if (m.conCampana && lineasMonto.length && !lineasMonto.some(x => /^\p{Extended_Pictographic}/u.test(x))) fallos.push(`La línea con el monto que pides (*$${pedir.toLocaleString('es-MX')}*) empieza con su emoji (💰 o el de la petición): es lo más importante del mensaje`);
   }
   // v519 · Sin campaña el objetivo es negociar su pago, no anunciar (Angel: «parecen propaganda… no es el objetivo,
   // sino negociar o conseguir un abono»). De forma.

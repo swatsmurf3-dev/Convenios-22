@@ -279,10 +279,10 @@ if (!M.PROMPT_MAESTRO) {
   ok(/apoyarle/.test(M.lineaPlan({ C: 'C2' }, { saludo: 'Buen día' })) && /EL CIERRE\n- Va al final, en su propio párrafo/.test(ramon.systemPrompt)
      && /despedida cordial \(un buen deseo para su día, de acuerdo con el SALUDO/.test(ramon.systemPrompt),
      'el cierre: la frase cálida que dice el PLAN y la despedida con la hora del saludo, en su párrafo');
-  ok(/DÓNDE VAN LOS EMOJIS/.test(ramon.systemPrompt) && /1\. 💰 la pregunta de la decisión, con el MONTO A PEDIR\.\n2\. 📌 la razón de tu propuesta/.test(ramon.systemPrompt) && /3\. 🎉 la línea del ahorro/.test(laura.systemPrompt)
-     && !/👋/.test(ramon.systemPrompt) && /En el saludo y en la presentación no va ninguno/.test(ramon.systemPrompt) && !/🌟/.test(ramon.systemPrompt) && /\n8\. 👋 el saludo, solo si/.test(laura.systemPrompt) && !/ahorro/.test(ramon.systemPrompt.split('DÓNDE VAN LOS EMOJIS')[1].split('EL CIERRE')[0])
-     && /sus ojos se van directo a los emojis/.test(ramon.systemPrompt),
-     'los emojis en las líneas de más impacto, en orden; con campaña el saludo al final, sin ella ninguno en el saludo (v521) ni el del ahorro');
+  ok(/DÓNDE VAN LOS EMOJIS/.test(laura.systemPrompt) && /3\. 🎉 la línea del ahorro/.test(laura.systemPrompt) && /\n8\. 👋 el saludo, solo si/.test(laura.systemPrompt)
+     && !/DÓNDE VAN LOS EMOJIS|QUE LLAME LA ATENCIÓN/.test(ramon.systemPrompt) && /^CÓMO SE VE$/m.test(ramon.systemPrompt) && /ninguno en el saludo ni dos juntos/.test(ramon.systemPrompt)
+     && !/👋|🌟|📌|🎉/.test(ramon.systemPrompt) && /No hay un orden de líneas que seguir/.test(ramon.systemPrompt),
+     'con campaña los emojis en las líneas de más impacto, en orden; sin ella (v528) sin esqueleto de líneas: CÓMO SE VE, pocos emojis y ninguno en el saludo');
   ok(M.variedadConPlan({ 'iaVar:ficha': JSON.stringify({ a: ['x'], pm: ['H1.E1'] }) }, 'H2.E3')['iaVar:ficha'] === JSON.stringify({ a: ['x'], pm: ['H2.E3', 'H1.E1'] })
      && M.variedadConPlan({}, 'H2.E3')['iaVar:ficha'] === undefined && M.variedadConPlan({ 'iaVar:ficha': '{}' }, 'no es plan')['iaVar:ficha'] === '{}',
      'la memoria: el plan al frente de `pm`, sin tocar lo demás; sin la clave o con un código raro, nada');
@@ -455,7 +455,9 @@ if (!M.PROMPT_MAESTRO) {
   ok(rev(conCierre) === '', 'con el cierre completo y el emoji en el monto: pasa', rev(conCierre));
   neg('termina en la pregunta, sin cierre', conCierre.replace(/\n\n🤝[^]*$/, ''), {}, /Termina con EL CIERRE/);
   neg('el cierre de cuatro palabras («Que tenga buen día.»)', conCierre.replace(/🤝[^]*$/, 'Que tenga buen día.'), {}, /cierre quedó muy corto/);
-  neg('ninguna línea del monto con su emoji', conCierre.replace('💰 Su pago', 'Su pago').replace('🏠 Paso yo', 'Paso yo'), {}, /empieza con su emoji/);
+  // v528 · Sin campaña la línea del monto ya no tiene que llevar su emoji (la forma no es fija); con campaña, sí.
+  ok(rev(conCierre.replace('💰 Su pago', 'Su pago').replace('🏠 Paso yo', 'Paso yo'), {}) === '', 'sin campaña (v528): la línea del monto sin emoji pasa',
+     rev(conCierre.replace('💰 Su pago', 'Su pago').replace('🏠 Paso yo', 'Paso yo'), {}));
   ok(rev(conCierre.replace('💰 Su pago', 'Su pago').replace('🏠 Paso yo a su domicilio por el abono. ¿Me confirma', '🏠 Paso yo a su domicilio por el abono.\n💰 ¿Me confirma')) === '',
      'el monto con su emoji en la petición basta, aunque la primera línea con el monto no lo lleve');
   neg('la razón inventada del traslado (v483)', conCierre.replace('🏠 Paso yo a su domicilio por el abono.', '🏠 Paso yo a su domicilio por el abono para que no tenga que trasladarse.'), {}, /No inventes razones para la visita/);

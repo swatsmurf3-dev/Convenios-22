@@ -227,7 +227,9 @@ export function sistemaMaestro(d, gestor = '') {
       + '- Que no sea una estrategia de ESTRATEGIAS QUE YA USASTE ni la de TU MENSAJE ANTERIOR.\n'
       + 'Luego escribe el mensaje con esa estrategia:\n'
       + '- Pides el MONTO A PEDIR completo y con sentido: que se entienda por qué esa cifra y por qué en el CUÁNDO, con lo que es real para este cliente. (Si la SOLUCIÓN es «abono parcial», lo que pides es ese abono, como dice abajo, y no hay salida aparte.)\n'
-      + '- La salida si no puede el completo (está autorizada): una parte en el CUÁNDO y el resto en un día concreto de los días siguientes. Va después de tu propuesta, como alternativa y en una frase que no es pregunta; cuánto es la parte y qué día cubre el resto lo dice él, tú no los pones. No hay otra alternativa.\n'
+      + '- La salida si no puede el completo (está autorizada): una parte en el CUÁNDO y el resto en un día concreto de los días siguientes. Va después de tu propuesta, como alternativa y en una frase que no es pregunta; cuánto es la parte y qué día cubre el resto lo dice él, tú no los pones. No hay otra alternativa. Ofrécela sobre todo si el monto le pesa, si le ha costado pagar o si no ha contestado.\n'
+      + '- El argumento es una razón que él aceptaría: por qué le conviene o por qué ahora. Si no la tienes, no la fuerces (un dato suelto no es razón): propón directo y concreto.\n'
+      + '- Tu entrada (las primeras palabras) también es parte de la estrategia: que no sea la misma de todos tus mensajes.\n'
       + '- Una sola pregunta en todo el mensaje: la de la decisión, que se contesta con un momento (la hora en que te recibe), no con un «sí» o un «no». Lo demás va en frases que no son pregunta.\n'
       + '- No armes el mensaje sobre moratorios, historial crediticio ni línea de crédito: es lo que dice cualquiera. A lo más una mención, y solo si para este cliente es de verdad lo que más pesa.\n'
       + '- Nada inventado: ni beneficios, ni consecuencias, ni urgencias, ni compromisos, ni facilidades, ni visitas que no estén en los DATOS.\n'
@@ -282,6 +284,22 @@ export function sistemaMaestro(d, gestor = '') {
     // La estrategia, en una línea aparte que el código quita (limpiarMaestro) y lleva al diagnóstico.
     cambiar('LO QUE ENTREGAS\nSolo el texto del mensaje, listo para WhatsApp: sin comillas, sin títulos, sin explicaciones y sin opciones.',
       'LO QUE ENTREGAS\nPrimero una sola línea que empiece con «ESTRATEGIA:» y diga, en 40 palabras o menos: en qué punto está la relación, con qué argumento lo mueves a pagar y de qué dato del CONTEXTO, la CONVERSACIÓN o la NOTA te agarras (el cliente no la ve: se quita antes de enviar). Luego una línea en blanco y el texto del mensaje, listo para WhatsApp: sin comillas, sin títulos, sin explicaciones y sin opciones.');
+  }
+  if (!(d && d.conCampana)) {
+    // v528 · Sin campaña, la forma tampoco es fija: QUE LLAME LA ATENCIÓN y DÓNDE VAN LOS EMOJIS dictaban qué línea
+    // lleva qué emoji (📌 la razón, 💰 la pregunta…) y todos los mensajes salían con el mismo esqueleto (prueba del
+    // 15-nov con «low»). Queda lo que hace que se lea de un vistazo.
+    quitar('QUE LLAME LA ATENCIÓN\n', 'EL CIERRE\n');
+    cambiar('EL CIERRE\n', 'CÓMO SE VE\n'
+      + 'Se lee en la pantalla de un celular, de un vistazo:\n'
+      + '- Párrafos cortos (de 1 a 3 líneas) separados por una línea en blanco; nunca un bloque largo.\n'
+      + '- La cifra que pides, en negritas de WhatsApp, con un asterisco de cada lado.\n'
+      + '- Emojis: pocos o ninguno, solo al principio de una línea que importa (💰 lo que pides, 🏠 tu visita, 📅 el cuándo, 🤝 el cierre, ⚠️ una consecuencia real con presión alta); ninguno en el saludo ni dos juntos.\n'
+      + '- Sin signos de exclamación ni listas.\n'
+      + '- No hay un orden de líneas que seguir: la forma sale de tu estrategia.\n\n'
+      + 'EL CIERRE\n');
+    cambiar('- Los emojis están en las líneas de más impacto, en el orden de DÓNDE VAN LOS EMOJIS (el primero, en la decisión), cada uno al principio de su línea; ninguno en el saludo.\n- La pregunta de la decisión y la línea que sostiene tu estrategia se ven solas, cortas y con su emoji.\n',
+      '- Se lee de un vistazo: párrafos cortos, la cifra que pides en negritas, emojis solo donde importan y ninguno en el saludo.\n');
   }
   // v524 · Lo que de verdad se dijeron por WhatsApp (el lector, `crudo.conversacion`): solo si viene.
   // v525 · Después de escoger la rama: antes iba entre SIN CAMPAÑA y LA VISITA y, con campaña, el
