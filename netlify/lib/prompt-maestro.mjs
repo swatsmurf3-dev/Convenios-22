@@ -213,7 +213,7 @@ LOS HECHOS (el código los revisa; no se negocian)
 
 PIENSA ANTES DE ESCRIBIR
 Escribe primero una línea que empiece con «ESTRATEGIA:» (el cliente no la ve: el código la quita antes de enviar), con sus partes separadas por « | »:
-cliente: lo que sabes de él que importa para cobrarle (lo que dijo, si contesta, cómo ha pagado, cuánto atraso tiene, su día de pago) | objeción: lo que este cliente probablemente te contestaría o lo detiene, por lo que sabes de él (esperar a su día de pago, no tener el completo, olvidarlo, no tomarte en serio, molestia), y cómo se lo respondes | razón: qué gana o qué evita él si paga en el CUÁNDO, sacada de su caso; LO QUE ESTÁ EN JUEGO, si viene, solo cuando su caso no da otra mejor | respuesta: qué le vas a pedir que te conteste.
+cliente: lo que sabes de él que importa para cobrarle (lo que dijo, si contesta, cómo ha pagado, cuánto atraso tiene, su día de pago) | objeción: lo que este cliente probablemente te contestaría o lo detiene, por lo que sabes de él (esperar a su día de pago, olvidarlo, no tomarte en serio, molestia; no tener el completo, solo con la señal de LOS HECHOS), y cómo se lo respondes | razón: qué gana o qué evita él si paga en el CUÁNDO, sacada de su caso; LO QUE ESTÁ EN JUEGO, si viene, solo cuando su caso no da otra mejor | respuesta: qué le vas a pedir que te conteste.
 Con EXTENSIÓN detallado, en la misma línea, una parte más: párrafos: lo que hará cada párrafo del mensaje, con lo concreto que lleva cada uno (1) … / 2) … / 3) … / 4) …).
 Luego escribe el mensaje que desarrolla esa estrategia. Quien lo lea debe notar el enfoque sin que se lo expliques: si el obstáculo es no tener el completo, el mensaje lo trabaja; si no contesta, el mensaje está hecho para que conteste.
 
