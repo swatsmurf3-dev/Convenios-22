@@ -87,7 +87,7 @@ b) Si viene su pago sugerido: compara lo que normalmente pagaría (su pago suger
 c) Si viene el ahorro: el ahorro, frente a su pago sugerido (nunca frente al requerido), y por qué sale en menos. Hecho — pago único: sin moratorios y con la mayor parte de los intereses perdonados. Con tus palabras y sin cifras.
 d) Si viene el «Además»: esa idea, con esas cifras.
 e) Siempre: cómo se activa. Hechos — activación: la haces tú, desde el equipo con el que cobras, al recibir su pago (con visita: en su domicilio). Condición: solo mientras la campaña siga disponible, dicha como condición y no como promesa. Con tus palabras, en primera persona y de usted. Ya lleva tu visita: en la petición no la repitas, solo la pregunta de a qué hora te puede recibir.
-f) El CONTEXTO DEL CLIENTE, la CONVERSACIÓN y la NOTA sirven para hablarle a él: úsalos solo si hacen la campaña más suya (lo que te dijo, su avance, su último abono, cuándo le pagan). Nunca cambian las cifras ni quitan lo que va siempre; un dato que no ayuda no se menciona.
+f) La NOTA y la CONVERSACIÓN, si vienen, entran en el mensaje: si dicen cuándo le pagan, a qué hora te puede recibir o qué te dijo, eso va en la hora que le propones o en una frase (sin cambiar el MONTO A PEDIR ni el CUÁNDO). El CONTEXTO DEL CLIENTE, solo si hace la campaña más suya (su avance, su último abono). Nada de esto cambia las cifras ni quita lo que va siempre.
 Sin fechas de vencimiento ni porcentajes. No pidas comprobante ni digas «si ya pagó».
 
 SIN CAMPAÑA
@@ -726,7 +726,8 @@ export function bloqueDatos(d) {
   const ext = d.segundo ? 'corto' : d.extension;
   const pal = PALABRAS_MAESTRO[ext];
   L.push(`Presión: ${d.presion} · Extensión: ${ext}${pal ? ` (de ${pal[0]} a ${pal[1]} palabras)` : ''}`);
-  L.push('Nota del gestor: ' + (d.nota ? '(abajo)' : '(sin nota)'));
+  // v525 · Como dato (con solo la instrucción, con campaña la nota se ignoraba: «le pagan los viernes», «trabaja de noche»).
+  L.push('Nota del gestor: ' + (d.nota ? '(abajo; va en este mensaje: si dice cuándo le pagan, a qué hora puede o qué dijo, tómalo en cuenta)' : '(sin nota)'));
   // v524 · SU RESPUESTA (calculada aquí) y la CONVERSACIÓN, abajo.
   if (Array.isArray(d.conversacion) && d.conversacion.length) {
     L.push('Su respuesta: ' + suRespuesta(d.conversacion, d.hoyFecha));

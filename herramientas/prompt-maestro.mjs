@@ -254,7 +254,7 @@ if (!M.PROMPT_MAESTRO) {
     const cr = M.contextoCliente({ tipo: 'ruta', numeroPagos: 0, fechaUltAbono: '2026-10-20', importeUltAbono: 0 }, '2026-11-15');
     ok(cr.lineas.length === 0, 'la ruta sin abono con importe: ningún dato inventado (la fecha sola no es pago)', cr.lineas.join(' | '));
     ok(/^CONTEXTO DEL CLIENTE \(para tu estrategia/m.test(ramon.userPrompt) && /^CONTEXTO DEL CLIENTE \(para hablarle a él: usa solo lo que apoye la campaña/m.test(laura.userPrompt)
-       && /^Su día de pago: [a-zé]+$/m.test(laura.userPrompt) && /^f\) El CONTEXTO DEL CLIENTE, la CONVERSACIÓN y la NOTA sirven para hablarle a él/m.test(laura.systemPrompt),
+       && /^Su día de pago: [a-zé]+$/m.test(laura.userPrompt) && /^f\) La NOTA y la CONVERSACIÓN, si vienen, entran en el mensaje/m.test(laura.systemPrompt),
        'v525 · el CONTEXTO DEL CLIENTE va en los dos: sin campaña para la estrategia; con campaña para hablarle a él, sin cambiar lo que la campaña manda decir');
     ok(/^CÓMO NEGOCIAS$/m.test(ramon.systemPrompt) && /^LO QUE ENTREGAS\nPrimero una sola línea que empiece con «ESTRATEGIA:»/m.test(ramon.systemPrompt)
        && !/ESTRATEGIA:/.test(laura.systemPrompt),
