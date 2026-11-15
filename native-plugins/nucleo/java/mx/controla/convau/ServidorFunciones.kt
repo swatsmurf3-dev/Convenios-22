@@ -18,6 +18,8 @@ package mx.controla.convau
  * 502/503/504 sin el JSON de la función (lo contestó Google, no la
  * función). Un error que SÍ viene de la función (su JSON con error) no se
  * repite en Netlify: es el mismo código. Un tope vencido tampoco.
+ * v527: en Firebase no hay Gemini (Angel: solo OpenAI); lo que necesita Gemini
+ * contesta su JSON con `respaldo: "netlify"` (HTTP 503) y se repite en Netlify.
  */
 object ServidorFunciones {
 
@@ -39,17 +41,21 @@ object ServidorFunciones {
      * ¿Firebase no estaba? `codigo`: el HTTP (0 sin respuesta); `falloRed`: no hubo
      * respuesta; `vencio`: se acabó el tope; `esJsonDeLaFuncion`: el cuerpo es JSON.
      */
-    fun pasarAlRespaldo(codigo: Int, falloRed: Boolean, vencio: Boolean, esJsonDeLaFuncion: Boolean): Boolean {
+    fun pasarAlRespaldo(codigo: Int, falloRed: Boolean, vencio: Boolean, esJsonDeLaFuncion: Boolean, pideRespaldo: Boolean = false): Boolean {
         if (vencio) return false
         if (falloRed) return true
+        if (pideRespaldo) return true   // v527: la función lo pide (Firebase sin Gemini)
         if (codigo == 404 || codigo == 401 || codigo == 403) return true
         if ((codigo == 502 || codigo == 503 || codigo == 504) && !esJsonDeLaFuncion) return true
         return false
     }
 
+    /** ¿El JSON de la función pide el respaldo (v527)? */
+    fun pideRespaldo(json: Any?): Boolean = (json as? Map<*, *>)?.get("respaldo") == "netlify"
+
     /** Anota en `ultimo` qué pasó con la llamada a Firebase y si se fue al respaldo. */
-    fun anotar(codigo: Int, falloRed: Boolean, alRespaldo: Boolean) {
-        val motivo = if (falloRed) "sin conexión" else "HTTP $codigo"
+    fun anotar(codigo: Int, falloRed: Boolean, alRespaldo: Boolean, pidio: Boolean = false) {
+        val motivo = if (falloRed) "sin conexión" else if (pidio) "sin Gemini" else "HTTP $codigo"
         ultimo = if (alRespaldo) "Netlify (respaldo: Firebase $motivo)" else "Firebase · $motivo"
     }
 }

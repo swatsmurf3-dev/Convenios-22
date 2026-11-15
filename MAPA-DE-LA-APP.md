@@ -201,7 +201,10 @@ petición en Netlify: `www/servidor-funciones.js` (`fetchFunciones`, lo usan
 `fetchConTope`, `segundaVueltaIA` y centro-envio) y `ServidorFunciones.kt`
 (nucleo; lo usan MensajeNativo, EscaneoAltaNativo y CentroEnvioNativo; lo
 último en Ajustes → Permisos, `servidor`). Interruptor `USAR_FIREBASE` en los
-dos. En Firebase el diagnóstico termina con «servidor: Firebase». Validador:
+dos. En Firebase el diagnóstico termina con «servidor: Firebase». **v527:** Firebase
+no tiene Gemini (solo OpenAI): lo que necesita Gemini contesta 503 con
+`respaldo: 'netlify'` (`sinGeminiAqui`/`respuestaSinGemini` en armar-prompt;
+gemini-proxy igual) y el teléfono lo repite en Netlify. Validador:
 `servidor-funciones.mjs` (CI, con prueba negativa).
 
 Dos sitios publican este repo: **magenta-chaja-f4a2b0** (el que usa la app

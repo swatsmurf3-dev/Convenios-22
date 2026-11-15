@@ -73,11 +73,20 @@ exports.handler = async (event) => {
   if (!apiKey) {
     // Solo pasa si falta configurar la variable de entorno en Netlify —
     // nunca por algo que haya hecho mal la app del gestor.
+    // v527: en Firebase no hay Gemini a propósito (Angel: solo OpenAI): 503 con respaldo 'netlify'
+    // y el teléfono repite la petición en Netlify (servidor-funciones.js, ServidorFunciones.kt).
+    if (process.env.K_SERVICE) {
+      return {
+        statusCode: 503,
+        headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8' },
+        body: JSON.stringify({ error: { code: 503, message: 'Firebase no tiene Gemini (solo OpenAI): esto lo hace Netlify.' }, respaldo: 'netlify' }),
+      };
+    }
     return {
       statusCode: 500,
       headers: CORS,
       body: JSON.stringify({
-        error: { message: 'Falta configurar GEMINI_API_KEY en ' + (process.env.K_SERVICE ? 'Firebase (secretos de GitHub, deploy-firebase.yml).' : 'las variables de entorno de Netlify.') },
+        error: { message: 'Falta configurar GEMINI_API_KEY en las variables de entorno de Netlify.' },
       }),
     };
   }

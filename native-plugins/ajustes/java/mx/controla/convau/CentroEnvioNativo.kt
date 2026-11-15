@@ -213,8 +213,10 @@ object CentroEnvioNativo {
             ServidorFunciones.anotar(0, true, true)
             return postUna(respaldo, cuerpo, topeMs)
         }
-        val pasar = ServidorFunciones.pasarAlRespaldo(r.codigo, false, false, JsonPuro.leerONulo(r.cuerpo) != null)
-        ServidorFunciones.anotar(r.codigo, false, pasar)
+        val js = JsonPuro.leerONulo(r.cuerpo)
+        val pide = ServidorFunciones.pideRespaldo(js)
+        val pasar = ServidorFunciones.pasarAlRespaldo(r.codigo, false, false, js != null, pide)
+        ServidorFunciones.anotar(r.codigo, false, pasar, pide)
         return if (pasar) postUna(respaldo, cuerpo, topeMs) else r
     }
 

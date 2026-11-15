@@ -49,12 +49,12 @@ export async function comprobar(f, pasarJs) {
   ok('USAR_FIREBASE igual en JS y Kotlin', !!usarJs && usarJs === usarKt, `JS ${usarJs} · Kotlin ${usarKt}`);
 
   // 2. La tabla de ServidorFuncionesTest.kt: (codigo, falloRed, vencio, json) → esperado.
-  const tabla = [...f.test.matchAll(/assert(True|False)\(ServidorFunciones\.pasarAlRespaldo\((\d+), (true|false), (true|false), (true|false)\)\)/g)]
-    .map(m => ({ esperado: m[1] === 'True', codigo: +m[2], red: m[3] === 'true', vencio: m[4] === 'true', json: m[5] === 'true' }));
+  const tabla = [...f.test.matchAll(/assert(True|False)\(ServidorFunciones\.pasarAlRespaldo\((\d+), (true|false), (true|false), (true|false)(?:, (true|false))?\)\)/g)]
+    .map(m => ({ esperado: m[1] === 'True', codigo: +m[2], red: m[3] === 'true', vencio: m[4] === 'true', json: m[5] === 'true', pide: m[6] === 'true' }));
   ok('la tabla de ServidorFuncionesTest trae casos de los dos lados', tabla.some(t => t.esperado) && tabla.some(t => !t.esperado), String(tabla.length));
   const distintos = tabla.filter(t => {
     const error = t.red ? Object.assign(new Error('x'), { name: t.vencio ? 'AbortError' : 'TypeError' }) : null;
-    return pasarJs(t.codigo, error, t.json) !== t.esperado;
+    return pasarJs(t.codigo, error, t.json, t.pide) !== t.esperado;
   });
   ok('pasarAlRespaldo de JS da lo mismo que Kotlin en cada caso', !distintos.length, JSON.stringify(distintos));
 
@@ -67,6 +67,11 @@ export async function comprobar(f, pasarJs) {
   for (const [grupo, nombre] of [['armar', 'prompt'], ['gemini', 'proxy']])
     ok(`firebase/funciones/index.js exporta ${grupo}-${nombre}`,
       new RegExp(`export const ${grupo} = \\{ ${nombre}: `).test(f.index));
+
+  // 4b. (v527) Firebase sin Gemini: las dos funciones piden el respaldo con el mismo nombre que lee el teléfono.
+  ok("armar-prompt y gemini-proxy contestan respaldo: 'netlify' sin Gemini en Firebase",
+    /respaldo: 'netlify'/.test(f.armar) && /respaldo: 'netlify'/.test(f.proxy) &&
+    /j\.respaldo === 'netlify'/.test(f.js) && /get\("respaldo"\) == "netlify"/.test(f.kt));
 
   // 5. Sin fetch pelón al servidor en www/.
   for (const [r, s] of f.www) {
@@ -95,6 +100,8 @@ function fuentes() {
     test: leer('native-plugins/nucleo/test/mx/controla/convau/ServidorFuncionesTest.kt'),
     rc: leer('firebase/.firebaserc'),
     index: leer('firebase/funciones/index.js'),
+    armar: leer('netlify/functions/armar-prompt.mjs'),
+    proxy: leer('netlify/functions/gemini-proxy.js'),
     www: archivos('www', '.js').map(r => [r, leer(r)]),
     kotlin: archivos('native-plugins', '.kt').map(r => [r, leer(r)]),
   };
@@ -108,6 +115,7 @@ if (process.argv.includes('--negativo')) {
     'dirección distinta en Kotlin': f => ({ ...f, kt: f.kt.replace(/us-central1-[a-z0-9-]+\.cloudfunctions/, 'us-central1-otro.cloudfunctions') }),
     'interruptor distinto': f => ({ ...f, kt: f.kt.replace('const val USAR_FIREBASE = true', 'const val USAR_FIREBASE = false') }),
     'otro proyecto en .firebaserc': f => ({ ...f, rc: f.rc.replace(/"default":\s*"[^"]+"/, '"default": "otro-proyecto"') }),
+    'gemini-proxy sin pedir el respaldo': f => ({ ...f, proxy: f.proxy.replace("respaldo: 'netlify'", "respaldo: 'otro'") }),
     'index.js sin gemini-proxy': f => ({ ...f, index: f.index.replace('export const gemini = { proxy: geminiProxy };', '') }),
     'fetch pelón en www': f => ({ ...f, www: [...f.www, ['www/roto.js', 'const r = await fetch(ARMAR_PROMPT_URL, {});']] }),
     'Kotlin con la dirección a mano': f => ({ ...f, kotlin: [...f.kotlin, ['Roto.kt', 'val u = "https://magenta-chaja-f4a2b0.netlify.app/x"']] }),
@@ -119,7 +127,7 @@ if (process.argv.includes('--negativo')) {
     if (!fallos.length) mal++;
   }
   // Y una regla de respaldo distinta en JS.
-  const { fallos } = await comprobar(fuentes(), (s, e, j) => !pasarAlRespaldo(s, e, j));
+  const { fallos } = await comprobar(fuentes(), (s, e, j, p) => !pasarAlRespaldo(s, e, j, p));
   console.log(`  ${fallos.length ? '✓ falla' : '✗ NO falla'} con: pasarAlRespaldo de JS al revés`);
   if (!fallos.length) mal++;
   console.log(mal ? `\n✗ ${mal} roturas no se detectan` : '\nprueba negativa: todas las roturas se detectan');
@@ -150,6 +158,8 @@ const { fallos, hechos } = await comprobar(fuentes(), pasarAlRespaldo);
     [{ status: 200, cuerpo: '{"final":{}}' }, 'firebase', 'Firebase contesta'],
     [{ status: 429, cuerpo: '{"error":{"code":429}}' }, 'firebase', 'la cuota (error de la función)'],
     [Object.assign(new Error('x'), { name: 'AbortError' }), 'firebase · lanzó AbortError', 'el tope venció'],
+    [{ status: 503, cuerpo: '{"error":{"code":503},"respaldo":"netlify"}' }, 'firebase>netlify', 'Firebase sin Gemini pide Netlify (v527)'],
+    [{ status: 503, cuerpo: '{"error":{"code":503}}' }, 'firebase', '503 de la función sin pedir respaldo'],
   ];
   for (const [r, quiere, nombre] of esperado) {
     const tiene = await caso(r);

@@ -275,6 +275,10 @@ Fallos preexistentes conocidos, fuera del CI: `frases-dictadas`,
   (`CONVAU_MODELO=openai`, `CONVAU_OPENAI_SOLO=angel` y `CONVAU_OPENAI_ESFUERZO=none` vienen por omisión
   en el workflow; una variable de GitHub las cambia). Netlify sigue con las suyas para el respaldo. Cambiar una variable = cambiarla en GitHub y
   correr ese workflow a mano. En Firebase el diagnóstico termina con «servidor: Firebase».
+  **Firebase solo con OpenAI (Angel, v527):** «No usaré Gemini, aquí usaré OpenAI». Sin `GEMINI_API_KEY` en
+  Firebase: el cobro que escribe OpenAI (prompt maestro, gestores de `CONVAU_OPENAI_SOLO`) se queda ahí (si
+  OpenAI falla, el banco); todo lo demás (los otros gestores, recados, comprobante, notificación, fotos) contesta
+  503 con `respaldo: 'netlify'` y el teléfono lo repite en Netlify, que conserva Gemini.
 - Los avisos por WhatsApp de los compromisos (CallMeBot: reloj de cada hora, timbre y prueba) se
   retiraron en la v526 (Angel: «no los necesito»). Las notificaciones del teléfono siguen.
 - La key de Gemini vive en el **servidor** (Firebase y Netlify). No se regresa al APK.

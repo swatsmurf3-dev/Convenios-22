@@ -36,6 +36,17 @@ class ServidorFuncionesTest {
         assertFalse(ServidorFunciones.pasarAlRespaldo(0, true, true, false))      // el tope venció: ya no hay tiempo
     }
 
+    @Test fun firebaseSinGeminiPideNetlify() {
+        // v527: la función contesta su JSON con respaldo "netlify" (503): se repite en Netlify.
+        assertTrue(ServidorFunciones.pasarAlRespaldo(503, false, false, true, true))
+        assertTrue(ServidorFunciones.pideRespaldo(mapOf("respaldo" to "netlify", "error" to mapOf("code" to 503))))
+        assertFalse(ServidorFunciones.pideRespaldo(mapOf("error" to mapOf("code" to 429))))
+        assertFalse(ServidorFunciones.pideRespaldo(null))
+        assertFalse(ServidorFunciones.pasarAlRespaldo(0, true, true, false, true))      // el tope manda: ya no hay tiempo
+        ServidorFunciones.anotar(503, false, true, true)
+        assertEquals("Netlify (respaldo: Firebase sin Gemini)", ServidorFunciones.ultimo)
+    }
+
     @Test fun loQueQuedaAnotadoNuncaEsVacio() {
         ServidorFunciones.anotar(200, false, false)
         assertEquals("Firebase · HTTP 200", ServidorFunciones.ultimo)

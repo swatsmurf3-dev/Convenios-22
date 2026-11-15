@@ -19,6 +19,9 @@
 // de la función ({error:{…}}: la cuota de Gemini, una llave que falta) no
 // se reintenta en Netlify: es el mismo código y diría lo mismo. Un tope
 // vencido (AbortError) tampoco: ya no hay tiempo.
+// v527: en Firebase no hay Gemini (Angel: solo OpenAI). Lo que necesita
+// Gemini contesta su JSON con respaldo: 'netlify' (HTTP 503) y se repite en
+// Netlify: es la función la que pide ir allá.
 //
 // Kotlin lleva lo mismo en ServidorFunciones.kt (nucleo, con JUnit);
 // herramientas/servidor-funciones.mjs comprueba que dicen lo mismo.
@@ -42,8 +45,9 @@ export function urlDeRespaldo(url) {
  * ¿Firebase no estaba? `status`: el HTTP (0 si no hubo respuesta); `error`: lo que lanzó
  * fetch (o null); `esJsonDeLaFuncion`: el cuerpo trae {error:…} o es JSON de la función.
  */
-export function pasarAlRespaldo(status, error, esJsonDeLaFuncion) {
+export function pasarAlRespaldo(status, error, esJsonDeLaFuncion, pideRespaldo) {
   if (error) return !(error && error.name === 'AbortError');
+  if (pideRespaldo) return true;   // v527: la función lo pide (Firebase sin Gemini)
   if (status === 404 || status === 401 || status === 403) return true;
   if ((status === 502 || status === 503 || status === 504) && !esJsonDeLaFuncion) return true;
   return false;
@@ -52,12 +56,14 @@ export function pasarAlRespaldo(status, error, esJsonDeLaFuncion) {
 /** Lo último que pasó, para el diagnóstico (nunca vacío). */
 export const estadoServidor = { ultimo: 'sin llamadas todavía' };
 
-async function esJsonDeFuncion(res) {
+/** ¿El cuerpo es JSON de la función, y pide el respaldo (v527)? */
+async function leerCuerpo(res) {
   try {
     const t = await res.clone().text();
     const j = JSON.parse(t);
-    return !!(j && typeof j === 'object');
-  } catch (e) { return false; }
+    const esJson = !!(j && typeof j === 'object');
+    return { esJson, pide: esJson && j.respaldo === 'netlify' };
+  } catch (e) { return { esJson: false, pide: false }; }
 }
 
 /**
@@ -69,13 +75,14 @@ export async function fetchFunciones(url, opciones) {
   if (!respaldo) return fetch(url, opciones);
   let res = null, error = null;
   try { res = await fetch(url, opciones); } catch (e) { error = e; }
-  const pasar = pasarAlRespaldo(res ? res.status : 0, error, res ? await esJsonDeFuncion(res) : false);
+  const cuerpo = res ? await leerCuerpo(res) : { esJson: false, pide: false };
+  const pasar = pasarAlRespaldo(res ? res.status : 0, error, cuerpo.esJson, cuerpo.pide);
   if (!pasar) {
     if (error) { estadoServidor.ultimo = 'Firebase · ' + (error.name || 'error'); throw error; }
     estadoServidor.ultimo = 'Firebase · HTTP ' + res.status;
     return res;
   }
-  const motivo = error ? (error.name || 'sin conexión') : ('HTTP ' + res.status);
+  const motivo = error ? (error.name || 'sin conexión') : cuerpo.pide ? 'sin Gemini' : ('HTTP ' + res.status);
   estadoServidor.ultimo = 'Netlify (respaldo: Firebase ' + motivo + ')';
   console.warn('[servidor] Firebase no contestó (' + motivo + '); voy a Netlify:', respaldo);
   return fetch(respaldo, opciones);

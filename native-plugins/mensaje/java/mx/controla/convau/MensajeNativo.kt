@@ -741,8 +741,9 @@ object MensajeNativo {
     private fun post(url: String, cuerpo: String, topeMs: Int): Respuesta {
         val r = postUna(url, cuerpo, topeMs)
         val respaldo = ServidorFunciones.respaldoDe(url) ?: return r
-        val pasar = ServidorFunciones.pasarAlRespaldo(r.codigo, r.errorRed != null, r.vencio, r.json != null)
-        ServidorFunciones.anotar(r.codigo, r.errorRed != null, pasar)
+        val pide = ServidorFunciones.pideRespaldo(r.json)
+        val pasar = ServidorFunciones.pasarAlRespaldo(r.codigo, r.errorRed != null, r.vencio, r.json != null, pide)
+        ServidorFunciones.anotar(r.codigo, r.errorRed != null, pasar, pide)
         return if (pasar) postUna(respaldo, cuerpo, topeMs) else r
     }
 

@@ -900,6 +900,21 @@ const RELOJ_GEMINI_MS = 8500;
 // para saber desde la hoja dónde se escribió; en Netlify no cambia nada (los validadores que
 // comparan el diagnóstico del teléfono con el del servidor corren sin K_SERVICE).
 const EN_FIREBASE = !!process.env.K_SERVICE;
+// v527 · En Firebase no hay Gemini (Angel: «No usaré Gemini, aquí usaré OpenAI»). Lo que escribe
+// OpenAI (el cobro del prompt maestro de los gestores de CONVAU_OPENAI_SOLO) se queda aquí; lo demás
+// (los otros gestores, recados, comprobante, notificación…) contesta 503 con respaldo: 'netlify' y el
+// teléfono repite la misma petición en Netlify, que sí tiene Gemini (servidor-funciones.js,
+// ServidorFunciones.kt). En Netlify, sin llave, el error de siempre.
+function sinGeminiAqui(gestor) {
+  if (process.env.GEMINI_API_KEY) return false;
+  return !(EN_FIREBASE && conOpenAIPara(gestor) && configOpenAI().activo);
+}
+function respuestaSinGemini(extra) {
+  if (EN_FIREBASE) {
+    return responder(503, { error: { code: 503, message: 'Firebase no tiene Gemini (solo OpenAI): esto lo escribe Netlify.' }, respaldo: 'netlify', ...(extra || {}) });
+  }
+  return responder(500, { error: { message: 'Falta configurar GEMINI_API_KEY en las variables de entorno de Netlify.' }, ...(extra || {}) });
+}
 function conServidor(diagnostico) {
   if (!EN_FIREBASE || !diagnostico) return diagnostico;
   return diagnostico + (diagnostico.includes('\n') ? '\n  servidor: Firebase' : ' · servidor: Firebase');
@@ -909,6 +924,8 @@ async function llamarGemini(systemPrompt, contenidos, apiKey, modeloPedido, tipo
   // El servidor solo hace redacción: los escaneos y las extracciones no
   // pasan por aquí. Así que su omisión es el modelo grande, no el Lite.
   const modelo = modeloPedido || MODELOS_REDACCION[0];
+  // v527: en Firebase puede no haber llave (solo OpenAI): sin llamar a Google, el error con su forma.
+  if (!apiKey) return { json: { error: { code: 503, message: 'este servidor no tiene llave de Gemini' } }, modelo, status: 503 };
 
   // ─────────────────────────────────────────────────────────────────
   // EL RELOJ PROPIO (23-sep-2026) — el mismo de gemini-proxy.js
@@ -1010,6 +1027,7 @@ async function llamarRedaccion(systemPrompt, contenidos, apiKey, modeloPedido, t
   const porque = motivoOpenAI(r);
   const queda = total - (Date.now() - t);
   if (queda < MIN_GEMINI_MS) return { ...r, openaiFallo: porque + ' (sin tiempo para Gemini)' };
+  if (!apiKey) return { ...r, openaiFallo: porque + ' (sin Gemini en este servidor)' };   // v527: Firebase
   const g = await llamarGemini(systemPrompt, contenidos, apiKey, undefined, tipo, queda);
   return { ...g, openaiFallo: porque + ' · escribió Gemini' };
 }
@@ -1756,10 +1774,8 @@ async function responderCorreccion(paquete, t0) {
   if (problema) {
     return responder(400, { error: { message: 'No se pudo usar el paquete de corrección: ' + problema + '. Se manda tal cual lo devolvió el servidor en final.correccion.' } });
   }
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    return responder(500, { error: { message: 'Falta configurar GEMINI_API_KEY en ' + (process.env.K_SERVICE ? 'Firebase (secretos de GitHub, deploy-firebase.yml).' : 'las variables de entorno de Netlify.') } });
-  }
+  if (sinGeminiAqui(paquete.opciones && paquete.opciones.gestor)) return respuestaSinGemini();
+  const apiKey = process.env.GEMINI_API_KEY || '';
   const modelo = paquete.modelo || MODELOS_REDACCION[0];
   const final = await revisarComoElTelefono({
     receta: paquete.receta, opciones: paquete.opciones,
@@ -2006,13 +2022,8 @@ export const handler = async (event) => {
     return responder(200, bancoError || recadoAviso || banco || respRecado ? conAvisos : prompts);
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    return responder(500, {
-      error: { message: 'Falta configurar GEMINI_API_KEY en ' + (process.env.K_SERVICE ? 'Firebase (secretos de GitHub, deploy-firebase.yml).' : 'las variables de entorno de Netlify.') },
-      ...prompts,
-    });
-  }
+  if (sinGeminiAqui(prompts.gestor)) return respuestaSinGemini(prompts);
+  const apiKey = process.env.GEMINI_API_KEY || '';
 
   // El modo final se desvía AQUÍ y no antes: todo lo de arriba (errores,
   // escaneo, solo_prompt, la llave) le aplica igual que al de siempre.
