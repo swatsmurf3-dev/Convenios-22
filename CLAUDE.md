@@ -393,7 +393,7 @@ nuevos y su zona: `herramientas/archivos-del-banco.md`.**
   ya no escoge intención, argumento, orden, petición ni cierre (los argumentos fijos de la v521 —moratorios,
   historial, línea— salían como plantilla y se retiraron); solo rotan el saludo y los emojis. JS le da el CONTEXTO DEL
   CLIENTE real (último abono, pagos registrados, avance del convenio, cómo ha pagado, el atraso solo para razonar, su
-  día de pago) y la nota manda la estrategia; un dato entra solo si es la razón de lo que propone; nada armado sobre
+  día de pago; v525: también con campaña, para hablarle a él sin cambiar lo que la campaña manda decir) y la nota manda la estrategia; un dato entra solo si es la razón de lo que propone; nada armado sobre
   moratorios, historial o línea, nada inventado, ni explicarle la visita. El modelo escribe una línea «ESTRATEGIA:»
   que el código quita y lleva al diagnóstico y a la memoria (`es`) para que el siguiente cliente reciba otra. Cada
   cifra es lo que pide o lo que sostiene la estrategia; **una sola pregunta**, la decisión

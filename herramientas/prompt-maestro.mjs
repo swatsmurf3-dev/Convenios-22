@@ -253,8 +253,9 @@ if (!M.PROMPT_MAESTRO) {
        'el contexto: el último abono (el más nuevo entre el banco y la app; sin monto no es pago), los pagos registrados, el avance del convenio y cómo ha pagado', cx.lineas.join(' | '));
     const cr = M.contextoCliente({ tipo: 'ruta', numeroPagos: 0, fechaUltAbono: '2026-10-20', importeUltAbono: 0 }, '2026-11-15');
     ok(cr.lineas.length === 0, 'la ruta sin abono con importe: ningún dato inventado (la fecha sola no es pago)', cr.lineas.join(' | '));
-    ok(/^CONTEXTO DEL CLIENTE \(para tu estrategia/m.test(ramon.userPrompt) && !/^CONTEXTO DEL CLIENTE/m.test(laura.userPrompt),
-       'sin campaña los datos llevan el CONTEXTO DEL CLIENTE; con campaña no');
+    ok(/^CONTEXTO DEL CLIENTE \(para tu estrategia/m.test(ramon.userPrompt) && /^CONTEXTO DEL CLIENTE \(para hablarle a él: usa solo lo que apoye la campaña/m.test(laura.userPrompt)
+       && /^Su día de pago: [a-zé]+$/m.test(laura.userPrompt) && /^f\) El CONTEXTO DEL CLIENTE, la CONVERSACIÓN y la NOTA sirven para hablarle a él/m.test(laura.systemPrompt),
+       'v525 · el CONTEXTO DEL CLIENTE va en los dos: sin campaña para la estrategia; con campaña para hablarle a él, sin cambiar lo que la campaña manda decir');
     ok(/^CÓMO NEGOCIAS$/m.test(ramon.systemPrompt) && /^LO QUE ENTREGAS\nPrimero una sola línea que empiece con «ESTRATEGIA:»/m.test(ramon.systemPrompt)
        && !/ESTRATEGIA:/.test(laura.systemPrompt),
        'sin campaña el modelo decide la estrategia (CÓMO NEGOCIAS) y la escribe antes del mensaje; con campaña no');
@@ -321,11 +322,12 @@ if (!M.PROMPT_MAESTRO) {
   ] };
   const conConv = await soloPrompt({ ...crudoDe(RAMON), conversacion: CONV });
   const sinContestar = await soloPrompt({ ...crudoDe(RAMON), conversacion: { v: 1, m: [CONV.m[1], CONV.m[2]] } });
+  const campConv = await soloPrompt({ ...crudoDe(LAURA), conversacion: CONV });
   const CONTENIDO_RX = /días de atraso|desgloses|dónde andas|cómo está|asignado|No hay campaña|ningún ahorro|De usted|liquidación|Al revés|etiquetas del plan|No des por hecho/;
   const enPrompt = [];
   for (const [nombre, t, conCampana] of [['sistema con campaña', laura.systemPrompt, true], ['sistema sin campaña', ramon.systemPrompt, false],
     ['datos con campaña', laura.userPrompt, true], ['datos sin campaña', ramon.userPrompt, false],
-    ['sistema con conversación', conConv.systemPrompt, false]]) {
+    ['sistema con conversación', conConv.systemPrompt, false], ['sistema con campaña y conversación', campConv.systemPrompt, true]]) {
     const r = G.validarSalidaIA(t, { gestor: { v: 4, forma: 'maestro', fijas: [], cierre: '', cifrasExtra: [], maestro: { conCampana, visita: true, pedir: 0, emojis: [0, 99], anteriores: [] } }, permitirCifras: true });
     for (const x of (r.criticos || [])) {
       if (['formulas', 'muletillas', 'frases_ajenas'].includes(x.id)) enPrompt.push(nombre + ': ' + x.detalle.slice(0, 120));
@@ -357,6 +359,9 @@ if (!M.PROMPT_MAESTRO) {
      && /<contenido_no_confiable[^>]*>[\s\S]*el sábado le doy[\s\S]*<\/contenido_no_confiable>/i.test(conConv.userPrompt)
      && /mandó un audio/.test(conConv.userPrompt),
      'con conversación: su sección en el sistema, SU RESPUESTA en los datos y la CONVERSACIÓN aislada; sin ella, nada de eso');
+  ok(/^LA CONVERSACIÓN$/m.test(campConv.systemPrompt) && /^CON CAMPAÑA/m.test(campConv.systemPrompt) && /^Su respuesta: /m.test(campConv.userPrompt)
+     && /CONVERSACIÓN CON EL CLIENTE/.test(campConv.userPrompt),
+     'v525 · con campaña también llega la sección LA CONVERSACIÓN (antes la quitaba el recorte de la sección sin campaña)');
   ok(/TU MENSAJE ANTERIOR A ESTE CLIENTE\nMuchas gracias, quedo pendiente/.test(conConv.userPrompt)
      && conConv.gestor.maestro.anteriores.includes('Muchas gracias, quedo pendiente')
      && conConv.gestor.maestro.contexto.some(x => /^Conversación: 5 mensajes · contestó tu último mensaje/.test(x)),
