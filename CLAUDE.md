@@ -387,14 +387,20 @@ nuevos y su zona: `herramientas/archivos-del-banco.md`.**
   **Cada mensaje sin campaña lleva una intención (Angel, v521):** «una intención comercial de cobranza claramente
   definida… qué acción concreta busca conseguir, un argumento económico o práctico que la justifique, anticipar las
   dificultades sin asumirlas y conducir al cliente hacia una decisión verificable»; «la información de la cuenta es
-  materia prima para negociar»; «no debe existir una estructura fija». JS escoge la intención (la dimensión I del
-  PLAN: la de la situación manda —segundo mensaje, abono parcial, no sé si ya pagó, acuerdo roto—; si no, rotan
-  cerrar en su día, adelantar la semana, frenar lo que se acumula y dejarlo al corriente) y se la da al modelo como
-  cuatro hechos con las cifras puestas. Cada cifra es lo que pide o el argumento; **una sola pregunta**, la decisión
+  materia prima para negociar»; «no debe existir una estructura fija». **La estrategia la decide el modelo (Angel,
+  v522):** «que GPT-6 tenga libertad para razonar y redactar como un gestor experimentado, no que JavaScript le
+  imponga frases, argumentos o estructuras repetitivas»; «la inteligencia debe estar en cómo negocia». Sin campaña JS
+  ya no escoge intención, argumento, orden, petición ni cierre (los argumentos fijos de la v521 —moratorios,
+  historial, línea— salían como plantilla y se retiraron); solo rotan el saludo y los emojis. JS le da el CONTEXTO DEL
+  CLIENTE real (último abono, pagos registrados, avance del convenio, cómo ha pagado, el atraso solo para razonar, su
+  día de pago) y la nota manda la estrategia; un dato entra solo si es la razón de lo que propone; nada armado sobre
+  moratorios, historial o línea, nada inventado, ni explicarle la visita. El modelo escribe una línea «ESTRATEGIA:»
+  que el código quita y lleva al diagnóstico y a la memoria (`es`) para que el siguiente cliente reciba otra. Cada
+  cifra es lo que pide o lo que sostiene la estrategia; **una sola pregunta**, la decisión
   (monto, cuándo y la hora en que lo recibe), que se contesta con un momento, no con sí o no; la dificultad no se
   supone (ni «si no le alcanza», ni ofrecer de entrada una parte, ni «cuánto puede dar» salvo el chip de abono): la
-  puerta queda abierta en el cierre. Emojis en lo clave (💰 la decisión, 📌 el argumento), ninguno en el saludo. Esto
-  retira la frase de negociar de la v519 y deja la regla de la v466 como estaba. Encendido, esto manda en el cobro al deudor
+  puerta queda abierta en el cierre. Emojis en lo clave (💰 la decisión, 📌 la razón de la propuesta), ninguno en el
+  saludo. Esto retira la frase de negociar de la v519 y deja la regla de la v466 como estaba. Encendido, esto manda en el cobro al deudor
   sobre las reglas de la v464 a la v483 que siguen; esas valen para el motor de la v509 (las demás
   formas, lo que no aplica y el interruptor apagado).
 - **Excepción (Angel, v432 y v460):** sus 60 mensajes (desde la v466,
