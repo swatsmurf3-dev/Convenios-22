@@ -36,6 +36,9 @@
 // · maxInstances 10: tope de gasto si algo se descontrola.
 
 import { onRequest } from 'firebase-functions/v2/https';
+
+// v528 · Las funciones de prueba (prueba-armar con «low», prueba-none) se usaron para medir y se retiraron:
+// Angel se quedó con «none». Al desplegar con --force, Firebase las borra.
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);

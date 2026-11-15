@@ -726,9 +726,15 @@ const TU_TE_MAESTRO_RX = /\b(?:atender|recibir|ver|visitar|ayudar|llamar|buscar|
 // La etiqueta del plan («C1», «P4») que se cuela al texto (limpiarMaestro quita la del principio del renglón).
 // Una pregunta que pide pagar (o tener listo, entregar…) otra cifra que no es la que se pide.
 const PETICION_VERBO_MAESTRO_RX = /\b(?:puede|podr[ií]a|podr[aá]|posible|confirma|list[oa]s?|entreg\w*|cubrir|realizar|hacer|tener|abonar|apoyar\w*|contar)\b/i;
-const HORA_AL_REVES_MAESTRO_RX = /\bpuedo\s+recibir(?:me|le)\b|\brecibir\s+su\s+(?:amable\s+)?visita\b|\bpuedo\s+recibir\s+su\s+confirmaci[oó]n\b/i;
+// v528 · «¿A qué hora le recibe…?» (prueba del 15-nov): es él quien te recibe.
+const HORA_AL_REVES_MAESTRO_RX = /\ba\s+qu[eé]\s+hora\s+(?:de\s+\w+\s+)?le\s+recibe\b|\bpuedo\s+recibir(?:me|le)\b|\brecibir\s+su\s+(?:amable\s+)?visita\b|\bpuedo\s+recibir\s+su\s+confirmaci[oó]n\b/i;
 const ETIQUETA_PLAN_MAESTRO_RX = /(?:^|\s)[IHEAGPVLMC][1-9](?=[\s:.,)]|$)/m;
 // v521 · Sin campaña, la dificultad no se supone: ni ofrecerle de entrada pagar menos ni preguntar cuánto puede dar.
+// v528 · Que él reciba el abono (es al revés: él lo realiza y tú lo recibes), decirle lo que no le pides, y frases de
+// trámite que en el mensaje de Andrea sonaban a instrucción («para saber cómo proceder», «atender el pendiente»).
+const ABONO_AL_REVES_MAESTRO_RX = /\b(?:le\s+impid\w+|(?:usted\s+)?(?:pueda|puede|podr[ií]a))\s+recibir\s+(?:el|su)\s+(?:abono|pago)\b/i;
+const NO_LE_PIDES_MAESTRO_RX = /\bsin\s+(?:agregar|incluir|sumar|contar)\b[^.\n?]{0,40}\b(?:pago|semana\w*|semanal)\b|\bno\s+(?:le\s+)?(?:incluye|incluyo|pido|estoy\s+pidiendo)\s+(?:el|su)\s+(?:siguiente|pr[oó]ximo)\b/i;
+const FRASE_INTERNA_MAESTRO_RX = /\bc[oó]mo\s+proceder\b|\batender\s+(?:el|su|ese)\s+pendiente\b|\bcentrarnos\s+en\b|\bla\s+propuesta\s+es\s+(?:centrar|enfocar|atender)\w*/i;
 const SUPONE_MAESTRO_RX = /\bsi\s+no\s+le\s+(?:alcanza|ajusta|completa)\b|\bsi\s+no\s+(?:puede|pudiera|logra|alcanza)\s+(?:a\s+)?(?:cubrir|completar|juntar|pagar|reunir)\w*|\bcu[aá]nto\s+(?:puede|podr[ií]a|le\s+es\s+posible)\s+(?:dar|abonar|aportar|dejar|pagar|juntar)\b|\bcon\s+cu[aá]nto\s+(?:puede|podr[ií]a)\b|\bal\s+menos\s+una\s+parte\b|\buna\s+parte\s+(?:hoy|ma[ñn]ana|ahora)\b|\b(?:el\s+resto|lo\s+que\s+falte)\s+(?:despu[eé]s|otro\s+d[ií]a|la\s+(?:otra|pr[oó]xima)\s+semana)\b/i;
 // La hora en que te recibe: «¿a qué hora…?», o dos momentos, o una hora propuesta (la decisión de la v521).
 const HORA_MAESTRO_RX = /\bqu[eé]\s+(?:hora|momento)\b|\bhorario\b|\ba\s+la\s+hora\s+que\b|\botra\s+hora\b|\ba\s+las\s+\d|\b(?:en|por)\s+la\s+(?:ma[ñn]ana|tarde|noche)\b|\bmediod[ií]a\b/i;
@@ -786,7 +792,8 @@ function vGestorMaestro(texto, g) {
     else if (parrafos.length > 1 && palabrasUlt < 8) fallos.push(`El cierre quedó muy corto (${palabrasUlt} palabras): una frase cálida que deje la puerta abierta y luego la despedida, de 10 a 30 palabras`);
     // (Alguna de las líneas con el monto: la de la petición con su 💰 basta.)
     const lineasMonto = pedir > 0 ? t.split('\n').map(x => x.trim()).filter(x => conMonto(x, pedir)) : [];
-    if (lineasMonto.length && !lineasMonto.some(x => /^\p{Extended_Pictographic}/u.test(x))) fallos.push(`La línea con el monto que pides (*$${pedir.toLocaleString('es-MX')}*) empieza con su emoji (💰 o el de la petición): es lo más importante del mensaje`);
+    // v528 · Solo con campaña: sin ella la forma no es fija (la línea con su 💰 hacía el mismo esqueleto en todos).
+    if (m.conCampana && lineasMonto.length && !lineasMonto.some(x => /^\p{Extended_Pictographic}/u.test(x))) fallos.push(`La línea con el monto que pides (*$${pedir.toLocaleString('es-MX')}*) empieza con su emoji (💰 o el de la petición): es lo más importante del mensaje`);
   }
   // v519 · Sin campaña el objetivo es negociar su pago, no anunciar (Angel: «parecen propaganda… no es el objetivo,
   // sino negociar o conseguir un abono»). De forma.
@@ -799,8 +806,17 @@ function vGestorMaestro(texto, g) {
     // Sin dictarle frases: la corrección se copiaba tal cual.
     const preguntas = (plano.match(/\?/g) || []).length;
     if (preguntas > 1) fallos.push(`Una sola pregunta en todo el mensaje (trae ${preguntas}): la de la decisión, con el monto, el cuándo y la hora. Lo demás, en frases que no son pregunta`);
-    const supone = pedir > 0 && plano.match(SUPONE_MAESTRO_RX);
-    if (supone) fallos.push(`No des por hecho que no puede pagar todo («${supone[0]}»): pide su monto y deja que el cierre le abra la puerta, sin ofrecerle de entrada pagar menos`);
+    // v528 · Ya no se marca ofrecer una parte con el resto otro día (Angel: «Podemos manejar el abonar parcialmente y
+    // concretar el resto en los días posteriores»): el prompt la da como salida autorizada. SUPONE_MAESTRO_RX queda
+    // para quien la quiera, sin uso aquí.
+    // v528 · Lo que leyó Angel en el mensaje de Andrea (15-nov), de forma: quién recibe el abono, decirle lo que no le
+    // pides, y frases de trámite que suenan a instrucción interna.
+    const abonoAlReves = plano.match(ABONO_AL_REVES_MAESTRO_RX);
+    if (abonoAlReves) fallos.push(`Al revés («${abonoAlReves[0]}»): él realiza su pago y tú recibes el abono en su domicilio`);
+    const noLePides = plano.match(NO_LE_PIDES_MAESTRO_RX);
+    if (noLePides) fallos.push(`No le digas lo que no incluye o no le pides («${noLePides[0]}»): di solo lo que le propones`);
+    const interna = plano.match(FRASE_INTERNA_MAESTRO_RX);
+    if (interna) fallos.push(`«${interna[0]}» suena a instrucción interna: dilo como lo diría una persona, con la cosa concreta`);
   }
   // v518 · Una razón inventada que Angel ya retiró (v483: «para evitarle un traslado innecesario»).
   if (!rel && /\btraslad(?:o|os|arse|arlo|arla|e)\b|\bsin\s+(?:tener\s+que\s+)?(?:salir|moverse|ir\s+a\s+(?:la\s+)?sucursal)\b/i.test(plano)) fallos.push('No inventes razones para la visita (como ahorrarle un traslado o que no tenga que salir): la visita es una facilidad, sin explicarla');
@@ -868,14 +884,14 @@ function vGestorMaestroForma(texto, g) {
   const m = g.maestro && typeof g.maestro === 'object' ? g.maestro : {};
   const t = String(texto || '');
   const notas = [];
-  // (Las ✅ de una lista no cuentan: el plan las pide aparte.)
-  const n = (t.replace(/^\s*✅/gm, '').match(EMOJI_MAESTRO_RX) || []).length;
-  const [emin, emax] = Array.isArray(m.emojis) ? m.emojis : [0, 99];
-  if (n < emin - 1 || n > emax + 1) notas.push(`trae ${n} emojis y el plan pedía de ${emin} a ${emax}`);
+  // v528 · Ya no se cuentan emojis ni palabras (Angel: «no quiero un guardrail centrado en contar emojis o
+  // palabras»). Con un plan viejo que traiga su rango (m.emojis), se sigue avisando como antes.
+  if (Array.isArray(m.emojis)) {
+    const n = (t.replace(/^\s*✅/gm, '').match(EMOJI_MAESTRO_RX) || []).length;
+    const [emin, emax] = m.emojis;
+    if (n < emin - 1 || n > emax + 1) notas.push(`trae ${n} emojis y el plan pedía de ${emin} a ${emax}`);
+  }
   if (/\p{Extended_Pictographic}️?\s*\p{Extended_Pictographic}/u.test(t)) notas.push('dos emojis juntos');
-  const palabras = t.split(/\s+/).filter(w => /\p{L}/u.test(w)).length;
-  const r = PALABRAS_MAESTRO[m.extension];
-  if (r && (palabras < Math.round(r[0] * 0.75) || palabras > Math.round(r[1] * 1.25))) notas.push(`trae ${palabras} palabras y la extensión pide de ${r[0]} a ${r[1]}`);
   return notas.length ? res('gestor_largo', 'aviso', false, 'Del plan: ' + notas.join('; ') + '.') : res('gestor_largo', 'aviso', true);
 }
 
