@@ -95,6 +95,14 @@ jobs:
           printf '%s' "$CUENTA" > "$RUNNER_TEMP/cuenta.json"
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/cuenta.json" >> "$GITHUB_ENV"
 
+      # v527: el primer despliegue se cayó con «Firebase Management API has not been used in project».
+      # La cuenta de servicio (Propietario) activa lo que haga falta; si ya está activo, no hace nada.
+      - name: Activar las APIs del proyecto
+        run: |
+          gcloud auth activate-service-account --key-file="$GOOGLE_APPLICATION_CREDENTIALS" --quiet
+          gcloud services enable firebase.googleapis.com cloudfunctions.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com run.googleapis.com eventarc.googleapis.com pubsub.googleapis.com cloudresourcemanager.googleapis.com --project "$PROYECTO" --quiet
+          gcloud services list --enabled --project "$PROYECTO" --format="value(config.name)" | grep -E "firebase|cloudfunctions|run|cloudbuild|artifactregistry" || true
+
       - name: Desplegar
         working-directory: firebase
         run: npx --yes firebase-tools@15.33.0 deploy --only functions --project "$PROYECTO" --non-interactive --force
@@ -116,4 +124,6 @@ jobs:
 
       - name: Borrar las credenciales
         if: always()
-        run: rm -f "$RUNNER_TEMP/cuenta.json" firebase/armado/.env
+        run: |
+          rm -f "$RUNNER_TEMP/cuenta.json" firebase/armado/.env
+          gcloud auth revoke --all --quiet 2>/dev/null || true
