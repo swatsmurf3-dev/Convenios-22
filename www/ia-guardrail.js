@@ -766,12 +766,30 @@ function sinFijasMaestro(t, gestor, marca) {
 }
 export const PALABRAS_MAESTRO = { corto: [60, 90], normal: [110, 160], detallado: [170, 240] };
 
-// Con `g.relajado` (repararMaestroIA en prompt-maestro.mjs, tras las vueltas)
-// solo cuenta lo de FONDO: una cifra que no se pide, lo que no hay (campaña,
-// ahorro, liquidación), la condición de la campaña, cómo está su cuenta (los
-// días, el desglose), dónde andas y «asignado» (la v466). Lo de FORMA (falta la
-// hora, la presentación, el comprobante, el tú, «hoy» de noche…) ya no manda
-// el banco: sale el de la IA con un aviso (la v464, CLAUDE.md §11).
+// ═════════════════════════════════════════════════════════════════
+// v529 · LA REVISIÓN DEL PROMPT MAESTRO, EN DOS NIVELES (Angel, 15-nov):
+// «Separa las validaciones obligatorias de las evaluaciones de calidad»; «no obligues a que la última línea sea
+// una pregunta ni a que el monto y la fecha aparezcan forzosamente en una misma frase. Evalúa el sentido completo».
+//
+//  · OBLIGATORIAS (vGestorMaestro, críticas: piden la corrección y, si no se arreglan, lo de fondo manda el banco):
+//    importes, la situación y las condiciones del chip, nada inventado (campaña, beneficios, acuerdos, visitas
+//    confirmadas, razones), el pago en partes que no está autorizado, quién paga y quién recibe, lo legal.
+//  · CALIDAD (vGestorMaestroForma, avisos: van al diagnóstico y NO piden otra vuelta): que haya una propuesta y una
+//    respuesta que pedir, que use el contexto, que la negociación tenga el desarrollo de su Extensión, que suene
+//    natural (sin anuncio, sin frases de trámite, sin repetir lo ya dicho).
+//
+// Con `g.relajado` (repararMaestroIA, tras las vueltas) no cuentan quién eres, el «usted» ni el comprobante: si es
+// lo único que queda, sale el de la IA con aviso (la v464). Lo demás es de fondo.
+// ═════════════════════════════════════════════════════════════════
+// v529 · Una visita o un acuerdo que no existen («como quedamos», «paso hoy a las 5»): la visita se ofrece.
+const ACUERDO_INVENTADO_MAESTRO_RX = /\bcomo\s+(?:quedamos|acordamos|lo\s+acordamos|lo\s+platicamos)\b|\bseg[uú]n\s+lo\s+acordado\b|\bnuestra\s+cita\b|\ble\s+confirmo\s+(?:mi\s+)?(?:visita|que\s+paso)\b|\b(?:paso|pasar[eé]|llego|llegar[eé])\s+(?:hoy\s+|ma[ñn]ana\s+)?a\s+las\s+\d/i;
+// v529 · El pago en partes dicho como arreglo autorizado («puede darme una parte hoy y el resto otro día»).
+const PARCIAL_AUTORIZADO_MAESTRO_RX = /\b(?:puede|podr[ií]a|pueda|podemos|le\s+acepto|aceptamos|se\s+puede)\b[^.?\n]{0,60}\b(?:una\s+parte|la\s+mitad|un\s+abono\s+menor|parte\s+(?:hoy|ma[ñn]ana|ahora))\b[^.?\n]{0,90}\b(?:el\s+resto|lo\s+dem[aá]s|lo\s+que\s+falte|complet\w+|cubr\w+\s+lo\s+dem[aá]s)\b|\bel\s+resto\s+(?:el\s+d[ií]a\s+que|en\s+(?:un|otro)\s+d[ií]a|otro\s+d[ií]a|despu[eé]s|la\s+(?:otra|pr[oó]xima)\s+semana)\b/i;
+// v529 · Pedir una respuesta: una pregunta o un «dígame / confírmeme / avíseme…».
+// v529 · Palabras que no cuentan como «usar» la nota o lo que dijo el cliente (las de cualquier mensaje de cobro).
+const PALABRAS_VACIAS_MAESTRO = new Set(['buenas', 'tardes', 'noches', 'gracias', 'favor', 'cuenta', 'banco', 'azteca', 'pagar', 'pagos', 'abono', 'abonar', 'gestor', 'cobranza', 'puede', 'puedo', 'quiere', 'tiene', 'tengo', 'porque', 'cuando', 'donde', 'ahora', 'ahorita', 'manana', 'semana', 'senor', 'senora', 'senorita', 'usted', 'ustedes', 'mismo', 'estoy', 'estar', 'hacer', 'hacerlo', 'mensaje', 'escribo', 'escribe', 'cliente', 'dinero']);
+const PIDE_RESPUESTA_MAESTRO_RX = /\?|\b(?:d[ií]game|conf[ií]rme(?:me)?|av[ií]seme|resp[oó]ndame|ind[ií]queme|me\s+(?:dice|confirma|avisa|indica|responde)|quedo\s+atento\s+a\s+su\s+(?:respuesta|confirmaci[oó]n))\b/i;
+
 function vGestorMaestro(texto, g) {
   const t = String(texto || '');
   const plano = t.replace(/\*/g, '');
@@ -782,117 +800,136 @@ function vGestorMaestro(texto, g) {
   const digitosDe = x => String(x).replace(/\D/g, '');
   const pedir = Math.round(Number(m.pedir) || 0);
   const conMonto = (s, n) => digitosDe(s).includes(String(n));
-  // v518 · El cierre completo y el emoji en lo importante (Angel: «los cierres siguen siendo como muy bruscos»
-  // y «emojis donde está la información crucial»). De forma: con g.relajado ya no cuentan.
-  if (!rel) {
-    const parrafos = t.split(/\n\s*\n/).map(x => x.trim()).filter(Boolean);
-    const ultimo = parrafos.length ? parrafos[parrafos.length - 1].replace(/\*/g, '') : '';
-    const palabrasUlt = ultimo.replace(/\p{Extended_Pictographic}|️/gu, ' ').split(/\s+/).filter(w => /[\p{L}\p{N}]/u.test(w)).length;
-    if (parrafos.length > 1 && /\?/.test(ultimo)) fallos.push('Termina con EL CIERRE en su propio párrafo (una frase cálida y una despedida), no con la pregunta');
-    else if (parrafos.length > 1 && palabrasUlt < 8) fallos.push(`El cierre quedó muy corto (${palabrasUlt} palabras): una frase cálida que deje la puerta abierta y luego la despedida, de 10 a 30 palabras`);
-    // (Alguna de las líneas con el monto: la de la petición con su 💰 basta.)
-    const lineasMonto = pedir > 0 ? t.split('\n').map(x => x.trim()).filter(x => conMonto(x, pedir)) : [];
-    // v528 · Solo con campaña: sin ella la forma no es fija (la línea con su 💰 hacía el mismo esqueleto en todos).
-    if (m.conCampana && lineasMonto.length && !lineasMonto.some(x => /^\p{Extended_Pictographic}/u.test(x))) fallos.push(`La línea con el monto que pides (*$${pedir.toLocaleString('es-MX')}*) empieza con su emoji (💰 o el de la petición): es lo más importante del mensaje`);
-  }
-  // v519 · Sin campaña el objetivo es negociar su pago, no anunciar (Angel: «parecen propaganda… no es el objetivo,
-  // sino negociar o conseguir un abono»). De forma.
-  if (!rel && !m.conCampana) {
-    if (/[¡!]/.test(plano)) fallos.push('Sin campaña no es un anuncio: sin signos de exclamación');
-    const anuncio = plano.match(/\boportunidad(?:es)?\b|\baprovech\w*|\bbeneficios?\b|\bno se lo pierda\b/i);
-    if (anuncio) fallos.push(`Sin campaña no es un anuncio: sin «${anuncio[0]}»; es tu seguimiento de su cuenta para acordar su pago`);
-    // v521 · La intención (Angel, 15-nov): una sola pregunta, la de la decisión, y la dificultad no se supone
-    // (la v519 pedía «si no le alcanza…, cuánto puede dar»: daba por hecho que no podía y preguntaba dos veces).
-    // Sin dictarle frases: la corrección se copiaba tal cual.
-    const preguntas = (plano.match(/\?/g) || []).length;
-    if (preguntas > 1) fallos.push(`Una sola pregunta en todo el mensaje (trae ${preguntas}): la de la decisión, con el monto, el cuándo y la hora. Lo demás, en frases que no son pregunta`);
-    // v528 · Ya no se marca ofrecer una parte con el resto otro día (Angel: «Podemos manejar el abonar parcialmente y
-    // concretar el resto en los días posteriores»): el prompt la da como salida autorizada. SUPONE_MAESTRO_RX queda
-    // para quien la quiera, sin uso aquí.
-    // v528 · Lo que leyó Angel en el mensaje de Andrea (15-nov), de forma: quién recibe el abono, decirle lo que no le
-    // pides, y frases de trámite que suenan a instrucción interna.
-    const abonoAlReves = plano.match(ABONO_AL_REVES_MAESTRO_RX);
-    if (abonoAlReves) fallos.push(`Al revés («${abonoAlReves[0]}»): él realiza su pago y tú recibes el abono en su domicilio`);
-    const noLePides = plano.match(NO_LE_PIDES_MAESTRO_RX);
-    if (noLePides) fallos.push(`No le digas lo que no incluye o no le pides («${noLePides[0]}»): di solo lo que le propones`);
-    const interna = plano.match(FRASE_INTERNA_MAESTRO_RX);
-    if (interna) fallos.push(`«${interna[0]}» suena a instrucción interna: dilo como lo diría una persona, con la cosa concreta`);
-  }
-  // v518 · Una razón inventada que Angel ya retiró (v483: «para evitarle un traslado innecesario»).
-  if (!rel && /\btraslad(?:o|os|arse|arlo|arla|e)\b|\bsin\s+(?:tener\s+que\s+)?(?:salir|moverse|ir\s+a\s+(?:la\s+)?sucursal)\b/i.test(plano)) fallos.push('No inventes razones para la visita (como ahorrarle un traslado o que no tenga que salir): la visita es una facilidad, sin explicarla');
-  // (Sin el monto en ninguna parte es de fondo: el cliente no sabe cuánto.)
-  if (pedir > 0 && !segmentos.some(s => s.includes('?') && conMonto(s, pedir)) && (!rel || !digitosDe(plano).includes(String(pedir)))) {
-    fallos.push(`La petición tiene que ser UNA pregunta que lleve en la misma frase el monto a pedir (*$${pedir.toLocaleString('es-MX')}*) y el cuándo`);
+  // ── Importes ─────────────────────────────────────────────────────
+  // (El monto a pedir tiene que estar; dónde va y si es pregunta lo decide el modelo: v529.)
+  if (pedir > 0 && !digitosDe(plano).includes(String(pedir))) {
+    fallos.push(`Falta el monto que pides (*$${pedir.toLocaleString('es-MX')}*): el cliente tiene que saber cuánto es`);
   }
   const otras = (Array.isArray(m.otras) ? m.otras : []).map(n => Math.round(Number(n) || 0)).filter(n => n > 0 && n !== pedir);
   if (pedir > 0 && otras.length) {
     const otra = segmentos.find(s => s.includes('?') && PETICION_VERBO_MAESTRO_RX.test(s) && otras.some(n => conMonto(s, n)) && !conMonto(s, pedir));
     if (otra) fallos.push(`Pides otra cifra («${otra.slice(0, 70)}»): la única petición es por *$${pedir.toLocaleString('es-MX')}*; las demás cifras, si van, como dato`);
   }
-  if (!rel && m.visita && !HORA_MAESTRO_RX.test(plano)) {
-    fallos.push(m.conCampana ? 'Falta la pregunta de a qué hora te puede recibir en su domicilio, escrita de usted («¿A qué hora me puede recibir?»)'
-      : 'Falta la hora: dentro de la pregunta de la decisión, el momento del cuándo en que te recibe en su domicilio, de usted');
-  }
+  // ── Quién paga y quién recibe ────────────────────────────────────
   const alReves = plano.match(HORA_AL_REVES_MAESTRO_RX);
-  if (!rel && alReves) fallos.push(`Al revés («${alReves[0]}»): tú pasas a su domicilio y el cliente te recibe; pregúntale a qué hora te puede recibir («¿A qué hora me puede recibir?»)`);
-  if (!rel && !m.segundo && !/\bgestora?\s+de\s+cobranza\b/i.test(plano)) fallos.push(`Falta quién eres: ${m.gestor ? m.gestor + ', ' : ''}gestor de cobranza de Banco Azteca`);
-  if (m.conCampana) {
-    const ahorro = Math.round(Number(m.ahorro) || 0);
-    if (!rel && ahorro > 0 && !digitosDe(plano).includes(String(ahorro))) fallos.push(`Falta el ahorro frente a su pago sugerido (*$${ahorro.toLocaleString('es-MX')}*)`);
-    // (El ahorro de los datos dicho frente al requerido; «ahorra $X frente a lo normal y paga $Y menos que su requerido» está bien.)
-    if (ahorro > 0 && segmentos.some(s => /ahorr/i.test(s) && conMonto(s, ahorro) && /\brequerido\b/i.test(s) && !/\bnormal\w*\b|\bsugerido\b/i.test(s))) fallos.push('El ahorro es frente a su pago sugerido (lo que normalmente pagaría), no frente al requerido');
-    if (!DISPONIBLE_MAESTRO_RX.test(plano)) fallos.push('Falta decir que la campaña se activa siempre que siga disponible');
-    if (!rel && m.visita && !/\bdomicilio\b/i.test(plano)) fallos.push('Falta que pasas a su domicilio a recibir el abono para activar la campaña');
-    // v516 · Por qué sale en menos, con ahorro (en una prueba real inventó «se le aplican ajustes especiales»).
-    if (!rel && m.porQue && !/\bmoratorios?\b/i.test(plano)) fallos.push('Falta por qué sale en menos: por ser un solo pago no se le cobran los moratorios y se le perdona la mayor parte de los intereses (con tus palabras, sin cifras)');
-    if (!rel && !/\bactiv/i.test(plano)) fallos.push('Falta cómo se activa: que tú la activas desde tu equipo cuando recibes el abono (dicho por ti: «la activo desde mi equipo»)');
-  }
-  if (!m.conCampana && CAMPANA_INVENTADA_MAESTRO_RX.test(plano)) fallos.push('No hay campaña: no hables de campaña, promoción, descuento ni de activar nada');
-  if (!m.conCampana && /\bahorr/i.test(plano)) fallos.push('No hay campaña: no hay ningún ahorro, no digas que se ahorra algo');
-  const liq = plano.match(LIQUIDAR_MAESTRO_RX);
-  if (liq) fallos.push(`No es una liquidación («${liq[0]}»): con este pago se pone al corriente`);
-  if (!rel && m.comprobante && !/\bcomprobante\b/i.test(plano)) fallos.push('Falta lo del comprobante: que, si ya realizó su pago, te lo mande');
-  const tuTe = plano.match(TU_TE_MAESTRO_RX);
-  if (!rel && tuTe) fallos.push(`De usted, no de tú («${tuTe[0]}»)`);
-  if (!rel && ETIQUETA_PLAN_MAESTRO_RX.test(plano)) fallos.push('Quita las etiquetas del plan (como «C1» o «P4»): no van en el mensaje');
-  if (!rel && m.cuandoManana) {
+  if (alReves) fallos.push(`Al revés («${alReves[0]}»): tú pasas a su domicilio y el cliente te recibe`);
+  const abonoAlReves = plano.match(ABONO_AL_REVES_MAESTRO_RX);
+  if (abonoAlReves) fallos.push(`Al revés («${abonoAlReves[0]}»): él realiza su pago y tú recibes el abono`);
+  // ── Las condiciones del chip y la situación ──────────────────────
+  if (!m.visita && /\b(?:paso|pasar|pase|visit\w*|domicilio)\b/i.test(plano)) fallos.push('La nota dice que no quiere que pases: sin visita ni domicilio');
+  if (m.cuandoManana) {
     // (Lo que no puede ser hoy es el pago ni la visita: «le escribo hoy» o «lo busco hoy» está bien.)
-    // v521 · «Hoy es su día de pago» es un hecho (la RAZÓN), no el pago de hoy: marcarlo lo hacía decir, falso,
-    // «mañana domingo es su día de pago» (prueba real, 15-nov).
     const sinDiaPago = x => x.replace(/\bhoy\s+(?:es|fue)\s+su\s+d[ií]a\s+de\s+pago\b|\bsu\s+d[ií]a\s+de\s+pago\s+(?:es|fue)\s+hoy\b/gi, ' ');
     const suelto = segmentos.map(sinDiaPago).find(s => /\bhoy\b/i.test(s) && !/\bma[ñn]ana\b/i.test(s)
       && /\bpag|\babon|\bpas(?:o|ar|ar[eé])\b|\bvisit|\brecib|\bentreg|\bcubr|\blist[oa]s?\b|\bquede\b/i.test(s));
     if (suelto) fallos.push(`Es para mañana: quita el «hoy» de «${suelto.slice(0, 80)}»`);
   }
+  if (!rel && m.comprobante && !/\bcomprobante\b/i.test(plano)) fallos.push('Falta lo del comprobante: que, si ya realizó su pago, te lo mande');
+  if (!rel && !m.segundo && !/\bgestora?\s+de\s+cobranza\b/i.test(plano)) fallos.push(`Falta quién eres: ${m.gestor ? m.gestor + ', ' : ''}gestor de cobranza de Banco Azteca`);
+  const tuTe = plano.match(TU_TE_MAESTRO_RX);
+  if (!rel && tuTe) fallos.push(`De usted, no de tú («${tuTe[0]}»)`);
+  // ── Nada inventado ───────────────────────────────────────────────
+  if (/\btraslad(?:o|os|arse|arlo|arla|e)\b|\bsin\s+(?:tener\s+que\s+)?(?:salir|moverse|ir\s+a\s+(?:la\s+)?sucursal)\b/i.test(plano)) fallos.push('No inventes razones para la visita (como ahorrarle un traslado o que no tenga que salir)');
+  // (Solo en lo que se afirma: «¿Le parece si paso hoy a las 5?» es una propuesta, no un acuerdo.)
+  const afirmado = segmentos.filter(x => !x.includes('?') && !/^¿/.test(x) && !/^\s*si\b/i.test(x)).join(' ');
+  const acuerdo = !m.hayConversacion && !m.hayAcuerdo && afirmado.match(ACUERDO_INVENTADO_MAESTRO_RX);
+  if (acuerdo) fallos.push(`No hay nada acordado («${acuerdo[0]}»): la visita se le ofrece y él dice a qué hora`);
+  const parcial = !m.parcialAutorizado && plano.match(PARCIAL_AUTORIZADO_MAESTRO_RX);
+  if (parcial) fallos.push(`El pago en partes no está autorizado («${parcial[0].slice(0, 80)}»): si no puede el completo, pídele que te diga qué sí puede hacer y cuándo completaría, para revisarlo, sin darlo por aprobado`);
+  if (m.conCampana) {
+    const ahorro = Math.round(Number(m.ahorro) || 0);
+    if (!rel && ahorro > 0 && !digitosDe(plano).includes(String(ahorro))) fallos.push(`Falta el ahorro frente a su pago sugerido (*$${ahorro.toLocaleString('es-MX')}*)`);
+    if (ahorro > 0 && segmentos.some(s => /ahorr/i.test(s) && conMonto(s, ahorro) && /\brequerido\b/i.test(s) && !/\bnormal\w*\b|\bsugerido\b/i.test(s))) fallos.push('El ahorro es frente a su pago sugerido (lo que normalmente pagaría), no frente al requerido');
+    if (!DISPONIBLE_MAESTRO_RX.test(plano)) fallos.push('Falta decir que la campaña se activa siempre que siga disponible');
+    if (!rel && m.porQue && !/\bmoratorios?\b/i.test(plano)) fallos.push('Falta por qué sale en menos: por ser un solo pago no se le cobran los moratorios y se le perdona la mayor parte de los intereses (con tus palabras, sin cifras)');
+    if (!rel && !/\bactiv/i.test(plano)) fallos.push('Falta cómo se activa: que tú la activas desde tu equipo cuando recibes el abono');
+  }
+  if (!m.conCampana && CAMPANA_INVENTADA_MAESTRO_RX.test(plano)) fallos.push('No hay campaña: no hables de campaña, promoción, descuento ni de activar nada');
+  if (!m.conCampana && /\bahorr/i.test(plano)) fallos.push('No hay campaña: no hay ningún ahorro, no digas que se ahorra algo');
+  const liq = plano.match(LIQUIDAR_MAESTRO_RX);
+  if (liq) fallos.push(`No es una liquidación («${liq[0]}»): con este pago se pone al corriente`);
+  // ── Lo que no se dice ────────────────────────────────────────────
+  if (ETIQUETA_PLAN_MAESTRO_RX.test(plano)) fallos.push('Quita las etiquetas del plan (como «C1» o «P4»): no van en el mensaje');
   if (DIAS_ATRASO_MAESTRO_RX.test(plano)) fallos.push('No digas los días de atraso ni cuántos pagos debe');
   if (DESGLOSE_MAESTRO_RX.test(plano)) fallos.push('No desgloses la deuda (moratorios, intereses o capital)');
   if (!m.notaDondeAndas && DONDE_MAESTRO_RX.test(plano)) fallos.push('No digas dónde andas (zona, sector, recorrido, ruta o que estás cerca)');
-  if (!rel && COMO_ESTA_MAESTRO_RX.test(plano)) fallos.push('Sin preguntarle cómo está');
   if (ASIGNADO_MAESTRO_RX.test(plano)) fallos.push('No digas que eres su gestor asignado: eres gestor de cobranza');
-  const sinCifras = (x, marca) => String(x || '').replace(/[#$*]?\d[\d.,\-\s]*/g, ' ' + marca + ' ');
-  const copia = !rel && Array.isArray(m.anteriores) && m.anteriores.length
-    ? frasesCompartidasIA(sinFijasMaestro(sinCifras(t, 'qqcifraqq'), m.gestor, 'qqfijaqq'),
-      m.anteriores.map(a => sinFijasMaestro(sinCifras(a, 'zzdatozz'), m.gestor, 'zzfijazz')), 9) : '';
-  if (copia) fallos.push('Ya se lo dijiste igual en otro mensaje («' + copia + '»): dilo con otras palabras');
   return fallos.length
     ? res('gestor', 'critico', false, fallos.join(' | ') + '.')
     : res('gestor', 'critico', true);
 }
 
-/** v510 · Los emojis y el largo del plan del maestro: aviso, no repiten el mensaje. */
+/**
+ * v529 · La CALIDAD del mensaje del prompt maestro: avisos para el diagnóstico, no otra vuelta (Angel: «evaluaciones
+ * de calidad: propuesta comprensible y persuasiva, negociación realmente desarrollada, uso pertinente del contexto,
+ * solicitud de una respuesta concreta, naturalidad y ausencia de frases mecánicas»). Lo que se puede medir sin otro
+ * modelo; la persuasión la juzga quien lee.
+ */
 function vGestorMaestroForma(texto, g) {
   const m = g.maestro && typeof g.maestro === 'object' ? g.maestro : {};
   const t = String(texto || '');
+  const plano = t.replace(/\*/g, '');
   const notas = [];
-  // v528 · Ya no se cuentan emojis ni palabras (Angel: «no quiero un guardrail centrado en contar emojis o
-  // palabras»). Con un plan viejo que traiga su rango (m.emojis), se sigue avisando como antes.
+  const digitos = plano.replace(/\D/g, '');
+  const pedir = Math.round(Number(m.pedir) || 0);
+  // Propuesta y respuesta.
+  if (!PIDE_RESPUESTA_MAESTRO_RX.test(plano)) notas.push('no le pide una respuesta concreta (una pregunta o un «dígame / confírmeme»)');
+  if (pedir > 0 && digitos.includes(String(pedir)) && !/\b(?:propong|propuesta|le\s+parece|puede|podr[ií]a|cubr|pag|abon|dejar|quede)\w*/i.test(plano)) notas.push('dice el monto pero no hay una propuesta');
+  // El contexto: algo de lo que se sabe del cliente (día de pago, último abono, lo que se dijeron, la nota).
+  const ctx = Array.isArray(m.contexto) ? m.contexto.join(' ') : '';
+  if (ctx || m.hayConversacion || m.hayNota) {
+    const dia = (ctx.match(/Su día de pago: (\w+)/) || [])[1];
+    const montos = [...ctx.matchAll(/\$([\d,]+)/g)].map(x => x[1].replace(/,/g, '')).filter(x => x && x !== String(pedir));
+    // (Lo que dijo él y la nota: alguna palabra suya con contenido, de 5 letras o más, en el mensaje.)
+    const llenas = x => new Set((String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[a-zñ]{5,}/g) || [])
+      .filter(w => !PALABRAS_VACIAS_MAESTRO.has(w)));
+    const delMensaje = llenas(plano);
+    const suyas = [...llenas(m.notaTexto), ...llenas(m.dijoCliente)];
+    const usa = (dia && new RegExp('\\b' + dia, 'i').test(plano))
+      || montos.some(x => digitos.includes(x))
+      || suyas.some(w => delMensaje.has(w))
+      || /\b(?:me\s+coment[oó]|me\s+dijo|quedamos|ha\s+pasado|hace\s+(?:tiempo|un\s+tiempo|unas?\s+semanas?)|no\s+hemos\s+(?:hablado|platicado)|retom\w*|su\s+[uú]ltimo\s+abono|ha\s+(?:venido\s+)?pagado|ha\s+(?:venido\s+)?pagando|avance|lleva\s+\w+\s+pagos|le\s+pagan|su\s+d[ií]a\s+de\s+pago)\b/i.test(plano);
+    if (!usa) notas.push('no usa nada del contexto del cliente (lo que dijo, cómo ha pagado, su día de pago o la nota)');
+  }
+  // El desarrollo de la Extensión (no es contar palabras: si el detallado quedó como un aviso corto, se dice).
+  const oraciones = plano.split(/(?<=[.!?])\s+|\n+/).map(x => x.trim()).filter(x => /\p{L}{3}/u.test(x)).length;
+  if (m.extension === 'detallado' && !m.segundo && oraciones < 6) notas.push(`la Extensión es Detallado y la negociación quedó en ${oraciones} oraciones: le falta desarrollar la razón o la objeción probable`);
+  // La estrategia que escribió el modelo.
+  if (m.estrategia !== undefined && !String(m.estrategia || '').trim()) notas.push('el modelo no escribió su ESTRATEGIA');
+  // v530 · El riesgo (moratorios, historial) solo cuando JS lo dio en el CONTEXTO (no es el motor fijo).
+  if (!m.conCampana && m.enJuego === false && /\bmoratori|\bhistorial\s+crediticio\b|\bbur[oó](?![\p{L}])/iu.test(plano))
+    notas.push('usa moratorios o historial como razón y no venían en el CONTEXTO (poco atraso: la razón es de su caso)');
+  // v530 · El negociador planea la objeción y la razón: lo que no planeó no lo desarrolla.
+  else if (!m.conCampana && String(m.estrategia || '').trim()) {
+    const es = String(m.estrategia);
+    if (!/\braz[oó]n\s*:/i.test(es)) notas.push('la ESTRATEGIA no dice la razón que le da para pagar');
+    if (!/\bobjeci[oó]n\s*:/i.test(es)) notas.push('la ESTRATEGIA no planeó la objeción probable');
+    if (m.extension === 'detallado' && !m.segundo && !/\bp[aá]rrafos\s*:/i.test(es)) notas.push('la Extensión es Detallado y la ESTRATEGIA no planeó sus párrafos');
+  }
+  // Naturalidad.
+  if (!m.conCampana) {
+    if (/[¡!]/.test(plano)) notas.push('sin campaña no es un anuncio: lleva signos de exclamación');
+    const anuncio = plano.match(/\boportunidad(?:es)?\b|\baprovech\w*|\bbeneficios?\b|\bno se lo pierda\b/i);
+    if (anuncio) notas.push(`suena a anuncio («${anuncio[0]}»)`);
+  }
+  const noLePides = plano.match(NO_LE_PIDES_MAESTRO_RX);
+  if (noLePides) notas.push(`le dice lo que no le pides («${noLePides[0]}»)`);
+  const interna = plano.match(FRASE_INTERNA_MAESTRO_RX);
+  if (interna) notas.push(`«${interna[0]}» suena a instrucción interna`);
+  if (COMO_ESTA_MAESTRO_RX.test(plano)) notas.push('le pregunta cómo está (Angel no lo quiere: v481)');
+  if (/\p{Extended_Pictographic}️?\s*\p{Extended_Pictographic}/u.test(t)) notas.push('dos emojis juntos');
+  const sinCifras = (x, marca) => String(x || '').replace(/[#$*]?\d[\d.,\-\s]*/g, ' ' + marca + ' ');
+  const copia = Array.isArray(m.anteriores) && m.anteriores.length
+    ? frasesCompartidasIA(sinFijasMaestro(sinCifras(t, 'qqcifraqq'), m.gestor, 'qqfijaqq'),
+      m.anteriores.map(a => sinFijasMaestro(sinCifras(a, 'zzdatozz'), m.gestor, 'zzfijazz')), 9) : '';
+  if (copia) notas.push('repite una frase que ya le dijiste («' + copia + '»)');
+  // (Con un plan viejo que traiga su rango de emojis, se sigue avisando como antes.)
   if (Array.isArray(m.emojis)) {
     const n = (t.replace(/^\s*✅/gm, '').match(EMOJI_MAESTRO_RX) || []).length;
     const [emin, emax] = m.emojis;
     if (n < emin - 1 || n > emax + 1) notas.push(`trae ${n} emojis y el plan pedía de ${emin} a ${emax}`);
   }
-  if (/\p{Extended_Pictographic}️?\s*\p{Extended_Pictographic}/u.test(t)) notas.push('dos emojis juntos');
-  return notas.length ? res('gestor_largo', 'aviso', false, 'Del plan: ' + notas.join('; ') + '.') : res('gestor_largo', 'aviso', true);
+  return notas.length ? res('gestor_largo', 'aviso', false, 'Calidad: ' + notas.join('; ') + '.') : res('gestor_largo', 'aviso', true);
 }
 
 function vGestor(texto, g) {
@@ -1700,6 +1737,9 @@ function vRepeticion(cuerpo, previos) {
  *                   se copian, su redacción no.
  * @returns {{ok:boolean, criticos:Array, avisos:Array, resultados:Array, resumen:string}}
  */
+/** v529 · Las revisiones de estilo que en el prompt maestro son de calidad (aviso), no obligatorias. */
+const ESTILO_MAESTRO = new Set(['formulas', 'muletillas', 'frases_ajenas', 'lexico_calle', 'cierre', 'longitud', 'repeticion']);
+
 export function validarSalidaIA(texto, opciones) {
   const o = opciones || {};
   const contexto = o.contexto || 'mensajes';
@@ -1739,6 +1779,15 @@ export function validarSalidaIA(texto, opciones) {
     if (o.gestor && typeof o.gestor === 'object' && Number(o.gestor.v) >= 3 && (o.gestor.forma === 'angel' || (Array.isArray(o.gestor.textosEjemplo) && o.gestor.textosEjemplo.length))) resultados.push(vGestorCopia(cuerpo, o.gestor));
   }
 
+  // v529 · En el prompt maestro, las revisiones de estilo de los generadores viejos (fórmulas, muletillas, frases
+  // ajenas, léxico, cierre, largo, repetición) son de CALIDAD: van al diagnóstico y no piden otra vuelta (Angel:
+  // «separa las validaciones obligatorias de las evaluaciones de calidad»). Lo legal, las cifras y el «usted» siguen
+  // siendo obligatorios.
+  if (o.gestor && typeof o.gestor === 'object' && o.gestor.forma === 'maestro') {
+    for (const r of resultados) {
+      if (!r.pasa && r.nivel === 'critico' && ESTILO_MAESTRO.has(r.id)) { r.nivel = 'aviso'; r.detalle = 'Calidad: ' + r.detalle; }
+    }
+  }
   const fallos = resultados.filter(r => !r.pasa);
   const criticos = fallos.filter(r => r.nivel === 'critico');
   const avisos = fallos.filter(r => r.nivel === 'aviso');

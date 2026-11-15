@@ -1329,10 +1329,14 @@ async function revisarComoElTelefono({ receta, opciones, textoCrudo, cortado, sy
   const conSuIntento = (bloque, extra) => {
     if (!conIntento) return bloque;
     if (conMaestro) {
-      if (extra) return String(bloque).replace(INTENTO_TERCERA_RX, 'Tu intento anterior volvió a fallar. Este fue:')
-        + '\nCambia SOLO lo que se marcó arriba y deja lo demás igual, con el mismo PLAN.';
-      const intentoM = String(textoCrudo || '').trim().slice(0, 1800);
-      return intentoM ? bloque + `\nTu intento fue este:\n«${intentoM}»\nCambia SOLO lo que se marcó arriba y deja lo demás igual, con el mismo PLAN, los mismos emojis y los mismos saltos de línea.` : bloque;
+      // v529 · La vuelta corrige el defecto real sin destruir lo que funciona (Angel: «no quiero que la segunda vuelta
+      // se limite a cambiar palabras o forzar formatos»). Antes pedía «cambia SOLO lo marcado, los mismos emojis y los
+      // mismos saltos de línea»: remendaba una palabra y el error seguía, o salía otro. Ahora solo la piden las
+      // revisiones obligatorias (un hecho), y se le pide reescribir donde está el problema conservando su estrategia.
+      const guia = '\nLo marcado es un hecho que no se cumple. Corrígelo de verdad, reescribiendo la frase o el párrafo donde está (no basta con cambiar una palabra). Conserva tu estrategia y lo que sí funciona: el enfoque, lo que usas del cliente y tu manera de decirlo. Entrega otra vez la línea ESTRATEGIA y el mensaje completo.';
+      if (extra) return String(bloque).replace(INTENTO_TERCERA_RX, 'Tu intento anterior volvió a fallar en eso. Este fue:') + guia;
+      const intentoM = String(textoCrudo || '').trim().slice(0, 2400);
+      return intentoM ? bloque + `\nTu intento fue este:\n«${intentoM}»` + guia : bloque;
     }
     const calco = CALCO_CORRECCION_RX.test(String(bloque));
     const llano = 'Con palabras sencillas de todos los días, como en un mensaje de WhatsApp, no de oficina.';
