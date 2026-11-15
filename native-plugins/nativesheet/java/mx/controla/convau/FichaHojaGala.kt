@@ -421,7 +421,9 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
                 Traza.anota("FichaHojaGala.lecturaPintar", err)
             }
         }
-        pintarAcciones(nombreVisible, telefono, mostrarWhatsapp, domicilio)
+        // v520 · Sin WhatsApp (Gala.AGENDA_WHATSAPP, AgendaWhatsApp): el teléfono y «Escribir» en rojo.
+        val sinWhatsApp = AgendaContactos.sinWhatsApp(ctx, clienteId, telefono)
+        pintarAcciones(nombreVisible, telefono, mostrarWhatsapp, domicilio, sinWhatsApp)
 
         cobrar.visibility = if (puedeCobrar) View.VISIBLE else View.GONE
         cobrar.text = FichaGala.textoCobro(cuota)
@@ -430,7 +432,7 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
             hoja.cobroGala(clienteId, cuota)
         }
 
-        pintarDatos(FichaGala.datos(telefono, domicilio, zonaOriginal, esNoContactable, diaPago, proximoPago, fechaInicio, esRuta))
+        pintarDatos(FichaGala.datos(telefono, domicilio, zonaOriginal, esNoContactable, diaPago, proximoPago, fechaInicio, esRuta), sinWhatsApp)
 
         // Convenio y pagos (no en ruta).
         val plazo = FichaGala.plazo(esRuta, pagosHechos, pagosTotal, pagosPct)
@@ -616,7 +618,7 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
         }
     }
 
-    private fun pintarAcciones(nombreVisible: String, telefono: String, mostrarWhatsapp: Boolean, domicilio: String) {
+    private fun pintarAcciones(nombreVisible: String, telefono: String, mostrarWhatsapp: Boolean, domicilio: String, sinWhatsApp: Boolean) {
         val hayTel = telefono.any { it.isDigit() }
         accion(llamar, llamarIcono, llamarTexto, hayTel, primario = true, sinDato = "Llamar: sin teléfono registrado") {
             hoja.accionGala("llamar", clienteId, cerrar = true)
@@ -624,6 +626,14 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
         if (hayTel) llamar.contentDescription = "Llamar a $nombreVisible"
         accion(escribir, escribirIcono, escribirTexto, mostrarWhatsapp && hayTel, primario = false, sinDato = "Escribir: sin teléfono registrado") {
             hoja.accionGala("whatsapp", clienteId, cerrar = true)
+        }
+        // v520 · No tiene WhatsApp: «Escribir» en rojo (la etiqueta va junto al teléfono). Abre igual.
+        if (sinWhatsApp && mostrarWhatsapp && hayTel) {
+            val rojo = GalaSinWhatsApp.rojo(ctx)
+            escribir.background = GalaPiezas.vidrio(ctx, 22f, Gala.conAlfa(rojo, GalaSinWhatsApp.TINTE), Gala.conAlfa(rojo, 0x8C))
+            escribirIcono.setColorFilter(rojo)
+            escribirTexto.setTextColor(rojo)
+            escribir.contentDescription = escribirTexto.text.toString() + ": " + AgendaWhatsApp.LEER
         }
         accion(llegar, llegarIcono, llegarTexto, domicilio.isNotBlank(), primario = false, sinDato = "Cómo llegar: sin domicilio") {
             hoja.accionGala("verMapa", clienteId, cerrar = false)
@@ -637,12 +647,15 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
         else -> R.drawable.gala_ic_reloj
     }
 
-    private fun pintarDatos(lista: List<FichaGala.Dato>) {
+    private fun pintarDatos(lista: List<FichaGala.Dato>, sinWhatsApp: Boolean) {
         datos.removeAllViews()
         datos.visibility = if (lista.isEmpty()) View.GONE else View.VISIBLE
         for ((i, d) in lista.withIndex()) {
             val fila = inflador.inflate(R.layout.sheet_gala_dato, datos, false)
-            fila.background = GalaGrupo(ctx, i == 0, i == lista.lastIndex)
+            // v520 · Sin WhatsApp: el renglón del teléfono teñido de rojo con su barra, como en Clientes.
+            val rojo = sinWhatsApp && d.tipo == "telefono"
+            fila.background = if (rojo) GalaGrupo(ctx, i == 0, i == lista.lastIndex, marca = GalaSinWhatsApp.rojo(ctx), alfaTinte = GalaSinWhatsApp.TINTE)
+            else GalaGrupo(ctx, i == 0, i == lista.lastIndex)
             fila.findViewById<View>(R.id.fgdAro).background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setStroke(dp(1f), Gala.tono(ctx, 0x59D9C08A))
@@ -653,8 +666,14 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
             fila.findViewById<TextView>(R.id.fgdSub).apply {
                 text = d.sub
                 visibility = if (d.sub.isEmpty()) View.GONE else View.VISIBLE
+                // v520 · «SIN WHATSAPP» debajo del número, en su etiqueta roja: el color nunca va solo.
+                if (rojo) {
+                    (layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.let { it.topMargin = dp(5f); layoutParams = it }
+                    GalaSinWhatsApp.etiqueta(this)
+                }
             }
-            fila.contentDescription = d.rotulo + ": " + d.valor + (if (d.sub.isEmpty()) "" else ". " + d.sub)
+            fila.contentDescription = d.rotulo + ": " + d.valor + (if (d.sub.isEmpty()) "" else ". " + d.sub) +
+                (if (rojo) ". " + AgendaWhatsApp.LEER else "")
             datos.addView(fila)
         }
     }

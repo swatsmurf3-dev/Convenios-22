@@ -390,6 +390,9 @@ class AgendaWhatsAppTest {
         assertEquals(AgendaWhatsApp.confirmarQuitar(2), quitar["confirmar"])
         assertEquals(AgendaWhatsApp.CLAVE_VOLVER,
             (AgendaWhatsApp.fila(true, res.copy(quitada = true, nuestros = 0), null, null)["boton"] as Map<*, *>)["clave"])
+        // Si al quitar quedaron algunos, otra vez «Quitar».
+        assertEquals(AgendaWhatsApp.CLAVE_QUITAR,
+            (AgendaWhatsApp.fila(true, res.copy(quitada = true, nuestros = 3), null, null)["boton"] as Map<*, *>)["clave"])
         assertNull(AgendaWhatsApp.fila(true, res.copy(nuestros = 0), null, null)["boton"])
         assertEquals(AgendaWhatsApp.TITULO_FILA, AgendaWhatsApp.fila(true, null, null, null)["titulo"])
     }

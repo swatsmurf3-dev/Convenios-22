@@ -46,6 +46,9 @@ class AjustesSheet : AppCompatActivity() {
     companion object {
         const val EXTRA_ELEMENTOS = "elementosJson"
 
+        /** v520 · La pregunta del permiso de contactos (la fila de la agenda). */
+        private const val PEDIR_PERMISOS_AGENDA = 5200
+
         /**
          * ESTA ACTIVITY SIRVE A DOS DESTINOS, no solo a Ajustes.
          *
@@ -214,6 +217,37 @@ class AjustesSheet : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         gala?.alReanudar()
+        // v520 · De vuelta de los ajustes de Android (el permiso de contactos): la fila de la agenda.
+        if (dueno == AjustesNativos.DUENO_KOTLIN) AjustesNativos.alVolverALista()
+    }
+
+    // ── v520 · El permiso de contactos (la fila de la agenda, Gala.AGENDA_WHATSAPP) ──
+    // CLAUDE.md §7: el permiso se pide en la pantalla nativa, como AjustesPanelSheet.
+    private var alTerminarPermisos: (() -> Unit)? = null
+
+    /** Pide los permisos y llama `alTerminar` con la respuesta ya en el sistema. */
+    fun pedirPermisos(permisos: Array<String>, alTerminar: () -> Unit) {
+        alTerminarPermisos = alTerminar
+        try {
+            androidx.core.app.ActivityCompat.requestPermissions(this, permisos, PEDIR_PERMISOS_AGENDA)
+        } catch (err: Throwable) {
+            Traza.anota("AjustesSheet.pedirPermisos", err)
+            alTerminarPermisos = null
+            alTerminar()
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != PEDIR_PERMISOS_AGENDA) return
+        val f = alTerminarPermisos
+        alTerminarPermisos = null
+        try {
+            f?.invoke()
+        } catch (err: Throwable) {
+            Traza.anota("AjustesSheet.permisos", err)
+        }
     }
 
     override fun onPause() {

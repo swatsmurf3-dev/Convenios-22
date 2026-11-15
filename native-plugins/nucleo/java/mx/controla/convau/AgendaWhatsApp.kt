@@ -524,8 +524,9 @@ object AgendaWhatsApp {
     /**
      * La fila de Ajustes, en el formato de AjustesContrato (va en «Este
      * teléfono», debajo de Permisos). El botón según el caso: «Permitir» sin
-     * permiso, «Volver a guardar» con la cartera quitada, «Quitar» (con su
-     * pregunta) si hay contactos de la app; si no, ninguno.
+     * permiso; «Quitar» (con su pregunta) si hay contactos de la app (también
+     * si al quitar quedaron algunos); «Volver a guardar» con la cartera
+     * quitada; si no, ninguno.
      */
     fun fila(permiso: Boolean, r: Resumen?, trabajando: String?, error: String?): Map<String, Any?> {
         val m = linkedMapOf<String, Any?>(
@@ -535,8 +536,8 @@ object AgendaWhatsApp {
         )
         val boton: Map<String, Any?>? = when {
             !permiso -> linkedMapOf("texto" to "Permitir", "clave" to CLAVE_PERMITIR)
-            r != null && r.quitada -> linkedMapOf("texto" to "Volver a guardar", "clave" to CLAVE_VOLVER)
             r != null && r.nuestros > 0 -> linkedMapOf("texto" to "Quitar", "clave" to CLAVE_QUITAR, "confirmar" to confirmarQuitar(r.nuestros))
+            r != null && r.quitada -> linkedMapOf("texto" to "Volver a guardar", "clave" to CLAVE_VOLVER)
             else -> null
         }
         if (boton != null) m["boton"] = boton

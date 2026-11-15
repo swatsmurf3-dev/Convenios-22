@@ -70,6 +70,9 @@ class CarteraGala(private val act: CarteraSheet) {
 
         /** v469 · Solo las fotos de Paparazzi lo fijan: el «ahora» de los filtros por contacto. */
         @Volatile @JvmStatic var relojFijo: Long? = null
+
+        /** v520 · Con este nombre se entera Clientes de lo que decide la agenda (AgendaContactos). */
+        private const val QUIEN_AGENDA = "carteraGala"
     }
 
     private enum class Modo { INICIO, LISTA }
@@ -213,7 +216,14 @@ class CarteraGala(private val act: CarteraSheet) {
         alQuitarTodos = { pedirQuitarTodos() },
         cifras = { c -> cifrasDe(c) },
         actualizado = { c -> actualizadoDe(c) },
+        sinWhatsApp = { c -> AgendaContactos.sinWhatsApp(ctx, c.clienteId, c.telefono) },
     )
+
+    /** v520 · La pregunta de Android del permiso de contactos (Gala.AGENDA_WHATSAPP); se registra al montar. */
+    private var lanzadorContactos: androidx.activity.result.ActivityResultLauncher<Array<String>>? = null
+
+    /** v520 · Lo que decide la agenda (una marca nueva o que se va) se ve sin salir de la lista. */
+    private val oyenteAgenda: (Boolean) -> Unit = { cambioMarcas -> if (cambioMarcas) adaptador.repintar() }
 
     // ── v499 · Lo del banco en el renglón (Gala.CIFRAS_EN_RENGLON) ───
     //
@@ -572,6 +582,17 @@ class CarteraGala(private val act: CarteraSheet) {
     // ═════════════════════════════════════════════════════════════════
 
     fun montar() {
+        // v520 · Antes de que la Activity arranque: después ya no se puede registrar (como HoyRutaMapa).
+        if (Gala.AGENDA_WHATSAPP) {
+            try {
+                lanzadorContactos = act.registerForActivityResult(
+                    androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()
+                ) { AgendaContactos.trasPedirPermiso(ctx) }
+                AgendaContactos.alCambiar(QUIEN_AGENDA, oyenteAgenda)
+            } catch (err: Throwable) {
+                Traza.anota("CarteraGala.agenda", err)
+            }
+        }
         try {
             act.window.statusBarColor = ContextCompat.getColor(ctx, R.color.gala_fondo)
             act.window.navigationBarColor = ContextCompat.getColor(ctx, R.color.gala_fondo)
@@ -735,6 +756,15 @@ class CarteraGala(private val act: CarteraSheet) {
             filtroAlAbrir = null
             if (Gala.FILTROS_CONTACTO) abrirLista(ClientesGala.Lista.TODOS, filtroInicial = f)
         }
+        // v520 · La agenda: la primera vez en este teléfono se pide el permiso de contactos;
+        // con él, una revisión (la regla de los 15 minutos avanza sola).
+        AgendaContactos.alVolverAClientes(ctx) {
+            try {
+                lanzadorContactos?.launch(AgendaContactos.PERMISOS)
+            } catch (err: Throwable) {
+                Traza.anota("CarteraGala.pedirContactos", err)
+            }
+        }
     }
 
     /** v434 · El atajo «Buscar» de Hoy: el cursor en el buscador y el teclado arriba. */
@@ -766,6 +796,8 @@ class CarteraGala(private val act: CarteraSheet) {
     }
 
     fun destruir() {
+        // v520 · Suelta el aviso de la agenda: no retiene esta pantalla.
+        AgendaContactos.soltar(QUIEN_AGENDA, oyenteAgenda)
         try { mapa.destruir() } catch (err: Throwable) { Traza.anota("CarteraGala.destruir", err) }
         try { zonasMapa?.destruir() } catch (err: Throwable) { Traza.anota("CarteraGala.destruirZonas", err) }
         zonasMapa = null
