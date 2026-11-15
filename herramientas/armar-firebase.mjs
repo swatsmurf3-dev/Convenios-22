@@ -2,7 +2,7 @@
 /**
  * herramientas/armar-firebase.mjs · v526
  *
- * Arma firebase/armado/: lo que se sube a Cloud Functions (proyecto ruta-angel).
+ * Arma firebase/armado/: lo que se sube a Cloud Functions (proyecto convenios-514814).
  * Lo usan el workflow deploy-firebase.yml y las pruebas locales, así que los dos
  * suben exactamente lo mismo.
  *
@@ -88,7 +88,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   console.log(`armado en ${r.destino.replace(raiz, '')} · www: ${r.www.length}`);
   if (process.argv.includes('--env')) {
     console.log(`variables puestas: ${r.puestas.join(', ') || '(ninguna)'}`);
-    const faltan = ['OPENAI_API_KEY', 'GEMINI_API_KEY', 'CONVAU_MODELO', 'CONVAU_OPENAI_MODELO'].filter(k => !r.puestas.includes(k));
-    if (faltan.length) console.log(`AVISO: faltan ${faltan.join(', ')} (sin GEMINI_API_KEY nada escribe con IA; sin las de OpenAI escribe Gemini)`);
+    const faltan = ['OPENAI_API_KEY', 'CONVAU_MODELO', 'CONVAU_OPENAI_MODELO'].filter(k => !r.puestas.includes(k));
+    if (faltan.length) console.log(`AVISO: faltan ${faltan.join(', ')}: sin OpenAI, Firebase manda todo a Netlify`);
+    // v527: sin GEMINI_API_KEY a propósito (Angel: «No usaré Gemini, aquí usaré OpenAI»).
+    if (!r.puestas.includes('GEMINI_API_KEY')) console.log('sin GEMINI_API_KEY: lo que necesita Gemini se repite en Netlify (respaldo)');
   }
 }

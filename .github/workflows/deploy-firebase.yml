@@ -1,4 +1,5 @@
-# v526 · Despliega las funciones (armar-prompt y gemini-proxy) a Firebase, proyecto ruta-angel.
+# v526 · Despliega las funciones (armar-prompt y gemini-proxy) a Firebase, al proyecto de
+# firebase/.firebaserc (v527: convenios-514814, el de Blaze; las bases de los gestores no cambian).
 #
 # Corre con cada push a main que toque el servidor, y a mano en Actions ("Run workflow").
 # No toca el APK: build-apk.yml sigue igual y no depende de este.
@@ -47,15 +48,21 @@ jobs:
         with:
           node-version: '22'
 
+      - name: El proyecto (de firebase/.firebaserc)
+        run: |
+          P=$(node -e "console.log(JSON.parse(require('fs').readFileSync('firebase/.firebaserc','utf8')).projects.default)")
+          echo "PROYECTO=$P" >> "$GITHUB_ENV"
+          echo "proyecto: $P"
+
       - name: Revisar que esté la cuenta de servicio
         env:
           CUENTA: ${{ secrets.FIREBASE_CUENTA_SERVICIO }}
         run: |
           if [ -z "$CUENTA" ]; then
-            echo "::error::Falta el secreto FIREBASE_CUENTA_SERVICIO (el JSON de la cuenta de servicio de ruta-angel). Sin el, no se puede desplegar; la app sigue usando Netlify de respaldo."
+            echo "::error::Falta el secreto FIREBASE_CUENTA_SERVICIO (el JSON de la cuenta de servicio del proyecto $PROYECTO). Sin el, no se puede desplegar; la app sigue usando Netlify de respaldo."
             exit 1
           fi
-          echo "$CUENTA" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{let j;try{j=JSON.parse(s)}catch(e){console.log('::error::FIREBASE_CUENTA_SERVICIO no es un JSON valido: hay que pegar el archivo completo, desde la primera llave hasta la ultima.');process.exit(1)}if(j.type!=='service_account'||!j.client_email||!j.private_key){console.log('::error::FIREBASE_CUENTA_SERVICIO no es una llave de cuenta de servicio (falta type, client_email o private_key).');process.exit(1)}if(j.project_id!=='ruta-angel'){console.log('::error::La cuenta de servicio es del proyecto '+j.project_id+', no de ruta-angel.');process.exit(1)}console.log('cuenta de servicio: '+j.client_email)})"
+          echo "$CUENTA" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{let j;try{j=JSON.parse(s)}catch(e){console.log('::error::FIREBASE_CUENTA_SERVICIO no es un JSON valido: hay que pegar el archivo completo, desde la primera llave hasta la ultima.');process.exit(1)}if(j.type!=='service_account'||!j.client_email||!j.private_key){console.log('::error::FIREBASE_CUENTA_SERVICIO no es una llave de cuenta de servicio (falta type, client_email o private_key).');process.exit(1)}if(j.project_id!==process.env.PROYECTO){console.log('::error::La cuenta de servicio es del proyecto '+j.project_id+', no de '+process.env.PROYECTO+' (firebase/.firebaserc).');process.exit(1)}console.log('cuenta de servicio: '+j.client_email)})"
 
       - name: Armar las funciones
         env:
@@ -88,13 +95,33 @@ jobs:
           printf '%s' "$CUENTA" > "$RUNNER_TEMP/cuenta.json"
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/cuenta.json" >> "$GITHUB_ENV"
 
+      # v527: el primer despliegue se cayó con «Firebase Management API has not been used in project».
+      # La cuenta de servicio (Propietario) activa lo que haga falta; si ya está activo, no hace nada.
+      - name: Activar las APIs del proyecto
+        run: |
+          gcloud auth activate-service-account --key-file="$GOOGLE_APPLICATION_CREDENTIALS" --quiet
+          gcloud services enable firebase.googleapis.com cloudfunctions.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com run.googleapis.com eventarc.googleapis.com pubsub.googleapis.com cloudresourcemanager.googleapis.com --project "$PROYECTO" --quiet
+          gcloud services list --enabled --project "$PROYECTO" --format="value(config.name)" | grep -E "firebase|cloudfunctions|run|cloudbuild|artifactregistry" || true
+
+      # v527: el proyecto de Blaze era de Google Cloud sin Firebase (adminSdkConfig: 404). Se le agrega
+      # Firebase (no cambia la facturación ni toca otra cosa); si ya lo tiene, lo dice y sigue.
+      - name: Que el proyecto tenga Firebase
+        working-directory: firebase
+        run: |
+          if npx --yes firebase-tools@15.33.0 apps:list --project "$PROYECTO" --non-interactive > /dev/null 2>&1; then
+            echo "el proyecto ya tiene Firebase"
+          else
+            echo "agregando Firebase al proyecto $PROYECTO"
+            npx --yes firebase-tools@15.33.0 projects:addfirebase "$PROYECTO" --non-interactive
+          fi
+
       - name: Desplegar
         working-directory: firebase
-        run: npx --yes firebase-tools@15.33.0 deploy --only functions --project ruta-angel --non-interactive --force
+        run: npx --yes firebase-tools@15.33.0 deploy --only functions --project "$PROYECTO" --non-interactive --force
 
       - name: Probar en vivo
         run: |
-          B=https://us-central1-ruta-angel.cloudfunctions.net
+          B=https://us-central1-$PROYECTO.cloudfunctions.net
           sleep 10
           c=$(curl -s -o /dev/null -w '%{http_code}' -X OPTIONS "$B/armar-prompt")
           echo "OPTIONS armar-prompt: HTTP $c"
@@ -109,4 +136,6 @@ jobs:
 
       - name: Borrar las credenciales
         if: always()
-        run: rm -f "$RUNNER_TEMP/cuenta.json" firebase/armado/.env
+        run: |
+          rm -f "$RUNNER_TEMP/cuenta.json" firebase/armado/.env
+          gcloud auth revoke --all --quiet 2>/dev/null || true

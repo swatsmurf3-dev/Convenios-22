@@ -18,7 +18,7 @@
         ▼ SDK Web de Firebase            ▼ fetch
   Firebase RTDB (un proyecto         Funciones (netlify/): arman prompts y llaman a
   por gestor)                        Gemini/OpenAI con la key. v526: corren en Firebase
-                                     (ruta-angel) y Netlify queda de respaldo
+                                     (convenios-514814) y Netlify queda de respaldo
 ```
 
 - **Desde la v419 la app arranca SIN WebView** (`ArranqueNativo`, §2): Kotlin
@@ -187,7 +187,7 @@ los puentes `window._gem*`. No pueden importar de `index.html`.
 ## 6. Las funciones del servidor (`netlify/`, y desde la v526 `firebase/`)
 
 **v526 · Firebase primero, Netlify de respaldo.** armar-prompt y gemini-proxy
-corren en Firebase (proyecto `ruta-angel`, Cloud Functions 2ª gen,
+corren en Firebase (proyecto `convenios-514814`, Cloud Functions 2ª gen,
 `us-central1`): Netlify cobraba 15 créditos por despliegue. El código es el
 mismo: `firebase/funciones/index.js` solo traduce la petición de Firebase al
 `event` de Netlify y llama al handler de `netlify/functions/`.
@@ -201,7 +201,10 @@ petición en Netlify: `www/servidor-funciones.js` (`fetchFunciones`, lo usan
 `fetchConTope`, `segundaVueltaIA` y centro-envio) y `ServidorFunciones.kt`
 (nucleo; lo usan MensajeNativo, EscaneoAltaNativo y CentroEnvioNativo; lo
 último en Ajustes → Permisos, `servidor`). Interruptor `USAR_FIREBASE` en los
-dos. En Firebase el diagnóstico termina con «servidor: Firebase». Validador:
+dos. En Firebase el diagnóstico termina con «servidor: Firebase». **v527:** Firebase
+no tiene Gemini (solo OpenAI): lo que necesita Gemini contesta 503 con
+`respaldo: 'netlify'` (`sinGeminiAqui`/`respuestaSinGemini` en armar-prompt;
+gemini-proxy igual) y el teléfono lo repite en Netlify. Validador:
 `servidor-funciones.mjs` (CI, con prueba negativa).
 
 Dos sitios publican este repo: **magenta-chaja-f4a2b0** (el que usa la app

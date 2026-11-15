@@ -3,7 +3,7 @@
 // ─────────────────────────────────────────────────────────────────
 // QUÉ ES ESTO
 // ─────────────────────────────────────────────────────────────────
-// Las funciones de Conv·AU en Firebase (proyecto ruta-angel, Cloud
+// Las funciones de Conv·AU en Firebase (proyecto convenios-514814, Cloud
 // Functions de 2ª generación). Netlify cobraba 15 créditos por cada
 // despliegue y el plan gratis (300 al mes) se acababa con los merges;
 // en Firebase desplegar no se cobra y el uso de la app cabe en el nivel
