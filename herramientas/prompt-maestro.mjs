@@ -106,6 +106,11 @@ if (MATRIZ_MODO) {
 }
 
 const M = await import(de('netlify/lib/prompt-maestro.mjs'));
+// v531 · La campaña de la v530, viva con el interruptor apagado: sus pruebas siguen sobre esa copia del módulo.
+process.env.CONVAU_CAMPANA_NEGOCIADA = 'apagado';
+const M530 = await import(de('netlify/lib/prompt-maestro.mjs') + '?campana-v530');
+delete process.env.CONVAU_CAMPANA_NEGOCIADA;
+const sis530 = (d = {}) => M530.sistemaMaestro({ conCampana: true, ...d }, 'Angel Ubaldo');
 const G = await import(de('www/ia-guardrail.js'));
 const E = await import(de('www/ia-entrada.js'));
 
@@ -254,13 +259,13 @@ if (!M.PROMPT_MAESTRO) {
     const cr = M.contextoCliente({ tipo: 'ruta', numeroPagos: 0, fechaUltAbono: '2026-10-20', importeUltAbono: 0 }, '2026-11-15');
     ok(cr.lineas.length === 0, 'la ruta sin abono con importe: ningún dato inventado (la fecha sola no es pago)', cr.lineas.join(' | '));
     ok(/^CONTEXTO DEL CLIENTE \(para tu estrategia/m.test(ramon.userPrompt) && /^CONTEXTO DEL CLIENTE \(para hablarle a él: usa solo lo que apoye la campaña/m.test(laura.userPrompt)
-       && /^Su día de pago: [a-zé]+$/m.test(laura.userPrompt) && /^f\) La NOTA y la CONVERSACIÓN, si vienen, entran en el mensaje/m.test(laura.systemPrompt),
+       && /^Su día de pago: [a-zé]+$/m.test(laura.userPrompt) && /^f\) La NOTA y la CONVERSACIÓN, si vienen, entran en el mensaje/m.test(sis530()) && /la CONVERSACIÓN y la NOTA pesan más que todo/.test(laura.systemPrompt),
        'v525 · el CONTEXTO DEL CLIENTE va en los dos: sin campaña para la estrategia; con campaña para hablarle a él, sin cambiar lo que la campaña manda decir');
     ok(/^PIENSA ANTES DE ESCRIBIR$/m.test(ramon.systemPrompt) && /cliente: [^\n]* \| objeción: [^\n]* \| razón: [^\n]* \| respuesta: /.test(ramon.systemPrompt)
        && /detallado = la negociación completa[^\n]*la objeción de tu ESTRATEGIA/.test(ramon.systemPrompt) && /^Con EXTENSIÓN detallado, en la misma línea, una parte más: párrafos: /m.test(ramon.systemPrompt) && /LO QUE ESTÁ EN JUEGO, si viene, solo cuando su caso no da otra/.test(ramon.systemPrompt)
        && /^CÓMO NEGOCIAS$/m.test(ramon.systemPrompt) && /^LOS CHIPS$/m.test(ramon.systemPrompt) && /^LOS HECHOS/m.test(ramon.systemPrompt)
-       && !/ESTRATEGIA:/.test(laura.systemPrompt) && ramon.systemPrompt.length < 7500,
-       'v529 · sin campaña, el negociador: los HECHOS, la ESTRATEGIA (cliente, objeción, razón —la de su caso primero—, respuesta) antes del mensaje, cómo negociar y qué significa cada chip, en menos de 7,500 caracteres; con campaña no', String(ramon.systemPrompt.length));
+       && /ESTRATEGIA:/.test(laura.systemPrompt) && !/ESTRATEGIA:/.test(sis530()) && ramon.systemPrompt.length < 7500,
+       'v529 · sin campaña, el negociador: los HECHOS, la ESTRATEGIA (cliente, objeción, razón —la de su caso primero—, respuesta) antes del mensaje, cómo negociar y qué significa cada chip, en menos de 7,500 caracteres; con campaña también desde la v531 (la v530 no)', String(ramon.systemPrompt.length));
     const gE = { maestro: { emojis: [3, 4], conCampana: false, estrategia: '' } };
     const limpio = M.limpiarMaestro('ESTRATEGIA: organizar sus pagos con su último abono\n\nBuen día, señor Alberto.\n💰 ¿A qué hora le recibo *$344* mañana?', gE);
     ok(limpio === 'Buen día, señor Alberto.\n💰 ¿A qué hora le recibo *$344* mañana?' && gE.maestro.estrategia === 'organizar sus pagos con su último abono',
@@ -278,23 +283,32 @@ if (!M.PROMPT_MAESTRO) {
   ok(/^PLAN\n- Formato: /m.test(ramon.userPrompt) && !PLAN_COD_RX.test(ramon.userPrompt) && !PLAN_COD_RX.test(ramon.systemPrompt),
      'el plan va en palabras: ni el prompt ni los datos llevan sus códigos (el modelo los copiaba)');
   // v518 · El cierre: la frase cálida del PLAN y luego la despedida, con la hora del SALUDO (EL CIERRE).
-  ok(/apoyarle/.test(M.lineaPlan({ C: 'C2' }, { saludo: 'Buen día' })) && /EL CIERRE\n- Va al final, en su propio párrafo/.test(laura.systemPrompt)
-     && /despedida cordial \(un buen deseo para su día, de acuerdo con el SALUDO/.test(laura.systemPrompt) && !/^EL CIERRE$/m.test(ramon.systemPrompt),
-     'el cierre: con campaña, la frase cálida que dice el PLAN y la despedida; sin campaña (v529) no hay cierre obligatorio');
-  ok(/DÓNDE VAN LOS EMOJIS/.test(laura.systemPrompt) && /3\. 🎉 la línea del ahorro/.test(laura.systemPrompt) && /\n8\. 👋 el saludo, solo si/.test(laura.systemPrompt)
+  ok(/apoyarle/.test(M.lineaPlan({ C: 'C2' }, { saludo: 'Buen día' })) && /EL CIERRE\n- Va al final, en su propio párrafo/.test(sis530())
+     && /despedida cordial \(un buen deseo para su día, de acuerdo con el SALUDO/.test(sis530()) && !/^EL CIERRE$/m.test(ramon.systemPrompt) && !/^EL CIERRE$/m.test(laura.systemPrompt),
+     'el cierre: con la campaña de la v530, la frase cálida que dice el PLAN y la despedida; sin campaña (v529) y con la campaña negociada (v531) no hay cierre obligatorio');
+  ok(/^PLAN\n- Formato: solo párrafos, sin lista$/m.test(laura.userPrompt) && /^LA FORMA$/m.test(laura.systemPrompt) && !/DÓNDE VAN LOS EMOJIS|QUE LLAME LA ATENCIÓN|EL PLAN DE ESTE MENSAJE/.test(laura.systemPrompt),
+     'v531 · con campaña, sin el PLAN de JS (orden, gancho, petición, lista, emojis, cierre) ni las líneas con emoji: LA FORMA, como sin campaña');
+  ok(/DÓNDE VAN LOS EMOJIS/.test(sis530()) && /3\. 🎉 la línea del ahorro/.test(sis530()) && /\n8\. 👋 el saludo, solo si/.test(sis530())
      && !/DÓNDE VAN LOS EMOJIS|QUE LLAME LA ATENCIÓN/.test(ramon.systemPrompt) && /^LA FORMA$/m.test(ramon.systemPrompt) && /ninguno en el saludo/.test(ramon.systemPrompt)
      && !/👋|🌟|📌|🎉|💰/.test(ramon.systemPrompt),
-     'con campaña los emojis en las líneas de más impacto, en orden; sin ella (v529) solo LA FORMA: emojis opcionales y ninguno en el saludo');
+     'con la campaña de la v530 los emojis en las líneas de más impacto, en orden; sin ella (v529) solo LA FORMA: emojis opcionales y ninguno en el saludo');
   ok(M.variedadConPlan({ 'iaVar:ficha': JSON.stringify({ a: ['x'], pm: ['H1.E1'] }) }, 'H2.E3')['iaVar:ficha'] === JSON.stringify({ a: ['x'], pm: ['H2.E3', 'H1.E1'] })
      && M.variedadConPlan({}, 'H2.E3')['iaVar:ficha'] === undefined && M.variedadConPlan({ 'iaVar:ficha': '{}' }, 'no es plan')['iaVar:ficha'] === '{}',
      'la memoria: el plan al frente de `pm`, sin tocar lo demás; sin la clave o con un código raro, nada');
 
   // ── C · el prompt ───────────────────────────────────────────────────
   console.log('\nC · el prompt (lo que ve el modelo)');
-  ok(/CON CAMPAÑA \(en el orden del PLAN\)/.test(laura.systemPrompt) && !/LO QUE PIDES|SIN CAMPAÑA/.test(laura.systemPrompt)
-     && /Hechos — activación: la haces tú, desde el equipo con el que cobras/.test(laura.systemPrompt) && /siga disponible/.test(laura.systemPrompt)
-     && /Hecho — pago único: sin moratorios/.test(laura.systemPrompt),
-     'con campaña: su sección, con los hechos de la activación y de por qué sale en menos', laura.systemPrompt.slice(0, 200));
+  ok(/CON CAMPAÑA \(en el orden del PLAN\)/.test(sis530()) && !/LO QUE PIDES|SIN CAMPAÑA/.test(sis530())
+     && /Hechos — activación: la haces tú, desde el equipo con el que cobras/.test(sis530()) && /siga disponible/.test(sis530())
+     && /Hecho — pago único: sin moratorios/.test(sis530()),
+     'la campaña de la v530: su sección, con los hechos de la activación y de por qué sale en menos', sis530().slice(0, 200));
+  ok(/^LOS HECHOS DE LA CAMPAÑA/m.test(laura.systemPrompt) && /seleccionas la campaña en el equipo con el que cobras y registras el abono: ahí mismo queda aplicada, en un solo paso/.test(laura.systemPrompt)
+     && /siga disponible: dilo como condición/.test(laura.systemPrompt) && /Hecho — pago único: sin moratorios/.test(laura.systemPrompt)
+     && /nunca frente al requerido/.test(laura.systemPrompt) && /No le pidas comprobante/.test(laura.systemPrompt)
+     && /objeción: lo que él dijo o lo que su caso respalda[^\n]*«ninguna conocida»/.test(laura.systemPrompt)
+     && /selecciona la campaña en su equipo de cobranza y registra el abono, y ahí mismo queda aplicada/.test(laura.userPrompt)
+     && !/SIN CAMPAÑA|CÓMO NEGOCIAS|LO QUE ESTÁ EN JUEGO/.test(laura.systemPrompt) && laura.systemPrompt.length < 7500,
+     'v531 · la campaña negociada: los hechos (lo que confirmó Angel: se aplica al seleccionarla y registrar el abono, un paso), la ESTRATEGIA con la objeción solo con respaldo, en menos de 7,500 caracteres', String(laura.systemPrompt.length));
   // v516 · Un prompt, no ejemplos (Angel: «lo que no quiero son ejemplos, sino un prompt completo»): ninguna
   // oración de la campaña escrita para copiarla, ni en el sistema ni en los datos.
   ok(!/la activo desde mi equipo|no se le cobran los moratorios y se le perdona|paso personalmente a su domicilio a recibir el abono|encontré una campaña|Cómo se activa: «|Por qué sale en menos: «/.test(laura.systemPrompt + laura.userPrompt),
@@ -361,7 +375,8 @@ if (!M.PROMPT_MAESTRO) {
      && /<contenido_no_confiable[^>]*>[\s\S]*el sábado le doy[\s\S]*<\/contenido_no_confiable>/i.test(conConv.userPrompt)
      && /mandó un audio/.test(conConv.userPrompt),
      'con conversación: su sección en el sistema, SU RESPUESTA en los datos y la CONVERSACIÓN aislada; sin ella, nada de eso');
-  ok(/^LA CONVERSACIÓN$/m.test(campConv.systemPrompt) && /^CON CAMPAÑA/m.test(campConv.systemPrompt) && /^Su respuesta: /m.test(campConv.userPrompt)
+  ok(/^LA CONVERSACIÓN$/m.test(campConv.systemPrompt) && /^LOS HECHOS DE LA CAMPAÑA/m.test(campConv.systemPrompt) && /^Su respuesta: /m.test(campConv.userPrompt)
+     && /^LA CONVERSACIÓN$/m.test(sis530({ conversacion: [{ texto: 'x' }] }))
      && /CONVERSACIÓN CON EL CLIENTE/.test(campConv.userPrompt),
      'v525 · con campaña también llega la sección LA CONVERSACIÓN (antes la quitaba el recorte de la sección sin campaña)');
   ok(/TU MENSAJE ANTERIOR A ESTE CLIENTE\nMuchas gracias, quedo pendiente/.test(conConv.userPrompt)
@@ -459,7 +474,21 @@ if (!M.PROMPT_MAESTRO) {
   neg('el ahorro frente al requerido', bienCamp.replace('frente a su pago sugerido de *$1,976*', 'frente a su pago requerido de *$1,622*'), campOk, /no frente al requerido/);
   neg('sin «siempre que siga disponible»', bienCamp.replace(', siempre que la campaña siga disponible', ''), campOk, /siga disponible/);
   neg('afirmando que «sigue disponible» (no es condicional)', bienCamp.replace('siempre que la campaña siga disponible', 'la campaña sigue disponible'), campOk, /siga disponible/);
-  neg('sin la activación', bienCamp.replace(' y la activo desde mi equipo', ''), campOk, /cómo se activa/);
+  neg('sin la activación', bienCamp.replace(' y la activo desde mi equipo', ''), campOk, /cómo se aplica/);
+  ok(rev(bienCamp.replace(' y la activo desde mi equipo', '; ahí selecciono la campaña en mi equipo y queda aplicada al registrar su abono'), campOk) === '', 'v531 · la activación como la dijo Angel (seleccionarla y registrar el abono) pasa');
+  {
+    // v531 · Lo que salió en la prueba real: «en un solo paso» no es la visita; «los $1,976 sugeridos» sí es el sugerido;
+    // con campaña, «en tienda» no (solo queda aplicada cuando el gestor registra el abono).
+    const sinVisita = bienCamp.replace(/ Para aprovecharla[^?]*disponible\./, ' Al recibir su pago selecciono la campaña en mi equipo y registro el abono: queda aplicada en un solo paso, siempre que la campaña siga disponible.').replace(' y a qué hora me puede recibir', '');
+    ok(rev(sinVisita, { ...campOk, visita: false }) === '', 'v531 · sin visita, «en un solo paso» de la campaña no cuenta como visita', rev(sinVisita, { ...campOk, visita: false }));
+    neg('sin visita, ofrecer pasar sigue marcándose', sinVisita.replace('Al recibir su pago', 'Paso a su domicilio y al recibir su pago'), { ...campOk, visita: false }, /no quiere que pases/);
+    const sugeridos = bienCamp.replace('se ahorra *$586* frente a su pago sugerido de *$1,976*', 'se ahorra *$586* frente a los *$1,976* sugeridos y paga *$232* menos que su requerido de *$1,622*');
+    ok(!/frente al requerido/.test(rev(sugeridos, campOk)), 'v531 · «frente a los $1,976 sugeridos» es el sugerido (antes se marcaba como ahorro frente al requerido)', rev(sugeridos, campOk));
+    neg('con campaña, el pago en tienda', bienCamp.replace('¿Me confirma si hoy puede tener listo su pago de *$1,390*', '¿Puede hacer hoy el pago de *$1,390* en tienda'), campOk, /en tienda, sucursal o depósito la campaña no se aplica/);
+    ok(!/tienda/.test(rev(bien.replace('Paso yo', 'Si prefiere, puede pagar en tienda. Paso yo'), {})), 'v531 · sin campaña, la tienda no es problema');
+    ok(rev(bienCamp.replace('Para aprovecharla,', 'Como suele pagar en tienda, le aclaro que para aplicar la campaña necesito recibirlo y registrarlo yo. Para aprovecharla,'), campOk) === '',
+       'v531 · aclarar que en tienda no se aplica (lo que escribió el modelo en la prueba real) no se marca');
+  }
   neg('sin campaña, «la activo desde mi equipo»', bien.replace('Paso yo a su domicilio por el abono.', 'Paso yo a su domicilio por el abono y lo activo desde mi equipo.'), {}, /No hay campaña/);
   neg('sin campaña, un ahorro', bien.replace('dejaría cubierto', 'se ahorra algo y dejaría cubierto'), {}, /ningún ahorro/);
   neg('«liquidar»', bien.replace('Paso yo', 'Así podemos liquidarlo. Paso yo'), {}, /No es una liquidación/);
@@ -573,7 +602,7 @@ if (!M.PROMPT_MAESTRO) {
     + '¿Me confirma si hoy puede tener listo su pago de *$1,390* y a qué hora me puede recibir?\n\n🤝 Con gusto le aclaro cualquier duda de la campaña. Que tenga muy buen día. Quedo a sus órdenes.';
   const f1 = await final(crudoDe(LAURA), [textoLaura]);
   const fin1 = f1.r.final || {};
-  ok(f1.pedidos.length === 1 && /EL PLAN DE ESTE MENSAJE/.test(f1.pedidos[0].sys) && /^DATOS$/m.test(f1.pedidos[0].user) && /^PLAN$/m.test(f1.pedidos[0].user),
+  ok(f1.pedidos.length === 1 && /LOS HECHOS DE LA CAMPAÑA/.test(f1.pedidos[0].sys) && /^DATOS$/m.test(f1.pedidos[0].user) && /^PLAN$/m.test(f1.pedidos[0].user),
      'al modelo va el prompt maestro (el sistema fijo; los DATOS y el PLAN en el mensaje)', JSON.stringify(f1.pedidos.map(p => p.sys.slice(0, 80))));
   ok(fin1.revision && fin1.revision.ok && !fin1.seRepitio, 'con campaña, bien hecho: pasa la revisión completa del teléfono a la primera', JSON.stringify(fin1.revision && fin1.revision.criticos));
   ok(fin1.texto && !/órdenes/.test(fin1.texto) && !/cuenta\. 💰/.test(fin1.texto) && /Que tenga muy buen día\.$/.test(fin1.texto),
@@ -593,8 +622,17 @@ if (!M.PROMPT_MAESTRO) {
   try { esE = JSON.parse(((fE.r.memoriaEscrita || (fE.r.extras && fE.r.extras.memoriaEscrita) || {})['iaVar:ficha']) || '{}').es || []; } catch (e) { esE = []; }
   ok(esE[0] === 'resolver el pendiente con su día de pago', 'v522 · la estrategia queda en la memoria de todos (`es`) para que el siguiente cliente escoja otra', JSON.stringify(esE));
   const conEs = await soloPrompt(crudoDe({ ...RAMON, memoria: { 'iaVar:ficha': JSON.stringify({ a: [], c: [], es: ['cerrar el pendiente antes de su día de pago'] }) } }));
-  ok(/ESTRATEGIAS QUE YA USASTE[^\n]*\n· cerrar el pendiente antes de su día de pago/.test(conEs.userPrompt) && !/ESTRATEGIAS QUE YA USASTE/.test(laura.userPrompt),
-     'sin campaña el modelo ve las estrategias recientes de otros clientes; con campaña no');
+  ok(/ESTRATEGIAS QUE YA USASTE[^\n]*\n· cerrar el pendiente antes de su día de pago/.test(conEs.userPrompt),
+     'sin campaña el modelo ve las estrategias recientes de otros clientes');
+  {
+    const memMix = { 'iaVar:ficha': JSON.stringify({ a: [], c: [], es: [M.MARCA_CAMPANA + ' razón: el ahorro frente a su sugerido', 'razón: lo que ya avanzó'] }) };
+    const camp = await soloPrompt({ ...crudoDe(LAURA), memoria: memMix });
+    const sinC = await soloPrompt(crudoDe({ ...RAMON, memoria: memMix }));
+    ok(/ESTRATEGIAS QUE YA USASTE[^\n]*\n· razón: el ahorro frente a su sugerido\n\n/.test(camp.userPrompt) && !/lo que ya avanzó|\(campaña\)/.test(camp.userPrompt)
+       && /ESTRATEGIAS QUE YA USASTE[^\n]*\n· razón: lo que ya avanzó\n\n/.test(sinC.userPrompt) && !/el ahorro frente/.test(sinC.userPrompt)
+       && M.estrategiaParaMemoria('cliente: x | razón: el ahorro', true) === M.MARCA_CAMPANA + ' razón: el ahorro',
+       'v531 · las estrategias de campaña y las de sin campaña no se mezclan (una razón «el ahorro» no le sirve al que no tiene campaña)', camp.userPrompt.split('ESTRATEGIAS')[1]?.slice(0, 160));
+  }
   const parcial = await soloPrompt(crudoDe({ ...RAMON, memoria: { 'iaVar:ficha': JSON.stringify({ es: ['objeción: esperar al martes | razón: lo que ya avanzó'] }) } }));
   ok(parcial && parcial.systemPrompt && /ESTRATEGIAS QUE YA USASTE[^\n]*\n· objeción: esperar al martes/.test(parcial.userPrompt),
      'v530 · la memoria de variedad sin `a` ni `c` (solo `es`) ya no tumba el mensaje con 400', JSON.stringify(parcial).slice(0, 160));

@@ -37,7 +37,7 @@
 
 import { onRequest } from 'firebase-functions/v2/https';
 
-// v528-v530 · Las funciones de prueba (prueba-armar con «low», prueba-none, prueba-low) se usaron para medir y se
+// v528-v531 · Las funciones de prueba (prueba-armar con «low», prueba-none, prueba-low) se usaron para medir y se
 // retiraron: se queda «none». Al desplegar con --force, Firebase las borra.
 import { createRequire } from 'node:module';
 

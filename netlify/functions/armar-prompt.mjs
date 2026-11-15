@@ -1739,7 +1739,7 @@ async function responderFinal(entrada, prompts, apiKey, t0, delCrudo, banco = nu
   else if (esMaestroIA(g) && !configOpenAI().activo && openaiAMedias()) sc.extras.diagnostico = (sc.extras.diagnostico ? sc.extras.diagnostico + '\n\n' : '') + 'OPENAI\n  apagado: ' + configOpenAI().motivo + ' · escribió Gemini';
   if (esMaestroIA(g)) {
     sc.extras.memoriaEscrita = variedadSinNombreBanco(sc.extras.memoriaEscrita, g.nombreSaludo);
-    if (final.texto && !final.pendiente) sc.extras.memoriaEscrita = variedadConPlan(sc.extras.memoriaEscrita, g.plan, g.maestro && g.maestro.estrategia);
+    if (final.texto && !final.pendiente) sc.extras.memoriaEscrita = variedadConPlan(sc.extras.memoriaEscrita, g.plan, g.maestro && g.maestro.estrategia, !!(g.maestro && g.maestro.conCampana));
   }
   if (g && g.forma === 'angel') {
     sc.extras.memoriaEscrita = variedadSinNombreBanco(sc.extras.memoriaEscrita, g.nombreSaludo);

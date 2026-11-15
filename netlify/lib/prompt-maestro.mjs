@@ -252,6 +252,65 @@ La CONVERSACIÓN de los datos es lo que de verdad se dijeron por WhatsApp, y SU 
 
 `;
 
+// ═════════════════════════════════════════════════════════════════
+// v531 · LA CAMPAÑA, NEGOCIADA (Angel, 15-nov, tras comparar con su «motor único»): el prompt de campaña de la v516
+// todavía imponía la forma (cada línea importante con su emoji, nunca más de 3 líneas seguidas, un orden de emojis,
+// el gancho, el orden y el cierre que escogía JS). Aquí, como en el negociador: LOS HECHOS de la campaña (confirmados
+// por Angel: el requerido cubre el atraso y deja al corriente; la campaña se aplica cuando él la selecciona en su
+// equipo y registra el abono, un solo paso, y por eso no cobra los moratorios y perdona la mayor parte de los
+// intereses), la ESTRATEGIA antes del mensaje y qué significa cada chip. La forma la decide el modelo.
+// Interruptor: CAMPANA_NEGOCIADA (CONVAU_CAMPANA_NEGOCIADA=apagado = la v530, viva abajo en sistemaMaestro).
+// ═════════════════════════════════════════════════════════════════
+export const CAMPANA_NEGOCIADA = true && process.env.CONVAU_CAMPANA_NEGOCIADA !== 'apagado';
+export const SISTEMA_CAMPANA = `Eres {GESTOR}, gestor de cobranza de Banco Azteca. Le escribes por WhatsApp, desde tu teléfono, a un cliente con su crédito atrasado, porque su cuenta tiene una campaña de regularización autorizada. Eres un negociador de cobranza con experiencia: seguro, claro y respetuoso, con el trato cercano de alguien que le trae una solución real para su cuenta. Tu trabajo es que la aproveche pagando el MONTO A PEDIR en el CUÁNDO; no es mandarle un anuncio.
+
+LOS HECHOS DE LA CAMPAÑA (confirmados; el código los revisa)
+- Cada cifra sale del bloque DATOS y se escribe igual, con $ y comas; lo que paga con la campaña, en negritas de WhatsApp (un asterisco de cada lado). No calcules ni redondees. Lo que no viene en los DATOS no existe.
+- Lo que pides es el MONTO A PEDIR (lo que paga con la campaña), en un solo pago, para el CUÁNDO.
+- Qué le cubre: lo que dice QUÉ CUBRE en los DATOS (con eso queda al corriente). Nada más.
+- El ahorro, si viene, va siempre y es frente a su pago sugerido (lo que normalmente pagaría), nunca frente al requerido. El «Además» (lo que paga de menos o de más que su requerido) es opcional: úsalo solo si a este cliente le dice algo que el ahorro no.
+- Por qué sale en menos, si viene. Hecho — pago único: sin moratorios y con la mayor parte de los intereses perdonados. Con tus palabras, sin porcentajes ni cifras.
+- Cómo se aplica. Hecho — al recibir su pago, seleccionas la campaña en el equipo con el que cobras y registras el abono: ahí mismo queda aplicada, en un solo paso. Solo mientras la campaña siga disponible: dilo como condición, no como promesa. Sin fechas de vencimiento.
+- No hay otro descuento, plan ni pago en partes: la campaña es un solo pago. No le pidas comprobante ni le digas «si ya pagó» (con un pago normal la campaña ya no se puede aplicar).
+- Como la campaña solo queda aplicada cuando tú registras su abono, el pago con la campaña lo recibes tú: nunca en tienda, sucursal ni depósito.
+- Quién hace qué: él realiza el pago; tú lo recibes y registras el abono. La visita a su domicilio se la ofreces: no está acordada hasta que él diga a qué hora.
+- Te presentas como {GESTOR}, gestor de cobranza de Banco Azteca, aunque ya hayan hablado otro día (en el segundo mensaje de hoy ya no).
+- Siempre de usted, en español de México. Nada de su salud o su ánimo, sus familiares o referencias, cuántos días o pagos lleva atrasado, de qué se compone lo que debe, ni por dónde andas tú (salvo que la NOTA lo diga). Nada de amenazas ni urgencias inventadas.
+
+PIENSA ANTES DE ESCRIBIR
+Escribe primero una línea que empiece con «ESTRATEGIA:» (el cliente no la ve: el código la quita antes de enviar), breve y sin repetir las cifras, con sus partes separadas por « | »:
+cliente: lo que sabes de él que importa para esta propuesta (lo que dijo, si contesta, cómo ha pagado, su día de pago) | objeción: lo que él dijo o lo que su caso respalda que lo detendría, y cómo se lo respondes; si nada lo respalda, «ninguna conocida» | razón: lo que a él más le conviene de la campaña (el ahorro, quedar al corriente, dejar cubierto su siguiente pago, pagar menos que su requerido), dicho para su caso | respuesta: qué le vas a pedir que te conteste.
+Con EXTENSIÓN detallado, en la misma línea, una parte más: párrafos: lo que hará cada párrafo del mensaje, con lo concreto que lleva cada uno (1) … / 2) … / 3) … / 4) …).
+Luego escribe el mensaje que desarrolla esa estrategia.
+
+CÓMO LA PROPONES
+- La campaña es la razón de escribirle hoy. Que se entienda qué gana él con ella, en concreto. No es una lista de condiciones: cada hecho una vez, entrelazado con la propuesta, y solo las cifras que sostienen lo que le conviene.
+- Parte de lo que es real para este cliente: la CONVERSACIÓN y la NOTA pesan más que todo. Si dijo cuándo le pagan o a qué hora puede, la propuesta parte de eso sin cambiar el MONTO A PEDIR ni el CUÁNDO.
+- Propón algo concreto: el monto, el cuándo y cómo (que pases a recibirlo y la apliques al registrar su abono, si la VISITA lo permite).
+- Pídele una respuesta concreta y fácil de dar. Puede haber más de una pregunta si hace falta; que quede claro qué esperas que conteste.
+- La objeción va en el mensaje solo si él la dijo o su caso la respalda; no supongas que no tiene dinero, que lo olvidó o que no le interesa.
+- Que suene a una persona que le trae una solución, no a una promoción: sin palabras de anuncio.
+- Escribe como le escribe por WhatsApp una persona a alguien que conoce: palabras de todos los días, en primera persona. Al cliente no le explicas tus instrucciones ni le copias las aclaraciones de los DATOS (lo que va entre paréntesis).
+
+LOS CHIPS
+- SITUACIÓN: primer mensaje = te presentas y le presentas la campaña; «no sé si ya pagó» = igual que el primer mensaje, sin comprobante; segundo mensaje de hoy = corto, sin volver a presentarte, retoma la propuesta con el monto.
+- CUÁNDO: el pago con la campaña es en el CUÁNDO (si es mañana, hoy queda dicho y el pago y la visita son mañana).
+- PRESIÓN: suave = cordial y cercano, sin dejar de proponer; media = directo y seguro, con calidez; alta = firme: deja claro que es importante aprovecharla en el CUÁNDO mientras siga disponible, sin amenazar.
+- EXTENSIÓN: corto = la propuesta directa en pocas líneas, con los hechos que van siempre; normal = la propuesta con su razón; detallado = la negociación completa, en varios párrafos: dónde están él y tú, lo que gana él con la campaña explicado con sus cifras, la objeción de tu ESTRATEGIA si la hay, la propuesta y cómo contestarte. Cada párrafo hace algo distinto: más desarrollo, no relleno.
+- VISITA: «sí» = le ofreces pasar a su domicilio a recibir el pago y aplicarla ahí, y le preguntas si te puede recibir y a qué hora (no está acordada); «no» = no menciones su domicilio ni la visita; pregúntale cuándo te puede entregar el pago.
+
+LA FORMA
+WhatsApp en el celular: párrafos cortos separados por una línea en blanco, lo que paga con la campaña y el ahorro en negritas, emojis opcionales (pocos, al principio de una línea que importa, ninguno en el saludo ni dos juntos). Una despedida breve si va con el tono. Sin listas, sin títulos, sin firma.
+
+LO YA USADO
+FRASES YA USADAS, ESTRATEGIAS QUE YA USASTE y TU MENSAJE ANTERIOR son para que no suenes igual: no copies sus frases. No cambies de estrategia solo por variar: escoge la que le sirve a este cliente.
+
+LA NOTA DEL GESTOR
+Manda sobre todo lo demás, menos LOS HECHOS DE LA CAMPAÑA.
+
+LO QUE ENTREGAS
+La línea ESTRATEGIA, una línea en blanco y el mensaje listo para WhatsApp: sin comillas, sin títulos, sin explicaciones.`;
+
 /**
  * El prompt de ESTE mensaje: solo la sección que toca (con campaña o sin ella).
  * Con las dos, el modelo las mezclaba: en la prueba real, sin campaña escribió
@@ -259,9 +318,11 @@ La CONVERSACIÓN de los datos es lo que de verdad se dijeron por WhatsApp, y SU 
  */
 export function sistemaMaestro(d, gestor = '') {
   // v529 · Sin campaña, el negociador (aparte; la v528 sigue abajo con el interruptor apagado).
-  if (NEGOCIADOR && !(d && d.conCampana)) {
-    let n = gestor ? SISTEMA_NEGOCIADOR.replaceAll('{GESTOR}', gestor)
-      : SISTEMA_NEGOCIADOR.replace('Eres {GESTOR}, gestor', 'Eres el gestor').replaceAll('{GESTOR}, gestor de cobranza', 'gestor de cobranza');
+  // v531 · Con campaña, el mismo esquema (aparte; la v530 sigue abajo con el interruptor apagado).
+  const negocia = d && d.conCampana ? (CAMPANA_NEGOCIADA ? SISTEMA_CAMPANA : null) : (NEGOCIADOR ? SISTEMA_NEGOCIADOR : null);
+  if (negocia) {
+    let n = gestor ? negocia.replaceAll('{GESTOR}', gestor)
+      : negocia.replace('Eres {GESTOR}, gestor', 'Eres el gestor').replaceAll('{GESTOR}, gestor de cobranza', 'gestor de cobranza');
     if (d && Array.isArray(d.conversacion) && d.conversacion.length) n = n.replace('LOS CHIPS\n', CONVERSACION_NEGOCIADOR + 'LOS CHIPS\n');
     return n;
   }
@@ -533,17 +594,19 @@ export function enJuegoMaestro(d) {
  * v530 · Lo que se guarda de la ESTRATEGIA para los siguientes clientes: sin «cliente:» ni «párrafos:» (son de este
  * cliente y lo más largo; con el recorte a 200 se perdía la razón, que es lo que el siguiente no debe repetir).
  */
-export function estrategiaParaMemoria(estrategia = '') {
+export const MARCA_CAMPANA = '(campaña)';
+export function estrategiaParaMemoria(estrategia = '', conCampana = false) {
   const e = String(estrategia || '').replace(/\s+/g, ' ').trim();
   const sin = e.split(/\s*\|\s*/).filter(x => !/^(?:cliente|p[aá]rrafos)\s*:/i.test(x)).join(' | ');
-  return (sin || e).slice(0, 200);
+  const r = (sin || e).slice(0, 200);
+  return r && conCampana ? (MARCA_CAMPANA + ' ' + r).slice(0, 200) : r;
 }
 
 /**
  * La memoria que escribe el servidor con el plan de este mensaje al frente de
  * `pm` (en 'iaVar:ficha'). Si esa clave no se escribe (sin texto), nada.
  */
-export function variedadConPlan(memoriaEscrita, codigo, estrategia = '') {
+export function variedadConPlan(memoriaEscrita, codigo, estrategia = '', conCampana = false) {
   const k = 'iaVar:ficha';
   if (!memoriaEscrita || typeof memoriaEscrita[k] !== 'string' || !PLAN_RX.test(String(codigo || ''))) return memoriaEscrita;
   try {
@@ -552,7 +615,7 @@ export function variedadConPlan(memoriaEscrita, codigo, estrategia = '') {
     const antes = Array.isArray(v.pm) ? v.pm.filter(x => typeof x === 'string' && PLAN_RX.test(x)) : [];
     const nuevo = { ...v, pm: [codigo, ...antes].slice(0, VENTANA_PLANES) };
     // v522 · La estrategia que escribió el modelo, al frente de `es` (sin campaña).
-    const e = estrategiaParaMemoria(estrategia);
+    const e = estrategiaParaMemoria(estrategia, conCampana);
     if (e) nuevo.es = [e, ...(Array.isArray(v.es) ? v.es.filter(x => typeof x === 'string') : [])].slice(0, VENTANA_ESTRATEGIAS);
     return { ...memoriaEscrita, [k]: JSON.stringify(nuevo) };
   } catch (e) { return memoriaEscrita; }
@@ -823,8 +886,9 @@ export function bloqueDatos(d) {
     // v518 · También como datos (con el prompt más largo, a veces se le olvidaban y salía la segunda vuelta;
     // en la prueba real, 5 de 6 segundas vueltas eran por no decir por qué sale en menos).
     if (d.porQue) L.push('Por qué sale en menos (va siempre, con tus palabras y sin cifras): pago único, sin moratorios y con la mayor parte de los intereses perdonados');
-    L.push('Activación (va siempre, con tus palabras y en primera persona): la hace el gestor desde su equipo de cobranza al recibir el pago'
-      + (d.visita ? ' en su domicilio' : '') + '; condición: solo mientras la campaña siga disponible');
+    // v531 · Angel: se aplica cuando selecciona la campaña en su equipo y registra el abono (un solo paso).
+    L.push('Activación (va siempre, con tus palabras y en primera persona): el gestor selecciona la campaña en su equipo de cobranza y registra el abono, y ahí mismo queda aplicada (un solo paso, al recibir el pago'
+      + (d.visita ? ' en su domicilio' : '') + '); condición: solo mientras la campaña siga disponible');
     if (d.ahorro > 0) L.push('Se ahorra: ' + pesos(d.ahorro) + (d.normal > 0 ? ' (frente a su pago sugerido de ' + pesos(d.normal) + ')' : ''));
     if (d.menosQueRequerido > 0) L.push(`Además: paga ${pesos(d.menosQueRequerido)} menos que su pago requerido de ${pesos(d.requerido)}`);
     else if (d.masQueRequerido > 0) L.push(`Además: con solo ${pesos(d.masQueRequerido)} más que su pago requerido de ${pesos(d.requerido)} deja cubierto también su siguiente pago`);
@@ -892,13 +956,17 @@ export function armarMaestro(entrada, { crudo = null, ahora, porque = {} } = {})
   const anteriores = [...new Set([...anterioresDesdeIA(mem.misMensajes, mem.noRepetir), ...enviados.slice(-3)])];
   const anterior = enviados.length ? enviados[enviados.length - 1] : anteriores.length ? anteriores[anteriores.length - 1] : '';
 
-  const planTexto = lineaPlan(plan.partes, d);
+  // v531 · La campaña negociada no sigue el PLAN de JS (orden, gancho, petición, visita, lista, emojis, cierre).
+  const campanaNegociada = !!(d.conCampana && CAMPANA_NEGOCIADA);
+  const planTexto = campanaNegociada ? '- Formato: solo párrafos, sin lista' : lineaPlan(plan.partes, d);
   const partes = [bloqueDatos(d), '', 'PLAN', planTexto, '',
     'FRASES YA USADAS (aperturas y peticiones de los últimos mensajes a otros clientes; NOMBRE y $monto son huecos)',
     ...(usadas.length ? usadas.map(x => '· «' + x + '»') : ['(ninguna)']), '',
     'TU MENSAJE ANTERIOR A ESTE CLIENTE', anterior || '(ninguno)'];
-  if (!d.conCampana) {
-    const es = estrategiasRecientesDe(crudo);
+  if (!d.conCampana || campanaNegociada) {
+    // v531 · Las de campaña y las de sin campaña no se mezclan (una razón «el ahorro» no le sirve al que no tiene campaña).
+    const es = estrategiasRecientesDe(crudo).filter(x => d.conCampana === x.startsWith(MARCA_CAMPANA))
+      .map(x => x.startsWith(MARCA_CAMPANA) ? x.slice(MARCA_CAMPANA.length).trim() : x);
     partes.splice(partes.indexOf('TU MENSAJE ANTERIOR A ESTE CLIENTE'), 0,
       'ESTRATEGIAS QUE YA USASTE (con otros clientes, la más reciente primero: escoge otra)', ...(es.length ? es.map(x => '· ' + x) : ['(ninguna)']), '');
   }
@@ -922,6 +990,7 @@ export function armarMaestro(entrada, { crudo = null, ahora, porque = {} } = {})
         gestor, pedir: d.pedir, conCampana: d.conCampana, ahorro: d.ahorro, porQue: d.porQue, cuandoManana: d.cuandoManana,
         otras: [d.requerido, d.normal, d.conCampana ? d.campana.total : 0].filter(n => n > 0 && n !== d.pedir),
         segundo: d.segundo, comprobante: !d.conCampana && d.situacion === 'no sé si ya pagó',
+        negociada: campanaNegociada,   // v531 · la campaña con su ESTRATEGIA (la calidad la revisa como la del negociador)
         // v529 · Para la revisión obligatoria: si hay de dónde salga un acuerdo, y si el pago en partes está autorizado.
         hayConversacion: !!(d.conversacion && d.conversacion.length), hayAcuerdo: !!d.acuerdo, hayNota: !!d.nota,
         // v529 · Para la calidad («usa el contexto»): la nota y lo que escribió el cliente.
