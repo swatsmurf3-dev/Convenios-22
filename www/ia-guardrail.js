@@ -841,7 +841,10 @@ function vGestorMaestro(texto, g) {
   if (!rel && ETIQUETA_PLAN_MAESTRO_RX.test(plano)) fallos.push('Quita las etiquetas del plan (como «C1» o «P4»): no van en el mensaje');
   if (!rel && m.cuandoManana) {
     // (Lo que no puede ser hoy es el pago ni la visita: «le escribo hoy» o «lo busco hoy» está bien.)
-    const suelto = segmentos.find(s => /\bhoy\b/i.test(s) && !/\bma[ñn]ana\b/i.test(s)
+    // v521 · «Hoy es su día de pago» es un hecho (la RAZÓN), no el pago de hoy: marcarlo lo hacía decir, falso,
+    // «mañana domingo es su día de pago» (prueba real, 15-nov).
+    const sinDiaPago = x => x.replace(/\bhoy\s+(?:es|fue)\s+su\s+d[ií]a\s+de\s+pago\b|\bsu\s+d[ií]a\s+de\s+pago\s+(?:es|fue)\s+hoy\b/gi, ' ');
+    const suelto = segmentos.map(sinDiaPago).find(s => /\bhoy\b/i.test(s) && !/\bma[ñn]ana\b/i.test(s)
       && /\bpag|\babon|\bpas(?:o|ar|ar[eé])\b|\bvisit|\brecib|\bentreg|\bcubr|\blist[oa]s?\b|\bquede\b/i.test(s));
     if (suelto) fallos.push(`Es para mañana: quita el «hoy» de «${suelto.slice(0, 80)}»`);
   }

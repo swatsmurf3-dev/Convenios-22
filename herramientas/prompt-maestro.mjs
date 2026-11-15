@@ -386,6 +386,8 @@ if (!M.PROMPT_MAESTRO) {
   neg('la etiqueta del plan en el texto', bien.replace('Paso yo', 'V2 Paso yo'), {}, /etiquetas del plan/);
   neg('de noche, «hoy» en el pago', bien.replace('si hoy puede tener listo', 'si hoy puede tener listo, mañana sábado,').replace('Su pago requerido', 'Es importante que hoy quede su abono. Su pago requerido'), { cuandoManana: true }, /Es para mañana/);
   ok(rev(bien.replace('Soy Angel', 'Le escribo hoy. Soy Angel').replace('si hoy puede tener listo', 'si mañana sábado puede tener listo').replace('Si hoy no puede cubrirlo', 'Si mañana no puede cubrirlo'), { cuandoManana: true }) === '', 'de noche, «Le escribo hoy» sí (lo que no puede ser hoy es el pago)');
+  ok(rev(bien.replace('Soy Angel', 'Hoy es su día de pago. Soy Angel').replace('si hoy puede tener listo', 'si mañana sábado puede tener listo'), { cuandoManana: true }) === '',
+     'de noche, «Hoy es su día de pago» sí (es la razón; marcarlo hacía decir, falso, «mañana es su día de pago»)');
   neg('los días de atraso', bien.replace('Paso yo', 'Lleva 20 días de atraso. Paso yo'), {}, /días de atraso/);
   neg('el desglose', bien.replace('Paso yo', 'De eso, *$300* son intereses. Paso yo'), {}, /desgloses/);
   neg('dónde anda', bien.replace('Paso yo', 'Ando por su colonia. Paso yo'), {}, /dónde andas/);

@@ -46,7 +46,7 @@ copiar:
 
 ## Cómo se comprobó
 
-- `herramientas/prompt-maestro.mjs`: 133 comprobaciones; las nuevas o cambiadas:
+- `herramientas/prompt-maestro.mjs`: 134 comprobaciones; las nuevas o cambiadas:
   - la intención por caso (segundo → ponerle hora, abono → un abono, no sé si ya pagó → confirmar, si no rota; con
     campaña no hay) y viaja con su porqué para el diagnóstico;
   - sin campaña no salen las peticiones de sí o no, la visita aparte, «lo que más pesa» ni los órdenes de la campaña;
@@ -56,14 +56,23 @@ copiar:
   - el 👋 del saludo se quita sin campaña;
   - el diagnóstico del maestro: la ESTRATEGIA, sin SORTEO ni «SOBRESCRITO».
 - `herramientas/openai.mjs` (30) y los 39 validadores node del CI en verde.
-- **Con OpenAI de verdad**, en la vista previa del PR: pendiente (se anota aquí).
+- **Con OpenAI de verdad** (`gpt-6-luna`), en la vista previa del PR, con clientes inventados y de noche (para
+  mañana):
+  - **8 sin campaña:** todos pasan la revisión, de 1.9 a 4.7 s; los 8 con una sola pregunta (la decisión con monto,
+    cuándo y hora: dos momentos, una hora propuesta o «a qué hora tiene listo»), ninguno supone que no puede pagar,
+    ninguno con exclamaciones ni emoji en el saludo. En la primera tanda el argumento salía calcado en tres (iba como
+    oración en la intención); como hechos, cada uno lo dice distinto.
+  - **8 con campaña:** igual que antes, todos pasan (uno con segunda vuelta, por el emoji del monto).
+  - **Se encontró y arregló un error de antes:** de noche, la revisión marcaba «hoy es su día de pago» como un pago
+    de hoy y el modelo lo «corregía» a «mañana domingo es su día de pago», que es falso. Ahora esa frase no cuenta
+    (con su prueba).
 
 ## Qué cambió
 
 | Archivo | Cambio |
 |---|---|
 | `netlify/lib/prompt-maestro.mjs` | La dimensión I (la intención) con `situacionIntencion` e `intencionDelPlan`; sin campaña: E7 a E9, P5 a P7, sin A ni V; la sección LO QUE BUSCAS: UN ACUERDO DE PAGO, la decisión como única pregunta, los emojis (📌, ninguno en el saludo); fuera el dato de la negociación de la v519; `gestor.maestro` lleva la intención y el plan en palabras |
-| `www/ia-guardrail.js` | Sin campaña: una sola pregunta y la dificultad no se supone (en lugar de exigir la negociación); la hora acepta dos momentos o una hora propuesta; las etiquetas del plan con I |
+| `www/ia-guardrail.js` | Sin campaña: una sola pregunta y la dificultad no se supone (en lugar de exigir la negociación); la hora acepta dos momentos o una hora propuesta; las etiquetas del plan con I; de noche, «hoy es su día de pago» ya no se marca como pago de hoy |
 | `www/ia-salida.js` | El diagnóstico del maestro: la ESTRATEGIA y la extensión que usó; la intención en la línea del número libre |
 | `herramientas/prompt-maestro.mjs` · `herramientas/openai.mjs` | Sus pruebas y los mensajes de muestra |
 | `CLAUDE.md` | §11: la intención de la v521 (retira la frase de negociar de la v519) |
