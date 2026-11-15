@@ -2,7 +2,7 @@
 /**
  * herramientas/armar-firebase.mjs · v526
  *
- * Arma firebase/armado/: lo que se sube a Cloud Functions (proyecto ruta-angel).
+ * Arma firebase/armado/: lo que se sube a Cloud Functions (proyecto convenios-514814).
  * Lo usan el workflow deploy-firebase.yml y las pruebas locales, así que los dos
  * suben exactamente lo mismo.
  *

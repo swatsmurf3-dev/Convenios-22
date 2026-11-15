@@ -5,7 +5,7 @@ package mx.controla.convau
  * ServidorFunciones — dónde viven armar-prompt y gemini-proxy (v526)
  * ═══════════════════════════════════════════════════════════════════
  *
- * Desde la v526 las funciones corren en Firebase (proyecto ruta-angel) y
+ * Desde la v526 las funciones corren en Firebase (proyecto convenios-514814) y
  * Netlify queda de RESPALDO. Es lo mismo que www/servidor-funciones.js
  * (herramientas/servidor-funciones.mjs comprueba que las direcciones y la
  * regla del respaldo dicen lo mismo; aquí, JUnit: ServidorFuncionesTest).
@@ -22,7 +22,7 @@ package mx.controla.convau
 object ServidorFunciones {
 
     const val USAR_FIREBASE = true
-    const val SITIO_FIREBASE = "https://us-central1-ruta-angel.cloudfunctions.net"
+    const val SITIO_FIREBASE = "https://us-central1-convenios-514814.cloudfunctions.net"
     const val SITIO_NETLIFY = "https://magenta-chaja-f4a2b0.netlify.app/.netlify/functions"
     val SITIO: String = if (USAR_FIREBASE) SITIO_FIREBASE else SITIO_NETLIFY
 

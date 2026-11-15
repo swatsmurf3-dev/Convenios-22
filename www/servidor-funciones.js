@@ -4,7 +4,7 @@
 // DÓNDE VIVEN LAS FUNCIONES DEL SERVIDOR
 // ─────────────────────────────────────────────────────────────────
 // Desde la v526, armar-prompt y gemini-proxy corren en Firebase
-// (proyecto ruta-angel, Cloud Functions) y Netlify queda de RESPALDO:
+// (proyecto convenios-514814, Cloud Functions) y Netlify queda de RESPALDO:
 // Netlify cobraba 15 créditos por despliegue y el plan gratis se acababa.
 // El código de las funciones es el mismo en los dos (firebase/funciones/
 // index.js solo traduce la petición).
@@ -27,7 +27,7 @@
 // ia-shared.js y centro-envio.js sin atar sus cadenas de carga.
 
 export const USAR_FIREBASE = true;
-export const SITIO_FIREBASE = 'https://us-central1-ruta-angel.cloudfunctions.net';
+export const SITIO_FIREBASE = 'https://us-central1-convenios-514814.cloudfunctions.net';
 export const SITIO_NETLIFY = 'https://magenta-chaja-f4a2b0.netlify.app/.netlify/functions';
 export const SITIO_FUNCIONES = USAR_FIREBASE ? SITIO_FIREBASE : SITIO_NETLIFY;
 

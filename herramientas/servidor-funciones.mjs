@@ -105,9 +105,9 @@ const { pasarAlRespaldo } = await import(join(raiz, 'www/servidor-funciones.js')
 if (process.argv.includes('--negativo')) {
   // Cada rotura tiene que fallar: si alguna pasa, el validador no sirve.
   const roturas = {
-    'dirección distinta en Kotlin': f => ({ ...f, kt: f.kt.replace('us-central1-ruta-angel', 'us-central1-otro') }),
+    'dirección distinta en Kotlin': f => ({ ...f, kt: f.kt.replace(/us-central1-[a-z0-9-]+\.cloudfunctions/, 'us-central1-otro.cloudfunctions') }),
     'interruptor distinto': f => ({ ...f, kt: f.kt.replace('const val USAR_FIREBASE = true', 'const val USAR_FIREBASE = false') }),
-    'otro proyecto en .firebaserc': f => ({ ...f, rc: f.rc.replace('ruta-angel', 'otro-proyecto') }),
+    'otro proyecto en .firebaserc': f => ({ ...f, rc: f.rc.replace(/"default":\s*"[^"]+"/, '"default": "otro-proyecto"') }),
     'index.js sin gemini-proxy': f => ({ ...f, index: f.index.replace('export const gemini = { proxy: geminiProxy };', '') }),
     'fetch pelón en www': f => ({ ...f, www: [...f.www, ['www/roto.js', 'const r = await fetch(ARMAR_PROMPT_URL, {});']] }),
     'Kotlin con la dirección a mano': f => ({ ...f, kotlin: [...f.kotlin, ['Roto.kt', 'val u = "https://magenta-chaja-f4a2b0.netlify.app/x"']] }),

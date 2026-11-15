@@ -12,7 +12,8 @@
   Controla Mx. Ciudad Victoria, Tamaulipas, más Jaumave dos días por semana.
 - Stack: **Capacitor 6 + plugins nativos en Kotlin + JS vanilla (módulos ES)**.
   Firebase Realtime Database, **un proyecto por gestor**, un solo APK.
-  IA: Gemini (y OpenAI en el cobro) desde funciones en Firebase (`ruta-angel`, v526),
+  IA: Gemini (y OpenAI en el cobro) desde funciones en Firebase (`convenios-514814`: proyecto
+  aparte con Blaze, no es la base de ningún gestor; v526/v527),
   con Netlify de respaldo.
 - Gestores: Angel (índigo, además la programa), García (ciruela),
   Romero (óxido) y otros. Package: `mx.controla.convau`.
@@ -264,7 +265,7 @@ Fallos preexistentes conocidos, fuera del CI: `frases-dictadas`,
 ## 9. Servidor (Firebase, Netlify de respaldo) e IA
 
 - **Firebase primero (Angel, v526):** Netlify cobraba 15 créditos por despliegue y el plan gratis
-  (300) se acababa con los merges. armar-prompt y gemini-proxy corren en Firebase (`ruta-angel`,
+  (300) se acababa con los merges. armar-prompt y gemini-proxy corren en Firebase (`convenios-514814`, proyecto aparte de las bases de los gestores (v527),
   Cloud Functions 2ª gen, `us-central1`, plan Blaze) con el MISMO código de `netlify/functions/`
   (`firebase/funciones/index.js` solo traduce la petición). El teléfono va a Firebase y repite en
   Netlify solo si Firebase no está (404, 401/403, sin conexión, 502–504 sin el JSON de la función):

@@ -895,7 +895,7 @@ export function armarSms(entrada) {
 // le queda contra un tope que ya no es el de la función.
 const RELOJ_GEMINI_MS = 8500;
 
-// v526 · Las funciones se mudaron a Firebase (ruta-angel) y Netlify queda de respaldo del
+// v526 · Las funciones se mudaron a Firebase (convenios-514814) y Netlify queda de respaldo del
 // teléfono. En Firebase (Cloud Run pone K_SERVICE) el diagnóstico lo dice en su última línea,
 // para saber desde la hoja dónde se escribió; en Netlify no cambia nada (los validadores que
 // comparan el diagnóstico del teléfono con el del servidor corren sin K_SERVICE).
