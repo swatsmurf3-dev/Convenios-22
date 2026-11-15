@@ -3207,3 +3207,42 @@ que no se inventa, editado, borrado, audio, el aviso de cifrado y lo que no tien
 escribir, si el chat es del cliente, los 10 minutos, que de otro chat no se guarda nada y los renglones de la ficha.
 `compilar-local.py` completo y el paso del CI «Declarar el lector de WhatsApp en el manifest».
 
+
+## 58. v524 · El lector de WhatsApp, paso 2: se guarda y lo usa la IA (`Gala.LECTOR_WHATSAPP`)
+
+Angel probó el paso 1 con un chat real (cuatro mensajes, bien distinguidos; descartó el aviso de cifrado y un mensaje
+cortado abajo) y aprobó el paso 2.
+
+- **Ajustes del paso 1:** el aviso con id `info` cuenta como aviso de WhatsApp; el mensaje cortado por la caja de
+  escribir se descarta como «cortado abajo: falta su hora»; el texto recortado a 300 lleva «…».
+- **Guardar** (`ConversacionesNube`, `ConversacionGuardada`): `conversaciones/<cliente>` = `{v, ms, m: [{c, t, h, f, e,
+  b, tp}]}`, aparte de `clientes` (la cartera no lo baja), con su regla en Firebase (REGLAS-FIREBASE.txt). Lo que lee
+  el lector se empata como secuencia con lo guardado: lo de siempre (abre el chat y ve lo último), lo de más arriba
+  (subió en el chat), y sin empate por fecha o al final lo que no esté. Dos «Ok» del mismo minuto siguen siendo dos;
+  un editado cambia su texto, un borrado se marca, una fecha que faltaba se completa. Hasta 100 mensajes y nada con
+  fecha de hace más de 90 días. Sin nada nuevo no se escribe. Solo se escribe sobre una lectura buena de Firebase: si
+  no se pudo leer (sin señal, sin la regla), lo nuevo queda en el teléfono y no se pisa lo de allá.
+- **La IA** (`MensajeNativo.conConversacion`, `conversacionDe` y `suRespuesta` en prompt-maestro.mjs): el cobro a un
+  cliente lleva `crudo.conversacion` con los últimos 20 (espera a Firebase hasta 2.5 s; con caché, al instante). El
+  prompt maestro, solo si viene: la sección LA CONVERSACIÓN (responder a lo último que dijo, partir de lo que dijo que
+  paga, no repetirle tu último si no contestó, no copiarle sus palabras ni decir que revisaste su chat, la fecha no
+  segura); en los DATOS, «Su respuesta» (contestó o no tu último mensaje y cuándo: lo calcula JS) y la CONVERSACIÓN
+  aislada como contenido no confiable. TU MENSAJE ANTERIOR es el último que de verdad enviaste, y los tres últimos
+  cuentan para «ya se lo dijiste igual». En el diagnóstico, «Conversación: N mensajes · …».
+- **«Negociar»** (`MensajeNativo.llenarNegociar`): con la caja vacía, lo que el cliente escribió después de tu último
+  mensaje (`ConversacionGuardada.loQueContesto`); lo que ya escribió el gestor no se toca.
+- **La ficha** (`FichaWhatsAppGala`): «Conversación en WhatsApp» con lo guardado (los últimos 20), el problema si no se
+  pudo leer o guardar, y la última lectura; «Copiar lo leído» (si la última fue de su chat) y «Borrar lo guardado»
+  (dos toques). Sin nada guardado ni leído de ese cliente, la tarjeta no sale (un problema solo no la saca: los
+  gestores que no usan el lector la verían en todas las fichas).
+
+**Interruptor:** `Gala.LECTOR_WHATSAPP` en false = ni lee, ni guarda, ni manda la conversación; la ficha, la hoja y el
+prompt quedan como en la v522.
+
+**Cómo se comprueba:** `ConversacionGuardadaTest` (nueva, 14 pruebas): la primera vez, abrir otra vez sin duplicar ni
+escribir, lo nuevo al final, dos «Ok» del mismo minuto, editado y borrado, la fecha que se completa, lo de más arriba,
+sin empate por fecha, 100 y 90 días, Firebase de ida y vuelta (lista o mapa de índices, lo roto se salta), los 20 para
+la IA, lo que va a «Negociar», el recorte con «…» y la tarjeta de la ficha. `ConversacionWhatsAppTest` en verde.
+`herramientas/prompt-maestro.mjs` (137): la conversación limpia, SU RESPUESTA, la sección y la CONVERSACIÓN aislada solo
+con ella, TU MENSAJE ANTERIOR real y que el prompt con conversación no escriba frases que caza la revisión.
+`compilar-local.py` completo.

@@ -430,7 +430,8 @@ nuevos y su zona: `herramientas/archivos-del-banco.md`.**
 - **«No contesta» solo si lo dice su nota (Angel, v467).** La app casi nunca sabe si el cliente
   contestó (solo con Negociar, cuando se pega su respuesta): contar los mensajes de la memoria no
   basta para decirle al modelo que no contesta. El segundo mensaje del día (20 min) sí sale de la
-  memoria.
+  memoria. **v524:** con la conversación que guardó el lector de WhatsApp, sí se sabe: SU RESPUESTA
+  (contestó o no tu último mensaje, y cuándo) la calcula JS en el prompt maestro.
 - **El cierre ofrece pasar, no lo anuncia (Angel, v477):** «lo único que no quiero es que siempre
   diga "paso personalmente a su domicilio"». Lo que pide termina en su pago; la visita va una vez, al
   final y antes de la despedida, como oferta con condición y con sus palabras («Si requiere o está en
@@ -536,8 +537,10 @@ diseño en Figma: `https://www.figma.com/design/dn9JYPgwRKATf1YM7HDQ7p`.
   Bluebird; solo lee, nunca toca, escribe ni desliza; solo el chat que la app acaba de abrir desde el botón
   de WhatsApp de un cliente (10 min; nunca referencias) y solo si el título del chat es el de ese cliente;
   quién escribió, por el lado de la burbuja **y** las palomitas (si no coinciden, se descarta); el día por la
-  etiqueta de WhatsApp, sin inventarlo. Paso 1 (v523): solo se enseña en la ficha. Paso 2: se guarda en
-  `conversaciones/<cliente>` (aparte de la cartera) y lo recibe la IA.
+  etiqueta de WhatsApp, sin inventarlo. Paso 1 (v523): solo se enseña en la ficha. **Paso 2 (v524):** se
+  junta sin duplicar en `conversaciones/<cliente>` (aparte de la cartera, con su regla en Firebase; hasta 100
+  mensajes o 90 días); la ficha lo enseña con «Borrar lo guardado»; «Negociar» se llena con lo que contestó;
+  la IA recibe los últimos 20, aislados, con SU RESPUESTA calculada por JS (si contestó y cuándo).
 
 ---
 
