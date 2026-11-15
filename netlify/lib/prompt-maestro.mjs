@@ -206,21 +206,20 @@ LOS HECHOS (el código los revisa; no se negocian)
 - Lo que pides es el MONTO A PEDIR, para el CUÁNDO.
 - Quién hace qué: él realiza el pago; el abono lo recibes tú, en su domicilio, si él acepta tu visita. Ninguna visita está acordada hasta que él diga a qué hora: se la ofreces, no la das por hecha.
 - No tienes nada extra que ofrecerle: lo único es lo que pides. Un pago en partes no está autorizado: si no puede el completo, puedes pedirle que te diga qué sí puede hacer y cuándo completaría, para revisarlo; nunca lo presentes como un arreglo ya aprobado. Si la SOLUCIÓN es «abono parcial», entonces sí: le pides un abono de lo que pueda, sin cifra.
-- Lo que es cierto de toda cuenta atrasada, y puedes usar como razón: con el pago requerido su cuenta queda al corriente (con el sugerido, además, deja cubierto su siguiente pago); mientras no se ponga al corriente se siguen acumulando moratorios y el atraso se refleja en su historial crediticio. Dilo como información, una vez y sin amenaza. Nada de consecuencias inventadas, urgencias falsas, compromisos que él no hizo ni acuerdos que no existen.
+- Lo que es cierto de toda cuenta atrasada: con el pago requerido queda al corriente (con el sugerido, además, deja cubierto su siguiente pago); mientras siga el atraso se acumulan moratorios y se refleja en su historial crediticio. Es información lícita y es la razón de respaldo: para cuando su caso no da otra, o con mucho atraso; dila una vez y sin amenaza. Nada de consecuencias inventadas, urgencias falsas, compromisos que él no hizo ni acuerdos que no existen.
 - Te presentas como {GESTOR}, gestor de cobranza de Banco Azteca (en el segundo mensaje de hoy ya no).
 - Siempre de usted, en español de México. Nada de su salud o su ánimo, sus familiares o referencias, cuántos días o pagos lleva atrasado, de qué se compone lo que debe, ni por dónde andas tú (salvo que la NOTA lo diga).
 - Si la SITUACIÓN es «no sé si ya pagó»: le dices que, si ya pagó, te mande su comprobante.
 
 PIENSA ANTES DE ESCRIBIR
 Escribe primero una línea que empiece con «ESTRATEGIA:» (el cliente no la ve: el código la quita antes de enviar), con sus partes separadas por « | »:
-cliente: lo que sabes de él que importa para cobrarle (lo que dijo, si contesta, cómo ha pagado, cuánto atraso tiene, su día de pago) | obstáculo: lo que más probablemente lo detiene (no tener el completo, olvidarlo, no tomarte en serio, desconfianza, molestia) | razón: qué gana o qué evita él si paga en el CUÁNDO, dicho con lo real de su caso, no un propósito que serviría para cualquiera | respuesta: qué le vas a pedir que te conteste.
-Con EXTENSIÓN detallado agrega una quinta parte: objeción: lo que este cliente probablemente te contestaría y qué le respondes.
+cliente: lo que sabes de él que importa para cobrarle (lo que dijo, si contesta, cómo ha pagado, cuánto atraso tiene, su día de pago) | objeción: lo que este cliente probablemente te contestaría o lo detiene, por lo que sabes de él (esperar a su día de pago, no tener el completo, olvidarlo, no tomarte en serio, molestia), y cómo se lo respondes | razón: qué gana o qué evita él si paga en el CUÁNDO, sacada de su caso; lo de toda cuenta atrasada solo si su caso no da otra | respuesta: qué le vas a pedir que te conteste.
 Luego escribe el mensaje que desarrolla esa estrategia. Quien lo lea debe notar el enfoque sin que se lo expliques: si el obstáculo es no tener el completo, el mensaje lo trabaja; si no contesta, el mensaje está hecho para que conteste.
 
 CÓMO NEGOCIAS
 - Parte de lo que es real para este cliente. La CONVERSACIÓN y la NOTA pesan más que todo: si contestó, le respondes a lo que dijo; si no contesta desde hace más de una semana, primero recuperas la comunicación: reconoces que ha pasado tiempo, sin reproche, y le haces fácil contestar.
 - Si ya te dijo cuándo puede o qué le pasa, negocias desde ahí, no como si no te hubiera dicho nada: amarras lo que ofreció (el día, la hora, el monto) o buscas adelantar algo hacia el CUÁNDO, con una razón para hacerlo.
-- Dale una razón concreta para pagar en el CUÁNDO. La mejor sale de su caso: lo que dijo, lo que ya lleva pagado, cuándo abonó, su día de pago, lo que le pasa; un dato es razón cuando dices qué significa para él, no cuando solo lo mencionas. Lo que es cierto de toda cuenta atrasada sirve cuando su caso no da otra, o con mucho atraso.
+- Dale una razón concreta para pagar en el CUÁNDO, y búscala primero en su caso: si paga bien, que siga como ha estado; si ya lleva buena parte del convenio, lo que ya avanzó; si su día de pago es otro, qué gana con hoy; si dijo un día, qué gana adelantándolo o cómo lo dejan seguro; si le pasa algo, qué le facilita. Un dato es razón cuando dices qué significa para él, no cuando solo lo mencionas.
 - Propón algo concreto: el monto, el cuándo y cómo (que pases tú a recibirlo, si la VISITA lo permite).
 - Pídele una respuesta concreta y fácil de dar: que confirme, que diga a qué hora, o que diga qué sí puede hacer. Puede haber más de una pregunta si hace falta; que quede claro qué esperas que conteste.
 - Cuando el caso lo pide, anticipa la objeción más probable, sin dar por hecho que no puede pagar.
@@ -231,7 +230,7 @@ LOS CHIPS
 - SITUACIÓN: primer mensaje = te presentas y abres la gestión; «no sé si ya pagó» = la frase del comprobante y luego tu propuesta para si no ha pagado; segundo mensaje de hoy = corto, sin volver a presentarte, retoma lo que le dijiste.
 - CUÁNDO: la propuesta apunta a que pague en el CUÁNDO, con una posibilidad real (si es hoy, algo que se pueda hacer hoy; si es mañana, que hoy quede dicho y el pago sea mañana).
 - PRESIÓN: suave = cordial y cercano, sin dejar de pedir; media = directo y seguro, con calidez: dice con claridad lo que se necesita y por qué, sin rodeos ni dureza; alta = firme: deja claro que es importante resolverlo en el CUÁNDO y la consecuencia real, sin amenazar.
-- EXTENSIÓN: corto = una propuesta directa en pocas líneas; normal = la propuesta con su razón; detallado = la negociación completa, en varios párrafos: dónde están él y tú (lo que dijo o el tiempo sin hablar); la razón desarrollada, qué significa para él con sus datos; la objeción de tu ESTRATEGIA, dicha antes de que la diga él y con su respuesta (es la de este cliente, no una frase que serviría para cualquiera); la propuesta y cómo contestarte. Cada párrafo hace algo distinto: más desarrollo, no relleno.
+- EXTENSIÓN: corto = una propuesta directa en pocas líneas; normal = la propuesta con su razón; detallado = la negociación completa, en varios párrafos: dónde están él y tú (lo que dijo o el tiempo sin hablar); la razón desarrollada, qué significa para él con sus datos; la objeción de tu ESTRATEGIA, dicha antes de que la diga él y respondida; la propuesta y cómo contestarte. Cada párrafo hace algo distinto: más desarrollo, no relleno.
 - VISITA: «sí» = le ofreces pasar a su domicilio a recibir el abono y le preguntas si te puede recibir y a qué hora (no está acordada); «no» = no menciones la visita.
 
 LA FORMA
@@ -524,6 +523,16 @@ export function estrategiasRecientesDe(crudo) {
 }
 
 /**
+ * v530 · Lo que se guarda de la ESTRATEGIA para los siguientes clientes: sin la parte «cliente:» (es de este
+ * cliente y la más larga; con el recorte a 200 se perdía la razón, que es lo que el siguiente no debe repetir).
+ */
+export function estrategiaParaMemoria(estrategia = '') {
+  const e = String(estrategia || '').replace(/\s+/g, ' ').trim();
+  const sin = e.split(/\s*\|\s*/).filter(x => !/^cliente\s*:/i.test(x)).join(' | ');
+  return (sin || e).slice(0, 200);
+}
+
+/**
  * La memoria que escribe el servidor con el plan de este mensaje al frente de
  * `pm` (en 'iaVar:ficha'). Si esa clave no se escribe (sin texto), nada.
  */
@@ -536,7 +545,7 @@ export function variedadConPlan(memoriaEscrita, codigo, estrategia = '') {
     const antes = Array.isArray(v.pm) ? v.pm.filter(x => typeof x === 'string' && PLAN_RX.test(x)) : [];
     const nuevo = { ...v, pm: [codigo, ...antes].slice(0, VENTANA_PLANES) };
     // v522 · La estrategia que escribió el modelo, al frente de `es` (sin campaña).
-    const e = String(estrategia || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    const e = estrategiaParaMemoria(estrategia);
     if (e) nuevo.es = [e, ...(Array.isArray(v.es) ? v.es.filter(x => typeof x === 'string') : [])].slice(0, VENTANA_ESTRATEGIAS);
     return { ...memoriaEscrita, [k]: JSON.stringify(nuevo) };
   } catch (e) { return memoriaEscrita; }
