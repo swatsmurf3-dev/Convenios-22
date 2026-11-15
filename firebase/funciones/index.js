@@ -37,18 +37,8 @@
 
 import { onRequest } from 'firebase-functions/v2/https';
 
-// v528 · prueba-armar: el MISMO armar-prompt con el esfuerzo de OpenAI y el reloj de prueba, para medir antes de
-// cambiar el de todos (Angel: «Probar low y decidir»). Cada función es su propio servicio de Cloud Run (K_SERVICE):
-// esto solo cambia la de prueba, antes de cargar el handler. Se quita cuando se decida.
-if (process.env.K_SERVICE === 'prueba-armar') {
-  process.env.CONVAU_OPENAI_ESFUERZO = process.env.CONVAU_PRUEBA_ESFUERZO || 'low';
-  process.env.CONVAU_RELOJ_MS = process.env.CONVAU_PRUEBA_RELOJ_MS || '14000';
-}
-// prueba-none: el mismo código nuevo con el esfuerzo y el reloj de siempre (none, 8,5 s), para comparar.
-if (process.env.K_SERVICE === 'prueba-none') {
-  process.env.CONVAU_OPENAI_ESFUERZO = 'none';
-  delete process.env.CONVAU_RELOJ_MS;
-}
+// v528 · Las funciones de prueba (prueba-armar con «low», prueba-none) se usaron para medir y se retiraron:
+// Angel se quedó con «none». Al desplegar con --force, Firebase las borra.
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
@@ -112,8 +102,3 @@ const geminiProxy = deNetlify('gemini-proxy', async () => require('./netlify/fun
 // grupo del nombre; un export llamado 'armar-prompt' no lo encuentra el runtime).
 export const armar = { prompt: armarPrompt };
 export const gemini = { proxy: geminiProxy };
-// v528 · La de prueba (ver arriba); el teléfono no la llama.
-export const prueba = {
-  armar: deNetlify('prueba-armar', () => import('./netlify/functions/armar-prompt.mjs')),
-  none: deNetlify('prueba-none', () => import('./netlify/functions/armar-prompt.mjs')),
-};

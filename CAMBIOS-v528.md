@@ -41,8 +41,9 @@ otro lleva 26 días sin contestar y otro 9 días.
 | none (hoy) | 2.1 a 6.5 s | Lee el contexto: retoma el contacto, usa «le pagan los viernes» y ofrece la salida parcial |
 | low | 4.4 a 9.2 s | Casi lo mismo; la línea ESTRATEGIA un poco más razonada |
 
-**Recomendación: seguir con none.** «low» tarda entre 2 y 3 s más y no cambia el mensaje lo suficiente para eso, ni
-para pedir un APK que espere más. Las funciones `prueba-armar` y `prueba-none` se quitan cuando Angel decida.
+**Decisión: seguir con none** (Angel: «Sí»). «low» tarda entre 2 y 3 s más y no cambia el mensaje lo suficiente para
+eso, ni para pedir un APK que espere más. Las funciones `prueba-armar` y `prueba-none` se retiraron en este mismo
+merge: al desplegar con `--force`, Firebase las borra.
 
 ## Cómo se comprobó
 
@@ -63,7 +64,7 @@ para pedir un APK que espere más. Las funciones `prueba-armar` y `prueba-none` 
 | `netlify/lib/prompt-maestro.mjs` | CÓMO NEGOCIAS (relación, argumento, propuesta, salida autorizada); sin H ni M; sin palabras; sin razón rotada; CÓMO SE VE sin campaña; ESTRATEGIA más completa; recuperar el contacto en LA CONVERSACIÓN |
 | `www/ia-guardrail.js` | Sin contar emojis ni palabras; sin marcar la salida parcial; la línea del monto con emoji solo con campaña; cuatro marcas nuevas |
 | `netlify/functions/armar-prompt.mjs` | `CONVAU_RELOJ_MS` (de 5 a 25 s; sin ella, 8,5 s) |
-| `firebase/funciones/index.js` | `prueba-armar` (low, 14 s) y `prueba-none` para comparar |
+| `firebase/funciones/index.js` | `prueba-armar` (low, 14 s) y `prueba-none` para comparar; retiradas al decidir |
 | `.github/workflows/deploy-firebase.yml` | «solo» al correrlo a mano: despliega una función sin tocar las del teléfono |
 | `herramientas/armar-firebase.mjs` | Pasa `CONVAU_RELOJ_MS` y las de prueba |
 | `herramientas/prompt-maestro.mjs` | Sus pruebas |
