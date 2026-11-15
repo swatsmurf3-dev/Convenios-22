@@ -36,6 +36,14 @@
 // · maxInstances 10: tope de gasto si algo se descontrola.
 
 import { onRequest } from 'firebase-functions/v2/https';
+
+// v528 · prueba-armar: el MISMO armar-prompt con el esfuerzo de OpenAI y el reloj de prueba, para medir antes de
+// cambiar el de todos (Angel: «Probar low y decidir»). Cada función es su propio servicio de Cloud Run (K_SERVICE):
+// esto solo cambia la de prueba, antes de cargar el handler. Se quita cuando se decida.
+if (process.env.K_SERVICE === 'prueba-armar') {
+  process.env.CONVAU_OPENAI_ESFUERZO = process.env.CONVAU_PRUEBA_ESFUERZO || 'low';
+  process.env.CONVAU_RELOJ_MS = process.env.CONVAU_PRUEBA_RELOJ_MS || '14000';
+}
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
@@ -99,3 +107,5 @@ const geminiProxy = deNetlify('gemini-proxy', async () => require('./netlify/fun
 // grupo del nombre; un export llamado 'armar-prompt' no lo encuentra el runtime).
 export const armar = { prompt: armarPrompt };
 export const gemini = { proxy: geminiProxy };
+// v528 · La de prueba (ver arriba); el teléfono no la llama.
+export const prueba = { armar: deNetlify('prueba-armar', () => import('./netlify/functions/armar-prompt.mjs')) };

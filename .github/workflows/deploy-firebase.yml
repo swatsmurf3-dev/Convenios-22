@@ -30,6 +30,11 @@ on:
       - 'herramientas/armar-firebase.mjs'
       - '.github/workflows/deploy-firebase.yml'
   workflow_dispatch:
+    inputs:
+      solo:
+        description: 'Solo esta función (por ejemplo prueba-armar). Vacío = todas.'
+        required: false
+        default: ''
 
 concurrency:
   group: deploy-firebase
@@ -117,15 +122,29 @@ jobs:
 
       - name: Desplegar
         working-directory: firebase
-        run: npx --yes firebase-tools@15.33.0 deploy --only functions --project "$PROYECTO" --non-interactive --force
+        env:
+          SOLO: ${{ inputs.solo }}
+        run: |
+          # v528: «solo» despliega una función (la de prueba) sin tocar las que usa el teléfono.
+          ONLY=functions
+          if [ -n "$SOLO" ]; then
+            if ! echo "$SOLO" | grep -Eq '^[a-z][a-z-]{0,40}$'; then echo "::error::«solo» no es un nombre de función: $SOLO"; exit 1; fi
+            ONLY="functions:convau:$SOLO"
+          fi
+          echo "desplegando: $ONLY"
+          npx --yes firebase-tools@15.33.0 deploy --only "$ONLY" --project "$PROYECTO" --non-interactive --force
 
       - name: Probar en vivo
+        env:
+          SOLO: ${{ inputs.solo }}
         run: |
           B=https://us-central1-$PROYECTO.cloudfunctions.net
           sleep 10
-          c=$(curl -s -o /dev/null -w '%{http_code}' -X OPTIONS "$B/armar-prompt")
-          echo "OPTIONS armar-prompt: HTTP $c"
-          r=$(curl -s -X POST "$B/armar-prompt" -H 'Content-Type: application/json' -d '{"tipo":"escaneo","cual":"alta","cliente":{}}' -w '\nHTTP %{http_code}')
+          FN=${SOLO:-armar-prompt}
+          case "$FN" in gemini-proxy) FN=armar-prompt ;; esac
+          c=$(curl -s -o /dev/null -w '%{http_code}' -X OPTIONS "$B/$FN")
+          echo "OPTIONS $FN: HTTP $c"
+          r=$(curl -s -X POST "$B/$FN" -H 'Content-Type: application/json' -d '{"tipo":"escaneo","cual":"alta","cliente":{}}' -w '\nHTTP %{http_code}')
           echo "$r" | tail -1
           if [ "$c" != "204" ] || ! echo "$r" | grep -q '"prompt"'; then
             echo "::error::Se desplego pero armar-prompt no contesta como debe (OPTIONS $c). La app sigue con Netlify de respaldo. Revisar en la consola de Firebase: Functions, Registros."

@@ -893,7 +893,13 @@ export function armarSms(entrada) {
 // Un solo número para el reloj propio y para el presupuesto del modo
 // final: si uno cambiara sin el otro, la segunda vuelta calcularía lo que
 // le queda contra un tope que ya no es el de la función.
-const RELOJ_GEMINI_MS = 8500;
+// v528 · El reloj se puede alargar en Firebase (60 s de tope) con CONVAU_RELOJ_MS, entre 5 y 25 s; sin ella,
+// o fuera de ese rango, los 8,5 s de siempre (Netlify corta a los 10). Lo usa la función de prueba
+// prueba-armar (firebase/funciones/index.js) para medir el esfuerzo «low» de OpenAI.
+const RELOJ_GEMINI_MS = (() => {
+  const n = Number(process.env.CONVAU_RELOJ_MS);
+  return n >= 5000 && n <= 25000 ? n : 8500;
+})();
 
 // v526 · Las funciones se mudaron a Firebase (convenios-514814) y Netlify queda de respaldo del
 // teléfono. En Firebase (Cloud Run pone K_SERVICE) el diagnóstico lo dice en su última línea,

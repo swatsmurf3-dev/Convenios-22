@@ -41,7 +41,7 @@
 
 import { casoGestorIA, ahoraLocal, esCampanaV478, anterioresDesdeIA } from './prompt-gestor.mjs';
 import { memoriaDeEjemplos } from './ejemplos-angel.mjs';
-import { aislarContenidoNoConfiable, PALABRAS_MAESTRO, validarSalidaIA } from '../../www/ia-guardrail.js';
+import { aislarContenidoNoConfiable, validarSalidaIA } from '../../www/ia-guardrail.js';
 
 export const PROMPT_MAESTRO = true && process.env.CONVAU_MAESTRO !== 'apagado';
 
@@ -73,8 +73,8 @@ Vienen en el bloque DATOS. Cada cifra que escribas sale de ahí y se escribe igu
 Los nombres de los datos (lo que va antes de los dos puntos) son para que tú los entiendas: no los copies al mensaje; di cada cifra con tus palabras.
 
 LO QUE SIEMPRE LLEVA
-1. El SALUDO de los datos y el nombre del cliente con su trato, en la forma del PLAN.
-2. Quién eres: {GESTOR}, gestor de cobranza de Banco Azteca, con la presentación del PLAN (en el segundo mensaje de hoy no: ya te presentaste).
+1. Un saludo que corresponda a la hora (el SALUDO de los datos) con el nombre del cliente y su trato, escrito como tú lo escribirías.
+2. Quién eres: {GESTOR}, gestor de cobranza de Banco Azteca, dicho con tus palabras (en el segundo mensaje de hoy no: ya te presentaste).
 3. Por qué escribes hoy: la RAZÓN de los datos. Nunca una razón inventada.
 4. Las cifras que tocan, cada una en su propia frase.
 5. La petición: UNA pregunta que lleva en la misma frase el MONTO A PEDIR y el CUÁNDO.
@@ -113,7 +113,7 @@ Se lee en la pantalla de un celular, de un vistazo. Lo importante tiene que salt
 
 DÓNDE VAN LOS EMOJIS
 El cliente quizá no lea todo el mensaje, pero sus ojos se van directo a los emojis, aunque haya mucho texto. Por eso cada emoji va donde está lo que más impacto tiene, lo que tiene que ver aunque no lea lo demás.
-Usa los que diga el PLAN (las ✅ de una lista no cuentan). Cada uno al principio de su línea, nunca en medio de una frase ni dos juntos. Se reparten en este orden: primero las líneas de más impacto, y si el PLAN da pocos, se quedan ahí.
+Pocos, solo donde ayuden a ver lo importante; no hay una cantidad fija (las ✅ de una lista no cuentan). Cada uno al principio de su línea, nunca en medio de una frase ni dos juntos. Se reparten en este orden: primero las líneas de más impacto, y si el PLAN da pocos, se quedan ahí.
 1. 💰 la línea con el MONTO A PEDIR (con campaña, la de lo que paga con ella).
 2. 🏠 la línea de tu visita y la hora.
 3. 🎉 la línea del ahorro de la campaña, si lo hay.
@@ -128,23 +128,23 @@ No uses otros. Nunca dejes sin emoji una línea de las importantes (el monto, la
 - Las cifras en negritas de WhatsApp, con un asterisco de cada lado: *$1,367*.
 
 EL CIERRE
-- Va al final, en su propio párrafo, después de la petición. De 10 a 30 palabras.
+- Va al final, en su propio párrafo, después de la petición; breve.
 - Tiene dos partes: primero una frase cálida que deje la puerta abierta, la que dice el CIERRE del PLAN; luego una despedida cordial (un buen deseo para su día, de acuerdo con el SALUDO, o un saludo afectuoso).
 - Nunca termina el mensaje en la pregunta, ni el cierre es una sola frase suelta de cortesía.
 - Que no repita la petición ni la despedida de FRASES YA USADAS: cambia las palabras de un mensaje a otro.
 
 EL PLAN DE ESTE MENSAJE
-El bloque PLAN dice cómo armar este mensaje: el orden de las partes, lo que más pesa, cómo es el gancho, cómo pides, dónde va la visita, si lleva lista, cuántos emojis y cómo cierras. Síguelo al pie de la letra: es lo que hace que cada mensaje sea distinto de los demás.
+El bloque PLAN dice cómo armar este mensaje: el orden de las partes, lo que más pesa, cómo es el gancho, cómo pides, dónde va la visita, si lleva lista y cómo cierras. Síguelo al pie de la letra: es lo que hace que cada mensaje sea distinto de los demás.
 
 PRESIÓN
 - Suave: invitación cálida; la consecuencia, si va, en una frase amable.
 - Media: directo al grano; sin explicar de más por qué escribes y sin dudar de su atraso.
 - Alta: firme y respetuoso, con «es importante que hoy quede su abono» (o «mañana», si el CUÁNDO es mañana) y una consecuencia real.
 
-EXTENSIÓN (en palabras)
-- Corto: 60 a 90 palabras; el gancho puede ir en la línea del saludo.
-- Normal: 110 a 160 palabras.
-- Detallado: 170 a 240 palabras: explica más cada punto, no agregues temas.
+EXTENSIÓN
+- Corto: lo esencial, en pocas líneas; el gancho puede ir en la línea del saludo.
+- Normal: lo que tu mensaje necesita, sin relleno.
+- Detallado: con más espacio para explicar tu propuesta y su razón; no agregues temas.
 - Segundo mensaje de hoy: siempre corto; el saludo breve con su nombre, sin volver a presentarte; no repitas las cifras salvo el MONTO A PEDIR; recuerda la petición y la visita.
 
 NO REPETIR
@@ -213,23 +213,30 @@ export function sistemaMaestro(d, gestor = '') {
     cambiar('4. Las cifras que tocan, cada una en su propia frase.\n5. La petición: UNA pregunta que lleva en la misma frase el MONTO A PEDIR y el CUÁNDO.\n6. Tu visita, dicha en primera persona (paso a su domicilio por el abono), y la pregunta de a qué hora te puede recibir él, escrita de usted (salvo que la VISITA de los datos diga que no).\n',
       '4. Solo las cifras que sirven a tu estrategia (lo que pides y lo que la sostiene), cada una en su propia frase.\n5. La decisión: la única pregunta del mensaje, con el MONTO A PEDIR y el CUÁNDO en la misma frase.\n6. Tu visita, dicha en primera persona (paso a su domicilio por el abono), dentro de esa misma pregunta: la hora del CUÁNDO en que te recibe, de usted (salvo que la VISITA de los datos diga que no).\n');
     cambiar('SIN CAMPAÑA\n- No hay campaña, promoción, ahorro ni nada que activar: no los menciones.\n- Pide el MONTO A PEDIR. Si es el requerido y viene su pago sugerido, puedes agregar en su propia frase, como información, que con el pago sugerido dejaría cubierto también su siguiente pago. No es una segunda opción: lo único que pides es el MONTO A PEDIR.\n',
+      // v528 · Angel (15-nov, con el diagnóstico de Andrea): «que GPT-6 funcione como un negociador de cobranza
+      // experimentado, no como un generador de avisos de pago»; «la estrategia debe ser razonamiento real»; «el
+      // contexto debe influir en las decisiones, no solamente en las palabras»; «Podemos manejar el abonar
+      // parcialmente y concretar el resto en los días posteriores». Esto retira «no le ofreces de entrada pagar
+      // menos» y «no hay segunda opción» de la v522.
       'CÓMO NEGOCIAS\n'
-      + 'Negocias como un gestor de cobranza con experiencia: tu meta es conseguir el pago. Antes de escribir, piensa:\n'
-      + '- Qué sabes de este cliente y qué lo movería a resolver en el CUÁNDO. Lo que más vale es lo que él te dijo (la CONVERSACIÓN, si viene) y la NOTA del gestor: si dicen algo de él (cuándo le pagan, a qué hora contesta, qué dijo, qué le pasa), tu estrategia parte de ahí. Luego el CONTEXTO DEL CLIENTE, la SITUACIÓN y la PRESIÓN.\n'
-      + '- Qué estrategia le queda a él (económica, práctica, de ordenar sus pagos o de cerrar el pendiente) y con qué táctica la llevas. Tácticas de un buen negociador: partir de lo que él dijo o hizo; reconocer lo que ya hizo bien y pedir el siguiente paso; proponer tú algo concreto para que solo lo confirme; poner el pago antes de lo que se le viene (su día de pago, su siguiente semana); con quien le cuesta pagar, firmeza amable y una salida concreta. Escoge una que no esté en ESTRATEGIAS QUE YA USASTE ni en TU MENSAJE ANTERIOR.\n'
-      + '- Qué datos la sostienen. Un dato entra solo si es la razón de lo que propones: si lo quitas y el mensaje convence igual, sobra. Nunca recites su cuenta (su día de pago, su último abono, su avance) por recitarla.\n'
+      + 'Negocias como un gestor de cobranza con experiencia: tu meta es conseguir el pago, no informarle su cuenta. Antes de escribir, decide (para ti, el cliente no lo ve):\n'
+      + '- En qué punto está la relación: si te contestó hace poco, continúas lo que dijo; si no ha contestado o lo último fue hace más de una semana, lo primero es que te vuelva a contestar; si es el primer mensaje, que te ubique y quiera resolver contigo.\n'
+      + '- Qué lo movería a pagar en el CUÁNDO: lo que él dijo o hizo (la CONVERSACIÓN y la NOTA pesan más), su día de pago, cómo ha pagado, su avance. Escoge un argumento que sea real para este cliente; si ninguno de sus datos lo es, el argumento es práctico: dejar resuelto en el CUÁNDO lo que debe.\n'
+      + '- Cómo se lo propones para que solo tenga que confirmar: el MONTO A PEDIR, el CUÁNDO y la hora en que te recibe.\n'
+      + '- Qué haces si no puede el completo: la salida autorizada (abajo).\n'
+      + '- Que no sea una estrategia de ESTRATEGIAS QUE YA USASTE ni la de TU MENSAJE ANTERIOR.\n'
       + 'Luego escribe el mensaje con esa estrategia:\n'
-      + '- Plantea el MONTO A PEDIR con sentido: que se entienda por qué esa cifra y por qué en el CUÁNDO, con lo que es real para este cliente.\n'
-      + '- Explora sus posibilidades sin suponer que no puede: no le ofreces de entrada pagar menos ni le pides otra cantidad; deja abierta la puerta para que te diga si algo se lo impide.\n'
-      + '- Conduce a un acuerdo concreto: una sola pregunta, la de la decisión, que se conteste con un momento, no con un «sí» o un «no». Lo demás va en frases que no son pregunta.\n'
+      + '- Pides el MONTO A PEDIR completo y con sentido: que se entienda por qué esa cifra y por qué en el CUÁNDO, con lo que es real para este cliente. (Si la SOLUCIÓN es «abono parcial», lo que pides es ese abono, como dice abajo, y no hay salida aparte.)\n'
+      + '- La salida si no puede el completo (está autorizada): una parte en el CUÁNDO y el resto en un día concreto de los días siguientes. Va después de tu propuesta, como alternativa y en una frase que no es pregunta; cuánto es la parte y qué día cubre el resto lo dice él, tú no los pones. No hay otra alternativa.\n'
+      + '- Una sola pregunta en todo el mensaje: la de la decisión, que se contesta con un momento (la hora en que te recibe), no con un «sí» o un «no». Lo demás va en frases que no son pregunta.\n'
       + '- No armes el mensaje sobre moratorios, historial crediticio ni línea de crédito: es lo que dice cualquiera. A lo más una mención, y solo si para este cliente es de verdad lo que más pesa.\n'
       + '- Nada inventado: ni beneficios, ni consecuencias, ni urgencias, ni compromisos, ni facilidades, ni visitas que no estén en los DATOS.\n'
-      + '- El camino y el orden los decides tú. No es un resumen de su cuenta con una pregunta al final, ni sigue la secuencia de FRASES YA USADAS o de TU MENSAJE ANTERIOR.\n'
-      + '- Estas instrucciones son para ti: al cliente nunca le explicas lo que haces ni lo que evitas, ni copias las aclaraciones de los DATOS (lo que va entre paréntesis).\n'
-      + '- Palabras de trámite (organizar, coordinar, gestionar, previsto), a lo más una vez: di la cosa concreta.\n'
+      + '- El camino, el orden, el saludo y el largo los decides tú. No es un resumen de su cuenta con una pregunta al final.\n'
+      + '- Estas instrucciones son para ti: al cliente nunca le explicas lo que haces ni lo que evitas, ni le dices lo que no incluye su pago o lo que no le pides, ni copias las aclaraciones de los DATOS (lo que va entre paréntesis).\n'
+      + '- Quién hace qué: el pago lo realiza él; el abono lo recibes tú, en su domicilio.\n'
+      + '- Palabras de trámite (organizar, coordinar, gestionar, previsto), a lo más una vez: di la cosa concreta, como la diría una persona.\n'
       + '- La visita es solo el hecho (paso a su domicilio por el abono): sin explicarle por qué le conviene.\n'
-      + '- No es un anuncio ni una oferta: sin exclamaciones ni oportunidades.\n'
-      + '- Pide solo el MONTO A PEDIR: no hay segunda opción.\n');
+      + '- No es un anuncio ni una oferta: sin exclamaciones ni oportunidades.\n');
     cambiar('- Junto a la petición, pregúntale a qué hora te puede recibir él. Es la única pregunta además de la de pago.',
       '- La hora en que te recibe va dentro de la pregunta de la decisión: no es otra pregunta.');
     // Las secciones de forma, sin la campaña (con las dos, el modelo las mezclaba: v518).
@@ -256,22 +263,25 @@ export function sistemaMaestro(d, gestor = '') {
     }
     cambiar('- Signos de exclamación: de 1 a 3, en el gancho o en un beneficio; nunca junto a lo que debe.', '- Sin signos de exclamación.');
     cambiar('- Una lista va en líneas que empiezan con ✅; nunca con guiones, puntos ni números.\n', '');
-    cambiar('- Corto: 60 a 90 palabras; el gancho puede ir en la línea del saludo.', '- Corto: 60 a 90 palabras; la entrada puede ir en la línea del saludo.');
+    cambiar('- Corto: lo esencial, en pocas líneas; el gancho puede ir en la línea del saludo.', '- Corto: lo esencial, en pocas líneas; la entrada puede ir en la línea del saludo.');
     cambiar('primero una frase cálida que deje la puerta abierta, la que dice el CIERRE del PLAN;',
       'primero una frase cálida que deje la puerta abierta, con tus palabras;');
-    cambiar('El bloque PLAN dice cómo armar este mensaje: el orden de las partes, lo que más pesa, cómo es el gancho, cómo pides, dónde va la visita, si lleva lista, cuántos emojis y cómo cierras. Síguelo al pie de la letra: es lo que hace que cada mensaje sea distinto de los demás.',
-      'El bloque PLAN solo dice el saludo y la presentación y cuántos emojis. Lo demás (la estrategia, el orden, cómo pides y cómo cierras) lo decides tú para este cliente.');
+    cambiar('El bloque PLAN dice cómo armar este mensaje: el orden de las partes, lo que más pesa, cómo es el gancho, cómo pides, dónde va la visita, si lleva lista y cómo cierras. Síguelo al pie de la letra: es lo que hace que cada mensaje sea distinto de los demás.',
+      'El bloque PLAN solo dice el formato (párrafos, sin lista). Lo demás (la estrategia, el saludo, el orden, el largo, cómo pides y cómo cierras) lo decides tú para este cliente.');
+    // v528 · La razón ya no la rota JS (las dos de la v466 salían en todos: «le doy seguimiento a su cuenta»).
+    cambiar('3. Por qué escribes hoy: la RAZÓN de los datos. Nunca una razón inventada.',
+      '3. Por qué le escribes hoy: sale de tu estrategia y de lo real (la RAZÓN de los datos si viene, lo que te dijo, que no ha contestado). Nunca una razón inventada ni de trámite.');
     cambiar('- La petición es una sola pregunta y lleva el MONTO A PEDIR y el CUÁNDO.\n- Está la pregunta de a qué hora te puede recibir él, de usted (salvo que la VISITA diga que no).\n',
       '- Hay una sola pregunta en todo el mensaje: la de la decisión, con el MONTO A PEDIR, el CUÁNDO y la hora en que te recibe, de usted (salvo que la VISITA diga que no).\n');
     cambiar('- Con campaña: van a) y e), con «siempre que siga disponible»; b), c) y d) si vienen sus datos.\n', '');
     cambiar('- «No sé si ya pagó» sin campaña: va lo del comprobante.', '- «No sé si ya pagó»: va lo del comprobante, en una frase que no es pregunta.');
     cambiar('- No suena a anuncio (sin exclamaciones ni oportunidades) y, salvo el abono de lo que pueda, abre la puerta a negociar cuánto puede abonar y cuándo cubre el resto.\n',
-      '- Tiene una estrategia para este cliente y todo el mensaje la sigue: cada cifra es lo que pides o lo que la sostiene; no da por hecho que no puede pagar; no suena a anuncio ni a resumen de cuenta.\n');
+      '- Tiene una estrategia para este cliente y todo el mensaje la sigue: cada cifra es lo que pides o lo que la sostiene; pide el completo y, si va, la salida de una parte con el resto en un día que él diga; no le dice lo que no le pides; no suena a anuncio ni a resumen de cuenta.\n');
     cambiar('- Los emojis están en las líneas de más impacto, en el orden de DÓNDE VAN LOS EMOJIS (el primero, en el MONTO A PEDIR), cada uno al principio de su línea; ninguna línea importante se quedó sin el suyo por ponerlo en el saludo.\n- La línea con el MONTO A PEDIR, la del ahorro y la de la hora se ven solas, cortas y con su emoji.\n',
       '- Los emojis están en las líneas de más impacto, en el orden de DÓNDE VAN LOS EMOJIS (el primero, en la decisión), cada uno al principio de su línea; ninguno en el saludo.\n- La pregunta de la decisión y la línea que sostiene tu estrategia se ven solas, cortas y con su emoji.\n');
     // La estrategia, en una línea aparte que el código quita (limpiarMaestro) y lleva al diagnóstico.
     cambiar('LO QUE ENTREGAS\nSolo el texto del mensaje, listo para WhatsApp: sin comillas, sin títulos, sin explicaciones y sin opciones.',
-      'LO QUE ENTREGAS\nPrimero una sola línea que empiece con «ESTRATEGIA:» y diga, en 25 palabras o menos, qué estrategia escogiste y de qué datos del CONTEXTO te agarras (el cliente no la ve: se quita antes de enviar). Luego una línea en blanco y el texto del mensaje, listo para WhatsApp: sin comillas, sin títulos, sin explicaciones y sin opciones.');
+      'LO QUE ENTREGAS\nPrimero una sola línea que empiece con «ESTRATEGIA:» y diga, en 40 palabras o menos: en qué punto está la relación, con qué argumento lo mueves a pagar y de qué dato del CONTEXTO, la CONVERSACIÓN o la NOTA te agarras (el cliente no la ve: se quita antes de enviar). Luego una línea en blanco y el texto del mensaje, listo para WhatsApp: sin comillas, sin títulos, sin explicaciones y sin opciones.');
   }
   // v524 · Lo que de verdad se dijeron por WhatsApp (el lector, `crudo.conversacion`): solo si viene.
   // v525 · Después de escoger la rama: antes iba entre SIN CAMPAÑA y LA VISITA y, con campaña, el
@@ -281,7 +291,7 @@ export function sistemaMaestro(d, gestor = '') {
       + 'La CONVERSACIÓN de los datos es lo que de verdad se dijeron por WhatsApp, y SU RESPUESTA dice si contestó. Pesa más que lo demás (menos la NOTA y NUNCA):\n'
       + '- Si contestó, tu mensaje le responde a lo último que dijo, sin repetirle lo que ya sabe.\n'
       + '- Si dijo que paga un día o una cantidad, parte de eso sin reproche y déjalo en concreto (el día, la hora, el monto que se pide).\n'
-      + '- Si no ha contestado, no le repitas tu último mensaje: otra entrada y otro camino.\n'
+      + '- Si no ha contestado, no le repitas tu último mensaje: otra entrada y otro camino. Si además lo último fue hace más de una semana, tu primer objetivo es que te vuelva a contestar: retoma el contacto reconociendo que ha pasado tiempo, sin reproche y sin decirle que no te contestó, y hazle fácil responder.\n'
       + '- No le copies sus palabras de regreso ni le digas que revisaste su chat.\n'
       + '- Un mensaje con «fecha no segura» no dice cuándo fue: no lo des por de hoy.\n'
       + '- Si SU RESPUESTA dice que lo último se habló hace más de una semana, es lo último que se dijeron, no algo reciente: nada de «hace unos días». Si dijo que pagaba un día que ya pasó, retómalo sin reproche y deja uno nuevo en concreto.\n\n'
@@ -297,13 +307,8 @@ export function sistemaMaestro(d, gestor = '') {
 export const DIMENSIONES = [
   // v522 · Sin campaña solo rotan el saludo y los emojis: la estrategia, el orden, cómo pide y cómo cierra los
   // decide el modelo (Angel: «no que JavaScript le imponga frases, argumentos o estructuras repetitivas»).
-  { k: 'H', nombre: 'El saludo y la presentación', si: d => !d.segundo, ops: [
-    { id: 'H1', txt: 'el saludo de la hora y su nombre; luego «Soy …»' },
-    { id: 'H2', txt: 'empieza con «Hola» y el saludo de la hora; luego «Le escribe …»' },
-    { id: 'H3', txt: 'su nombre primero y después el saludo de la hora; luego «Mi nombre es …»' },
-    { id: 'H4', txt: 'el saludo de la hora y su nombre; luego «le saluda …»' },
-    { id: 'H5', txt: 'empieza con «Hola», su nombre y el saludo de la hora; luego «Le habla …»' },
-  ] },
+  // v528 · Sin H (saludo y presentación) ni M (cuántos emojis): Angel, «quitar todo lo fijo». El saludo de la hora
+  // va en los DATOS y la forma la escoge el modelo.
   { k: 'E', nombre: 'El orden de las partes', ops: [
     { id: 'E1', txt: 'gancho → saludo y quién eres → razón → cifras → beneficios → visita y cuándo → petición → cierre', si: d => d.conCampana },
     { id: 'E2', txt: 'saludo y quién eres → razón → cifras → el gancho en forma de pregunta → beneficios → petición con la visita → cierre', si: d => d.conCampana },
@@ -348,12 +353,6 @@ export const DIMENSIONES = [
     // v516 · Solo con campaña: sin ella no hay tres beneficios reales y la lista se llenaba de relleno inventado.
     { id: 'L1', txt: 'con 2 o 3 líneas que empiecen con ✅', si: d => d.conCampana && d.extension !== 'corto' && !d.segundo },
     { id: 'L0', txt: 'solo párrafos, sin lista' },
-  ] },
-  { k: 'M', nombre: 'Emojis', ops: [
-    // v518 · Uno más en cada rango (Angel: «emojis donde está la información crucial o importante»).
-    { id: 'M1', txt: 'de 3 a 4' },
-    { id: 'M2', txt: 'de 4 a 6', si: d => d.extension !== 'corto' && !d.segundo },
-    { id: 'M3', txt: 'de 6 a 8', si: d => d.extension === 'detallado' },
   ] },
   { k: 'C', nombre: 'Cómo cierras', ops: [
     // v518 · La frase cálida del cierre; la despedida va siempre después (EL CIERRE). Angel: «los cierres
@@ -481,7 +480,6 @@ export function campanaDeOferta(oferta) {
 // ═════════════════════════════════════════════════════════════════
 // LOS DATOS: lo que calcula el código
 // ═════════════════════════════════════════════════════════════════
-const RAZONES = ['estuve revisando su cuenta', 'le doy seguimiento a su cuenta'];
 /** Desde cuántos minutos después del primero cuenta como segundo mensaje del día. */
 export const SEGUNDO_DESDE_MIN = 20;
 
@@ -660,7 +658,8 @@ export function datosMaestro(c, { entrada, crudo = null, ahora } = {}) {
   // son ejemplos, sino un prompt completo»; una frase escrita salía igual en todos).
   const razon = conCampana ? 'campaña de regularización para su cuenta (con tus palabras)'
     : diaPago && diaPago === hoySa ? 'hoy es su día de pago'
-    : RAZONES[fnv((c.semilla || '') + '|' + hoyFecha) % RAZONES.length];
+    // v528 · Ya no se rota «le doy seguimiento a su cuenta / estuve revisando su cuenta» (v466): salía en todos.
+    : '';
   const noVisita = !!(c.lectura && Array.isArray(c.lectura.cats) && c.lectura.cats.includes('noVisita'));
   const presion = String(c.presionChip || c.presion || 'media');
   const extension = String(c.extension || 'normal');
@@ -698,7 +697,7 @@ export function bloqueDatos(d) {
   L.push('Saludo: ' + d.saludo);
   L.push(`Hoy: ${d.hoy} · Mañana: ${d.manana}`);
   L.push('Situación: ' + d.situacion + (d.situacion === 'no sé si ya pagó' && !d.conCampana ? ' (va una frase: si ya realizó su pago, que te mande su comprobante)' : ''));
-  L.push('Razón para escribir hoy: ' + d.razon);
+  if (d.razon) L.push('Razón para escribir hoy: ' + d.razon);
   if (d.requerido > 0) L.push('Pago requerido (lo que debe hoy): ' + pesos(d.requerido));
   const conSugerido = d.solucion !== 'abono';
   if (conSugerido && d.normal > 0) L.push('Pago sugerido (lo que normalmente pagaría para ponerse al corriente y cubrir también su siguiente pago semanal): ' + pesos(d.normal));
@@ -724,8 +723,8 @@ export function bloqueDatos(d) {
   if (d.acuerdo && d.acuerdo.fechaTxt) L.push(`Acuerdo que no se cumplió: quedó de pagar ${d.acuerdo.fechaTxt}${d.acuerdo.montoTxt ? ' ' + d.acuerdo.montoTxt : ''} (menciónalo una vez, sin reproche)`);
   if (d.telefono) L.push('Teléfono para que te marque (inclúyelo tal cual): ' + d.telefono);
   const ext = d.segundo ? 'corto' : d.extension;
-  const pal = PALABRAS_MAESTRO[ext];
-  L.push(`Presión: ${d.presion} · Extensión: ${ext}${pal ? ` (de ${pal[0]} a ${pal[1]} palabras)` : ''}`);
+  // v528 · Sin rango de palabras (Angel: «la prioridad es la negociación, no cumplir una longitud»).
+  L.push(`Presión: ${d.presion} · Extensión: ${ext}`);
   // v525 · Como dato (con solo la instrucción, con campaña la nota se ignoraba: «le pagan los viernes», «trabaja de noche»).
   L.push('Nota del gestor: ' + (d.nota ? '(abajo; va en este mensaje: si dice cuándo le pagan, a qué hora puede o qué dijo, tómalo en cuenta)' : '(sin nota)'));
   // v524 · SU RESPUESTA (calculada aquí) y la CONVERSACIÓN, abajo.
@@ -808,7 +807,7 @@ export function armarMaestro(entrada, { crudo = null, ahora, porque = {} } = {})
         otras: [d.requerido, d.normal, d.conCampana ? d.campana.total : 0].filter(n => n > 0 && n !== d.pedir),
         segundo: d.segundo, comprobante: !d.conCampana && d.situacion === 'no sé si ya pagó',
         visita: d.visita, notaDondeAndas: /\b(sector|zona|colonia|recorrido|ruta|cerca|por\s+(?:su|la)\s+(?:casa|zona|calle))\b/i.test(d.nota),
-        extension: d.segundo ? 'corto' : d.extension, emojis: ({ M1: [3, 4], M2: [4, 6], M3: [6, 8] })[plan.partes.M] || [3, 8],
+        extension: d.segundo ? 'corto' : d.extension, emojis: null,   // v528: sin cuántos emojis
         anteriores,
         // v522 · Para el diagnóstico (no los lee la revisión): la estrategia la escribe el modelo y la recoge
         // limpiarMaestro; el contexto, el que se le dio.
