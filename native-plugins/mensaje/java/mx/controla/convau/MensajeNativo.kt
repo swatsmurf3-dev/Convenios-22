@@ -502,7 +502,9 @@ object MensajeNativo {
             return
         }
         // v444 · Con Gala.ELEGIR_WHATSAPP pregunta si con WhatsApp o WhatsApp Business.
-        val fallo = GalaWhatsApp.abrirEn(hoja, tel, texto)
+        // v523 · A un cliente (no a una referencia: CLAUDE.md §11), el lector de WhatsApp espera su chat.
+        val fallo = GalaWhatsApp.abrirEn(hoja, tel, texto,
+            if (e.destino == "cliente" && e.relacion != "referencia") e.clienteClave else null)
         if (fallo != null) {
             Traza.anota("mensajeNativo.whatsapp", fallo)
             e.aviso = fallo

@@ -165,6 +165,8 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
      * v504 · Y a su lado «Generar resumen» (Gala.RESUMEN_FICHA).
      */
     private var lectura: FichaLecturaGala? = null
+    /** v523 · Lo que leyó en WhatsApp (Gala.LECTOR_WHATSAPP). */
+    private var whatsapp: FichaWhatsAppGala? = null
 
     private fun dp(v: Float) = Gala.dp(ctx, v)
 
@@ -293,6 +295,17 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
         if (Gala.FICHA_CONSULTA) montarConsulta()
         if (Gala.MANDAR_PAX) montarPax()
         if (Gala.LECTOR_BANCO || Gala.RESUMEN_FICHA) montarLectura()
+        if (Gala.LECTOR_WHATSAPP) montarWhatsApp()
+    }
+
+    /** v523 · «Lo que leyó en WhatsApp (prueba)» (FichaWhatsAppGala). */
+    private fun montarWhatsApp() {
+        try {
+            whatsapp = FichaWhatsAppGala(raiz) { texto, error -> mostrarAviso(texto, error) }.also { it.montar() }
+        } catch (err: Throwable) {
+            Traza.anota("FichaHojaGala.whatsapp", err)
+            whatsapp = null
+        }
     }
 
     /** v489 · El botón «Mandar a la PAX» y el panel de la primera vez (FichaPaxGala). */
@@ -415,6 +428,9 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
         pintarNumero(numCliente)
         pax?.let {
             try { it.pintar(numCliente) } catch (err: Throwable) { Traza.anota("FichaHojaGala.paxPintar", err) }
+        }
+        whatsapp?.let {
+            try { it.pintar(clienteId) } catch (err: Throwable) { Traza.anota("FichaHojaGala.whatsappPintar", err) }
         }
         lectura?.let {
             try { it.pintar(clienteId, nombreVisible, TecladoPax.digitos(numCliente).isNotEmpty()) } catch (err: Throwable) {
@@ -921,6 +937,7 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
     fun alArrancar() {
         pax?.alArrancar()
         lectura?.alArrancar()
+        whatsapp?.repintar()
         if (Gala.GUARDAR_LECTURA && consulta != null) {
             FirebaseNativeBridge.alCambiarNodo("clientes", QUIEN_CLIENTES) { manosCartera.post { alCambiarClientes() } }
         }

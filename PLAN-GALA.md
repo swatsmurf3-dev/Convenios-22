@@ -3169,3 +3169,41 @@ deuda» con su contorno.
 pago, 7 días; la fecha de las cifras, futura y rota; la misma regla que la hoja Mensaje, día por día con los siete días
 de pago; el contador y su cuenta; los días de «Sin deuda». `SinDeudaTest` y `FichaConsultaTest` en verde, y
 `compilar-local.py` completo.
+
+## 57. v523 · El lector de WhatsApp, paso 1 (`Gala.LECTOR_WHATSAPP`)
+
+Angel (15-nov) reabrió lo que §12 tenía descartado: que la app sepa lo que contestó cada cliente, con un lector de
+pantalla como el de la Bluebird. Preguntó si distinguiría bien quién es él y quién el cliente, y cuánto guardaría.
+Especificación aprobada («Si»):
+
+- **El servicio** `LectorWhatsApp` (lector), aparte de `LectorBanco`: «Conv·AU · WhatsApp» en Ajustes → Accesibilidad
+  del celular. Solo `com.whatsapp` y `com.whatsapp.w4b` (`lector_whatsapp.xml`). Solo lee: sin acciones ni gestos.
+- **Cuándo lee:** solo si la app acaba de abrir el chat de un cliente. `GalaWhatsApp.abrirEn(…, clave)` deja anotado
+  en `LectorWhatsAppEstado` el cliente, su nombre (de la cartera nativa) y su número por 10 minutos: el botón verde
+  de los renglones (Clientes, Hoy, la ruta) y «Enviar» de la hoja Mensaje (a un cliente, nunca a una referencia).
+  El Centro de envío y el WhatsApp que se abre desde el HTML no lo arman (no traen la clave del cliente).
+- **De quién es el chat:** el título de WhatsApp contra el nombre de la agenda («Nombre (Conv·AU)», v520), el nombre
+  solo, el nombre cortado con «…» (6 letras o más) o el número. Si no cuadra, solo se guarda que no cuadró y el
+  título, sin mensajes ni pantalla.
+- **Quién escribió** (`ConversacionWhatsApp.leer`): la burbuja (texto, hora y palomitas) más pegada a la derecha y
+  con estado (enviado, entregado, leído) es tuya; a la izquierda y sin estado, del cliente; si no coinciden, se
+  descarta con su razón. La hora de cada burbuja; el día por la etiqueta de encima (HOY, AYER, el día de la semana,
+  la fecha); sin etiqueta, «fecha no segura». Editados («Editado»), borrados, audios, fotos y demás como marca;
+  el aviso de cifrado y lo que va de lado a lado, fuera; la caja de escribir no cuenta; 300 caracteres por mensaje.
+- **Paso 1 (esta versión): solo enseña.** Lo leído se queda en la memoria del teléfono; la ficha lo pinta en «Lo que
+  leyó en WhatsApp (prueba)» (`FichaWhatsAppGala`, debajo de lo del Bluebird) con «Tú»/«Cliente», día y hora, y lo
+  descartado; «Copiar lo leído» lo copia con la pantalla tal cual (id, texto, descripción y caja de cada nodo) para
+  revisar con el WhatsApp real de Angel cómo lo ve el lector. Sin lectura de ese cliente, la tarjeta no se ve.
+- **Paso 2 (siguiente):** guardar en `conversaciones/<cliente>` (aparte de la cartera), los dos lados, hasta 100
+  mensajes o 90 días, sin duplicar (empatar la secuencia), y dárselo a la IA (los últimos 15 a 20, aislados, con
+  los hechos de JS: si contestó y desde cuándo).
+
+**Interruptor:** `Gala.LECTOR_WHATSAPP` en false = el lector no hace nada aunque esté prendido y la ficha queda como
+en la v522.
+
+**Cómo se comprueba:** `ConversacionWhatsAppTest` (nueva, 12 pruebas): las horas, los días de las etiquetas, quién
+escribió con su día y hora, el descarte cuando las dos señales no coinciden, un mensaje largo de cada lado, la fecha
+que no se inventa, editado, borrado, audio, el aviso de cifrado y lo que no tiene hora, el recorte y la caja de
+escribir, si el chat es del cliente, los 10 minutos, que de otro chat no se guarda nada y los renglones de la ficha.
+`compilar-local.py` completo y el paso del CI «Declarar el lector de WhatsApp en el manifest».
+

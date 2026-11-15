@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  v523 · El lector de los chats con tus clientes (LectorWhatsApp, Gala.LECTOR_WHATSAPP;
+  PLAN-GALA §57). Solo WhatsApp y WhatsApp Business: Android no le avisa de ninguna otra app.
+  Lee solo el chat que la app acaba de abrir desde el botón de WhatsApp de un cliente; nunca
+  toca ni escribe (sin canPerformGestures ni acciones).
+  flagReportViewIds: el id de cada vista (el título del chat, la hora, el estado del mensaje).
+  flagIncludeNotImportantViews: también los textos que WhatsApp no marca como importantes.
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeViewScrolled"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagIncludeNotImportantViews|flagReportViewIds"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/lector_whatsapp_descripcion"
+    android:notificationTimeout="250"
+    android:packageNames="com.whatsapp,com.whatsapp.w4b" />
