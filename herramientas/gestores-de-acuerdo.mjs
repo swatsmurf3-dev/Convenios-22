@@ -211,3 +211,5 @@ if (/sel-gestor-boleto:nth-child\(\d+\)\{animation-delay/.test(html))
 
 console.log(`\n════ gestores: ${ids.length} · sitios: 4 · PROBLEMAS: ${problemas.length} ════\n`);
 if (problemas.length) { problemas.forEach(p => console.log('  ✗ ' + p)); console.log(); process.exit(1); }
+// Una migración de base no debe reutilizar la cartera anterior del mismo gestor.
+await import('./cache-proyecto.mjs');
