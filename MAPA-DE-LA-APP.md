@@ -82,6 +82,13 @@ nativa** (`_cerrarTodoLoNativo`): el proceso Android sigue vivo.
 
 Reglas: `REGLAS-FIREBASE.txt` (todo exige `auth != null`).
 
+**v532:** `angeldos` (talón 06) usa `xddd-b9f40`; su configuración web y
+nativa cambia completa, incluido Auth. La caché web de esa cartera incorpora
+el proyecto para no cargar la copia del destino anterior; el SDK nativo ya
+separa su persistencia por URL de base. Los otros cinco gestores conservan
+su configuración y su caché. La instalación del APK requiere un arranque en frío.
+
+
 **Campos del cliente**: `numCliente`, `nombre`, `telefono`/`telefonos`,
 `tipo` (`''` convenio · `'ruta'`), `deudaTotal`, `pagoInicial`, `numeroPagos`,
 `cuotaSemanal`, `diaPago`, `fechaInicio` (AAAA-MM-DD), `pagosRealizados`,

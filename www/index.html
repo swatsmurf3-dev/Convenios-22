@@ -2733,32 +2733,20 @@ const GESTORES = [
     }
   },
   {
-    // TALÓN 06 — CARTERA DE PRUEBAS DE ANGEL. Misma persona que el 01,
-    // base distinta. Existe para poder importar, borrar y romper cosas
-    // sin tocar la cartera con la que se cobra de verdad.
-    //
-    // EL ID ES 'angeldos' Y NO SE RENOMBRA, por lo mismo que 'josue': va
-    // atado al proyecto `angel-2-94735` de Google —que no se puede
-    // renombrar— y en MAYÚSCULAS arma los nombres de las variables de
-    // entorno de Netlify: CMB_ANGELDOS_*, FB_ANGELDOS_*. No se llamó
-    // 'pruebas' a propósito: el propósito de una cartera cambia, el
-    // proyecto de Firebase no.
-    //
-    // EL APELLIDO DICE 'Pruebas' A PROPÓSITO. Es lo que se pinta en el
-    // logotipo del login —"Cobranza Pruebas", en naranja— y en el
-    // encabezado del aviso de WhatsApp —"Gestor Pruebas"—. Si dijera
-    // 'Ubaldo', las dos carteras se verían idénticas justo en la única
-    // pantalla que se ve ANTES de tener sesión, que es donde equivocarse
-    // sale caro. El nombre sí queda igual: la persona es la misma.
+    // TALÓN 06 — CARTERA PRINCIPAL ACTUAL DE ANGEL.
+    // Migrada de angel-2-94735 a xddd-b9f40. Se conserva el id angeldos
+    // para mantener su talón y ajustes; la configuración completa de
+    // Firebase (incluido Auth) corresponde al proyecto nuevo.
+    // El rótulo Pruebas se conserva: esta entrega solo cambia el destino.
     id:'angeldos', nombre:'Angel Ubaldo', apellido:'Pruebas', inicial:'AP', num:'06',
     config: {
-      apiKey:"AIzaSyCnuCHt9ALE-pbbes1qiz4XZFyfW2DeMho",
-      authDomain:"angel-2-94735.firebaseapp.com",
-      databaseURL:"https://angel-2-94735-default-rtdb.firebaseio.com",
-      projectId:"angel-2-94735",
-      storageBucket:"angel-2-94735.firebasestorage.app",
-      messagingSenderId:"318062429274",
-      appId:"1:318062429274:web:472f2bd1fee40c84c50463"
+      apiKey:"AIzaSyBGeE1yaRXnrpI42eHi4cvub6XL1oHv3no",
+      authDomain:"xddd-b9f40.firebaseapp.com",
+      databaseURL:"https://xddd-b9f40-default-rtdb.firebaseio.com",
+      projectId:"xddd-b9f40",
+      storageBucket:"xddd-b9f40.firebasestorage.app",
+      messagingSenderId:"654394548879",
+      appId:"1:654394548879:web:e136005a3314c9779906fa"
     }
   }
 ];
@@ -3942,7 +3930,11 @@ function syncBadge(type,msg){
 // una copia que diga ser de otro gestor se ignora y se borra, para que
 // las que quedaron guardadas antes de este arreglo no sigan estorbando.
 function _cacheCarteraLlave(){
-  return 'cacheCartera:' + ((typeof _gsel!=='undefined' && _gsel && _gsel.id) ? _gsel.id : 'sin-gestor');
+  const gestor = (typeof _gsel!=='undefined' && _gsel && _gsel.id) ? _gsel.id : 'sin-gestor';
+  // angeldos cambió de proyecto: la copia anterior se conserva, pero
+  // no se usa en la base nueva. Los demás gestores conservan su caché.
+  const proyecto = gestor === 'angeldos' && _gsel.config && _gsel.config.projectId;
+  return 'cacheCartera:' + gestor + (proyecto ? ':' + proyecto : '');
 }
 
 // GUARDAR LA COPIA CUESTA, ASÍ QUE NO SE HACE EN CADA CAMBIO.
