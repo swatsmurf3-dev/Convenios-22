@@ -23,6 +23,8 @@ import com.google.firebase.database.ServerValue
  *   lecturaPax/teclear · tecleado  v508 · «Mandar a la PAX» por el Bluebird: el
  *                                  pedido del celular y la respuesta del lector
  *                                  (PaxBluebird).
+ *   lecturaPax/pegar · pegado      v533 · «Pegar en la PAX»: el texto que mandó el
+ *                                  celular y la respuesta del lector (PegarPax).
  *   lecturaPax/visto               v505 · lo último que el Bluebird vio de una
  *                                  pantalla con cifras que no reconoció (nunca las
  *                                  del domicilio o los teléfonos): {ms, pk, t (el
@@ -113,6 +115,45 @@ object LecturaPaxNube {
         }
     }
 
+    /**
+     * v533 · Le pide al Bluebird que pegue este texto en la caja que tenga el cursor (PegarPax).
+     * Devuelve el id del pedido, o null y por qué no se pudo pedir.
+     */
+    fun pedirPegado(texto: String): Pair<String?, String?> {
+        return try {
+            val id = java.util.UUID.randomUUID().toString().substring(0, 8)
+            val e = FirebaseNativeBridge.escribir(
+                "set",
+                LecturaPax.NODO + "/" + PegarPax.PEDIDO,
+                conHora(PegarPax.aPedido(id, texto)),
+            ) { error -> if (error != null) Traza.anota("LecturaPaxNube.pedirPegado", error) }
+            if (e.motivo == null) id to null else null to e.motivo
+        } catch (err: Throwable) {
+            Traza.anota("LecturaPaxNube.pedirPegado", err)
+            null to (err.javaClass.simpleName + ": " + (err.message ?: ""))
+        }
+    }
+
+    /** v533 · La respuesta del Bluebird a ese pedido de pegar, o null si todavía no llega. */
+    fun respuestaPegado(id: String): PegarPax.Respuesta? = try {
+        PegarPax.respuesta(lectura())?.takeIf { it.id == id }
+    } catch (err: Throwable) {
+        Traza.anota("LecturaPaxNube.respuestaPegado", err)
+        null
+    }
+
+    /** v533 · Quita el pedido de pegar (ya contestado o sin respuesta a tiempo). */
+    fun quitarPegado() {
+        try {
+            val e = FirebaseNativeBridge.escribir("remove", LecturaPax.NODO + "/" + PegarPax.PEDIDO, null) { error ->
+                if (error != null) Traza.anota("LecturaPaxNube.quitarPegado", error)
+            }
+            if (e.motivo != null) Traza.anota("LecturaPaxNube.quitarPegado", e.motivo)
+        } catch (err: Throwable) {
+            Traza.anota("LecturaPaxNube.quitarPegado", err)
+        }
+    }
+
     // ── En el Bluebird ───────────────────────────────────────────────
 
     /**
@@ -170,6 +211,15 @@ object LecturaPaxNube {
             escribir(mapOf(PaxBluebird.RESPUESTA to conHora(PaxBluebird.aRespuesta(r))), "responder")
         } catch (err: Throwable) {
             Traza.anota("LecturaPaxNube.responder", err)
+        }
+    }
+
+    /** v533 · El Bluebird contesta un pedido de «Pegar en la PAX». */
+    fun responderPegado(r: PegarPax.Respuesta) {
+        try {
+            escribir(mapOf(PegarPax.RESPUESTA to conHora(PegarPax.aRespuesta(r))), "responderPegado")
+        } catch (err: Throwable) {
+            Traza.anota("LecturaPaxNube.responderPegado", err)
         }
     }
 

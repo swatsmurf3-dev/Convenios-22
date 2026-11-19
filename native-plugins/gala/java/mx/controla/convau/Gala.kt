@@ -564,6 +564,15 @@ object Gala {
     const val PAX_POR_BLUEBIRD = true
 
     /**
+     * v533 · «Pegar en la PAX»: en cualquier app del celular, al seleccionar un texto, el menú de
+     * Android (y «Compartir») trae «Pegar en la PAX» (PegarPaxActivity); el texto viaja por Firebase y
+     * el lector del Bluebird lo pone en la caja que tenga el cursor en la app del banco: reemplaza lo
+     * seleccionado o lo inserta en el cursor (PegarPax, LectorBanco). false = la opción sigue en el
+     * menú (la declara el manifest) pero solo dice que está apagada, y el Bluebird no pega nada.
+     */
+    const val PEGAR_EN_PAX = true
+
+    /**
      * v509 · Los clientes con las cifras al día en oro: el renglón teñido con su
      * barra a la izquierda, la joya con palomita y «ACTUALIZADO · hasta mié 18»,
      * hasta su próximo día de pago (Actualizado); los «Sin deuda», igual en

@@ -2273,6 +2273,69 @@ jobs:
               sys.exit(1)
           PYEOF
 
+      # v533 · «Pegar en la PAX» (PegarPaxActivity): sale en el menú del texto
+      # seleccionado de cualquier app (PROCESS_TEXT) y en «Compartir» (SEND).
+      # exported porque la abre otra app; taskAffinity vacío y excludeFromRecents
+      # para que no traiga Conv·AU al frente ni se quede en recientes; el tema
+      # translúcido del sistema (la vista se arma en código, sin Material).
+      - name: Declarar PegarPaxActivity en el manifest
+        run: |
+          python3 << 'PYEOF'
+          import os
+          import sys
+          import xml.etree.ElementTree as ET
+
+          MANIFEST = 'android/app/src/main/AndroidManifest.xml'
+          MARCA = '<!-- [ConvAU] Pegar en la PAX (texto seleccionado), ver build-apk.yml -->'
+          CLASE = 'mx.controla.convau.PegarPaxActivity'
+          recurso = 'android/app/src/main/res/values/strings_pegar_pax.xml'
+          if not os.path.exists(recurso):
+              print('::error::Pegar en la PAX: falta ' + recurso + ' (lo copia el paso de las piezas nativas)')
+              sys.exit(1)
+          s = open(MANIFEST, encoding='utf-8').read()
+          if MARCA in s:
+              print('Pegar en la PAX: ya estaba declarada')
+          else:
+              bloque = (
+                  '        ' + MARCA + '\n'
+                  '        <activity\n'
+                  '            android:name="' + CLASE + '"\n'
+                  '            android:exported="true"\n'
+                  '            android:label="@string/pegar_pax_nombre"\n'
+                  '            android:theme="@android:style/Theme.Translucent.NoTitleBar"\n'
+                  '            android:taskAffinity=""\n'
+                  '            android:excludeFromRecents="true"\n'
+                  '            android:noHistory="true">\n'
+                  '            <intent-filter>\n'
+                  '                <action android:name="android.intent.action.PROCESS_TEXT" />\n'
+                  '                <category android:name="android.intent.category.DEFAULT" />\n'
+                  '                <data android:mimeType="text/plain" />\n'
+                  '            </intent-filter>\n'
+                  '            <intent-filter>\n'
+                  '                <action android:name="android.intent.action.SEND" />\n'
+                  '                <category android:name="android.intent.category.DEFAULT" />\n'
+                  '                <data android:mimeType="text/plain" />\n'
+                  '            </intent-filter>\n'
+                  '        </activity>\n'
+              )
+              idx = s.rfind('</application>')
+              if idx == -1:
+                  print('::error::Pegar en la PAX: no se encontro </application> en el manifest')
+                  sys.exit(1)
+              nuevo = s[:idx] + bloque + s[idx:]
+              try:
+                  ET.fromstring(nuevo)
+              except Exception as e:
+                  print('::error::Pegar en la PAX: el parche habria roto el XML ->', e)
+                  sys.exit(1)
+              open(MANIFEST, 'w', encoding='utf-8').write(nuevo)
+              print('Pegar en la PAX: declarada')
+          s = open(MANIFEST, encoding='utf-8').read()
+          if 'android:name="' + CLASE + '"' not in s:
+              print('::error::Pegar en la PAX sin declarar')
+              sys.exit(1)
+          PYEOF
+
       # ── LA RED QUE FALTABA ──────────────────────────────────────────
       # Kotlin es el único tipo de archivo del proyecto que no se puede
       # verificar antes de entregarlo: del JS se ejecuta todo, del
