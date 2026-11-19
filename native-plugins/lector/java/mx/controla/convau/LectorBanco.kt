@@ -95,6 +95,7 @@ class LectorBanco : AccessibilityService() {
 
     /** v508 · El último pedido de «Mandar a la PAX» que se atendió (cada uno se escribe una sola vez). */
     private var pedidoAtendido: String? = null
+    private var pegadoAtendido: String? = null
 
     // Lo que cuenta el latido.
     private var avisos = 0L
@@ -111,9 +112,14 @@ class LectorBanco : AccessibilityService() {
         try {
             LecturaPaxNube.prepararLector(applicationContext)
             latido(forzar = true)
-            // v508 · Los pedidos de «Mandar a la PAX» llegan por el mismo nodo.
-            if (Gala.PAX_POR_BLUEBIRD) {
-                FirebaseNativeBridge.alCambiarNodo(LecturaPax.NODO, QUIEN_PEDIDO) { manos.post { atenderPedido() } }
+            // v508 · Los pedidos de «Mandar a la PAX» llegan por el mismo nodo; v533, también los de «Pegar en la PAX».
+            if (Gala.PAX_POR_BLUEBIRD || Gala.PEGAR_EN_PAX) {
+                FirebaseNativeBridge.alCambiarNodo(LecturaPax.NODO, QUIEN_PEDIDO) {
+                    manos.post {
+                        atenderPedido()
+                        atenderPegado()
+                    }
+                }
             }
         } catch (err: Throwable) {
             Traza.anota("LectorBanco.conectar", err)
@@ -229,6 +235,82 @@ class LectorBanco : AccessibilityService() {
             contestar(false, PaxBluebird.noSePudo(err.javaClass.simpleName + ": " + (err.message ?: "")), conTeclado = true)
         } finally {
             for (c in cajas) soltar(c)
+            soltar(raiz)
+        }
+    }
+
+    // ── v533 · «Pegar en la PAX» ─────────────────────────────────────
+
+    /** Un pedido de pegar del celular: si es nuevo y de ahora, se pega en la caja con el cursor (PegarPax). */
+    private fun atenderPegado() {
+        if (!Gala.PEGAR_EN_PAX) return
+        try {
+            val valor = FirebaseNativeBridge.nodo(LecturaPax.NODO)?.valor
+            val p = PegarPax.pedido(valor) ?: return
+            if (p.id == pegadoAtendido) return
+            pegadoAtendido = p.id
+            if (PegarPax.vencido(p, LecturaPax.lectorMs(valor))) return
+            pegarTexto(p)
+        } catch (err: Throwable) {
+            Traza.anota("LectorBanco.pegado", err)
+        }
+    }
+
+    /**
+     * El texto en la caja que YA tiene el cursor: reemplaza lo seleccionado o lo inserta en el cursor
+     * (PegarPax.combinar), deja el cursor al final de lo pegado y revisa que quedó. No busca la caja,
+     * no navega ni toca ningún botón: sin una caja con el cursor, no escribe y lo dice.
+     */
+    private fun pegarTexto(p: PegarPax.Pedido) {
+        fun contestar(ok: Boolean, motivo: String) = LecturaPaxNube.responderPegado(PegarPax.Respuesta(p.id, ok, motivo))
+        val raiz = try { rootInActiveWindow } catch (err: Throwable) {
+            Traza.anota("LectorBanco.raizPegado", err)
+            null
+        }
+        if (raiz == null) {
+            contestar(false, PegarPax.SIN_PANTALLA)
+            return
+        }
+        var caja: AccessibilityNodeInfo? = null
+        try {
+            val pk = raiz.packageName?.toString()
+            if (pk == null || pk == packageName || pk in LecturaPax.NO_SE_LEEN) {
+                contestar(false, PegarPax.OTRA_APP)
+                return
+            }
+            caja = raiz.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+            if (caja == null) {
+                contestar(false, PegarPax.SIN_CURSOR)
+                return
+            }
+            if (!caja.isEditable) {
+                contestar(false, PegarPax.NO_ES_CAJA)
+                return
+            }
+            val conPista = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && caja.isShowingHintText
+            val c = PegarPax.combinar(caja.text?.toString(), conPista, caja.textSelectionStart, caja.textSelectionEnd, p.texto)
+            val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, c.texto) }
+            if (!caja.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) {
+                contestar(false, PegarPax.NO_ACEPTO)
+                return
+            }
+            val sel = Bundle().apply {
+                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, c.cursor)
+                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, c.cursor)
+            }
+            caja.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, sel)
+            caja.refresh()
+            val quedo = caja.text?.toString()
+            if (!PegarPax.quedo(quedo, c.texto)) {
+                contestar(false, PegarPax.noQuedo(quedo?.length ?: 0, c.texto.length))
+                return
+            }
+            contestar(true, PegarPax.PEGADO)
+        } catch (err: Throwable) {
+            Traza.anota("LectorBanco.pegarTexto", err)
+            contestar(false, PegarPax.noSePudo(err.javaClass.simpleName + ": " + (err.message ?: "")))
+        } finally {
+            caja?.let { soltar(it) }
             soltar(raiz)
         }
     }

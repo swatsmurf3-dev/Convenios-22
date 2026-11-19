@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v533 · Lo que se ve en el menú del texto seleccionado y en «Compartir» (PegarPaxActivity). -->
+<resources>
+    <string name="pegar_pax_nombre">Pegar en la PAX</string>
+</resources>
