@@ -48,8 +48,9 @@ La regla de `lecturaPax` en Firebase ya cubre los dos nodos: no hay que tocar la
     de rango;
   - que quedó;
   - ningún aviso vacío.
-- **`herramientas/compilar-local.py`:** los mismos pasos que el CI, el APK compila y pasan todas las pruebas de Kotlin, con
-  el paso nuevo «Declarar PegarPaxActivity en el manifest».
+- **`herramientas/compilar-local.py`:** los mismos pasos que el CI, con el paso nuevo «Declarar PegarPaxActivity en el
+  manifest». Todo en verde: el APK compila y pasan las 690 pruebas de Kotlin sin fallas (681 antes, más las 9 de `PegarPax`).
+  En el APK compilado, `aapt` confirma la actividad con su `PROCESS_TEXT` y el texto «Pegar en la PAX».
 - **`pasos-del-ci.py`** y el YAML del workflow, más los validadores node.
 
 Lo que solo se ve en los equipos:
