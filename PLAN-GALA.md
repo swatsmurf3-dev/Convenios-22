@@ -3526,3 +3526,46 @@ de las actualizaciones, que revise cada que reinicio la app».
 **Cómo se comprueba:** `GrabadoraPaxTest` (24 pruebas; la nueva: el aviso de la copia, que el nombre y el tipo casen, la
 carpeta y el prefijo con que se borra la anterior), `ActualizacionTest` (la nueva: al abrir la app otra vez pregunta
 aunque falten minutos, también tras un fallo, y nunca a media descarga o instalación) y `compilar-local.py` completo.
+
+## 66. v541 · El celular graba los chats con tus clientes (`Gala.GRABAR_WHATSAPP`)
+
+Angel (4-dic): «quiero que hagas un lector como el que se implementó para analizar la aplicación del banco pero ahora
+también WhatsApp, no toda la aplicación de WhatsApp, sino las conversaciones con los clientes, se puede activar cuando
+presione el icono de WhatsApp del cliente». Hoy sus mensajes los escribe con ChatGPT, no con el generador de la app: esto
+es para analizar lo que manda y cómo contestan los clientes, y mejorar el generador. Y: «la grabadora debe detectar el
+WhatsApp normal y el WhatsApp Business ya que uso los dos».
+
+- **Qué graba** (`LectorWhatsApp`, `GrabadoraWhatsAppCelular`; lo decide `GrabadoraPax` con `GrabadoraWhatsApp`, nucleo):
+  lo mismo que el Bluebird de la app del banco —cada pantalla con todos sus nodos (hasta 3,000), las ventanas y lo que hace
+  el gestor: toques, lo que escribe o pega, lo que elige y lo que desliza—, pero solo del chat del cliente: el que la app
+  abrió con su botón de WhatsApp (`LectorWhatsAppEstado`, 10 min), en WhatsApp o en Business
+  (`ConversacionWhatsApp.PAQUETES`), y solo mientras el título es el de ese cliente (la misma revisión de lo que se lee,
+  `visto.coincide`). Nada de otro chat, la lista de chats, los estados ni una referencia. Solo lee.
+- **La puerta** (`GrabadoraWhatsApp.Puerta`): lo que hace el gestor llega antes de saber en qué pantalla quedó; espera a la
+  pantalla siguiente, con el número de su ventana de Android. Si esa pantalla es el chat del cliente, sale lo de esa misma
+  ventana; si no (otro chat, un menú, otra app, pasaron los 10 min), se olvida. Lo escrito seguido en la misma caja queda en
+  lo último. Cada vez que empieza a grabarse un chat (otro cliente, otra ventana o volvió después de salir) va antes un
+  renglón «c»: la app, su clave en Conv·AU, su nombre y el título del chat.
+- **Lo que se lee no cambia:** el mismo recorrido de la pantalla junta además los nodos para la grabadora (en cuanto deja de
+  leerse, ya no vuelve a leerse nada; la grabadora sigue bajando), y los avisos de toques, texto y elegir que el lector pide
+  al prenderse solo van a la grabadora.
+- **Dónde va:** en el celular, no en Firebase (lo graba y lo comparte el mismo teléfono): `filesDir/registro-whatsapp/`, por
+  día las partes (el mismo formato que `registroPax`: renglones JSON en partes de unos 200,000 caracteres o un minuto, gzip
+  en Base64) y su cuenta; `info.json` con la versión de Conv·AU y la de cada WhatsApp (paso «Declarar WhatsApp para leer su
+  versión (v541)»). Los mismos topes del día que el banco. 30 días. Nunca va al servidor de mensajes ni al repo.
+- **En Ajustes:** «Chats grabados de WhatsApp» (`GrabadoWhatsApp`), debajo de Permisos: días, chats, pantallas, tamaño y lo
+  último; «Listo para grabar» si no hay nada todavía; si Android apagó «Conv·AU · WhatsApp», lo dice (también al volver de
+  Accesibilidad). Solo sale si el lector se prendió alguna vez en ese teléfono (`GalaEstado.lectorWhatsAppUsado`).
+  «Compartir» saca primero lo que la grabadora tenga juntado y luego hace lo mismo que el del Bluebird (`GrabadoPaxNube`,
+  ahora con el prefijo, el asunto y el título de cada uno): .txt `registro-whatsapp-*`, su copia en Descargas › Convenios
+  (reemplaza solo la anterior de los chats) y el menú de Android.
+- **Para leerlo:** `herramientas/registro-pax.py` abre también estos archivos: el renglón «c» en `pantallas.txt` y cuántas
+  veces se grabó cada chat en `resumen.txt` (carpeta `registro-whatsapp/` por omisión).
+- `BUILD_LECTOR` se queda en v539: el Bluebird no cambia.
+
+**Interruptor:** `Gala.GRABAR_WHATSAPP` en false deja el lector de WhatsApp como en la v540 (solo lee) y Ajustes sin la fila.
+
+**Cómo se comprueba:** `GrabadoraWhatsAppTest` (11 pruebas nuevas: solo el chat del cliente, lo de otra ventana, otro
+cliente u otra ventana empieza otro chat, lo escrito seguido, el tope de los avisos, los dos WhatsApp, el renglón «c», la
+cuenta del día, la fila, ningún texto vacío y el encabezado; el del banco sale igual), de punta a punta con
+`registro-pax.py` y `compilar-local.py` completo con los dos paquetes en el `<queries>` del manifest.

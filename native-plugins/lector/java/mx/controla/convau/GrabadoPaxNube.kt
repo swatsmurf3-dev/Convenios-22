@@ -52,6 +52,15 @@ object GrabadoPaxNube {
 
     private const val AUTORIDAD = "mx.controla.convau.camara"
 
+    /**
+     * v541 · Lo que cambia entre los archivos del Bluebird y los de los chats de WhatsApp
+     * (GrabadoWhatsApp) al compartirlos: con qué empieza su nombre (así se borra solo la copia
+     * anterior de lo suyo), el asunto y el título del menú. Lo demás es lo mismo.
+     */
+    internal class Envio(val prefijo: String, val asunto: String, val titulo: String)
+
+    private val BANCO = Envio(GrabadoraPax.PREFIJO_ARCHIVO, GrabadoraPax.ASUNTO, GrabadoraPax.TITULO_FILA)
+
     /** Cada cuánto, como mucho, se vuelve a leer lo que hay (al abrir o repintar Ajustes). */
     private const val REVISAR_MS = 60_000L
 
@@ -140,7 +149,7 @@ object GrabadoPaxNube {
                 ShellNav.enPrincipal {
                     juntando.set(false)
                     val a = ShellNav.activityVisible() ?: act
-                    val aviso = r.aviso ?: mandar(a, r.archivos, r.respaldo)
+                    val aviso = r.aviso ?: mandar(a, r.archivos, r.respaldo, BANCO)
                     if (aviso != null) avisar(aviso) else r.copia?.let { flotante(a, it) }
                 }
             }, "GrabadoPaxCompartir").apply {
@@ -159,7 +168,7 @@ object GrabadoPaxNube {
      * en Descargas o, sin ella, los de la caché); `respaldo`, los de la caché, por si el menú no
      * abre con la copia; `copia`, el aviso flotante de la copia (null = Gala.COPIA_DESCARGAS apagado).
      */
-    private class Juntado(
+    internal class Juntado(
         val archivos: List<Uri>,
         val aviso: String?,
         val respaldo: List<Uri> = emptyList(),
@@ -167,7 +176,7 @@ object GrabadoPaxNube {
     )
 
     /** v540 · La copia en Descargas: sus Uri (null = no quedó) y el aviso para el gestor, que siempre dice algo. */
-    private class Copia(val uris: List<Uri>?, val aviso: String)
+    internal class Copia(val uris: List<Uri>?, val aviso: String)
 
     /** Lee y escribe los archivos (en su hilo: espera cada lectura de Firebase, que contesta en el principal). */
     private fun juntar(ctx: Context): Juntado {
@@ -176,7 +185,7 @@ object GrabadoPaxNube {
         val lista = (valorDias as? Map<*, *>)?.keys?.map { it.toString() }?.filter { GrabadoraPax.numeroDeDia(it) != null }?.sorted().orEmpty()
         if (lista.isEmpty()) return Juntado(emptyList(), GrabadoraPax.AVISO_NADA)
         val (valorInfo, _) = leer(GrabadoraPax.NODO + "/" + GrabadoraPax.INFO, LEER_MS)
-        val carpeta = carpeta(ctx) ?: return Juntado(emptyList(), GrabadoraPax.avisoNoSeJunto("la carpeta", "el FileProvider no tiene dónde dejar el archivo"))
+        val carpeta = carpeta(ctx, BANCO.prefijo) ?: return Juntado(emptyList(), GrabadoraPax.avisoNoSeJunto("la carpeta", "el FileProvider no tiene dónde dejar el archivo"))
         val generado = System.currentTimeMillis()
         val desfase = TimeZone.getDefault().getOffset(generado)
         val version = try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName.orEmpty() } catch (_: Throwable) { "" }
@@ -216,9 +225,18 @@ object GrabadoPaxNube {
             try { escritor?.close() } catch (e: Throwable) { Traza.anota("GrabadoPaxNube.cerrar", e) }
         }
         if (partes == 0) return Juntado(emptyList(), GrabadoraPax.AVISO_NADA)
+        return listos(ctx, archivos, BANCO.prefijo)
+    }
+
+    /**
+     * Los archivos ya escritos, listos para el menú: sus Uri de la caché (por el FileProvider) y, con
+     * Gala.COPIA_DESCARGAS, su copia en Descargas › Convenios, que es la que se comparte. v541: también
+     * para los chats de WhatsApp (GrabadoWhatsApp), con su prefijo.
+     */
+    internal fun listos(ctx: Context, archivos: List<File>, prefijo: String): Juntado {
         val enCache = archivos.map { FileProvider.getUriForFile(ctx, AUTORIDAD, it) }
         if (!Gala.COPIA_DESCARGAS) return Juntado(enCache, null)
-        val copia = aDescargas(ctx, archivos)
+        val copia = aDescargas(ctx, archivos, prefijo)
         val enDescargas = copia.uris ?: return Juntado(enCache, null, emptyList(), copia.aviso)
         return Juntado(enDescargas, null, enCache, copia.aviso)
     }
@@ -229,7 +247,7 @@ object GrabadoPaxNube {
      * ahí lo suyo sin pedir permiso. Antes borra la copia anterior (Android solo le deja borrar las
      * suyas). Si algo falla, borra lo que alcanzó a crear y se comparte desde la caché.
      */
-    private fun aDescargas(ctx: Context, archivos: List<File>): Copia {
+    private fun aDescargas(ctx: Context, archivos: List<File>, prefijo: String): Copia {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return Copia(null, GrabadoraPax.AVISO_SIN_COPIA_ANDROID)
         val cr = ctx.contentResolver
         val coleccion = MediaStore.Downloads.EXTERNAL_CONTENT_URI
@@ -238,7 +256,7 @@ object GrabadoPaxNube {
             cr.delete(
                 coleccion,
                 MediaStore.MediaColumns.RELATIVE_PATH + "=? AND " + MediaStore.MediaColumns.DISPLAY_NAME + " LIKE ?",
-                arrayOf(ruta, GrabadoraPax.PREFIJO_ARCHIVO + "%"),
+                arrayOf(ruta, prefijo + "%"),
             )
         } catch (e: Throwable) {
             Traza.anota("GrabadoPaxNube.aDescargas", "no se borró la copia anterior: " + (e.message ?: e.javaClass.simpleName))
@@ -297,12 +315,12 @@ object GrabadoPaxNube {
      * La carpeta de los archivos: la primera que el FileProvider sabe traducir (la suya, «compartir»,
      * y de respaldo una dentro de la de la cámara). Lo de la vez anterior se borra.
      */
-    private fun carpeta(ctx: Context): File? {
+    internal fun carpeta(ctx: Context, prefijo: String): File? {
         for (c in listOf(File(ctx.cacheDir, "compartir"), File(File(ctx.cacheDir, "camara"), "compartir"))) {
             try {
                 c.mkdirs()
                 FileProvider.getUriForFile(ctx, AUTORIDAD, File(c, "prueba.txt"))
-                c.listFiles()?.forEach { if (it.name.startsWith(GrabadoraPax.PREFIJO_ARCHIVO)) it.delete() }
+                c.listFiles()?.forEach { if (it.name.startsWith(prefijo)) it.delete() }
                 return c
             } catch (e: Throwable) {
                 Traza.anota("GrabadoPaxNube.carpeta", "descartada " + c.absolutePath + ": " + (e.message ?: e.javaClass.simpleName))
@@ -315,30 +333,30 @@ object GrabadoPaxNube {
      * El menú de Android con los archivos. v540 · Si no abre con la copia en Descargas, prueba con
      * los de la caché (`respaldo`). null = se abrió; si no, el aviso con el dato.
      */
-    private fun mandar(act: Activity, uris: List<Uri>, respaldo: List<Uri>): String? {
-        val error = abrirMenu(act, uris) ?: return null
+    internal fun mandar(act: Activity, uris: List<Uri>, respaldo: List<Uri>, envio: Envio): String? {
+        val error = abrirMenu(act, uris, envio) ?: return null
         if (respaldo.isEmpty()) return "No se pudo abrir el menú de compartir: $error"
         Traza.anota("GrabadoPaxNube.mandar", "con la copia en Descargas no abrió ($error): va desde la caché")
-        val otro = abrirMenu(act, respaldo) ?: return null
+        val otro = abrirMenu(act, respaldo, envio) ?: return null
         return "No se pudo abrir el menú de compartir: $otro"
     }
 
     /** Abre el menú de compartir con estos archivos. null = se abrió; si no, el dato del error. */
-    private fun abrirMenu(act: Activity, uris: List<Uri>): String? = try {
-        val envio = if (uris.size == 1) {
+    private fun abrirMenu(act: Activity, uris: List<Uri>, envio: Envio): String? = try {
+        val intento = if (uris.size == 1) {
             Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0])
         } else {
             Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
         }
-        envio.type = GrabadoraPax.TIPO_ARCHIVO
-        envio.putExtra(Intent.EXTRA_SUBJECT, GrabadoraPax.ASUNTO)
-        envio.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        intento.type = GrabadoraPax.TIPO_ARCHIVO
+        intento.putExtra(Intent.EXTRA_SUBJECT, envio.asunto)
+        intento.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         // v540 · El ClipData lleva el mismo tipo que el intent. ClipData.newRawUri lo anunciaba
         // como «text/uri-list» (una lista de direcciones, no un archivo de texto).
-        envio.clipData = ClipData(GrabadoraPax.TITULO_FILA, arrayOf(GrabadoraPax.TIPO_ARCHIVO), ClipData.Item(uris[0])).apply {
+        intento.clipData = ClipData(envio.titulo, arrayOf(GrabadoraPax.TIPO_ARCHIVO), ClipData.Item(uris[0])).apply {
             for (u in uris.drop(1)) addItem(ClipData.Item(u))
         }
-        act.startActivity(Intent.createChooser(envio, GrabadoraPax.BOTON))
+        act.startActivity(Intent.createChooser(intento, GrabadoraPax.BOTON))
         null
     } catch (e: Throwable) {
         Traza.anota("GrabadoPaxNube.mandar", e)
@@ -346,7 +364,7 @@ object GrabadoPaxNube {
     }
 
     /** v540 · El aviso que sale encima del menú de compartir (la barra de Ajustes queda detrás de él). */
-    private fun flotante(act: Activity, texto: String) {
+    internal fun flotante(act: Activity, texto: String) {
         try {
             Toast.makeText(act.applicationContext, texto, Toast.LENGTH_LONG).show()
         } catch (e: Throwable) {

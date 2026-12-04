@@ -208,7 +208,12 @@ object AjustesNativos {
         val grabado = if (Gala.GRABAR_PAX) filaGrabado() else null
         filaGrabadoPintada = grabado?.let { JsonPuro.escribir(it) }
         if (Gala.GRABAR_PAX) revisarGrabado()
-        val extra = listOfNotNull(agenda, bateria, grabado)
+        // v541 · «Chats grabados de WhatsApp» (Gala.GRABAR_WHATSAPP): lo que hay en el celular y
+        // «Compartir». Solo si el lector de WhatsApp se ha prendido en este teléfono o hay algo grabado.
+        val chats = if (Gala.GRABAR_WHATSAPP && c != null) filaChats(c) else null
+        filaChatsPintada = chats?.let { JsonPuro.escribir(it) }
+        if (Gala.GRABAR_WHATSAPP && c != null) revisarChats(c)
+        val extra = listOfNotNull(agenda, bateria, grabado, chats)
         if (extra.isEmpty()) return lista
         val i = lista.indexOfFirst { it["clave"] == "permisos" }
         return if (i < 0) lista + extra else lista.subList(0, i + 1) + extra + lista.subList(i + 1, lista.size)
@@ -260,6 +265,36 @@ object AjustesNativos {
         }
     }
 
+    // ── v541 · Los chats grabados de WhatsApp (Gala.GRABAR_WHATSAPP) ──
+
+    /** Lo último que se pintó de la fila de los chats grabados (para repintar solo si cambia). */
+    @Volatile private var filaChatsPintada: String? = null
+
+    private fun filaChats(c: Context): Map<String, Any?>? = try {
+        GrabadoWhatsApp.fila(c)
+    } catch (e: Throwable) {
+        Traza.anota("AjustesNativos.filaChats", e)
+        null
+    }
+
+    /** ¿La fila de los chats diría otra cosa que la pintada? (de vuelta de los ajustes de Android) */
+    private fun cambioChats(c: Context): Boolean = filaChats(c)?.let { JsonPuro.escribir(it) } != filaChatsPintada
+
+    /** Lee otra vez lo grabado en el celular (si toca); si la fila dice otra cosa y Ajustes sigue abierta, se repinta. */
+    private fun revisarChats(c: Context) {
+        try {
+            GrabadoWhatsApp.revisar(c) {
+                if (ACTIVO && destinoLista == ShellNav.TAB_AJUSTES && AjustesSheet.yaEstaAbierta() &&
+                    filaChats(c)?.let { JsonPuro.escribir(it) } != filaChatsPintada
+                ) {
+                    repintarLista()
+                }
+            }
+        } catch (e: Throwable) {
+            Traza.anota("AjustesNativos.revisarChats", e)
+        }
+    }
+
     // ── v520 · La agenda y WhatsApp (Gala.AGENDA_WHATSAPP) ──────────
 
     /** Lo último que se pintó de la fila de la agenda (para repintar solo si cambia). */
@@ -287,6 +322,12 @@ object AjustesNativos {
             val c = ctx() ?: return
             // v537 · La batería primero: si su fila cambió, el repintado lleva también la de la agenda.
             if (Gala.PEDIR_BATERIA && destinoLista == ShellNav.TAB_AJUSTES && AjustesSheet.yaEstaAbierta() && cambioBateria(c)) {
+                if (Gala.AGENDA_WHATSAPP && AgendaContactos.permitido(c)) AgendaContactos.revisarLuego()
+                repintarLista()
+                return
+            }
+            // v541 · De Accesibilidad: si «Conv·AU · WhatsApp» se prendió o se apagó, la fila de los chats lo dice.
+            if (Gala.GRABAR_WHATSAPP && destinoLista == ShellNav.TAB_AJUSTES && AjustesSheet.yaEstaAbierta() && cambioChats(c)) {
                 if (Gala.AGENDA_WHATSAPP && AgendaContactos.permitido(c)) AgendaContactos.revisarLuego()
                 repintarLista()
                 return
@@ -425,6 +466,8 @@ object AjustesNativos {
             BateriaApp.CLAVE_PERMITIR -> avisar(act, GalaBateria.pedir(act))
             // v538 · «Compartir» lo que grabó el Bluebird (Gala.GRABAR_PAX): los .txt y el menú de Android.
             GrabadoraPax.CLAVE_COMPARTIR -> GrabadoPaxNube.compartir(act) { texto -> avisar(act, texto) }
+            // v541 · «Compartir» los chats grabados de WhatsApp (Gala.GRABAR_WHATSAPP): igual, desde el celular.
+            GrabadoraWhatsApp.CLAVE_COMPARTIR -> GrabadoWhatsApp.compartir(act) { texto -> avisar(act, texto) }
             else -> Traza.anota("AjustesNativos.alTocarFila", "fila sin acción: $clave")
         }
     }

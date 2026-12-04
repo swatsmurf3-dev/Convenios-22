@@ -347,10 +347,19 @@ atraso  = pagoIdx - pagosRealizados
   (cada pantalla con sus datos tal cual, las ventanas y lo que hace el gestor), comprimido, 30 días,
   aparte de `lecturaPax` (el celular baja ese nodo entero). Nunca lo escrito en contraseñas o NIP;
   de una tarjeta, solo los últimos 4. **Nunca va al servidor de mensajes ni al repo:** trae datos
-  de clientes; lo que se aprenda de la app del banco se escribe a mano en un documento.
+  de clientes; lo que se aprenda de la app del banco se escribe a mano en
+  `herramientas/app-del-banco.md`.
   `herramientas/registro-pax.py` abre los archivos que manda el celular. «Compartir» (v540) deja
   la copia en Descargas › Convenios del teléfono y la reemplaza cada vez: también trae datos de
   clientes.
+- **Los chats grabados (Angel, v541):** el lector de WhatsApp del celular graba, como el Bluebird la
+  app del banco, el chat del cliente que se abrió con su botón, en WhatsApp y en Business (con la
+  revisión de §12: 10 min, el título de ese cliente, nunca otro chat ni una referencia): cada pantalla
+  con sus datos, las ventanas y lo que hace el gestor. Es para analizar los mensajes que manda y cómo
+  contestan los clientes, y mejorar el generador. Se queda **en el celular** (`registro-whatsapp/`,
+  30 días; no va a Firebase); Ajustes → «Chats grabados de WhatsApp» → «Compartir» los manda
+  (`registro-whatsapp-*.txt`, con su copia en Descargas › Convenios). **Nunca va al servidor de
+  mensajes ni al repo:** trae datos de clientes. También los abre `herramientas/registro-pax.py`.
 
 **Importación MIC (Backup_sqlite)** — el importador de la app se retiró en
 la v415. Estas reglas siguen valiendo al procesar archivos del banco fuera
@@ -618,6 +627,8 @@ diseño en Figma: `https://www.figma.com/design/dn9JYPgwRKATf1YM7HDQ7p`.
   junta sin duplicar en `conversaciones/<cliente>` (aparte de la cartera, con su regla en Firebase; hasta 100
   mensajes o 90 días); la ficha lo enseña con «Borrar lo guardado»; «Negociar» se llena con lo que contestó;
   la IA recibe los últimos 20, aislados, con SU RESPUESTA calculada por JS (si contestó y cuándo).
+  **Paso 3 (v541):** ese mismo chat también se graba en el celular (§10, «Los chats grabados»), con la
+  misma revisión y sin tocar nada: lo que no pasa la revisión no se graba.
 
 ---
 

@@ -229,6 +229,26 @@ object GalaEstado {
         }
     }
 
+    // ── v541 · EL LECTOR DE WHATSAPP SE PRENDIÓ (Gala.GRABAR_WHATSAPP) ─
+    // Del teléfono, no del gestor. Con él, la fila «Chats grabados de WhatsApp» de Ajustes dice si
+    // Android lo apagó (pasa en algunos teléfonos al actualizar la app); sin él, la fila no sale.
+
+    /** ¿«Conv·AU · WhatsApp» se ha prendido alguna vez en este teléfono? Si no se puede leer, no. */
+    fun lectorWhatsAppUsado(ctx: Context): Boolean = try {
+        prefs(ctx).getBoolean("lectorWhatsAppUsado", false)
+    } catch (err: Throwable) {
+        Traza.anota("GalaEstado.lectorWhatsAppUsado", err)
+        false
+    }
+
+    fun anotarLectorWhatsAppUsado(ctx: Context) {
+        try {
+            if (!prefs(ctx).getBoolean("lectorWhatsAppUsado", false)) prefs(ctx).edit().putBoolean("lectorWhatsAppUsado", true).apply()
+        } catch (err: Throwable) {
+            Traza.anota("GalaEstado.anotarLectorWhatsAppUsado", err)
+        }
+    }
+
     fun ponerVistaZonas(ctx: Context, vista: String) {
         try {
             prefs(ctx).edit().putString("vistaZonas", if (vista == "lista") "lista" else "mapa").apply()

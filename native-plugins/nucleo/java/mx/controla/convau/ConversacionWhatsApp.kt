@@ -61,6 +61,13 @@ object ConversacionWhatsApp {
     /** Lo más largo que se guarda de un mensaje. */
     const val MAX_TEXTO = 300
 
+    /**
+     * v541 · Los dos WhatsApp que se leen (y se graban): el normal y Business (Angel: «uso los dos»).
+     * Los mismos de lector_whatsapp.xml (packageNames) y del paso del CI «Declarar WhatsApp para leer
+     * su versión (v541)»: si cambia, se cambian los tres.
+     */
+    val PAQUETES = setOf("com.whatsapp", "com.whatsapp.w4b")
+
     // ── Lo que dice WhatsApp en español ─────────────────────────────
     private val HORA_RX = Regex("""^(\d{1,2}):(\d{2})(?:\s*([ap])\.?\s*m\.?)?$""", RegexOption.IGNORE_CASE)
     private val ESTADO_RX = Regex("""\b(le[ií]do|entregado|enviado|pendiente|read|delivered|sent|pending)\b""", RegexOption.IGNORE_CASE)

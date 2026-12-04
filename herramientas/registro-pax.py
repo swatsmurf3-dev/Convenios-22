@@ -1,28 +1,37 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-REGISTRO-PAX — abre lo que grabó el Bluebird de la app del banco (v538).
+REGISTRO-PAX — abre lo que grabó el Bluebird de la app del banco (v538) y,
+desde la v541, los chats con los clientes que grabó el celular (WhatsApp y
+Business).
 
 De dónde sale: el celular lo manda desde Ajustes → «Lo que grabó el Bluebird»
-→ Compartir. Son uno o más .txt «registro-app-del-banco-AAAA-MM-DD-N.txt».
-Después de un encabezado, cada renglón «parte» trae, separados por tabulador,
-el día, la clave, cuántos renglones trae y esos renglones (un JSON cada uno)
-comprimidos con gzip en Base64. El formato lo escribe GrabadoraPax.kt
-(nucleo) y el encabezado del archivo dice qué es cada letra.
+→ Compartir («registro-app-del-banco-AAAA-MM-DD-N.txt») o desde Ajustes →
+«Chats grabados de WhatsApp» → Compartir («registro-whatsapp-AAAA-MM-DD-N.txt»).
+Los dos tienen el mismo formato: después de un encabezado, cada renglón
+«parte» trae, separados por tabulador, el día, la clave, cuántos renglones trae
+y esos renglones (un JSON cada uno) comprimidos con gzip en Base64. El formato
+lo escribe GrabadoraPax.kt (nucleo) y el encabezado del archivo dice qué es
+cada letra. Los chats llevan además el renglón «c» (GrabadoraWhatsApp.kt): ahí
+empieza el chat de un cliente (la app, su clave en Conv·AU, su nombre y el
+título del chat), y lo que sigue es de ese chat hasta el siguiente «c».
 
 USO
   python3 -I herramientas/registro-pax.py ARCHIVO.txt [MÁS.txt …] [--salida CARPETA] [--desfase -6]
 
-Escribe en CARPETA (por omisión «registro-pax/», junto al primer archivo):
+Escribe en CARPETA (por omisión «registro-pax/» o, con los chats,
+«registro-whatsapp/», junto al primer archivo):
   · renglones.jsonl — todos los renglones, en orden y descomprimidos, con su día;
   · pantallas.txt   — cada pantalla armada con su esqueleto: un nodo por renglón,
                       con sangría, clase, id, banderas, caja y textos, y entre una
                       y otra lo que hizo el gestor;
-  · resumen.txt     — por día: partes, pantallas, eventos y formas de pantalla;
-                      las ventanas, los ids tocados y los textos más vistos.
+  · resumen.txt     — por día: partes, pantallas, eventos y formas de pantalla
+                      (y los chats, si hay); las ventanas, los ids tocados, los
+                      textos más vistos y cuántas veces se grabó cada chat.
 
 NADA DE LO QUE SALE VA AL REPO: trae datos de clientes (CLAUDE.md §10 y §13).
-Lo que se aprenda de la app del banco va escrito a mano en un documento.
+Lo que se aprenda de la app del banco va escrito a mano en un documento; lo
+de los chats, en lo que se cambie del generador de mensajes.
 """
 import argparse
 import base64
@@ -98,6 +107,17 @@ def renglon_nodo(base, textos, cambian, movida):
     return ' '.join(partes)
 
 
+APPS = {'com.whatsapp': 'WhatsApp', 'com.whatsapp.w4b': 'WhatsApp Business'}
+
+
+def inicio_chat(r):
+    """El renglón «c»: de quién es el chat que empieza y en qué app."""
+    quien = r.get('n') or r.get('cl') or '?'
+    app = APPS.get(r.get('pk'), r.get('pk') or '?')
+    titulo = f' · título «{r["ti"]}»' if r.get('ti') else ''
+    return f'chat del cliente {quien} en {app}{titulo}'
+
+
 def evento(r):
     k = r.get('k')
     nombre = {'t': 'toque', 'x': 'escribe', 'd': 'desliza', 's': 'elige', 'v': 'ventana'}.get(k, k)
@@ -124,13 +144,14 @@ def evento(r):
 
 
 def main():
-    ap = argparse.ArgumentParser(description='Abre lo que grabó el Bluebird de la app del banco.')
+    ap = argparse.ArgumentParser(description='Abre lo que grabó el Bluebird de la app del banco o los chats que grabó el celular.')
     ap.add_argument('archivos', nargs='+')
     ap.add_argument('--salida')
     ap.add_argument('--desfase', type=float, default=-6.0, help='horas respecto a UTC (Victoria: -6)')
     a = ap.parse_args()
     zona = timezone(timedelta(hours=a.desfase))
-    salida = a.salida or os.path.join(os.path.dirname(os.path.abspath(a.archivos[0])), 'registro-pax')
+    carpeta = 'registro-whatsapp' if os.path.basename(a.archivos[0]).startswith('registro-whatsapp-') else 'registro-pax'
+    salida = a.salida or os.path.join(os.path.dirname(os.path.abspath(a.archivos[0])), carpeta)
     os.makedirs(salida, exist_ok=True)
 
     partes = leer_partes(a.archivos)
@@ -141,6 +162,7 @@ def main():
     ventanas = collections.Counter()
     tocados = collections.Counter()
     textos_vistos = collections.Counter()
+    chats = collections.Counter()
     esqueletos = {}
     with open(os.path.join(salida, 'renglones.jsonl'), 'w', encoding='utf-8') as fj, \
             open(os.path.join(salida, 'pantallas.txt'), 'w', encoding='utf-8') as fp:
@@ -151,6 +173,11 @@ def main():
                 fj.write(json.dumps(dict(r, dia=dia), ensure_ascii=False) + '\n')
                 k = r.get('k')
                 if k == 'i':
+                    continue
+                if k == 'c':
+                    d['chats'] += 1
+                    chats[inicio_chat(r)] += 1
+                    fp.write(f'\n#### {dia} {hora(r.get("t"), zona)} · empieza el {inicio_chat(r)}\n')
                     continue
                 if k == 'e':
                     esqueletos[(dia, r['f'])] = r['n']
@@ -181,8 +208,12 @@ def main():
 
     lineas = [f'Partes: {len(partes)} · días: {len(por_dia)}', '']
     for dia, c in por_dia.items():
-        lineas.append(f'{dia}: {c["partes"]} partes · {c["pantallas"]} pantallas · {c["eventos"]} eventos · {c["esqueletos"]} formas de pantalla')
-    for titulo, cuenta, n in (('Ventanas', ventanas, 40), ('Lo más tocado', tocados, 60), ('Textos más vistos', textos_vistos, 120)):
+        lineas.append(f'{dia}: {c["partes"]} partes · {c["pantallas"]} pantallas · {c["eventos"]} eventos · {c["esqueletos"]} formas de pantalla'
+                      + (f' · {c["chats"]} chats' if c['chats'] else ''))
+    cuentas = [('Ventanas', ventanas, 40), ('Lo más tocado', tocados, 60), ('Textos más vistos', textos_vistos, 120)]
+    if chats:
+        cuentas.insert(0, ('Chats (cuántas veces empezó a grabarse cada uno)', chats, 200))
+    for titulo, cuenta, n in cuentas:
         lineas += ['', titulo + ':'] + [f'  {v:6d}  {k}' for k, v in cuenta.most_common(n)]
     with open(os.path.join(salida, 'resumen.txt'), 'w', encoding='utf-8') as fr:
         fr.write('\n'.join(lineas) + '\n')

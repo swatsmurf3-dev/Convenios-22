@@ -303,6 +303,17 @@ object GrabadoraPax {
             return cerrarParte()
         }
 
+        /**
+         * v541 · Un renglón propio de quien graba (el inicio del chat de un cliente, GrabadoraWhatsApp).
+         * Antes sale lo que hizo el gestor que esperaba. No cuenta como pantalla ni como evento.
+         */
+        fun marca(t: Long, renglon: String): Parte? {
+            if (dia.isEmpty() || tope || renglon.isBlank()) return null
+            soltarPendientes(sensible)
+            poner(t, renglon)
+            return porTamano()
+        }
+
         /** Lo que pesó comprimida una parte de hoy: al pasar MAX_BYTES_DIA, hoy ya no se graba más. */
         fun subio(bytes: Int) {
             bytesDia += bytes
@@ -967,19 +978,27 @@ object GrabadoraPax {
                 " · Conv·AU " + appVersion.ifBlank { "sin dato" } + " · gestor " + gestor.ifBlank { "sin dato" },
             "App del banco: $banco · versión $vapp · lector $lector",
             "Días grabados: $rango",
-            "Cómo se lee: cada renglón «parte» lleva, separados por tabulador, el día, la clave, cuántos renglones trae y " +
-                "esos renglones (un JSON por renglón) comprimidos con gzip en Base64. herramientas/registro-pax.py los abre.",
-            "Renglones: i = inicio de parte · e = esqueleto de una pantalla, una vez al día (n: [prof, clase, id, banderas, " +
-                "l, t, r, b, hijos, colección]) · p = pantalla (f: su esqueleto, a: ventana, x: [nodo, texto, descripción, " +
-                "pista, estado, panel], d: [nodo, banderas que cambian], b: [nodo, l, t, r, b] de los que se movieron) · " +
-                "v = ventana que se abrió · t = toque (l: largo; o: en pantalla de contraseña o NIP, sin detalle) · " +
-                "x = texto escrito · d = deslizar · s = elegir.",
-            "Banderas: c se toca · L toque largo · e se escribe · s se desliza · k marcable · p contraseña · h encabezado · " +
-                "K marcado · S elegido · F con el foco · D desactivado · i no se ve.",
+            COMO_SE_LEE,
+            "Renglones: $RENGLONES",
+            BANDERAS,
             "No se graba lo escrito en contraseñas o NIP; de una tarjeta, solo los últimos 4.",
             "---",
         ).joinToString("\n") + "\n"
     }
+
+    // v541 · Lo que dicen igual el archivo del Bluebird y el de los chats de WhatsApp (GrabadoraWhatsApp).
+
+    const val COMO_SE_LEE = "Cómo se lee: cada renglón «parte» lleva, separados por tabulador, el día, la clave, cuántos renglones trae y " +
+        "esos renglones (un JSON por renglón) comprimidos con gzip en Base64. herramientas/registro-pax.py los abre."
+
+    const val RENGLONES = "i = inicio de parte · e = esqueleto de una pantalla, una vez al día (n: [prof, clase, id, banderas, " +
+        "l, t, r, b, hijos, colección]) · p = pantalla (f: su esqueleto, a: ventana, x: [nodo, texto, descripción, " +
+        "pista, estado, panel], d: [nodo, banderas que cambian], b: [nodo, l, t, r, b] de los que se movieron) · " +
+        "v = ventana que se abrió · t = toque (l: largo; o: en pantalla de contraseña o NIP, sin detalle) · " +
+        "x = texto escrito · d = deslizar · s = elegir."
+
+    const val BANDERAS = "Banderas: c se toca · L toque largo · e se escribe · s se desliza · k marcable · p contraseña · h encabezado · " +
+        "K marcado · S elegido · F con el foco · D desactivado · i no se ve."
 
     /** El renglón de una parte en el archivo (null si la parte no trae sus renglones). */
     fun renglonParte(dia: String, clave: String, parte: Any?): String? {

@@ -413,6 +413,8 @@ class AjustesGala(private val act: AjustesSheet) {
         icono == BateriaApp.ICONO -> Triple(Gala.conAlfa(cAmbar, 0x1F), cAmbar, R.drawable.gala_ic_bateria)
         // v538 · Lo que grabó el Bluebird (GrabadoPaxNube): el oro de las demás filas de la app.
         icono == GrabadoraPax.ICONO -> Triple(Gala.tono(ctx, 0x1AD9C08A), cOro, R.drawable.gala_ic_grabado)
+        // v541 · Los chats grabados de WhatsApp (GrabadoWhatsApp): el globo de WhatsApp en el oro de lo grabado.
+        icono == GrabadoraWhatsApp.ICONO -> Triple(Gala.tono(ctx, 0x1AD9C08A), cOro, R.drawable.gala_ic_whatsapp)
         else -> Triple(Gala.tono(ctx, 0x0FFFFFFF), cTenue, R.drawable.gala_ic_info)
     }
 

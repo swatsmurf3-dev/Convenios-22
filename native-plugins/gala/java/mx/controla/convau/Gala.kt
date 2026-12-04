@@ -720,6 +720,18 @@ object Gala {
      */
     const val LECTOR_WHATSAPP = true
 
+    /**
+     * v541 · El lector de WhatsApp también graba el chat del cliente para analizarlo (GrabadoraWhatsApp,
+     * GrabadoraWhatsAppCelular, GrabadoWhatsApp): como la grabación del Bluebird, cada pantalla con sus
+     * datos tal cual y lo que hace el gestor (lo que escribe o pega, lo que toca), pero solo del chat que
+     * la app abrió con el botón de WhatsApp de un cliente (10 minutos), en WhatsApp o en Business, y
+     * solo mientras el título es el de ese cliente. Se guarda en el celular (no en Firebase) 30 días;
+     * Ajustes → «Chats grabados de WhatsApp» con «Compartir». Nunca va al servidor de mensajes.
+     * Necesita LECTOR_WHATSAPP. false = como en la v540: el lector no pide toques ni texto, no graba
+     * y no hay fila. PLAN-GALA §66.
+     */
+    const val GRABAR_WHATSAPP = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */
