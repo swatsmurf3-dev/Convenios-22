@@ -82,6 +82,22 @@ y atraso en $0 también marca `sinDeudaHasta` (como la ficha).
 `sinDeudaHasta` (v458) lo escribe la ficha y
 no se toca nunca.
 
+**v536:** el Bluebird guarda además lo que leyó y no tiene campo propio. **La carga del banco no los toca nunca.**
+
+- **`cifrasPax`:**
+  - `f`: la fecha;
+  - `r`: el requerido de esas cifras;
+  - las que leyó de `atraso`, `moratorios`, `liquidar` y `semanal`.
+
+  La ficha solo lo enseña si `f` es la fecha de las cifras (`fechaDato`, o `pagoFecha`) y `r` es el `pagoRequerido`
+  de ahora. Si la carga escribe cifras nuevas, deja de verse solo.
+- **`campanaPax`:**
+  - `f`;
+  - los planes de su campaña, `planes: [{n, t, i, s, p}]` (nombre, total, inicial, semanal, plazo);
+  - o `sin: true` si la PAX dijo que no tiene planes de pago.
+
+  La ficha lo enseña con su fecha y avisa a la semana.
+
 - **El último abono no retrocede.** Si el banco trae una `fechaUltAbono`
   más vieja que la que ya tiene el cliente, no se tocan ni la fecha ni el
   importe.

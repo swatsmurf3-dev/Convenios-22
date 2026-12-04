@@ -28,8 +28,12 @@ import java.util.TimeZone
  */
 object FichaConsulta {
 
-    /** Los campos del cliente que no se mandan al servidor de mensajes (MensajeCrudo.cuerpo). */
-    val SOLO_EN_EL_TELEFONO = setOf("sabes", "referencias")
+    /**
+     * Los campos del cliente que no se mandan al servidor de mensajes (MensajeCrudo.cuerpo).
+     * v536 · Tampoco lo demás que guarda el Bluebird (LecturaPax.CIFRAS_PAX, CAMPANA_PAX): son para
+     * la ficha; al servidor le llega exactamente lo mismo que antes.
+     */
+    val SOLO_EN_EL_TELEFONO = setOf("sabes", "referencias", LecturaPax.CIFRAS_PAX, LecturaPax.CAMPANA_PAX)
 
     const val TOPE_SABES = 10
     /** Días que «Detalles a saber» vuelve solo a la hoja Mensaje. */
@@ -173,6 +177,15 @@ object FichaConsulta {
         if (f.second !in 0..11 || f.first !in 1..31) return null
         return f
     }
+
+    /** v536 · Una fecha guardada (D/M/AAAA o AAAA-MM-DD) como (día, mes 0-11, año); null si no sirve. */
+    fun fechaValida(v: Any?): Triple<Int, Int, Int>? = fechaDe(v)?.takeIf { it.second in 0..11 && it.first in 1..31 }
+
+    /** v536 · «4 dic», de una fecha (día, mes 0-11, año) que ya pasó por fechaValida o fechaCifras. */
+    fun fechaCorta(f: Triple<Int, Int, Int>): String = "" + f.first + " " + MESES[f.second]
+
+    /** v536 · Cuántos días tiene esa fecha, en días de calendario; una futura cuenta como de hoy. */
+    fun edadDe(f: Triple<Int, Int, Int>, ahoraMs: Long, zona: TimeZone): Int = diasDesde(f, ahoraMs, zona).coerceAtLeast(0)
 
     /** v500 · Hasta cuántos días cuentan como «Cifras nuevas»: hoy, ayer y anteayer. */
     const val CIFRAS_NUEVAS_DIAS = 2

@@ -90,6 +90,27 @@ object ArranqueNativo {
      */
     const val REABRIR_AL_VOLVER = true
 
+    /**
+     * v536 · INTERRUPTOR DE EMERGENCIA DE «VOLVER DONDE IBA».
+     *
+     * EL FALLO (campo): con la ficha de un cliente abierta, el gestor se va a
+     * WhatsApp, a una llamada o a la cámara; Android mata la app en segundo
+     * plano y, al volver, relanzarSiRestauradaSinApp la arrancaba desde el
+     * principio: 5,85 s de intro, Hoy, y la ficha había que buscarla otra vez.
+     *
+     * true  = la app que se relanza por eso NO enseña la intro (él no la abrió:
+     *         venía de vuelta) y, si la pantalla que Android restauró tenía
+     *         abierta la ficha de un cliente (ClienteSheet la anota al
+     *         autocerrarse, anotarFichaRestaurada), se vuelve a abrir sobre Hoy
+     *         en cuanto Hoy abre. La sesión y la cartera, como siempre.
+     * false = exactamente la v535: intro, sesión, Hoy.
+     */
+    const val VOLVER_DONDE_IBA = true
+
+    /** v536: lo que la pantalla restaurada le deja a la app que se relanza. */
+    private const val EXTRA_VOLVER = "convauVolverDondeIba"
+    private const val EXTRA_FICHA = "convauFichaDondeIba"
+
     /** v425: cuánto se espera a que Hoy vuelva antes de decir en pantalla qué falta. */
     private const val TOPE_VOLVER_MS = 3000L
 
@@ -155,6 +176,15 @@ object ArranqueNativo {
      * index.html: si nunca hay sesión, no pasa nada y queda en Hoy.
      */
     @Volatile private var atajoPendiente: String? = null
+
+    /** v536 · La ficha que Android restauró en ESTE proceso antes de que naciera MainActivity. */
+    @Volatile private var fichaRestaurada: String? = null
+    /** v536 · La ficha que se vuelve a abrir en cuanto Hoy abre (VOLVER_DONDE_IBA). */
+    @Volatile private var fichaPendiente: String? = null
+    /** v536 · La vuelta solo vale una vez por proceso (una MainActivity recreada trae el mismo intent). */
+    @Volatile private var volverUsado = false
+    /** v536 · Qué pasó en la última vuelta, para Ajustes → Permisos. */
+    @Volatile private var vuelta = "ninguna en este proceso"
 
     private fun prefs(ctx: Context): SharedPreferences =
         ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -234,11 +264,21 @@ object ArranqueNativo {
 
             apagarWebView(act)
             atajoPendiente = atajoDe(act.intent)
+            val volver = deVuelta(act)
             seguirMain(act.application)
             aplicarModoSol()
-            ponerEspera(act, "Abriendo…")
-            fase = "intro"
-            mostrarIntroYSeguir(act as FragmentActivity)
+            if (volver) {
+                // v536: Android había cerrado la app en segundo plano; él no la
+                // abrió, venía de vuelta. Sin intro: directo a la sesión.
+                ponerEspera(act, "Volviendo…")
+                fase = "sesión"
+                val fa = act as FragmentActivity
+                Handler(Looper.getMainLooper()).post { iniciarSesion(fa) }
+            } else {
+                ponerEspera(act, "Abriendo…")
+                fase = "intro"
+                mostrarIntroYSeguir(act as FragmentActivity)
+            }
         } catch (err: Throwable) {
             // Si algo falla ANTES de apagar el WebView, la app de siempre
             // sigue su curso. Si falla después, el siguiente arranque cae
@@ -269,8 +309,33 @@ object ArranqueNativo {
         llegoIntent = false
         reabrirPendiente = false
         atajoPendiente = null
+        fichaPendiente = null
         esperandoCartera = false
         vueltas++
+    }
+
+    /**
+     * v536 · ¿Esta MainActivity la lanzó relanzarSiRestauradaSinApp (Android
+     * había cerrado la app en segundo plano)? Lee y quita lo que dejó la
+     * pantalla restaurada: la vuelta y, si la había, la ficha que estaba
+     * abierta (queda en fichaPendiente para abrirHoy). Una vez por proceso.
+     */
+    private fun deVuelta(act: Activity): Boolean {
+        if (!VOLVER_DONDE_IBA || volverUsado) return false
+        return try {
+            val i = act.intent ?: return false
+            if (!i.getBooleanExtra(EXTRA_VOLVER, false)) return false
+            volverUsado = true
+            fichaPendiente = i.getStringExtra(EXTRA_FICHA)?.trim()?.takeIf { it.isNotEmpty() }
+            i.removeExtra(EXTRA_VOLVER)
+            i.removeExtra(EXTRA_FICHA)
+            vuelta = "sin intro" + (fichaPendiente?.let { " · se reabre la ficha de $it" } ?: " · sin ficha abierta")
+            Traza.anota("arranque.vuelta", "Android había cerrado la app en segundo plano: $vuelta")
+            true
+        } catch (err: Throwable) {
+            Traza.anota("arranque.vuelta", err)
+            false
+        }
     }
 
     /** Hay gestor activo y FirebaseAuth nativo no tiene su sesión. */
@@ -412,8 +477,13 @@ object ArranqueNativo {
                 // El atajo, un momento después: sobre Hoy ya abierta.
                 val atajo = atajoPendiente
                 atajoPendiente = null
+                // v536: la ficha que estaba abierta cuando Android cerró la app, igual.
+                val ficha = fichaPendiente
+                fichaPendiente = null
                 if (atajo != null && atajo != "hoy") {
                     Handler(Looper.getMainLooper()).postDelayed({ aplicarAtajo(atajo) }, 600L)
+                } else if (ficha != null) {
+                    Handler(Looper.getMainLooper()).postDelayed({ volverALaFicha(ficha) }, 600L)
                 }
             }
             ok
@@ -457,6 +527,33 @@ object ArranqueNativo {
         ShellNav.enPrincipal { aplicarAtajo(atajo) }
     }
 
+    /**
+     * v536 · Vuelve a abrir, sobre Hoy, la ficha que estaba abierta cuando
+     * Android cerró la app: lo mismo que tocar al cliente en Hoy
+     * (ShellNav.fichaDirecta). Si ya no se puede (otra sesión, el cliente ya
+     * no está en la cartera), se queda en Hoy y lo dice la traza.
+     */
+    private fun volverALaFicha(clave: String) {
+        try {
+            if (!activo || !dentro) {
+                vuelta = "sin intro · la ficha de $clave no se reabrió: ya no hay sesión"
+                return
+            }
+            val act = ShellNav.activityVisible()
+            if (act == null || act.isFinishing || act.isDestroyed) {
+                vuelta = "sin intro · la ficha de $clave no se reabrió: no hay pantalla al frente"
+                Traza.anota("arranque.vuelta", vuelta)
+                return
+            }
+            val turno = ShellNav.fichaDirecta(act, clave)
+            vuelta = if (turno != null) "sin intro · se reabrió la ficha de $clave"
+            else "sin intro · la ficha de $clave no se reabrió (el motivo, en ficha.directa)"
+            Traza.anota("arranque.vuelta", vuelta)
+        } catch (err: Throwable) {
+            Traza.anota("arranque.vuelta", err)
+        }
+    }
+
     private fun aplicarAtajo(atajo: String) {
         try {
             val act = ShellNav.activityVisible() ?: return
@@ -479,6 +576,8 @@ object ArranqueNativo {
     fun fueraDeSesion() {
         dentro = false
         fase = "sesión"
+        // v536: la ficha de antes era del gestor que sale.
+        fichaPendiente = null
         // v427: la espera de la cartera era de la sesión anterior; la del
         // que entra la vuelve a poner entrar() si hace falta.
         esperandoCartera = false
@@ -728,13 +827,25 @@ object ArranqueNativo {
      * super.onCreate. true = se relanzó la app desde el principio (intro,
      * sesión guardada, Hoy) y esta pantalla ya se está cerrando: quien
      * llama sale de onCreate sin pintar nada.
+     *
+     * v536 (VOLVER_DONDE_IBA): la app relanzada sabe que viene de vuelta
+     * —sin intro— y, si esta pantalla traía la ficha de un cliente
+     * (anotarFichaRestaurada), la vuelve a abrir sobre Hoy.
      */
     fun relanzarSiRestauradaSinApp(act: Activity, estadoGuardado: Bundle?): Boolean {
         if (estadoGuardado == null || mainNacio) return false
         return try {
-            Traza.anota("arranque.restaurada", act.javaClass.simpleName + " restaurada sin MainActivity: se relanza la app")
+            val ficha = fichaRestaurada
+            fichaRestaurada = null
+            Traza.anota("arranque.restaurada", act.javaClass.simpleName + " restaurada sin MainActivity: se relanza la app" +
+                (if (VOLVER_DONDE_IBA) " sin intro" + (ficha?.let { " · con la ficha de $it" } ?: "") else ""))
             val i = act.packageManager.getLaunchIntentForPackage(act.packageName) ?: return false
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            if (VOLVER_DONDE_IBA) {
+                // v536: la app que nace sabe que viene de vuelta (deVuelta) y a qué ficha.
+                i.putExtra(EXTRA_VOLVER, true)
+                if (ficha != null) i.putExtra(EXTRA_FICHA, ficha)
+            }
             act.startActivity(i)
             act.finish()
             true
@@ -742,6 +853,18 @@ object ArranqueNativo {
             Traza.anota("arranque.restaurada", err)
             false
         }
+    }
+
+    /**
+     * v536 · La ficha del cliente que Android restauró junto con su pantalla
+     * (ClienteSheet.onCreate, justo antes de autocerrarse: es una hoja zombi).
+     * Corre DENTRO del super.onCreate de esa pantalla, antes de que llame a
+     * relanzarSiRestauradaSinApp, que la lleva a la app que se relanza. Con
+     * MainActivity viva en el proceso no es una vuelta: no se anota.
+     */
+    fun anotarFichaRestaurada(clave: String) {
+        if (!VOLVER_DONDE_IBA || mainNacio || clave.isBlank()) return
+        fichaRestaurada = clave
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -781,6 +904,8 @@ object ArranqueNativo {
         o.put("fase", fase)
         o.put("hoyAbierta", hoyAbierta)
         o.put("esperas", esperas)
+        // v536: la última vez que Android cerró la app y se volvió (VOLVER_DONDE_IBA).
+        o.put("vuelta", vuelta)
         return o
     }
 

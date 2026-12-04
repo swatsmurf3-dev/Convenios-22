@@ -322,6 +322,20 @@
                         android:textColor="@color/gala_oro"
                         tools:text="Del Bluebird · 12:09" />
 
+                    <!--
+                      v536 · La tarjeta «Del banco» (Gala.TARJETA_DEL_BANCO, TarjetaBanco): fuera de
+                      la lectura, esta caja enseña lo guardado en el cliente. Las cifras en columnas
+                      (las llena FichaLecturaGala), como en «Del banco», que ya no sale más abajo.
+                    -->
+                    <LinearLayout
+                        android:id="@+id/fgBancoFila"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:orientation="horizontal"
+                        android:visibility="gone"
+                        tools:visibility="visible" />
+
                     <TextView
                         android:id="@+id/fgLecturaCifras"
                         android:layout_width="match_parent"
@@ -357,6 +371,29 @@
                         android:textColor="@color/gala_tenue"
                         android:textSize="13sp"
                         tools:text="Leído: Pago sugerido. Prueba: todavía no se guarda en el cliente." />
+
+                    <!-- v536 · El último abono (de los archivos del banco) y el aviso de cifras viejas, en ámbar. -->
+                    <TextView
+                        android:id="@+id/fgBancoAbono"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:textAppearance="@style/TextAppearance.Gala.Texto"
+                        android:visibility="gone"
+                        tools:text="Último abono: $500, el dom 15 nov (hace 19 días)"
+                        tools:visibility="visible" />
+
+                    <TextView
+                        android:id="@+id/fgBancoAviso"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:fontFamily="@font/gala_sans_semi"
+                        android:textAppearance="@style/TextAppearance.Gala.Texto"
+                        android:textColor="@color/gala_ambar"
+                        android:visibility="gone"
+                        tools:text="Ya tienen una semana o más: revísalas en la PAX."
+                        tools:visibility="visible" />
 
                     <TextView
                         android:id="@+id/fgLecturaCopiar"

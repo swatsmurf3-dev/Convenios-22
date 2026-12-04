@@ -3333,3 +3333,57 @@ sesión, proyecto ajeno, sin llave, token vencido, release sin APK o sin huella,
 api.github.com ni va en la respuesta), las listas de proyectos iguales a las de Kotlin e `index.html`, la marca del
 release y el nombre de la función en Kotlin. `compilar-local.py` completo. Lo que solo se ve en los equipos: pasar
 de la v535 a la siguiente.
+
+## 61. v536 · Lo del Bluebird se guarda y se ve en la ficha, y la app más ágil (`Gala.TARJETA_DEL_BANCO`, `Gala.GUARDAR_EN_FONDO`, `Gala.PEGAR_RECONECTAR`, `Gala.CARTERA_EN_FONDO`, `ArranqueNativo.VOLVER_DONDE_IBA`)
+
+Angel (4-dic): «por ahora no quiero cosas nuevas, pero me gustaría saber sugerencias tuyas de cómo hacer aún más ágil
+lo que ya hace la app»; «No quiero nada del generador de mensajes… Dame cosas diferentes»; «Haz todos esos arreglos y
+otra cosa que ocupo». Lo que ocupa, con la foto de la caja «DEL BLUEBIRD · 20:42»: no sabe si lo leído se guarda,
+porque ningún apartado de la ficha lo enseña (la campaña, por ejemplo), y otro apartado la saturaría.
+
+- **La tarjeta «Del banco», una sola** (`TarjetaBanco`, nucleo; `FichaLecturaGala`). La caja del Bluebird, debajo de
+  la tarjeta del número, se queda también fuera de la lectura con lo guardado:
+  - el rótulo «Del banco · 4 dic · hoy»;
+  - las cifras en columnas;
+  - las demás que leyó el Bluebird;
+  - la campaña con su fecha;
+  - la nota, el último abono y el aviso ámbar (cifras viejas o campaña de una semana).
+
+  El «Del banco» de `FichaConsultaVista` ya no sale (`bancoArriba`): una tarjeta en lugar de dos. Durante la lectura,
+  la caja es la de siempre más el último abono. La lectura guarda también `cifrasPax` y `campanaPax` en el cliente
+  (`LecturaPax.aGuardar` con `extras`). No viajan al servidor de mensajes (`FichaConsulta.SOLO_EN_EL_TELEFONO`).
+  `cifrasPax` solo se enseña si su fecha y su requerido son los de las cifras de ahora.
+- **Guardar sin la ficha a la vista** (`GuardarLectura`, lector). Al tocar «Leer de la PAX» o «Mandar a la PAX», el
+  celular escucha esa sesión y guarda lo de sus primeros `LecturaPax.FONDO_MS` (5 min) que cuadra
+  (`juntarEnFondo`: se corta en la primera cifra compartida distinta de la ya vista). Lo detienen:
+  - abrir la ficha de otro cliente;
+  - una sesión de otro cliente;
+  - una hora.
+
+  La ficha y el fondo comparten la marca (`MarcaGuardado`): cada pantalla se escribe una vez y lo que el gestor
+  corrige a mano se queda.
+- **«Pegar en la PAX» a la primera** (`PegarPax`, `PegarPaxActivity`), con la receta de §59:
+  - reconectar al tocar si está desconectado, y a los 4 s sin confirmación;
+  - a los 8 s, «Sigo esperando…» hasta los 30 s;
+  - al final, dónde se quedó el texto.
+- **Volver donde ibas** (`ArranqueNativo`). Si Android mató la app en segundo plano, la app relanzada se salta la intro.
+  Si la pantalla restaurada traía la ficha de un cliente (`ClienteSheet` la anota al autocerrarse), la vuelve a abrir
+  sobre Hoy.
+- **La cartera fuera del hilo de la pantalla** (`FirebaseNativeBridge`). Un hilo propio arma `clientesHoy` y
+  `clientesCrudos` de la foto más nueva. La entrega y los repintados siguen en el hilo principal. Huellas y resumen
+  del espejo se calculan al pedirlos. La medición sale en Ajustes → Permisos («Lectura de clientes»).
+
+**El Bluebird no necesita la v536:** `BUILD_LECTOR` sigue en v534.
+
+**Interruptores:** cada uno en false deja su parte como en la v535 (ver `CAMBIOS-v536.md`).
+
+**Cómo se comprueba:**
+- `TarjetaBancoTest` (5 pruebas nuevas);
+- `LecturaPaxTest` (`loDemasTambienSeGuarda`, `enFondoSoloLoDeEseCliente`);
+- `PegarPaxTest` (`laEsperaLargaYCuandoRendirse`, `losAvisosDeLaEspera`);
+- `compilar-local.py` completo.
+
+En los equipos:
+- leer con la ficha cerrada;
+- volver tras un cierre de Android («Sin procesos en segundo plano» en Opciones de desarrollador);
+- el número de «Lectura de clientes».

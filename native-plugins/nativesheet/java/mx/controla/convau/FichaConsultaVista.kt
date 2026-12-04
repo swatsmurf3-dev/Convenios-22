@@ -44,6 +44,12 @@ internal class FichaConsultaVista(
     private val historial = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
     private val referencias = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
 
+    /**
+     * v536 · Lo del banco va arriba, en la tarjeta «Del banco» de FichaLecturaGala (Gala.TARJETA_DEL_BANCO,
+     * con la caja montada): aquí ya no sale, para no tener dos. Lo pone FichaHojaGala al montar.
+     */
+    var bancoArriba = false
+
     private fun color(id: Int) = ContextCompat.getColor(ctx, id)
     private val cTinta = color(R.color.gala_tinta)
     private val cTenue = color(R.color.gala_tenue)
@@ -232,7 +238,8 @@ internal class FichaConsultaVista(
         arriba.addView(c)
 
         // v487 · Con Gala.ULTIMO_ABONO, también el último abono (PLAN-GALA §43).
-        FichaConsulta.banco(crudo, if (Gala.ULTIMO_ABONO) ahora else null, zona)?.let { b ->
+        // v536 · Con la tarjeta «Del banco» arriba (bancoArriba), aquí no.
+        (if (bancoArriba) null else FichaConsulta.banco(crudo, if (Gala.ULTIMO_ABONO) ahora else null, zona))?.let { b ->
             // v499 · De hace cuántos días son y, con una semana o más, el aviso en ámbar (Gala.CIFRAS_EN_RENGLON).
             val edad = if (Gala.CIFRAS_EN_RENGLON) FichaConsulta.edadCifras(crudo, ahora, zona) else null
             arriba.addView(encabezado("Del banco", FichaConsulta.fechaConEdad(b.fecha, edad)))

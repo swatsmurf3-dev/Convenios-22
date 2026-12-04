@@ -121,16 +121,20 @@ object LecturaPaxNube {
 
     /**
      * v533 · Le pide al Bluebird que pegue este texto en la caja que tenga el cursor (PegarPax).
-     * Devuelve el id del pedido, o null y por qué no se pudo pedir.
+     * Devuelve el id del pedido, o null y por qué no se pudo pedir. v536 · `alLlegar` corre cuando
+     * Firebase confirma que lo recibió (null) o lo rechaza (el motivo); nunca si no llega.
      */
-    fun pedirPegado(texto: String): Pair<String?, String?> {
+    fun pedirPegado(texto: String, alLlegar: (String?) -> Unit = {}): Pair<String?, String?> {
         return try {
             val id = java.util.UUID.randomUUID().toString().substring(0, 8)
             val e = FirebaseNativeBridge.escribir(
                 "set",
                 LecturaPax.NODO + "/" + PegarPax.PEDIDO,
                 conHora(PegarPax.aPedido(id, texto)),
-            ) { error -> if (error != null) Traza.anota("LecturaPaxNube.pedirPegado", error) }
+            ) { error ->
+                if (error != null) Traza.anota("LecturaPaxNube.pedirPegado", error)
+                try { alLlegar(error) } catch (err: Throwable) { Traza.anota("LecturaPaxNube.pedirPegado", err) }
+            }
             if (e.motivo == null) id to null else null to e.motivo
         } catch (err: Throwable) {
             Traza.anota("LecturaPaxNube.pedirPegado", err)

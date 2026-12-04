@@ -114,4 +114,56 @@ class PegarPaxTest {
         assertTrue(PegarPax.noContesto(lector("v533")).contains("no contestó a tiempo"))
         assertTrue(PegarPax.noContesto(null).contains("Accesibilidad"))
     }
+
+    // ── v536 · A la primera: la espera larga, como «Mandar a la PAX» en la v534 ──
+
+    private val zona = java.util.TimeZone.getTimeZone("America/Monterrey")
+
+    /** El latido de las 19:22 del 3-dic-2026 en Ciudad Victoria (UTC−6), de un lector que sabe pegar. */
+    private val lector1922 = LecturaPax.Lector(1_796_347_320_000L, "com.banco.app", "v534", 10L, 2L, "com.banco.app", 12, 0, "")
+
+    @Test fun laEsperaLargaYCuandoRendirse() {
+        // Con el interruptor: se sigue esperando con un lector que sabe pegar, o sin latido todavía (no se sabe).
+        assertEquals(PegarPax.AlVencer.SEGUIR, PegarPax.alVencer(lector1922, esperaLarga = true))
+        assertEquals(PegarPax.AlVencer.SEGUIR, PegarPax.alVencer(null, esperaLarga = true))
+        // Un Bluebird con una versión que no sabe pegar no lo toma nunca: se dice ya, con su versión.
+        assertEquals(PegarPax.AlVencer.RENDIRSE, PegarPax.alVencer(lector("v508"), esperaLarga = true))
+        // El interruptor apagado: como la v535, se rinde a los ESPERA_MS.
+        assertEquals(PegarPax.AlVencer.RENDIRSE, PegarPax.alVencer(lector1922, esperaLarga = false))
+        assertEquals(PegarPax.AlVencer.RENDIRSE, PegarPax.alVencer(null, esperaLarga = false))
+        // Los tiempos en orden: revisar la conexión, el aviso de que sigue, rendirse; y el Bluebird todavía
+        // atiende un pedido que recibe al final de la espera.
+        assertTrue(PegarPax.CONFIRMAR_MS < PegarPax.ESPERA_MS)
+        assertTrue(PegarPax.ESPERA_MS < PegarPax.ESPERA_TOTAL_MS)
+        assertTrue(PegarPax.ESPERA_TOTAL_MS < PegarPax.VIGENCIA_MS)
+        // Lo mismo que espera «Mandar a la PAX»: lo que tarda un Bluebird recién despertado en reconectar.
+        assertEquals(PaxBluebird.ESPERA_TOTAL_MS, PegarPax.ESPERA_TOTAL_MS)
+        assertEquals(PaxBluebird.CONFIRMAR_MS, PegarPax.CONFIRMAR_MS)
+    }
+
+    @Test fun losAvisosDeLaEspera() {
+        assertEquals("19:22", LecturaPax.hora(lector1922.ms, zona))
+        assertEquals(
+            "El texto todavía no sale de tu celular: estoy reconectando con Firebase. Sigo intentando…",
+            PegarPax.sigoEsperando(false, lector1922, zona),
+        )
+        assertEquals(
+            "El texto ya salió de tu celular; el Bluebird todavía no lo toma (lo último que supe de él: 19:22). Sigo esperando…",
+            PegarPax.sigoEsperando(true, lector1922, zona),
+        )
+        assertEquals("El texto ya salió de tu celular; el Bluebird todavía no lo toma. Sigo esperando…", PegarPax.sigoEsperando(true, null, zona))
+
+        // Al rendirse, dónde se quedó: el celular sin conexión, o el Bluebird que no lo tomó (con su hora si se sabe).
+        val sinSalir = PegarPax.noLoTomo(false, lector1922, zona)
+        assertEquals("El texto no salió de tu celular en 30 s: no hay conexión con Firebase. Revisa tu señal y vuelve a mandarlo.", sinSalir)
+        assertEquals(
+            "El texto salió, pero el Bluebird no lo tomó en 30 s (lo último que supe de él: 19:22). Revisa que tenga internet y vuelve a mandarlo.",
+            PegarPax.noLoTomo(true, lector1922, zona),
+        )
+        assertTrue(PegarPax.noLoTomo(true, null, zona).contains("lector prendido en Accesibilidad"))
+        for (llego in listOf(true, false)) for (l in listOf(lector1922, null)) {
+            assertTrue(PegarPax.sigoEsperando(llego, l, zona).isNotBlank())
+            assertTrue(PegarPax.noLoTomo(llego, l, zona).isNotBlank())
+        }
+    }
 }

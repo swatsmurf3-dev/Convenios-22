@@ -858,6 +858,9 @@ class ClienteSheet : BottomSheetDialogFragment() {
         // encima cuesta la jornada.
         if (savedInstanceState != null) {
             Traza.anota("ficha.zombi", "hoja=${System.identityHashCode(this)} — restaurada por Android, se autocierra")
+            // v536 · Si Android mató la app, la que se relanza la vuelve a abrir
+            // de verdad, sin el toque (ArranqueNativo.VOLVER_DONDE_IBA).
+            ArranqueNativo.anotarFichaRestaurada(clave())
             try { dismissAllowingStateLoss() } catch (err: Throwable) { Traza.anota("ClienteSheet.restaurada", err) }
         } else {
             Traza.anota("ficha.onCreate", "hoja=${System.identityHashCode(this)}")

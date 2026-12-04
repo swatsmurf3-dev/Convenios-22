@@ -295,6 +295,8 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
         if (Gala.FICHA_CONSULTA) montarConsulta()
         if (Gala.MANDAR_PAX) montarPax()
         if (Gala.LECTOR_BANCO || Gala.RESUMEN_FICHA) montarLectura()
+        // v536 · La tarjeta «Del banco» va arriba, en la caja de la lectura: abajo ya no sale.
+        consulta?.bancoArriba = Gala.TARJETA_DEL_BANCO && lectura != null
         if (Gala.LECTOR_WHATSAPP) montarWhatsApp()
     }
 
@@ -922,14 +924,26 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
         null
     }
 
-    /** v506 · Cambió la cartera: si cambió este cliente (lo que guardó el Bluebird), se repinta «Del banco». */
+    /**
+     * v506 · Cambió la cartera: si cambió este cliente (lo que guardó el Bluebird), se repinta «Del banco».
+     * v536 · Y la tarjeta «Del banco» de arriba (Gala.TARJETA_DEL_BANCO), que enseña lo guardado.
+     */
     private fun alCambiarClientes() {
-        val c = consulta ?: return
+        val tarjeta = if (Gala.TARJETA_DEL_BANCO) lectura else null
+        val c = consulta
+        if (c == null && tarjeta == null) return
         val ahora = crudoDelCliente()
         if (ahora == null || ahora == crudoPintado) return
         crudoPintado = ahora
-        try { c.pintar(clienteId, telefonoActual) } catch (err: Throwable) {
-            Traza.anota("FichaHojaGala.consultaRepintar", err)
+        if (c != null) {
+            try { c.pintar(clienteId, telefonoActual) } catch (err: Throwable) {
+                Traza.anota("FichaHojaGala.consultaRepintar", err)
+            }
+        }
+        if (tarjeta != null) {
+            try { tarjeta.repintar() } catch (err: Throwable) {
+                Traza.anota("FichaHojaGala.tarjetaRepintar", err)
+            }
         }
     }
 
@@ -938,7 +952,7 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
         pax?.alArrancar()
         lectura?.alArrancar()
         whatsapp?.repintar()
-        if (Gala.GUARDAR_LECTURA && consulta != null) {
+        if (Gala.GUARDAR_LECTURA && (consulta != null || (Gala.TARJETA_DEL_BANCO && lectura != null))) {
             FirebaseNativeBridge.alCambiarNodo("clientes", QUIEN_CLIENTES) { manosCartera.post { alCambiarClientes() } }
         }
         if (animGiro == null) {

@@ -584,6 +584,50 @@ object Gala {
     const val PAX_RECONECTAR = true
 
     /**
+     * v536 · «Pegar en la PAX» a la primera, con la receta de la v534 (PAX_RECONECTAR): al tocarlo,
+     * si Firebase está desconectado se reconecta ya; si a los 4 s no confirma el pedido y dice estar
+     * conectado, la conexión se quedó colgada y también se reconecta; a los 8 s sin respuesta del
+     * Bluebird el aviso dice «Sigo esperando…» y espera hasta PegarPax.ESPERA_TOTAL_MS; al final dice
+     * si el texto no salió del celular o si el Bluebird no lo tomó (PegarPax, PegarPaxActivity).
+     * false = como en la v535: nadie reconecta y a los 8 s se rinde.
+     */
+    const val PEGAR_RECONECTAR = true
+
+    /**
+     * v536 · Lo que lee el Bluebird se guarda aunque la ficha no esté a la vista (pantalla apagada,
+     * ficha cerrada, el celular en WhatsApp). Al tocar «Leer de la PAX» o «Mandar a la PAX», el
+     * celular escucha esa sesión (GuardarLectura) y guarda lo que el Bluebird suba en sus primeros
+     * LecturaPax.FONDO_MS y cuadre (LecturaPax.juntarEnFondo); abrir la ficha de otro cliente lo
+     * detiene. Lo de una sesión se escribe una vez por pantalla nueva: si después el gestor cambia
+     * las cifras a mano, lo suyo se queda. false = como en la v535: solo con la ficha a la vista, y
+     * cada repintado escribe lo que cambió.
+     */
+    const val GUARDAR_EN_FONDO = true
+
+    /**
+     * v536 · La tarjeta «Del banco»: lo guardado del banco se ve en la ficha, en la caja del Bluebird
+     * (debajo de la tarjeta del número), también fuera de la lectura: las cifras, las demás que leyó
+     * el Bluebird (atraso, moratorios, liquidar, pago semanal) y la campaña con su fecha
+     * (TarjetaBanco, FichaLecturaGala). «Del banco» ya no sale más abajo: una tarjeta en lugar de dos.
+     * Para eso lo leído guarda también `cifrasPax` y `campanaPax` en el cliente (LecturaPax.aGuardar),
+     * que no viajan al servidor de mensajes. false = como en la v535: la caja solo durante la lectura,
+     * «Del banco» abajo y sin guardar la campaña.
+     */
+    const val TARJETA_DEL_BANCO = true
+
+    /**
+     * v536 · La cartera se arma fuera del hilo de la pantalla (FirebaseNativeBridge). Con cada cambio
+     * de `clientes/` —un cobro, un mensaje, lo que guarda el Bluebird, otro teléfono— se volvían a
+     * armar los 300+ clientes tres veces (Hoy, la cruda y el resumen del espejo) más sus huellas,
+     * todo en el hilo que dibuja: la pantalla se trababa mientras tanto. Ahora se arman en un hilo
+     * propio (si llegan varias lecturas seguidas, solo la más nueva), y en el de la pantalla solo
+     * quedan la entrega y los repintados de siempre. Las huellas y el resumen, que solo pide el
+     * diagnóstico (y JS con WebView), se calculan cuando se piden. Cuánto tarda cada parte sale en
+     * Ajustes → Permisos. false = como en la v535: todo en el hilo de la pantalla, en cada cambio.
+     */
+    const val CARTERA_EN_FONDO = true
+
+    /**
      * v535 · La app se actualiza sola (ActualizarApp, Actualizacion). Al abrir Hoy (y al volver,
      * como mucho cada 30 min) pregunta a app-version de Firebase por el último APK; si es más
      * nuevo, lo baja, comprueba su huella y Hoy enseña «Versión nueva v535 lista · Actualizar».

@@ -126,6 +126,7 @@ object DiagnosticoNativo {
             else "no iniciada" + (t(d["errorAuth"]).let { if (it.isNotEmpty()) " — $it" else "" }))
         sb.append("\nCaché en disco: ").append(t(d["persistencia"]).ifEmpty { "—" })
         sb.append("\nClientes leídos: ").append(if (d["conteoClientes"] != null && conteo >= 0) conteo.toString() else "—")
+        sb.append(lecturaClientes(m(d["lecturaClientes"])))
         val nodos = m(d["nodos"])
         val nombres = linkedMapOf("compromisos" to "compromisos", "plantillasMensajes" to "plantillas", "zonas" to "zonas", "fotosMini" to "miniaturas",
             ContactoCompartido.NODO to "intentos compartidos")
@@ -145,6 +146,23 @@ object DiagnosticoNativo {
         sb.append("\n\nCompuertas y espejos contra JS (ficha, cartera, pendientes): ")
             .append(if (ArranqueNativo.sinJs()) "no aplican sin JS." else "los compara JS; su parte sale arriba cuando contesta.")
         return sb.toString()
+    }
+
+    /**
+     * v536 · Dónde se arma la cartera con cada cambio de `clientes/` y cuánto tarda
+     * (FirebaseNativeBridge, Gala.CARTERA_EN_FONDO): lo que tarda fuera de la pantalla y lo
+     * que todavía pasa en ella (la entrega y los repintados de Hoy, Cartera y los avisos).
+     */
+    private fun lecturaClientes(l: Map<*, *>): String {
+        if (l.isEmpty()) return "\nLectura de clientes: sin dato"
+        if (!b(l["enFondo"])) return "\nLectura de clientes: en el hilo de la pantalla (como en la v535)"
+        val armadas = n(l["armadas"])
+        if (armadas <= 0L) return "\nLectura de clientes: fuera de la pantalla · todavía no llega ninguna"
+        val saltadas = n(l["saltadas"])
+        return "\nLectura de clientes: fuera de la pantalla " + n(l["msArmado"]) + " ms (máx. " + n(l["msArmadoMax"]) + ")" +
+            " · en la pantalla " + n(l["msEntrega"]) + " ms (máx. " + n(l["msEntregaMax"]) + ")" +
+            " · " + armadas + " lectura" + (if (armadas == 1L) "" else "s") +
+            (if (saltadas > 0L) ", " + saltadas + " saltada" + (if (saltadas == 1L) "" else "s") + " por llegar otra más nueva" else "")
     }
 
     /** _ajFbEspejosTexto(). */

@@ -12,6 +12,7 @@ import android.text.SpannableStringBuilder
 import android.text.style.ForegroundColorSpan
 import android.view.HapticFeedbackConstants
 import android.view.View
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import java.util.TimeZone
@@ -52,6 +53,18 @@ import java.util.TimeZone
  * v507 · Con atraso, los días se calculan (Gala.DIAS_CALCULADOS) y, con
  * requerido y atraso en $0, queda «Sin deuda» (Gala.SIN_DEUDA_SOLO); el estado
  * lo dice (LecturaPax.textoGuardado). PLAN-GALA.md §54.
+ *
+ * v536 · LO GUARDADO SE VE, Y SE GUARDA SIN LA FICHA:
+ *  · La escritura en el cliente y la oferta recordada pasan a GuardarLectura, que
+ *    también guarda sin la ficha a la vista (Gala.GUARDAR_EN_FONDO): «Leer de la
+ *    PAX» o «Mandar a la PAX» le dicen qué sesión escuchar (vigilar) y abrir la
+ *    ficha de otro cliente lo detiene (otraFicha).
+ *  · LA TARJETA «DEL BANCO» (Gala.TARJETA_DEL_BANCO, TarjetaBanco): fuera de la
+ *    lectura, esta misma caja enseña lo guardado en el cliente (cifras en
+ *    columnas, las demás cifras, la campaña con su fecha, de cuándo son los días,
+ *    el último abono y el aviso de cifras viejas), y «Del banco» ya no sale más
+ *    abajo (FichaConsultaVista.bancoArriba): una tarjeta en lugar de dos. Durante
+ *    la lectura, la caja como estaba, con el último abono abajo si lo hay.
  */
 class FichaLecturaGala(
     private val raiz: View,
@@ -70,6 +83,10 @@ class FichaLecturaGala(
     private val campana: TextView = v(R.id.fgLecturaCampana)
     private val estado: TextView = v(R.id.fgLecturaEstado)
     private val copiar: TextView = v(R.id.fgLecturaCopiar)
+    /** v536 · Lo de la tarjeta «Del banco»: las cifras en columnas, el último abono y el aviso en ámbar. */
+    private val fila: LinearLayout = v(R.id.fgBancoFila)
+    private val abono: TextView = v(R.id.fgBancoAbono)
+    private val aviso: TextView = v(R.id.fgBancoAviso)
 
     private val manos = Handler(Looper.getMainLooper())
     private val repintar = Runnable { pintarLectura() }
@@ -81,8 +98,6 @@ class FichaLecturaGala(
 
     /** v506 · La última escritura en el cliente falló (el estado va en ámbar). */
     private var guardadoFallo = false
-    /** v514 · La última campaña que se anotó en la oferta recordada («cliente:monto»). */
-    private var campanaAnotada = ""
 
     /** El fondo de los dos botones: borde de oro con su toque. */
     private fun fondoBoton(): RippleDrawable {
@@ -131,8 +146,13 @@ class FichaLecturaGala(
         this.clienteId = clienteId
         this.nombre = nombre
         this.mostrar = mostrar
+        // v536 · Abrir la ficha de otro cliente: lo que se escuchaba sin la ficha ya no se guarda.
+        GuardarLectura.otraFicha(clienteId)
         pintarLectura()
     }
+
+    /** v536 · Cambió el cliente en la cartera (lo que se acaba de guardar): la tarjeta lo enseña. */
+    fun repintar() = pintarLectura()
 
     /** «Leer de la PAX» en este cliente; también lo llama «Mandar a la PAX». */
     fun empezar() {
@@ -144,6 +164,8 @@ class FichaLecturaGala(
         }
         val motivo = LecturaPaxNube.empezar(clienteId)
         if (motivo != null) avisar(LecturaPax.noEmpezo(motivo), true)
+        // v536 · Lo que lea el Bluebird se guarda aunque esta ficha se cierre.
+        else GuardarLectura.vigilar(ctx, clienteId, nombre)
         pintarLectura()
     }
 
@@ -164,7 +186,13 @@ class FichaLecturaGala(
         try {
             val leer = Gala.LECTOR_BANCO && mostrar && clienteId.isNotBlank()
             val conResumen = Gala.RESUMEN_FICHA && clienteId.isNotBlank()
-            zona.visibility = if (leer || conResumen) View.VISIBLE else View.GONE
+            val j = if (leer) LecturaPaxNube.juntada(clienteId) else null
+            val ahora = System.currentTimeMillis()
+            val tz = TimeZone.getDefault()
+            // v536 · El cliente como está guardado: fuera de la lectura, la tarjeta «Del banco».
+            val c = if (Gala.TARJETA_DEL_BANCO && clienteId.isNotBlank()) crudoDelCliente() else null
+            val tarjeta = if (j == null && c != null) TarjetaBanco.de(c, ahora, tz, Gala.ULTIMO_ABONO, Gala.CIFRAS_EN_RENGLON) else null
+            zona.visibility = if (leer || conResumen || tarjeta != null) View.VISIBLE else View.GONE
             boton.visibility = if (leer) View.VISIBLE else View.GONE
             resumen.visibility = if (conResumen) View.VISIBLE else View.GONE
             // Solo, el resumen va a lo ancho; junto a «Leer de la PAX», con su espacio.
@@ -175,96 +203,150 @@ class FichaLecturaGala(
                     resumen.layoutParams = it
                 }
             }
-            if (!leer) {
-                caja.visibility = View.GONE
-                crudo = ""
-                return
-            }
-            val j = LecturaPaxNube.juntada(clienteId)
             if (j == null) {
-                caja.visibility = View.GONE
                 crudo = ""
+                if (tarjeta == null) caja.visibility = View.GONE else pintarGuardado(tarjeta)
                 return
             }
             caja.visibility = View.VISIBLE
-            rotulo.text = LecturaPax.rotulo(j, TimeZone.getDefault())
+            rotulo.text = LecturaPax.rotulo(j, tz)
+            fila.visibility = View.GONE
+            aviso.visibility = View.GONE
             val renglones = LecturaPax.renglones(j)
             cifras.text = renglones.joinToString("\n")
             cifras.visibility = if (renglones.isEmpty()) View.GONE else View.VISIBLE
             pintarCampana(j)
             val sinRegla = LecturaPaxNube.sinRegla()
-            // v506 · Lo leído, al cliente; el estado lo dice.
+            // v506 · Lo leído, al cliente; el estado lo dice. v536: lo escribe GuardarLectura.
             val guardado = guardar(j)
             // v514 · El total de la campaña, a la caja de oferta de la hoja Mensaje.
-            anotarCampana(j)
+            GuardarLectura.anotarCampana(ctx, clienteId, nombre, j)
             // v505 · Mientras no llega nada, el estado dice por qué (y en ámbar si hay algo que hacer).
-            estado.text = LecturaPax.estado(j, sinRegla, TimeZone.getDefault(), guardado)
+            estado.text = LecturaPax.estado(j, sinRegla, tz, guardado)
+            estado.visibility = View.VISIBLE
             val enAmbar = LecturaPax.estadoEsAviso(j, sinRegla) || (guardado != null && guardadoFallo)
             estado.setTextColor(ContextCompat.getColor(ctx, if (enAmbar) R.color.gala_ambar else R.color.gala_tenue))
+            // v536 · El último abono (de los archivos del banco: el Bluebird no lo lee), si lo hay.
+            val abonoTxt = if (c != null) TarjetaBanco.abonoEnLectura(c, ahora, tz, Gala.ULTIMO_ABONO) else null
+            if (abonoTxt != null) {
+                abono.text = abonoTxt
+                abono.setTextColor(ContextCompat.getColor(ctx, R.color.gala_tinta))
+                abono.visibility = View.VISIBLE
+            } else {
+                abono.visibility = View.GONE
+            }
             crudo = j.crudo
             copiar.visibility = if (crudo.isBlank()) View.GONE else View.VISIBLE
+            ajustarFondo()
         } catch (err: Throwable) {
             Traza.anota("FichaLecturaGala.pintar", err)
         }
     }
 
-    /**
-     * v506 · Escribe en el cliente lo leído en esta sesión (solo lo que cambió). Devuelve el texto
-     * del estado: guardado, qué falta o por qué no se pudo; null con el interruptor apagado o si
-     * todavía no llegó nada (el estado de la v505 lo dice).
-     */
-    private fun guardar(j: LecturaPax.Juntada): String? {
-        guardadoFallo = false
-        if (!Gala.GUARDAR_LECTURA || j.pantallas.isEmpty()) return null
-        LecturaPax.faltaParaGuardar(j)?.let { return it }
-        return try {
-            val crudos = FirebaseNativeBridge.clientesCrudosParaEspejo()
-            val c = crudos?.firstOrNull { it.first == clienteId }?.second
-            if (c == null) {
-                guardadoFallo = true
-                return LecturaPax.noGuardo(if (crudos == null) "sin cartera nativa" else "el cliente no está en la cartera nativa")
-            }
-            val ahora = System.currentTimeMillis()
-            val zonaHoy = TimeZone.getDefault()
-            // v507 · Con los días calculados y «Sin deuda» solo (sus interruptores).
-            val cambios = LecturaPax.aGuardar(c, j, ahora, zonaHoy, Gala.DIAS_CALCULADOS, Gala.SIN_DEUDA_SOLO)
-                ?: return LecturaPax.textoGuardado(c, null, j, ahora, zonaHoy)
-            val id = clienteId
-            val e = FirebaseNativeBridge.escribir("update", "clientes/$id", cambios) { error ->
-                if (error != null) {
-                    Traza.anota("FichaLecturaGala.guardar", error)
-                    manos.post { avisar(LecturaPax.noGuardo(error), true) }
-                }
-            }
-            if (e.motivo != null) {
-                guardadoFallo = true
-                LecturaPax.noGuardo(e.motivo)
-            } else {
-                LecturaPax.textoGuardado(c, cambios, j, ahora, zonaHoy)
-            }
-        } catch (err: Throwable) {
-            Traza.anota("FichaLecturaGala.guardar", err)
-            guardadoFallo = true
-            LecturaPax.noGuardo(err.javaClass.simpleName + ": " + (err.message ?: ""))
-        }
+    /** v536 · El cliente como está ahora en la cartera nativa (null si no está). */
+    private fun crudoDelCliente(): Map<String, Any?>? = try {
+        FirebaseNativeBridge.clientesCrudosParaEspejo()?.firstOrNull { it.first == clienteId }?.second
+    } catch (err: Throwable) {
+        Traza.anota("FichaLecturaGala.crudo", err)
+        null
     }
 
     /**
-     * v514 · La campaña de un solo pago que leyó el Bluebird, a la oferta recordada de este cliente
-     * (la que llena la caja de la hoja Mensaje). Solo cuando cambia lo leído: si después el gestor
-     * escribe otra en la hoja, un repintado no se la pisa.
+     * v536 · La tarjeta «Del banco» con lo guardado en el cliente (TarjetaBanco): el rótulo con su
+     * fecha, las cifras en columnas como en «Del banco», las demás cifras, la campaña (su fecha en
+     * tenue si no es la del rótulo), de cuándo son los días, el último abono y el aviso en ámbar.
      */
-    private fun anotarCampana(j: LecturaPax.Juntada) {
-        if (!Gala.OFERTA_DE_LECTURA || clienteId.isBlank()) return
-        try {
-            val monto = LecturaPax.ofertaDeLaCampana(j, nombre) ?: return
-            val clave = clienteId + ":" + monto
-            if (clave == campanaAnotada) return
-            campanaAnotada = clave
-            GalaEstado.anotarOferta(ctx, clienteId, monto)
-        } catch (err: Throwable) {
-            Traza.anota("FichaLecturaGala.anotarCampana", err)
+    private fun pintarGuardado(t: TarjetaBanco.Tarjeta) {
+        caja.visibility = View.VISIBLE
+        rotulo.text = t.rotulo
+        pintarFila(t.cifras)
+        cifras.text = t.renglones.joinToString("\n")
+        cifras.visibility = if (t.renglones.isEmpty()) View.GONE else View.VISIBLE
+        if (t.campana.isEmpty()) {
+            campana.visibility = View.GONE
+        } else {
+            val texto = SpannableStringBuilder(t.campana.joinToString("\n\n") { it.joinToString("\n") })
+            t.campanaFecha?.let { f ->
+                texto.append("\n")
+                val desde = texto.length
+                texto.append(f)
+                texto.setSpan(ForegroundColorSpan(ContextCompat.getColor(ctx, R.color.gala_tenue)), desde, texto.length, 0)
+            }
+            campana.text = texto
+            campana.visibility = View.VISIBLE
         }
+        val nota = t.nota
+        if (nota != null) {
+            estado.text = nota
+            estado.setTextColor(ContextCompat.getColor(ctx, R.color.gala_tenue))
+            estado.visibility = View.VISIBLE
+        } else {
+            estado.visibility = View.GONE
+        }
+        val abonoTxt = t.abono
+        if (abonoTxt != null) {
+            abono.text = abonoTxt
+            abono.setTextColor(ContextCompat.getColor(ctx, if (abonoTxt == FichaConsulta.SIN_ABONO) R.color.gala_tenue else R.color.gala_tinta))
+            abono.visibility = View.VISIBLE
+        } else {
+            abono.visibility = View.GONE
+        }
+        val avisoTxt = t.aviso
+        if (avisoTxt != null) {
+            aviso.text = avisoTxt
+            aviso.visibility = View.VISIBLE
+        } else {
+            aviso.visibility = View.GONE
+        }
+        copiar.visibility = View.GONE
+        ajustarFondo()
+    }
+
+    /** v536 · Las cifras en columnas, como en «Del banco»: el valor grande y su rótulo debajo. */
+    private fun pintarFila(lista: List<Pair<String, String>>) {
+        fila.removeAllViews()
+        if (lista.isEmpty()) {
+            fila.visibility = View.GONE
+            return
+        }
+        for ((valor, nombreCifra) in lista) {
+            fila.addView(LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                contentDescription = "$nombreCifra: $valor"
+                addView(TextView(ctx).apply {
+                    setTextAppearance(R.style.TextAppearance_Gala_CifraChica)
+                    text = valor
+                    maxLines = 1
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                })
+                addView(TextView(ctx).apply {
+                    setTextAppearance(R.style.TextAppearance_Gala_Nota)
+                    text = nombreCifra
+                    maxLines = 1
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                })
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        fila.visibility = View.VISIBLE
+    }
+
+    /** v536 · Sin «Copiar lo leído» (48 dp, con su propio aire) al final, la caja necesita más fondo. */
+    private fun ajustarFondo() {
+        if (!Gala.TARJETA_DEL_BANCO) return
+        val abajo = if (copiar.visibility == View.VISIBLE) dp(6f) else dp(16f)
+        if (caja.paddingBottom != abajo) caja.setPadding(caja.paddingLeft, caja.paddingTop, caja.paddingRight, abajo)
+    }
+
+    /**
+     * v506 · Escribe en el cliente lo leído en esta sesión (solo lo que cambió). Devuelve el texto
+     * del estado: guardado, qué falta o por qué no se pudo; null con el interruptor apagado o si
+     * todavía no llegó nada (el estado de la v505 lo dice). v536: lo escribe GuardarLectura, el
+     * mismo que guarda sin la ficha a la vista.
+     */
+    private fun guardar(j: LecturaPax.Juntada): String? {
+        val r = GuardarLectura.guardar(clienteId, nombre, j) { motivo -> manos.post { avisar(motivo, true) } }
+        guardadoFallo = r.fallo
+        return r.estado
     }
 
     /** Cada plan en su bloque; el «Ojo: …» (otro nombre) en ámbar. v506: sin planes, lo dice. */
