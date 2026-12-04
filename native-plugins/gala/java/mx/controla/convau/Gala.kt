@@ -732,6 +732,16 @@ object Gala {
      */
     const val GRABAR_WHATSAPP = true
 
+    /**
+     * v542 · La lista de campañas de la zona (CampanasZona, CampanasGala): en la lista de una zona,
+     * el botón «Campañas» abre una hoja con los clientes que deben, en grupos (abajo de su requerido,
+     * con campaña, sin campaña y sin revisar hoy), con lo que leyó el Bluebird hoy al abrir sus planes
+     * con «Mandar a la PAX». Solo con el lector del Bluebird (PaxBluebird.hayLector). Y el Bluebird lee
+     * «Pago de otra cantidad» con «Planes de pago 0 disponibles» como «sin campaña» (LecturaPax).
+     * false = como en la v541: sin el botón, y el Bluebird no reconoce esa pantalla. PLAN-GALA §67.
+     */
+    const val LISTA_CAMPANAS = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */

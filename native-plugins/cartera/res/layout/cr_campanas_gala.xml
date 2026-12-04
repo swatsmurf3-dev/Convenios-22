@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  CAMPAÑAS DE LA ZONA (v542, Gala.LISTA_CAMPANAS) — la hoja que abre el
+  botón «Campañas» de la lista de una zona (CampanasGala). Lo que dice cada
+  renglón lo decide CampanasZona (nucleo); aquí solo se dibuja.
+
+  La forma es la de la hoja de zonas en Gala (aj_zonas_gala.xml): agarradera,
+  título, una línea de cuenta y la lista en un NestedScrollView con
+  wrap_content y peso (con 0dp la lista mide cero). Los grupos y sus
+  renglones los arma el código en crcLista.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/crcRaiz"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingStart="20dp"
+    android:paddingTop="10dp"
+    android:paddingEnd="20dp"
+    android:paddingBottom="20dp">
+
+    <View
+        android:id="@+id/crcAgarre"
+        android:layout_width="40dp"
+        android:layout_height="5dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginBottom="18dp"
+        android:importantForAccessibility="no" />
+
+    <!-- «Campañas · Centro»: hasta dos renglones (nombres de zona de 26 letras). -->
+    <TextView
+        android:id="@+id/crcTitulo"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:includeFontPadding="false"
+        android:maxLines="2"
+        android:textAppearance="@style/TextAppearance.Gala.TituloLista"
+        tools:text="Campañas · Centro" />
+
+    <TextView
+        android:id="@+id/crcResumen"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:textAppearance="@style/TextAppearance.Gala.Nota"
+        android:textColor="@color/gala_secundario"
+        tools:text="12 de 30 revisados hoy · 4 abajo de su requerido" />
+
+    <TextView
+        android:id="@+id/crcAyuda"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:textAppearance="@style/TextAppearance.Gala.Nota"
+        android:textColor="@color/gala_apagado"
+        android:visibility="gone"
+        tools:text="Se llena sola cuando abres en la PAX los planes de cada cliente con «Mandar a la PAX»."
+        tools:visibility="visible" />
+
+    <!-- wrap_content y peso, no 0dp: ver aj_zonas.xml (con 0dp la lista mide cero). -->
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/crcScroll"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:layout_weight="1"
+        android:overScrollMode="never"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:id="@+id/crcLista"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+    </androidx.core.widget.NestedScrollView>
+
+    <TextView
+        android:id="@+id/crcVacio"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="18dp"
+        android:gravity="center"
+        android:minHeight="48dp"
+        android:textAppearance="@style/TextAppearance.Gala.Texto"
+        android:visibility="gone"
+        tools:text="En esta zona no hay clientes que deban." />
+</LinearLayout>

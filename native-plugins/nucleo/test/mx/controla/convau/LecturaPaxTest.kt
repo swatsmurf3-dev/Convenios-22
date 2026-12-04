@@ -825,4 +825,56 @@ class LecturaPaxTest {
         assertFalse(LecturaPax.hayQueGuardar(null, sinPantallas))
         assertNull(LecturaPax.marca(sinPantallas))
     }
+
+    /**
+     * v542 · «Pago de otra cantidad» con «Planes de pago 0 disponibles» es «sin campaña» (Gala.LISTA_CAMPANAS).
+     * Los textos, en el orden de la grabación del 4-dic (#tvMainTitle, #tvInstrucciones, … #tvSiguienteOpcion,
+     * #tvFinalizarCredito); las cifras son inventadas.
+     */
+    @Test fun ceroPlanesEsSinCampana() {
+        fun otraCantidad(planes: String) = listOf(
+            "Pago de otra cantidad", "Informa que la cantidad debe ser igual o mayor $1,000.", "Ingresa una cantidad",
+            "Cantidad recomendada: mayor a $1,000", "Ingresa una cantidad", "Cantidad recomendada $1,000", "Cobrar",
+            planes, "Pago para liquidar Cobra $8,400",
+        )
+        val cero = otraCantidad("Planes de pago 0 disponibles")
+        val dos = otraCantidad("Planes de pago 2 disponibles")
+        assertEquals(0, LecturaPax.planesDisponibles(cero))
+        assertEquals(2, LecturaPax.planesDisponibles(dos))
+        // Partido en dos textos, y con otro número.
+        assertEquals(1, LecturaPax.planesDisponibles(listOf("Pago de otra cantidad", "Planes de pago", "1 disponibles")))
+        // Solo en esa pantalla: «Ir a Pago de otra cantidad» de Pago requerido no es su título.
+        assertNull(LecturaPax.planesDisponibles(realRequerido + "Planes de pago 0 disponibles"))
+        assertNull(LecturaPax.planesDisponibles(listOf("Pago de otra cantidad", "Cobrar")))
+
+        // Con el interruptor apagado, como en la v541: no se lee (sigue subiendo como «no reconocida»).
+        assertNull(LecturaPax.leerTextos(cero))
+        assertTrue(LecturaPax.pareceDelBanco(cero))
+        // Con él, es la pantalla SIN_PLANES, sin cifras ni plan: ni «Cantidad recomendada» ni «Pago para liquidar».
+        val sp = LecturaPax.leerTextos(cero, otraCantidad = true)!!
+        assertEquals(LecturaPax.Pantalla.SIN_PLANES, sp.pantalla)
+        assertTrue(sp.cifras.isEmpty())
+        assertNull(sp.plan)
+        assertEquals("sinplanes", LecturaPax.clave(sp))
+        assertTrue(LecturaPax.esDelBanco(cero, otraCantidad = true))
+        assertFalse(LecturaPax.esDelBanco(cero))
+        // Con planes, esa pantalla no se lee.
+        assertNull(LecturaPax.leerTextos(dos, otraCantidad = true))
+        assertFalse(LecturaPax.esDelBanco(dos, otraCantidad = true))
+        // Lo de siempre no cambia con el interruptor.
+        assertEquals(LecturaPax.Pantalla.REQUERIDO, LecturaPax.leerTextos(realRequerido, otraCantidad = true)!!.pantalla)
+        assertEquals(LecturaPax.Pantalla.SIN_PLANES, LecturaPax.leerTextos(realSinPlanes, otraCantidad = true)!!.pantalla)
+
+        // Y se guarda como «sin campaña», igual que el aviso del banco.
+        val valor = mapOf(
+            "sesion" to mapOf("c" to "k1", "ms" to 1000L),
+            "pantallas" to mapOf(
+                "sugerido" to LecturaPax.aMapa(LecturaPax.leerTextos(realSugerido)!!) + ("ms" to 1500L),
+                "sinplanes" to LecturaPax.aMapa(sp) + ("ms" to 1700L),
+            ),
+        )
+        val j = LecturaPax.juntarEnFondo(valor, "k1")!!
+        assertEquals(mapOf("f" to "2026-12-04", "sin" to true), LecturaPax.campanaPax(j, null, "2026-12-04"))
+        assertEquals("", LecturaPax.ofertaDeLaCampana(j, null))
+    }
 }

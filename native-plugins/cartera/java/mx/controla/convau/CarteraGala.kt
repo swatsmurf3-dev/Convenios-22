@@ -102,6 +102,8 @@ class CarteraGala(private val act: CarteraSheet) {
     private val listaSub = act.findViewById<TextView>(R.id.crgListaSub)
     /** v509 · «12 de 30 actualizados», a la derecha de la cuenta (Gala.ACTUALIZADOS). */
     private val listaActualizados = act.findViewById<TextView>(R.id.crgListaActualizados)
+    /** v542 · «Campañas» en la lista de una zona (Gala.LISTA_CAMPANAS): la hoja CampanasGala. */
+    private val campanas = act.findViewById<TextView>(R.id.crgCampanas)
     private val buscar = act.findViewById<EditText>(R.id.crgBuscar)
     private val borrar = act.findViewById<ImageButton>(R.id.crgBorrar)
     private val filtros = act.findViewById<View>(R.id.crgFiltros)
@@ -552,12 +554,58 @@ class CarteraGala(private val act: CarteraSheet) {
     /**
      * v509 · Lo ancho del renglón de la cuenta (px): la pantalla menos el relleno de la cabecera
      * (20 + 20), volver (48), el margen del título (12) y la joya de la zona si va (36 + 12), los
-     * de cr_cartera_gala.xml.
+     * de cr_cartera_gala.xml. v542 · Y el botón «Campañas» si va (su ancho y su margen de 8).
      */
     private fun anchoCuenta(): Int {
         val pantalla = listaSub.rootView.width.takeIf { it > 0 } ?: ctx.resources.displayMetrics.widthPixels
         val joya = if (listaJoya.visibility == View.VISIBLE) Gala.dp(ctx, 36f + 12f) else 0
-        return pantalla - Gala.dp(ctx, 20f + 20f + 48f + 12f) - joya
+        return pantalla - Gala.dp(ctx, 20f + 20f + 48f + 12f) - joya - anchoCampanas()
+    }
+
+    /** v542 · Lo que ocupa «Campañas» en la cabecera (px), o 0 si no va. */
+    private fun anchoCampanas(): Int {
+        if (campanas.visibility != View.VISIBLE) return 0
+        val ancho = campanas.width.takeIf { it > 0 } ?: run {
+            val libre = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+            campanas.measure(libre, libre)
+            campanas.measuredWidth
+        }
+        return ancho + Gala.dp(ctx, 8f)
+    }
+
+    /**
+     * v542 · «Campañas» (Gala.LISTA_CAMPANAS) solo en la lista de una zona, sin buscar y con el lector
+     * del Bluebird (PaxBluebird.hayLector, como «Mandar a la PAX» de la ficha): sin Bluebird la hoja
+     * nunca se llenaría.
+     */
+    private fun pintarCampanas() {
+        val va = try {
+            Gala.LISTA_CAMPANAS && tipoLista == ClientesGala.Lista.ZONA && busqueda.isBlank() &&
+                Gala.LECTOR_BANCO && PaxBluebird.hayLector(LecturaPaxNube.lector())
+        } catch (err: Throwable) {
+            Traza.anota("CarteraGala.campanas", err)
+            false
+        }
+        campanas.visibility = if (va) View.VISIBLE else View.GONE
+    }
+
+    /** v542 · La hoja de campañas de la zona abierta (CampanasGala); si ya está, se repinta (CLAUDE.md §7). */
+    private fun abrirCampanas() {
+        if (CampanasGala.yaEstaAbierta()) {
+            CampanasGala.repintarSiEstaAbierta()
+            return
+        }
+        val zKey = zonaKey
+        if (tipoLista != ClientesGala.Lista.ZONA || zKey == null) return
+        ocultarTeclado()
+        val hoja = CampanasGala.nueva(zKey, zonaTitulo ?: "", completosDeLaLista()) { id -> act.verFichaGala(id) }
+        val abrio = try {
+            ShellNav.mostrarUnaSola(act.supportFragmentManager, CampanasGala.ETIQUETA, hoja)
+        } catch (err: Throwable) {
+            Traza.anota("CarteraGala.abrirCampanas", err)
+            false
+        }
+        if (!abrio) avisar("No se pudo abrir «Campañas». Toca otra vez.")
     }
 
     /** v445 · Desde qué lista se abrió esta ficha (o este WhatsApp): lo que lee «Donde ibas». */
@@ -624,6 +672,15 @@ class CarteraGala(private val act: CarteraSheet) {
                 volver()
             }
         }
+        // v542 · La pastilla en oro, como la de «Nuevo cliente».
+        campanas.text = CampanasZona.BOTON
+        campanas.contentDescription = CampanasZona.BOTON_LEER
+        campanas.background = GalaPiezas.vidrio(ctx, 24f, ContextCompat.getColor(ctx, R.color.gala_oro_velo_suave),
+            ContextCompat.getColor(ctx, R.color.gala_oro_borde))
+        campanas.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            abrirCampanas()
+        }
 
         montarBuscador()
         montarFiltros()
@@ -662,6 +719,10 @@ class CarteraGala(private val act: CarteraSheet) {
      * llama CarteraSheet.aplicarActualizacion con los grupos ya leídos.
      */
     fun aplicar(total: Int, vencidos: Int, gruposUrgencia: List<GrupoZona>, gruposZona: List<GrupoZona>) {
+        // v542 · Lo que leyó el Bluebird llega con la cartera: la hoja «Campañas» abierta se repinta.
+        if (Gala.LISTA_CAMPANAS) {
+            try { CampanasGala.repintarSiEstaAbierta() } catch (err: Throwable) { Traza.anota("CarteraGala.repintarCampanas", err) }
+        }
         kpiTotal = total
         kpiVencidos = vencidos
         urg = gruposUrgencia
@@ -1685,6 +1746,8 @@ class CarteraGala(private val act: CarteraSheet) {
         } else {
             listaJoya.visibility = View.GONE
         }
+        // v542 · «Campañas» antes de «actualizados»: su ancho también cuenta.
+        pintarCampanas()
         // v509 · Después de la joya: su ancho cuenta para lo que cabe.
         pintarActualizados(r)
         pintarFiltros()

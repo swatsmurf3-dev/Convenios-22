@@ -1,10 +1,18 @@
 # La app del banco · lo que se ha visto (preliminar)
 
-> **Nada de esto está confirmado.** Angel (4-dic-2026): «nada confirmado aún, hasta que puedas
-> analizar todas las ventanas más tarde que empiece a trabajar». Todo sale de tres grabaciones de
-> prueba del 4-dic, de 3:37 a 5:11 de la mañana, con la app del banco en «Fuera de horario», y de lo
-> que dijo Angel. Se confirma o se corrige con la grabación de un día de trabajo. Hasta entonces no
-> se programa nada sobre esto.
+> **Preliminar.** Angel (4-dic-2026): «nada confirmado aún, hasta que puedas analizar todas las
+> ventanas más tarde que empiece a trabajar». Sale de lo que grabó el Bluebird el 4-dic, de 3:36 a
+> 9:50 de la mañana:
+> - primero, las pruebas con la app en «Fuera de horario»;
+> - luego, el arranque del día: se cargó la ruta y se revisó el cobro de dos clientes, sin cobrar
+>   ni formalizar nada;
+> - después, la primera mañana de trabajo: la revisión de campañas de unos 20 clientes y 4 visitas
+>   registradas como «Cliente no estuvo».
+>
+> Lo que se describe es lo que se vio en la grabación. Lo que confirmó Angel lleva su nombre y la
+> fecha; lo marcado «Por confirmar» es lo que se supone a partir de lo visto. Todavía no se ha
+> grabado un abono, un plan formalizado ni un compromiso de pago: se confirman o se corrigen con la
+> grabación de un día en que los haya. Hasta entonces no se programa nada sobre esto.
 
 Lo que se aprende de la app del banco con «Lo que grabó el Bluebird» (v538, `registroPax`). Aquí
 solo van pantallas, ids, textos fijos y cómo se comporta la app. **Ningún dato de clientes:** los
@@ -15,35 +23,86 @@ archivos de la grabación no van al repo (CLAUDE.md §10). Se abren con `herrami
 - App `com.bancoazteca.cobranzamovil`, versión `5088.0 NuevaExperiencia (1)`. El acceso dice
   «Versión 5088».
 - Sus pantallas se anuncian con el título «SMIC».
-- Lo grabó el lector v539 en el Bluebird. Se mandaron tres archivos de «Compartir» del mismo día,
-  y el último trae todo: 6 partes, 76 pantallas, 124 eventos y 29 formas de pantalla.
+- Lo grabó el lector v539 en el Bluebird. Hubo tres envíos el mismo día:
+  - las pruebas de la madrugada, de 3:37 a 5:11: 6 partes, 76 pantallas, 124 eventos y 29 formas
+    de pantalla;
+  - el archivo de las 7:51, que trae todo el día hasta esa hora: 43 partes, 279 pantallas, 410
+    eventos y 82 formas;
+  - el de las 9:50, también con todo el día desde las 3:36: 106 partes, 956 pantallas, 1426
+    eventos y 171 formas. Trae la revisión de campañas y las primeras visitas.
 
 ## Las pantallas que se vieron
 
 Los nombres de pantalla van sin `com.bancoazteca.cobranzamovil.`; los ids, con `#`.
 
+Las pantallas van en el orden del día:
+1. el acceso;
+2. el tablero;
+3. cargar la ruta;
+4. la ruta («Clientes de cobranza»);
+5. la búsqueda («Cobrar a otro cliente»);
+6. el cobro;
+7. la misión (registrar una visita);
+8. lo del menú.
+
+Lo que hizo Angel con ellas en la mañana va aparte, en «Una mañana de trabajo».
+
 ### Acceso · `views.nuevacobranza.login.views.CCNuevoLoginActivity`
 
-- Solo pide la contraseña: `#etContrasena`, marcada como contraseña. El usuario ya viene puesto.
+- Título «Inicio». Solo pide la contraseña («Inicio de sesión», «Contraseña»): la caja
+  `#etContrasena`, marcada como contraseña. El usuario ya viene puesto.
 - `#btnIniciarSesion` «Iniciar sesión» y `#tvVersion` «Versión 5088».
-- **La grabación no guardó la contraseña** en ninguna de las tres pruebas: la caja sale vacía y lo
-  tecleado en esa pantalla va sin detalle.
-- Al entrar sale «Atención · Consultando información · Espere un momento...» unos 2.5 s, y luego
-  el tablero.
+- **La grabación nunca guardó la contraseña:** la caja sale vacía, y lo tecleado en esa pantalla
+  va sin detalle.
+- Si la contraseña está mal, sale «Atención · La contraseña no coincide · ACEPTAR»
+  (`androidx.appcompat.app.AlertDialog`).
+- Al entrar sale «Atención · Consultando información · Espere un momento...» de 1 a 5 s, y luego el
+  tablero.
+- `#ivMenu` abre un menú sin entrar («Menú», `androidx.activity.ComponentDialog`):
+  - cuatro botones: «Llamar a C4», «Restablecer», «Honestel» y «Reasignar»;
+  - «Acciones»: «Cambiar Contraseña», «Enviar bitácora», «Enviar operaciones pendientes», «Borrar
+    respaldos» y «Borrar copia respaldo».
+
+  «Enviar operaciones pendientes» funcionó desde ahí, sin entrar (6:45 y 7:33).
+- **La app vuelve a pedir la contraseña sola.** De 7:00 a 9:50 se tecleó unas 10 veces.
+  - De 7:43 en adelante, las 6 veces fue en «Búsqueda de clientes», después de un minuto o más sin
+    tocar el Bluebird: justo mientras Angel escoge en el celular al siguiente cliente.
+  - En el cobro, la oferta y la misión hubo varios minutos sin tocar, y no la pidió.
+  - Las de 7:22 a 7:34 fueron entre los errores de la ruta.
+  - **Por confirmar:** si es porque se apaga la pantalla del Bluebird (la grabación no lo ve) o por
+    un reloj de la app en esa pantalla. Una prueba sin costo: subir el tiempo de pantalla del
+    Bluebird. Si al minuto la sigue pidiendo, es la app.
 
 ### Tablero · `views.nuevaexperiencia.dashboard.views.CCDashboardActivity`
 
-- Arriba, «Menú principal» (`#tvTitle`), `#ivMenu` (abre el menú) y `#ivGafete`.
-- **Fuera de horario**, una tarjeta:
-  - `#tvAlerta` «Fuera de horario»;
-  - `#tvInstrucciones` «No es un horario laboral válido. En caso de error, revisa la fecha y hora
-    del dispositivo»;
-  - `#btnAccion` «Reintentar».
+- Arriba: «Menú principal» (`#tvTitle`), `#ivMenu`, que abre el menú, y `#ivGafete`.
+- **La primera tarjeta** (`#flCardsClientes`) cambia con el momento del día:
 
-  Aun así funcionaron el menú, «Buscar cliente», «Relación de operaciones» y «Enviar operaciones
-  pendientes».
+  | Cuándo | Qué dice | Botón |
+  |---|---|---|
+  | Antes de las 7 | «Fuera de horario» · «No es un horario laboral válido. En caso de error, revisa la fecha y hora del dispositivo» | «Reintentar» |
+  | Desde las 7, sin ruta | «Carga de ruta necesaria» · «Es necesario cargar ruta para que puedas continuar con tus misiones.» | «Cargar Ruta» |
+  | Con la ruta | «Misión de cobranza», con un cliente (abajo) | «Aceptar misión» |
+
+  - Las dos primeras usan los mismos ids: `#tvAlerta`, `#tvInstrucciones` y `#btnAccion`.
+  - «Fuera de horario» salió por última vez a las 6:56, y a las 7:01 ya no. **Por confirmar:** que
+    el horario de la app empieza a las 7:00.
+  - Con «Fuera de horario» funcionaron el menú, «Buscar cliente», «Relación de operaciones» y
+    «Enviar operaciones pendientes».
+- **«Misión de cobranza»** (`#cardGenerica`, `#tvTitulo`) trae:
+  - la foto (`#civFoto`), el nombre en mayúsculas (`#tvNombre`) y el tipo de crédito
+    (`#tvTipoCredito`, como «Credimax»);
+  - `#tvFechaUltimoPago` «Último pago: $… el D Mmm AAAA»;
+  - «Pagos atrasados», «Días de atraso» y «Pago requerido», con sus cifras en
+    `#tvPagosAtrasadoTotal`, `#tvDiasAtrasoTotal` y `#tvPagoRequeridoTotal`;
+  - «Aceptar misión» (`#btnContinuar`) abre la misión de ese cliente (abajo, «La misión de
+    cobranza»).
+  - **Por confirmar:** que el cliente de la tarjeta es el primero del orden de visita. Antes de 5
+    de las 7 misiones del 4-dic, Angel guardó un orden nuevo en «Clientes de cobranza», segundos
+    antes de aceptarla.
 - **«Efectivo por rendir»** (`#fcEfectivoAcumulado`):
   - `#tvUltimaActualizacion` «Actualizado hace N min»;
+  - `#tvTotal`, lo que trae el gestor («$0»);
   - `#tvFaltantePorRendir` «No tienes efectivo pendiente por rendir.».
 - **«Visitas realizadas en el día»** (`#fcProgreso`): el total y dos pestañas, «COBRANZA» e
   «INVESTIGACIÓN» (`#tabLayout`, `#viewPager`). La de Cobranza es una tabla:
@@ -57,8 +116,269 @@ Los nombres de pantalla van sin `com.bancoazteca.cobranzamovil.`; los ids, con `
   | Negativa de pago | `#tvTotalNegativaPago` |
   | Sin contacto | `#tvTotalGestionesSinContacto` |
 
-  La pestaña Investigación no se abrió. **Por confirmar:** que esas categorías agrupan los
-  resultados que salen en «Relación de operaciones», y cuál va en cuál.
+  - Cada «Cliente no estuvo» sumó uno a «Total de visitas de cobranza» y a «Sin contacto»: de 0 a
+    4 con las 4 visitas de la mañana. La misión que se dejó sin resultado no contó.
+  - La pestaña Investigación no se abrió.
+  - **Por confirmar:** en qué renglón cae cada uno de los demás resultados de «Relación de
+    operaciones».
+- **«Cobrar a otro cliente»** (`#flOtroPortafolios`) solo sale con la ruta cargada.
+  - «Busca por nombre o C.U.» es un texto, no una caja.
+  - «Buscar» (`#btnContinuar`) abre «Búsqueda de clientes».
+- **El botón flotante** `#fabFiltroClientes` abre «Clientes de cobranza».
+
+### Cargar la ruta
+
+- Se carga con «Cargar Ruta» de la tarjeta o con «Descargar ruta» del menú.
+- Sale «Consultando información» un momento, y luego el tablero dice «Cargando misiones · Espera un
+  momento...» (`#textViewTitle`, `#textViewInstrucciones`).
+- **De 7:01 a 7:23 falló 8 veces:** 6 con «Cargar Ruta» y 2 con «Descargar ruta».
+  - De 4 a 10 s después de tocar, salía «Error al descargar ruta · No fue posible validar la
+    asignación del equipo.» con «Aceptar».
+- **A las 7:34 sí bajó**, en unos 2.5 min: «Ruta descargada · Estás listo para iniciar ruta.» con
+  «Aceptar».
+  - Angel (4-dic): estuvo fallando y se lo solucionaron desde la empresa.
+- Los avisos nuevos son `androidx.activity.ComponentDialog`, con `#tvTitle`, `#tvMsg` y
+  `#btnPositive`. Así salen:
+  - el error de la ruta y «Ruta descargada»;
+  - el del riesgo de pase;
+  - «Calculando la oferta».
+
+### «Clientes de cobranza» · la ruta
+
+- Es un panel sobre el tablero: la ventana sigue siendo el tablero.
+- Arriba, `#tvMainTitle` «Clientes de cobranza», `#ivAtras` y `#ivMenu`.
+- Una tarjeta por cliente en `#recycler_view`:
+
+  | Id | Qué trae |
+  |---|---|
+  | `#ivClientPhoto` | La foto |
+  | `#tvName` | El nombre, nombre primero, en mayúsculas y minúsculas |
+  | `#tvCU` | El número con guiones: país, canal y sucursal con sus ceros, y el folio sin los ceros de la izquierda |
+  | `#tvDireccion` | La dirección: «C.» y la calle, «Ext:», a veces «Int:», y «CP:» |
+  | `#tvAtraso` | Los días de atraso; el rótulo dice «Dias atraso», sin acento |
+  | `#tvRequerido` | El pago requerido |
+  | `#ivDrag` | «Drag Icon»: se arrastra para cambiar el orden |
+
+- Abajo, «Ver mapa» (`#btnMapa`). Se abrió una vez, unos segundos: un mapa con un botón de
+  ubicación (`#btnUbicacion`).
+- El 4-dic traía 25 clientes, todos con dirección y con atraso.
+- **No trae número de parada:** el orden es el de la lista.
+- **El orden de visita se cambia** arrastrando la tarjeta y se guarda con «Guardar». Sale
+  «Consultando información» y luego «Atención · Se actualizó correctamente el orden de visita. ·
+  ACEPTAR» (`androidx.appcompat.app.AlertDialog`). Angel lo guardó 5 veces en la mañana, cada vez
+  segundos antes de «Aceptar misión».
+- Al abrirla salió un aviso: «Tienes 1 cliente en riesgo de pase · Solo cobrando el atraso evitas
+  la penalización.» con «Entendido». Volvió a salir al abrirla más tarde.
+  - Angel (4-dic): las cuentas en riesgo de pase son las de muchos días de atraso que están por
+    pasar al departamento de vencida.
+  - **Por confirmar:** de quién es la penalización.
+
+### «Búsqueda de clientes» · `views.nuevacobranza.abonootrosclientes.resultados.views.CCAbonoOtrosPortafoliosActivity`
+
+**Es la búsqueda de todos los días, la de «Mandar a la PAX».**
+- Se abre desde «Cobrar a otro cliente» → «Buscar».
+- Solo aparece con la ruta cargada, como dijo Angel.
+
+Lo que trae:
+- Arriba, `#tvMainTitle` «Búsqueda de clientes», `#btnAtras` y `#btnMenu`.
+- La caja `#tvBusqueda`, con la pista «Nombre o C.U.».
+  - Coincide con lo que busca Conv·AU: `PaxBluebird.esBusqueda` reconoce la pantalla por el título
+    y por la pista, y `elegirCaja` escoge la caja por la pista.
+- El número completo aparece en la caja sin que la grabación vea tecleo. Queda con guiones y con
+  todos sus ceros (país-canal-sucursal-folio).
+  - Lo pone «Mandar a la PAX» (Angel, 4-dic). El lector escribe el número de un jalón, y Android no
+    avisa eso como tecleo.
+  - Luego salen «Consultando información» y el cliente buscado. Así se vio funcionar «Mandar a la
+    PAX» con la app del banco de verdad: el número quedó entero.
+  - En la mañana del 4-dic, todas las búsquedas fueron así: ninguna se tecleó.
+- Cada resultado (`#cvInfoCliente`, en `#rvClientes`) trae:
+  - la foto (`#civCliente`) y el nombre, nombre primero (`#tvNombreCliente`);
+  - «CU: …» sin ningún cero de relleno (`#tvCU`, como `1-1-8624-84952`);
+  - «RFC: …», o «RFC: S/I» si no hay (`#tvRFC`);
+  - `#ivDetalleVisita`.
+- Al tocar un resultado sale «Consultando información» unos 3 s, y luego el cobro.
+- **Los avisos que salieron en vez del cliente:**
+
+  | Aviso | Cuántas veces |
+  |---|---|
+  | «Por el momento no puedes recibir abonos de este cliente» | 11, con 6 clientes, ninguno de la ruta de hoy. Sale de 3 a 5 s después de tocar el resultado. Angel los volvió a intentar: a uno, 4 veces |
+  | «No se encontro información con los datos porporcionados» (así escrito) | 1 |
+
+  «Lo sentimos! El cliente no pertenece a tu portafolio.» salió una vez, pero no al tocar un resultado: salió al tocar
+  «Planes de pago 0 disponibles» (abajo, «Pago de otra cantidad»).
+
+  **Por confirmar:** por qué no se pueden recibir abonos de esos clientes.
+
+### El cobro · `views.nuevaexperiencia.host.views.CCHostActivity`
+
+Es una sola ventana para varias pantallas, que se distinguen por `#tvMainTitle`. El 4-dic se
+recorrió con unos 20 clientes, sin cobrar ni formalizar nada.
+
+Al abrir un cliente, en vez del pago sugerido pueden salir otras dos pantallas:
+- **«Campaña especial»** (se vio con un cliente):
+  - «Súper descuento · Informa el gran descuento»;
+  - «Tenemos una oferta por tiempo limitado para pagar mucho menos y liberarse del atraso.
+    ¡Aprovéchalo hoy!»;
+  - «Conocer el descuento» (`#btnContinuar`) e «Ir a pago sugerido» (`#btnCancelar`). Angel tocó
+    «Ir a pago sugerido».
+- **«Plan de pago»**, con un cliente que ya tiene un plan: «Pago requerido plan», «Atraso plan»,
+  «Pago Semanal Plan», «Cobrar», «Ir a Pago de otra cantidad» y «Pago para liquidar». Angel
+  regresó a la búsqueda de inmediato.
+
+1. **«Pago sugerido»** (`#includeSugerido`):
+   - la cifra (`#tvMontoPago`) y, debajo, «Atraso» y «Moratorios» (`#tvAtraso`, `#tvMoratorios`);
+   - «Cobrar» (`#buttonPagar`);
+   - abajo, `#tvSiguienteOpcion` «Pago requerido · Cobra $…» y `#tvFinalizarCredito` «Pago para
+     liquidar $…»;
+   - un botón flotante sin texto, `#ivCorresponsalias`. No se tocó.
+2. **«Pago requerido»** (`#includePagoRequerido`): igual, salvo que `#tvSiguienteOpcion` dice «Ir a
+   Pago de otra cantidad».
+3. **«Pago de otra cantidad»**:
+   - `#tvInstrucciones` «Informa que la cantidad debe ser igual o mayor $…»;
+   - «Ingresa una cantidad» y `#tvMontoPagoRestriccion` «Cantidad recomendada: mayor a $…»;
+   - la caja `#etMontoAbono` y `#tvMontoPago` «Cantidad recomendada $…»;
+   - «Cobrar» (`#btnContinuar`);
+   - abajo, «Planes de pago · N disponibles» y «Pago para liquidar · Cobra $…».
+   - De 20 clientes, 17 tenían 2 planes, 1 tenía uno y 2, ninguno («Planes de pago 0
+     disponibles»). Con 0, Angel ya no abre la lista, así que la PAX no llega al aviso «El cliente
+     no tiene planes de pago disponibles», que hasta la v541 era lo único que «Leer de la PAX»
+     reconocía como «sin planes» (`LecturaPax`, `Pantalla.SIN_PLANES`). **Desde la v542**
+     (`Gala.LISTA_CAMPANAS`), «Pago de otra cantidad» con «Planes de pago 0 disponibles» también es
+     «sin planes»; con 1 o más, esa pantalla no se guarda.
+   - Una vez Angel sí tocó «Planes de pago 0 disponibles»: salió «Consultando información» y luego
+     «Lo sentimos! El cliente no pertenece a tu portafolio.» (`ComponentDialog`, con «Cancelar» y
+     «Reintentar»). Al cerrarlo volvió a «Pago de otra cantidad», todavía con 0.
+4. **«Planes de pago», la lista**:
+   - «Es hora de ofrecer planes» (`#tvOfrecerPlanes`);
+   - entre comillas, lo que el banco sugiere decir: «“No te preocupes, tengo soluciones para ti. Se
+     trata de planes de pago para ayudarte con la deuda”»;
+   - «Planes para el cliente» y los planes, en `#rvOpcionesPlanes` (`#clOpcionPlan`,
+     `#tvNombrePlan`). El primero dice «El mejor plan» (`#tvMejoprPlan`, así escrito).
+   - Los nombres van sin acentos. De 18 clientes con lista, 16 tenían «Regularizacion Especial» y
+     «Liquidacion Especial»; 1, solo «Liquidacion Especial»; y 1, «Regularizacion Legendaria» y
+     «Liquidacion Legendaria». «Leer de la PAX» no depende del nombre del plan.
+   - «Continuar».
+5. **«Planes de pago», el atraso**:
+   - «Explica el problema del atraso» (`#tvExplicaProblema`);
+   - «Pagos atrasados», «Saldo atrasado», «Moratorios» y «Pago semanal», con sus cifras;
+   - «Pago sugerido para hoy» (`#tvPagoNecesario`);
+   - `#tvMensajeSituacionCliente` «Para que la deuda no siga creciendo, hoy necesita cubrir $… en un
+     solo pago.»;
+   - «Continuar». Luego sale el aviso «Calculando la oferta · Espera un momento.», como 1 s.
+6. **«Planes de pago», la oferta** (`#flContentPlanes`): una tarjeta por página en `#rvPlazos`
+   (`#clInfoPlan`).
+   - «El mejor plan para …» con el nombre del cliente (`#tvMejorPLan`), y el plan (`#tvNombrePlan`).
+   - Lo que promete (`#tvDescripcion`, `#tvDescripcion2`):
+     - Regularización: «Más tiempo para pagar · y con pagos semanales más pequeños»;
+     - Liquidación: «Ahorra más · Paga más rápido y con menos dinero».
+   - «Inicial», «Semanal» y «Promoción» (`#tvInicialValor`, `#tvSemanalValor`, `#tvPromocionValor`).
+   - «Plazo» (`#tvSemanasPlazo`): en la primera página, siempre «0 semanas».
+   - «Total a pagar con el plan» (`#tvTotalPlan`).
+   - «Formalizar plan» (`#btnFormalizar`). No se tocó.
+   - `#layoutDots` marca dos páginas. La segunda se vio una vez, deslizando `#rvPlazos`: la misma
+     regularización en semanas, con «Semanal» mayor que $0, un plazo en semanas e «Inicial» menor
+     que el total.
+   - Abajo, «Calcular otra oferta» (`#tvCalcularOferta`). Se abrió una vez, y Angel salió sin
+     calcular. Es una calculadora (`#clCalculadora`) con:
+     - «Pago inicial» y «Pago semanal» (`#etPagoInicial`, `#etPagoSemanal`), cada uno con «De $…
+       hasta $…» (`#tvRangoInicial`, `#tvRangoSemanal`);
+     - «Calcular» (`#btnCalcular`), «Plazo» y «Total a pagar con el plan».
+   - Con Regularización estaba también «Siguiente opción» (`#btnSiguienteOpcion`).
+
+**Angel (4-dic):**
+- «Regularizacion Especial» es la campaña que él copia de la PAX (CLAUDE.md §11).
+- Lo que el cliente paga con ella es la cifra de «Inicial», no la de «Promoción».
+
+Lo demás, con las ofertas que se vieron el 4-dic (18 clientes):
+- En la primera página, «Inicial» siempre fue igual a «Total a pagar con el plan» y «Semanal»
+  venía en $0.
+- «0 semanas» cuadra con que se paga en una sola vez. En los archivos del banco, el plan recién
+  registrado sale sin plazo: `fiPlazo` 0 en `DetallePlanPago` (`archivos-del-banco.md`, «Campañas y
+  ofertas»).
+- En «Regularizacion Especial», «Promoción» fue el pago sugerido menos «Inicial» en 13 de 16
+  ofertas: lo que se ahorra. Así la toma «Leer de la PAX», que no la guarda desde la v503
+  (`LecturaPax`, CLAUDE.md §11). En las de liquidación no cuadró nunca.
+- **Contra el pago requerido:** el «Inicial» de «Regularizacion Especial» quedó abajo del
+  requerido en 11 de 16 ofertas (ninguna igual); el de «Regularizacion Legendaria», también abajo.
+  El de las de liquidación quedó siempre arriba.
+- «Leer de la PAX» espera las mismas etiquetas que salen en la grabación: «Pago sugerido», «Pago
+  requerido», «Pago para liquidar», «Explica el problema del atraso», «Pago sugerido para hoy» y,
+  en la oferta, «El mejor plan para», «Inicial», «Semanal», «Promoción», «Plazo» y «Total a pagar
+  con el plan».
+
+### La misión de cobranza · registrar una visita
+
+Va en la misma ventana del cobro (`CCHostActivity`). Arriba, cinco pasos (`#tvTitulo`): «Prepárate»,
+«En ruta», «Localiza», «Contacta» y «Cobra».
+
+El 4-dic se aceptaron 7 misiones:
+- 4 terminaron en «Cliente no estuvo» con «Nadie» (8:51, 9:09, 9:22 y 9:34);
+- la primera se dejó en «Cliente no contactado», sin escoger motivo;
+- la segunda se recorrió hasta el cobro y se dejó. Ese cliente volvió a salir en la última, que
+  seguía abierta al acabar la grabación.
+
+1. **«Resumen del cliente»**:
+   - el cliente: `#tvName`, `#tvCU`, `#tvUltPago`, `#tvRequerido`, `#tvDiasAtraso`, `#tvTipoCasa`
+     y `#tvOrigen`;
+   - el lugar: «Dirección», «Fachada», «Referencias», «Ver otros lugares» (`#tvMasLugares`),
+     `#tvTipoContacto`, la distancia (`#tvDistancia`) y el tiempo (`#tvTiempo`);
+   - «Ver expediente» (`#btnExpediente`) e «Iniciar Viaje» (`#btnIniciarViaje`).
+2. **«Expediente del cliente»** (`views.nuevaexperiencia.expediente.views.CCExpedienteActivity`),
+   con «Ver expediente». Tiene cuatro pestañas; entre ellas, «Pedidos» y «Gestiones». Trae:
+   - «Detalles del atraso»: pagos atrasados, días, saldo atrasado, moratorios y el total;
+   - «Detalle de pagos»: la periodicidad, el pago semanal, el pago en sucursal, «Capacidad de pago»
+     y «Próxima fecha de pago»;
+   - «Detalle del préstamo»: el saldo total y «Saldo para liquidar»;
+   - los documentos, como «Comprobante de domicilio», y los pedidos, como «Celulares y computo».
+3. **«En ruta»**, con «Iniciar Viaje»:
+   - primero, «Elige un GPS»: «Mapa en la Pax» (`#rbBancoAzteca`), Google Maps (`#rbGoogleMaps`) o
+     Waze (`#rbWaze`), y «Continuar»;
+   - luego, el mapa «Misión de cobranza»: minutos, hora de llegada y kilómetros; el cliente
+     (`#tvClienteNombre`, `#tvClienteCU`, `#tvClienteTelefono`); «Dirección», «Referencias» y
+     «Fachada»; «Volver a centrar», «Ayuda» (`#btnProblema`) y «Llegué» (`#btnLlegue`).
+4. **Lejos del domicilio**, al tocar «Llegué» (se vio una vez):
+   - «Ubicación incorrecta · Detectamos que te encuentras lejos del domicilio de …. · Selecciona
+     una opción», con «Continuar visita» (`#rbContinuar`) y «Agregar domicilio alterno»
+     (`#rbAgregarDomicilio`);
+   - con «Continuar visita»: «Para ganar debes cobrar · Tu gestión esta fuera de 150 mts · logra la
+     cobranza para que te cuente», con «Cancelar» y «Continuar».
+5. **«Confirmación de domicilio»**: «Verifica que sea el lugar indicado. Si los datos no coinciden,
+   actualízalos.», con «Continuar» y «Reportar domicilio».
+6. **«Contacto con …»**, con el nombre del cliente en el título:
+   - «Asegúrate de estar con la persona correcta y muéstrale tu gafete al saludar.»;
+   - el nombre (`#tvNombreCliente`) y **el número del cliente** (`#tvClienteUnico`);
+   - «Datos de contacto», «Iniciar cobranza» (`#btnIniciarCobranza`) y «Sin contacto o
+     aclaración» (`#btnNoContacto`);
+   - al entrar, un aviso: «Toca la puerta y contacta · Si nadie abre, usa los datos de contacto o
+     pregunta a los vecinos.», con «Entendido».
+
+   5 de las 7 veces, «Aceptar misión» abrió directo aquí, sin «Resumen del cliente»; en una de
+   ellas, después del aviso pasó a «En ruta». **Por confirmar:** de qué depende.
+7. **«Iniciar cobranza»** pregunta «¿Estás con el cliente?»: «Sí, estoy con el cliente» o «Es un
+   familiar o tercero», con «Regresar» y «Continuar». Luego viene el paso «Cobra», que es el cobro
+   de arriba, desde «Pago sugerido».
+8. **«Sin contacto o aclaración»** pregunta «¿Qué está pasando?»: «Cliente no contactado»
+   (`#rbNoContactado`) o «El cliente solicita una aclaracion» (`#rbSolicitaAclaracion`).
+9. **«Cliente no contactado»**: «Elige el motivo por el cual no hubo contacto». Los motivos son
+   «Cliente no estuvo» (`#rbClienteNoEstuvo`), «Cambió de domicilio» (`#rbCambioDomicilio`),
+   «Cliente finado» (`#rbClienteFinado`) y «Nunca vivió ahí» (`#rbNuncaVivioAhi`), con «Continuar».
+10. **«Cliente no estuvo»** pregunta «¿Quien recibe?»: «Vecino», «Nadie», «Familiar» o «Compañero
+    de trabajo», con «Continuar».
+11. **«Resultado de visita»**, con «Grabar reseña», que abre **«Tu bloc de notas»**:
+    - «Este es tu espacio para registrar todo lo que observaste del cliente.» y «¿Qué nota quieres
+      agregar?»;
+    - dos pestañas: «Texto», con la caja `#etComentarios` (la pista es de la app: «Ej. María es
+      amable y la encuentras después de las 9 de la tarde.»), y «Audio», con `#tvTimer` y
+      `#btnMainAction`;
+    - «Finalizar».
+
+    La nota no es obligatoria: 3 de las 4 veces, Angel tocó «Finalizar» sin escribir nada. La otra
+    pasó a «Audio» y tocó dos veces `#btnMainAction`, con 5 s entre uno y otro.
+12. Sale «Consultando información» de 3 a 4 s; luego, «¡Gracias por el apoyo! · Tu participación
+    mejorará las notas que podrás consultar de …. · Entendido», y el tablero.
+
+Para «Cliente no estuvo», de «Sin contacto o aclaración» a «¡Gracias por el apoyo!» son 8 toques y
+de 20 a 50 s. Con «Aceptar misión», el aviso y, cuando sale, el viaje, son de 10 a 15 toques.
 
 ### Menú · `androidx.drawerlayout.widget.DrawerLayout` (`#menuLateral`)
 
@@ -79,27 +399,27 @@ Los nombres de pantalla van sin `com.bancoazteca.cobranzamovil.`; los ids, con `
   | Enviar bitácora | `#includeBitacora` |
   | Cerrar sesión | `#llCerrarSesion` |
 
-- Solo se abrieron «Relación de operaciones», «Enviar operaciones pendientes» y «Buscar cliente».
+- Solo se abrieron «Descargar ruta», «Relación de operaciones», «Enviar operaciones pendientes» y
+  «Buscar cliente».
 
 ### «Enviar operaciones pendientes»
 
-- «Consultando información» unos 10 s.
-- Luego el aviso «Operaciones enviadas correctamente» (`#tvTitle`) con «Aceptar» (`#btnPositive`).
+- Sale «Consultando información» de 4 a 12 s.
+- Luego, el aviso «Operaciones enviadas correctamente» (`#tvTitle`) con «Aceptar» (`#btnPositive`).
+- También está en el menú del acceso.
 - **Por confirmar:** que la app guarda las operaciones sin red y las manda después.
 
 ### «Buscar cliente» del menú · `views.general.busqueda.views.CCBusquedaClienteActivity`
 
-- **No es la búsqueda de todos los días.** Angel (4-dic): esta sirve para ver los pedidos y
-  cosas así, y casi no la usa. La de diario solo aparece, o solo está activa, después de
-  «Descargar ruta», y todavía no se ha grabado. Esa es la de la caja «Nombre o C.U.» donde escribe
-  «Mandar a la PAX» (`PaxBluebird.esBusqueda`).
+- **No es la búsqueda de todos los días.** Esa es «Búsqueda de clientes», arriba. Angel (4-dic):
+  esta sirve para ver los pedidos y cosas así, y casi no la usa.
 - Es una hoja de abajo: «¿Cómo quieres realizar tu búsqueda?» (`#tvBusquedaTitulo`) con dos pestañas
   (`#tabBusqueda`):
   - **«Por nombre»:** `#etPrimerApellido`, `#etSegundoApellido`, `#etNombres` y `#btnBuscarNombre`.
   - **«Por Cliente Único»:** «Número de cliente», «Ingresa los dígitos sin guiones», la caja
     `#etClienteUnico` (pista «Ej. 7847-8714-1012-34») y `#btnBuscarCU`.
-- La caja de «Por Cliente Único» pone los guiones sola mientras se teclea: país, canal, sucursal y
-  folio con sus ceros, como `01-01-08624-0084952`.
+- La caja de «Por Cliente Único» pone sola los guiones mientras se teclea: país, canal, sucursal y
+  folio, con sus ceros, como `01-01-08624-0084952`.
 - Los resultados van en `#rvClientes`. Cada uno trae el nombre, el número sin ceros
   (`1-1-8624-84952`) y «RFC: …».
 - Al tocar un resultado sale «Consultando información» unos 7 s, y luego el historial.
@@ -155,7 +475,7 @@ Es la pantalla que serviría para que Conv·AU anote sola lo que se registra en 
   el lector.**
 
 **Lo que se vio**, abierta el 4-dic a las 5 de la mañana:
-- Seguía enseñando las tareas del día anterior, el 3-dic.
+- Seguía enseñando las tareas del día anterior, el 3-dic, y a las 6:01 todavía.
 - Había 34 tareas y la grabación alcanzó a ver 30.
 - Resultados vistos: «CLIENTE NO ESTUVO», «CLIENTE NO PUEDE PAGAR» y «ABONO FUERA DE RUTA».
 - El «Total cobrado» era justo la suma de los abonos.
@@ -167,47 +487,113 @@ campaña de regularización, no con un abono normal, y él no sabe por qué.
   total del plan (`archivos-del-banco.md`, «Campañas y ofertas»).
 - **Sin confirmar.**
 
-## Para qué serviría (idea, sin especificar)
+## Una mañana de trabajo (4-dic)
 
-Que Conv·AU anote sola lo que el gestor registra en la PAX, leyendo «Relación de operaciones»:
+De 7:42 a 9:44, Angel alternó dos cosas: revisar campañas en la PAX y registrar visitas.
+
+### Revisar campañas
+
+Angel (4-dic): «voy checando de uno por uno si tienen campañas que sean beneficiosas y así puedo
+conseguir un abono y les mando mensaje».
+
+- Abrió 26 clientes desde la búsqueda, todos con «Mandar a la PAX». De ellos, 15 eran de la ruta
+  de hoy. Llegó a la oferta de 18, entre ellos los 15 de la ruta.
+- Con cada uno hace lo mismo: tocar el resultado → «Pago requerido · Cobra $…» → «Ir a Pago de
+  otra cantidad» → «Planes de pago · N disponibles» → el plan → «Continuar» dos veces →
+  «Calculando la oferta» → la oferta. Son 7 toques y unos 12 s.
+- Para volver a la búsqueda son 4 o 5 «atrás». Uno pasa otra vez por «Consultando información», que
+  vuelve a cargar la lista de planes.
+- A veces compara la regularización con la liquidación del mismo cliente: «Calculando la oferta»
+  salió 20 veces.
+- Cuando va seguido, revisa un cliente cada 1.5 a 2 min. A veces pasan de 4 a 6 min entre uno y
+  otro. **Por confirmar:** si es cuando escribe el mensaje.
+- No llegan a la oferta los de 0 planes, el que ya tenía un plan («Plan de pago») y los de «Por el
+  momento no puedes recibir abonos de este cliente».
+- La PAX le pide la contraseña mientras escoge en el celular al siguiente cliente (arriba, en
+  «Acceso»).
+
+### Registrar visitas
+
+- 4 visitas «Cliente no estuvo» con «Nadie» (arriba, «La misión de cobranza»).
+- Antes de cada misión, cambió el orden de visita en «Clientes de cobranza» y lo guardó.
+- Durante las misiones la PAX no pidió la contraseña.
+
+## Para qué serviría (ideas, sin especificar)
+
+**Revisar campañas de corrido.** Lo que ya se sabe:
+- «Mandar a la PAX» ya pone el número sin teclear, y «Leer de la PAX» ya lee la oferta.
+- «Leer de la PAX» todavía no distingue dos casos: el cliente que ya tiene un plan («Plan de pago»)
+  y el que no se puede cobrar («Por el momento no puedes recibir abonos de este cliente»). Los 0
+  planes de «Pago de otra cantidad» ya los lee desde la v542.
+- Para decir cuál es beneficiosa hay un dato: el «Inicial» de «Regularizacion Especial» quedó abajo
+  del requerido en 11 de 16 ofertas. **Angel aprobó el criterio** (abajo de su requerido): es la
+  especificación de PLAN-GALA §67, y su paso 1 (la lista de campañas de la zona) salió en la v542.
+- Con el siguiente cliente ya escogido, no pasaría el minuto sin tocar el Bluebird en el que la PAX
+  pide la contraseña.
+
+**Anotar sola la visita que se registra en la PAX.** La misión trae el número del cliente:
+- «Contacto con …» (`#tvClienteUnico`) y «Resumen del cliente» (`#tvCU`);
+- el resultado está en lo que se escoge («Cliente no contactado», «Cliente no estuvo», «Nadie»…), y
+  termina con «¡Gracias por el apoyo!»;
+- así, «Cliente no estuvo» → gestionado, con su hora, sin casar por nombre.
+
+**Leer «Relación de operaciones».** Sirve para lo que no pasa por la misión y para el abono, que
+todavía no se ha visto en la misión:
 - un abono → cobrado, con su importe;
 - el par abono + «CLIENTE NO PUEDE PAGAR» → abono con campaña de regularización, y la campaña
   aplicada ese día;
 - «CLIENTE NO ESTUVO» → gestionado, con su hora.
 
-Lo que ya se sabe que pesa en el diseño:
+Lo que ya se sabe que pesa en su diseño:
 - **La fila trae el nombre y no el número.** Habría que casar por nombre, en cualquier orden. Si
   no hay exactamente un cliente que coincida, no se adivina: se dice cuál no se pudo casar.
+- **La ruta sí trae el número** («Clientes de cobranza»), aunque con el folio sin sus ceros.
 - **Las tareas van numeradas.** Así se sabe cuáles faltan por ver.
 - **Cada fila trae su fecha.** Sirve aunque se abra al día siguiente.
 
-La especificación se escribe después de la grabación de un día de trabajo (CLAUDE.md §3).
+Cada especificación se escribe aparte, cuando Angel la pida (CLAUDE.md §3). La de anotar visitas,
+además, después de ver un abono y un compromiso.
 
 ## Lo que falta ver en un día de trabajo
 
-- «Descargar ruta» y la lista de la ruta: si trae el número de parada, el número de cliente o las
-  cifras.
-- La búsqueda de diario, la que se activa con la ruta, usada con «Mandar a la PAX».
-- Registrar visitas en el momento:
-  - el catálogo de resultados;
-  - el abono normal y el abono con campaña;
-  - el compromiso de pago;
-  - el ticket.
+- El abono normal («Cobrar») y el abono con campaña («Formalizar plan»), con su ticket.
+- El compromiso de pago y la negativa de pago.
+- «Sí, estoy con el cliente», «El cliente solicita una aclaracion» y «Agregar domicilio alterno».
+- «Conocer el descuento» de «Campaña especial».
+- «Siguiente opción», el botón flotante del cobro (`#ivCorresponsalias`) y «Pago para liquidar».
 - En «Relación de operaciones», durante el día:
   - si enseña las tareas de hoy desde la primera;
   - si existe «ABONO» a secas, en ruta.
-- Cómo se reparten los resultados en las categorías del tablero, y la pestaña «INVESTIGACIÓN».
+- En qué renglón del tablero cae cada uno de los demás resultados, y la pestaña «INVESTIGACIÓN».
 - «Cobro a cliente».
 
 ## Para leer las grabaciones
 
 - **El nombre de la ventana se queda pegado.** Al cerrarse «Consultando información», Android no
-  vuelve a avisar de la pantalla de abajo. La grabación le sigue poniendo el nombre del aviso
-  (`android.app.ProgressDialog`) aunque lo que trae ya sea la pantalla. Se reconoce por sus ids.
-- **Al deslizar rápido se saltan filas.** La grabación guarda la pantalla cuando se detiene (como
-  mucho cada 1.5 s); por eso se vieron 30 de las 34 tareas.
-- **Los tiempos** salen de la hora de cada toque y de cada ventana. En la prueba:
-  - entrar al tablero, unos 2.5 s;
-  - «Enviar operaciones pendientes», unos 10 s;
-  - abrir un cliente desde «Buscar cliente», unos 7 s;
-  - abrir «Relación de operaciones», cerca de 1 s.
+  vuelve a avisar de la pantalla de abajo.
+  - La grabación le sigue poniendo el nombre del aviso (`android.app.ProgressDialog`), aunque lo
+    que trae ya sea la pantalla.
+  - Al volver de una ventana pasa al revés: «Búsqueda de clientes» salió dos veces con el nombre del
+    cobro (`CCHostActivity`).
+  - Se reconoce por sus ids y por `#tvMainTitle`.
+- **Al deslizar rápido se saltan filas.** La grabación guarda la pantalla cuando se detiene, como
+  mucho cada 1.5 s. Por eso el archivo de las 7:51 vio 30 de las 34 tareas y 20 de los 25 clientes
+  de la ruta.
+- **Hay títulos con el nombre del cliente:** «Contacto con …», «El mejor plan para …» y
+  «¡Gracias por el apoyo!». Al analizar se reconocen por su principio, sin copiarlos.
+- **Un texto puesto de un jalón no sale como escrito.** Por ejemplo, el número que pone «Mandar a la
+  PAX» no deja renglón «x»: solo se ve en la pantalla siguiente, ya en la caja.
+- **Los tiempos** salen de la hora de cada toque y de cada ventana:
+
+  | Qué | Cuánto |
+  |---|---|
+  | Entrar al tablero | De 1 a 5 s |
+  | «Enviar operaciones pendientes» | De 4 a 12 s |
+  | Cargar la ruta | El error, de 4 a 10 s; cuando bajó, unos 2.5 min |
+  | Abrir un cliente desde «Búsqueda de clientes» | Unos 3 s |
+  | Abrir un cliente desde «Buscar cliente» del menú | Unos 7 s |
+  | Abrir «Relación de operaciones» | Cerca de 1 s |
+  | «Calculando la oferta» | Cerca de 1 s |
+  | De tocar un resultado a ver la oferta | Unos 12 s, 7 toques |
+  | Revisar campañas, cliente tras cliente | De 1.5 a 2 min cada uno |
+  | Registrar «Cliente no estuvo», desde «Sin contacto o aclaración» | De 20 a 50 s, 8 toques |

@@ -546,8 +546,11 @@ class LectorBanco : AccessibilityService() {
             if (grabar != null && nodos != null) grabar.pantalla(pk, ventanaBanco, nodos)
             val crudos = todos.map { it.first.t }
             val pasos = LecturaPax.pasosEn(crudos)
-            // Primero lo que se ve; si así no se reconoce, con todo lo de la pantalla.
-            val lectura = LecturaPax.leer(todos.filter { it.second }.map { it.first }) ?: LecturaPax.leer(todos.map { it.first })
+            // Primero lo que se ve; si así no se reconoce, con todo lo de la pantalla. v542: con
+            // Gala.LISTA_CAMPANAS, «Planes de pago 0 disponibles» es «sin campaña».
+            val otraCantidad = Gala.LISTA_CAMPANAS
+            val lectura = LecturaPax.leer(todos.filter { it.second }.map { it.first }, otraCantidad)
+                ?: LecturaPax.leer(todos.map { it.first }, otraCantidad)
             ultApp = pk
             ultTextos = crudos.size
             ultPasos = pasos

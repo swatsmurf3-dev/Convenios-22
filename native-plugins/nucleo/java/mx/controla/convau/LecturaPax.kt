@@ -62,6 +62,12 @@ import kotlin.math.min
  * etiquetas (firmaSinBarra). Su aviso «El cliente no tiene planes de pago
  * disponibles» es la pantalla SIN_PLANES (sin campaña).
  *
+ * v542 · «PLANES DE PAGO 0 DISPONIBLES» (Gala.LISTA_CAMPANAS, `otraCantidad`): en
+ * «Pago de otra cantidad», el renglón de los planes (#tvSiguienteOpcion) en 0
+ * también es SIN_PLANES. Con 0 Angel ya no abre la lista, así que el aviso de
+ * arriba casi nunca sale (grabación del 4-dic). Con 1 o más, esa pantalla no se
+ * lee. PLAN-GALA.md §67.
+ *
  * Kotlin PURO (CLAUDE.md §1). Lo prueba LecturaPaxTest. Ningún texto sale vacío
  * (CLAUDE.md §8).
  */
@@ -96,9 +102,10 @@ object LecturaPax {
      * (PegarPax.DESDE_VERSION). v534: reconecta Firebase al prenderse la pantalla
      * (Gala.PAX_RECONECTAR) y lee el nombre del plan de encabezado gris. v538: graba la app del
      * banco (Gala.GRABAR_PAX, GrabadoraPax). v539: la graba desde la primera pantalla, sin esperar
-     * a reconocerla (GrabadoraPax.PAQUETE_BANCO).
+     * a reconocerla (GrabadoraPax.PAQUETE_BANCO). v542: «Planes de pago 0 disponibles» es sin campaña
+     * (Gala.LISTA_CAMPANAS).
      */
-    const val BUILD_LECTOR = "v539"
+    const val BUILD_LECTOR = "v542"
 
     /** Topes al recorrer una pantalla: textos que se toman y nodos que se visitan. */
     const val MAX_TEXTOS = 300
@@ -137,6 +144,12 @@ object LecturaPax {
 
     /** v506 · Lo que dice el aviso de la app del banco cuando el cliente no tiene campaña. */
     private const val SIN_PLANES_FRASE = "no tiene planes de pago"
+
+    /** v542 · El título de «Pago de otra cantidad», ya normalizado (el texto entero, no «Ir a Pago de otra cantidad»). */
+    private const val OTRA_CANTIDAD = "pago de otra cantidad"
+
+    /** v542 · Su renglón «Planes de pago 2 disponibles» (en un texto o partido en dos). */
+    private val PLANES_DISPONIBLES = Regex("planes de pago(?: \\|)? (\\d{1,2})(?: \\|)? disponibles?")
 
     // Las cifras: claves en Firebase y en lo juntado.
     const val REQUERIDO = "requerido"
@@ -203,15 +216,32 @@ object LecturaPax {
      * v505 · Sin la barra de pasos: etiquetas que solo salen juntas en la app del banco, cada una al
      * principio de su texto (una burbuja de chat no empieza con «Moratorios»).
      */
-    private fun firmaSinBarra(n: List<String>): Boolean {
+    private fun firmaSinBarra(n: List<String>, otraCantidad: Boolean): Boolean {
         fun hay(et: String) = n.any { empiezaCon(it, et) }
         return (hay("moratorios") && (hay("pago sugerido") || hay("pago requerido") || hay("saldo atrasado"))) ||
             hay("explica el problema del atraso") || hay("total a pagar con el plan") ||
-            n.any { it.contains(SIN_PLANES_FRASE) }
+            n.any { it.contains(SIN_PLANES_FRASE) } ||
+            (otraCantidad && planesEnOtraCantidad(n) == 0)
     }
 
-    /** ¿Es una pantalla de la app del banco? Con su barra de pasos o, sin ella, con sus etiquetas. */
-    fun esDelBanco(textos: List<String>): Boolean = pasosEn(textos) >= PASOS_FIRMA || firmaSinBarra(textos.map { normal(it) })
+    /**
+     * v542 · Cuántos planes dice «Pago de otra cantidad» en su renglón «Planes de pago N disponibles»;
+     * null si no es esa pantalla (su título, tal cual) o no se lee el número. `n`: los textos normalizados.
+     */
+    private fun planesEnOtraCantidad(n: List<String>): Int? {
+        if (n.none { it == OTRA_CANTIDAD }) return null
+        return PLANES_DISPONIBLES.find(n.joinToString(" | "))?.groupValues?.get(1)?.toIntOrNull()
+    }
+
+    /** v542 · planesEnOtraCantidad con los textos tal cual (para las pruebas y el recorrido del paso 2). */
+    fun planesDisponibles(textos: List<String>): Int? = planesEnOtraCantidad(textos.map { normal(it) })
+
+    /**
+     * ¿Es una pantalla de la app del banco? Con su barra de pasos o, sin ella, con sus etiquetas. v542:
+     * con `otraCantidad` (Gala.LISTA_CAMPANAS), también «Pago de otra cantidad» con 0 planes.
+     */
+    fun esDelBanco(textos: List<String>, otraCantidad: Boolean = false): Boolean =
+        pasosEn(textos) >= PASOS_FIRMA || firmaSinBarra(textos.map { normal(it) }, otraCantidad)
 
     /** v505 · Solo con la barra se sabe que la app es la del banco (para quedarse con ella). */
     fun esLaAppDelBanco(textos: List<String>): Boolean = pasosEn(textos) >= PASOS_FIRMA
@@ -234,12 +264,14 @@ object LecturaPax {
 
     /**
      * Qué pantalla es, o null si no es una de las que se leen (o no es de la app del banco). v505:
-     * por frases en todo lo que se ve, también si vienen juntas con otros textos.
+     * por frases en todo lo que se ve, también si vienen juntas con otros textos. v542: con
+     * `otraCantidad` (Gala.LISTA_CAMPANAS), «Planes de pago 0 disponibles» es SIN_PLANES.
      */
-    fun pantalla(textos: List<String>): Pantalla? {
-        if (!esDelBanco(textos)) return null
+    fun pantalla(textos: List<String>, otraCantidad: Boolean = false): Pantalla? {
+        if (!esDelBanco(textos, otraCantidad)) return null
         val todo = textos.joinToString(" | ") { normal(it) }
         if (todo.contains(SIN_PLANES_FRASE)) return Pantalla.SIN_PLANES
+        if (otraCantidad && planesDisponibles(textos) == 0) return Pantalla.SIN_PLANES
         if (todo.contains("explica el problema del atraso")) return Pantalla.ATRASO
         if (todo.contains("el mejor plan para") || todo.contains("total a pagar con el plan") || todo.contains("formalizar plan")) return Pantalla.PLAN
         if (Regex("pago sugerido(?! para hoy)").containsMatchIn(todo)) return Pantalla.SUGERIDO
@@ -336,11 +368,14 @@ object LecturaPax {
         return salida.sortedBy { it.pos }
     }
 
-    /** Lee una pantalla con sus cajas. null si no es una de las que se leen. */
-    fun leer(textos: List<Texto>): Lectura? {
+    /**
+     * Lee una pantalla con sus cajas. null si no es una de las que se leen. v542: `otraCantidad`
+     * (Gala.LISTA_CAMPANAS), «Planes de pago 0 disponibles» es SIN_PLANES (pantalla()).
+     */
+    fun leer(textos: List<Texto>, otraCantidad: Boolean = false): Lectura? {
         val limpios = textos.map { it.copy(t = it.t.replace(' ', ' ').trim()) }.filter { it.t.isNotEmpty() }.take(MAX_TEXTOS)
         val crudos = limpios.map { it.t }
-        val p = pantalla(crudos) ?: return null
+        val p = pantalla(crudos, otraCantidad) ?: return null
         val etiquetas = ETIQUETAS.getValue(p)
         val items = limpios.mapIndexed { i, x -> Item(i, x, normal(x.t)) }
         val cifras = LinkedHashMap<String, Long>()
@@ -409,7 +444,7 @@ object LecturaPax {
     }
 
     /** Lee una pantalla sin cajas (en el orden en que vienen los textos). */
-    fun leerTextos(textos: List<String>): Lectura? = leer(textos.map { Texto(it) })
+    fun leerTextos(textos: List<String>, otraCantidad: Boolean = false): Lectura? = leer(textos.map { Texto(it) }, otraCantidad)
 
     /**
      * Cada etiqueta suelta con su cifra. Con cajas: la más cercana a la derecha
