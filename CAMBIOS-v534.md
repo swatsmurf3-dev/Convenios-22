@@ -89,8 +89,8 @@ al final, todavía lo escribe.
 - **`LecturaPaxTest`** (1 prueba nueva): el plan gris con lo de la foto ($779, $0, $108, 0 semanas, $779), sin cajas y
   con cajas en cualquier orden. Lee «Regularizacion Especial» sin nombre de cliente, la ficha ya no dice «plan sin
   nombre», su clave no pisa a la del verde y el título «Planes de pago» no se confunde con el encabezado.
-- **`herramientas/compilar-local.py`:** los mismos pasos que el CI. Todo en verde: el APK compila y pasan las 693
-  pruebas de Kotlin sin fallas (690 antes, más las 3 nuevas de `PaxBluebird`).
+- **`herramientas/compilar-local.py`:** los mismos pasos que el CI. Todo en verde: el APK compila y pasan las 694
+  pruebas de Kotlin sin fallas (690 antes, más las 3 nuevas de `PaxBluebird` y la del plan gris).
 - **`balance-kotlin.py`** sobre los archivos tocados.
 
 Lo que solo se ve en los equipos: tocar «Mandar a la PAX» con el Bluebird recién despertado y comprobar que lo escribe a
