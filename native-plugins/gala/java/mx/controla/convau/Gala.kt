@@ -573,6 +573,17 @@ object Gala {
     const val PEGAR_EN_PAX = true
 
     /**
+     * v534 · «Mandar a la PAX» ya no pide tocar dos veces. Con un equipo recién despertado, Firebase
+     * esperaba su turno para reconectar (hasta 30 s) y el celular se rendía a los 8. Ahora la
+     * conexión se reconecta en el acto (FirebaseNativeBridge.reconectar): en el celular al tocar el
+     * botón, y en el Bluebird al prenderse la pantalla (LectorBanco). Sin el teclado listo, el
+     * celular sigue esperando hasta PaxBluebird.ESPERA_TOTAL_MS, y al final dice si el número no
+     * salió del celular o si el Bluebird no lo tomó. false = como en la v533: nadie reconecta, a
+     * los 8 s se rinde y el pedido se quita.
+     */
+    const val PAX_RECONECTAR = true
+
+    /**
      * v509 · Los clientes con las cifras al día en oro: el renglón teñido con su
      * barra a la izquierda, la joya con palomita y «ACTUALIZADO · hasta mié 18»,
      * hasta su próximo día de pago (Actualizado); los «Sin deuda», igual en

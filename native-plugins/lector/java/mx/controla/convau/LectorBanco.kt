@@ -1,6 +1,10 @@
 package mx.controla.convau
 
 import android.accessibilityservice.AccessibilityService
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
@@ -65,6 +69,15 @@ import kotlin.math.min
  *
  * QUÉ SE LEE DE CADA PANTALLA lo decide LecturaPax (nucleo, JUnit). Aquí
  * solo se recorre la pantalla y se toman los textos con su caja.
+ *
+ * v534 · AL DESPERTAR (Gala.PAX_RECONECTAR): con la pantalla apagada Firebase
+ * acumula reintentos fallidos y, al prenderla, el siguiente podía tardar hasta
+ * 30 s; el pedido de «Mandar a la PAX» llegaba cuando el celular ya se había
+ * rendido. Al prenderse la pantalla o desbloquearse, si Firebase está
+ * desconectado se reconecta ya; se manda el latido y, si Firebase no lo confirma
+ * en PaxBluebird.CONFIRMAR_MS diciendo estar conectado, esa conexión se quedó
+ * colgada y también se reconecta. Con la pantalla en uso, un aviso de pantalla
+ * revisa lo mismo cada REVISAR_CONEXION_MS (se fue la red y volvió).
  */
 class LectorBanco : AccessibilityService() {
 
@@ -97,6 +110,17 @@ class LectorBanco : AccessibilityService() {
     private var pedidoAtendido: String? = null
     private var pegadoAtendido: String? = null
 
+    /** v534 · Quien oye que la pantalla se prende o se desbloquea (null: no se pudo poner). */
+    private var alDespertar: BroadcastReceiver? = null
+
+    /** v534 · El latido del último despertar: su turno y si Firebase ya lo confirmó. */
+    private var turnoDespertar = 0
+    private var latidoLlego = false
+    private val revisarDespertar = Runnable { revisarLatido() }
+
+    /** v534 · Cuándo un aviso de pantalla revisó la conexión por última vez. */
+    private var conexionRevisada = 0L
+
     // Lo que cuenta el latido.
     private var avisos = 0L
     private var lecturas = 0L
@@ -121,6 +145,7 @@ class LectorBanco : AccessibilityService() {
                     }
                 }
             }
+            if (Gala.PAX_RECONECTAR) escucharDespertar()
         } catch (err: Throwable) {
             Traza.anota("LectorBanco.conectar", err)
         }
@@ -130,6 +155,7 @@ class LectorBanco : AccessibilityService() {
         if (!Gala.LECTOR_BANCO || e == null) return
         try {
             avisos++
+            if (Gala.PAX_RECONECTAR) revisarConexion()
             val pk = e.packageName?.toString() ?: return
             if (pk == packageName || pk in LecturaPax.NO_SE_LEEN) return
             val conocido = paqueteBanco
@@ -154,8 +180,82 @@ class LectorBanco : AccessibilityService() {
         try { FirebaseNativeBridge.alCambiarNodo(LecturaPax.NODO, QUIEN_PEDIDO) { } } catch (err: Throwable) {
             Traza.anota("LectorBanco.soltarPedidos", err)
         }
+        alDespertar?.let { r ->
+            try { unregisterReceiver(r) } catch (err: Throwable) { Traza.anota("LectorBanco.soltarDespertar", err) }
+        }
+        alDespertar = null
         manos.removeCallbacksAndMessages(null)
         super.onDestroy()
+    }
+
+    // ── v534 · Firebase listo al despertar ───────────────────────────
+
+    /** Oye cuando la pantalla se prende y cuando se desbloquea (avisos del sistema). */
+    private fun escucharDespertar() {
+        if (alDespertar != null) return
+        try {
+            val r = object : BroadcastReceiver() {
+                override fun onReceive(c: Context?, i: Intent?) {
+                    despertar(i?.action?.substringAfterLast('.') ?: "pantalla")
+                }
+            }
+            val filtro = IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_USER_PRESENT)
+            }
+            // Son avisos del sistema: llegan aunque el receptor no sea exportado.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(r, filtro, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                registerReceiver(r, filtro)
+            }
+            alDespertar = r
+        } catch (err: Throwable) {
+            Traza.anota("LectorBanco.escucharDespertar", err)
+        }
+    }
+
+    /**
+     * El Bluebird despertó: desconectado, se reconecta ya; luego el latido, que dice que el lector
+     * sigue ahí y prueba que la conexión entrega (revisarLatido).
+     */
+    private fun despertar(motivo: String) {
+        try {
+            if (PaxBluebird.reconectarAlEmpezar(FirebaseNativeBridge.estaConectado())) {
+                FirebaseNativeBridge.reconectar("lector: $motivo")
+            }
+            val turno = ++turnoDespertar
+            latidoLlego = false
+            ultimoLatido = SystemClock.elapsedRealtime()
+            LecturaPaxNube.latido(latidoMapa()) { error ->
+                manos.post { if (turno == turnoDespertar && error == null) latidoLlego = true }
+            }
+            manos.removeCallbacks(revisarDespertar)
+            manos.postDelayed(revisarDespertar, PaxBluebird.CONFIRMAR_MS)
+        } catch (err: Throwable) {
+            Traza.anota("LectorBanco.despertar", err)
+        }
+    }
+
+    /** A los CONFIRMAR_MS del despertar: latido sin confirmar con Firebase «conectado» = conexión colgada. */
+    private fun revisarLatido() {
+        try {
+            if (PaxBluebird.reconectarSinConfirmar(latidoLlego, FirebaseNativeBridge.estaConectado())) {
+                FirebaseNativeBridge.reconectar("lector: latido sin confirmar")
+            }
+        } catch (err: Throwable) {
+            Traza.anota("LectorBanco.revisarLatido", err)
+        }
+    }
+
+    /** Con la pantalla en uso: desconectado (se fue la red y volvió), se reconecta ya. Cada REVISAR_CONEXION_MS como mucho. */
+    private fun revisarConexion() {
+        val ahora = SystemClock.elapsedRealtime()
+        if (conexionRevisada != 0L && ahora - conexionRevisada < REVISAR_CONEXION_MS) return
+        conexionRevisada = ahora
+        if (PaxBluebird.reconectarAlEmpezar(FirebaseNativeBridge.estaConectado())) {
+            FirebaseNativeBridge.reconectar("lector: aviso de pantalla")
+        }
     }
 
     // ── v508 · «Mandar a la PAX» por el Bluebird ─────────────────────
@@ -563,5 +663,8 @@ class LectorBanco : AccessibilityService() {
 
         /** v508 · Con qué nombre se engancha a los pedidos de «Mandar a la PAX». */
         const val QUIEN_PEDIDO = "lectorPedido"
+
+        /** v534 · Cada cuánto, como mucho, un aviso de pantalla revisa la conexión con Firebase. */
+        const val REVISAR_CONEXION_MS = 10_000L
     }
 }
