@@ -1,16 +1,16 @@
 # La app del banco · lo que se ha visto (preliminar)
 
-> **Nada de esto está confirmado.** Angel (4-dic-2026): «nada confirmado aún, hasta que puedas
-> analizar todas las ventanas más tarde que empiece a trabajar». Sale de lo que grabó el Bluebird el
-> 4-dic, de 3:36 a 7:51 de la mañana:
+> **Preliminar.** Angel (4-dic-2026): «nada confirmado aún, hasta que puedas analizar todas las
+> ventanas más tarde que empiece a trabajar». Sale de lo que grabó el Bluebird el 4-dic, de 3:36 a
+> 7:51 de la mañana:
 > - primero, las pruebas con la app en «Fuera de horario»;
 > - luego, el arranque del día: se cargó la ruta y se revisó el cobro de dos clientes, sin cobrar
 >   ni formalizar nada.
 >
-> Todavía no se ha grabado cómo se registra una visita. Lo marcado «Por confirmar» es lo que se
-> supone a partir de lo visto, y lo demás de este documento, a partir de lo que dijo Angel. Se
-> confirma o se corrige con la grabación de un día de trabajo. Hasta entonces no se programa nada
-> sobre esto.
+> Lo que se describe es lo que se vio en la grabación. Lo que confirmó Angel lleva su nombre y la
+> fecha; lo marcado «Por confirmar» es lo que se supone a partir de lo visto. Todavía no se ha
+> grabado cómo se registra una visita: se confirma o se corrige con la grabación de un día de
+> trabajo. Hasta entonces no se programa nada sobre esto.
 
 Lo que se aprende de la app del banco con «Lo que grabó el Bluebird» (v538, `registroPax`). Aquí
 solo van pantallas, ids, textos fijos y cómo se comporta la app. **Ningún dato de clientes:** los
@@ -117,8 +117,7 @@ Las pantallas van en el orden del día:
     asignación del equipo.» con «Aceptar».
 - **A las 7:34 sí bajó**, en unos 2.5 min: «Ruta descargada · Estás listo para iniciar ruta.» con
   «Aceptar».
-  - Justo antes se mandaron las operaciones pendientes desde el menú del acceso y se volvió a entrar.
-  - **Por confirmar con Angel:** qué cambió para que bajara, si fue algo del banco o del equipo.
+  - Angel (4-dic): estuvo fallando y se lo solucionaron desde la empresa.
 - Los avisos nuevos son `androidx.activity.ComponentDialog`, con `#tvTitle`, `#tvMsg` y
   `#btnPositive`. Así salen:
   - el error de la ruta y «Ruta descargada»;
@@ -146,8 +145,9 @@ Las pantallas van en el orden del día:
 - **No trae número de parada:** el orden es el de la lista, y se puede cambiar.
 - Al abrirla la primera vez salió un aviso: «Tienes 1 cliente en riesgo de pase · Solo cobrando el
   atraso evitas la penalización.» con «Entendido».
-  - **Por confirmar:** qué es el «pase» (¿que la cuenta pasa a otra etapa?) y de quién es la
-    penalización.
+  - Angel (4-dic): las cuentas en riesgo de pase son las de muchos días de atraso que están por
+    pasar al departamento de vencida.
+  - **Por confirmar:** de quién es la penalización.
 
 ### «Búsqueda de clientes» · `views.nuevacobranza.abonootrosclientes.resultados.views.CCAbonoOtrosPortafoliosActivity`
 
@@ -162,9 +162,10 @@ Lo que trae:
     y por la pista, y `elegirCaja` escoge la caja por la pista.
 - Dos veces, el número completo apareció en la caja sin que la grabación viera tecleo. Quedó con
   guiones y con todos sus ceros (país-canal-sucursal-folio).
-  - Lo más probable es que lo puso «Mandar a la PAX», que escribe el número de un jalón: Android no
+  - Lo puso «Mandar a la PAX» (Angel, 4-dic). El lector escribe el número de un jalón, y Android no
     avisa eso como tecleo.
-  - **Por confirmar con Angel.**
+  - Luego salieron «Consultando información» y el cliente buscado. Así se vio funcionar «Mandar a la
+    PAX» con la app del banco de verdad: el número quedó entero.
 - Cada resultado (`#cvInfoCliente`, en `#rvClientes`) trae:
   - la foto (`#civCliente`) y el nombre, nombre primero (`#tvNombreCliente`);
   - «CU: …» sin ningún cero de relleno (`#tvCU`, como `1-1-8624-84952`);
@@ -224,10 +225,15 @@ clientes, sin cobrar ni formalizar nada.
      - «Calcular» (`#btnCalcular`).
    - Con Regularización estaba también «Siguiente opción» (`#btnSiguienteOpcion`).
 
-**Por confirmar:**
-- que «Regularizacion Especial» con «0 semanas» es la campaña de un solo pago que Angel copia de la
-  PAX (CLAUDE.md §11);
-- que «Promoción» es lo que el cliente paga con ella.
+**Angel (4-dic):**
+- «Regularizacion Especial» es la campaña que él copia de la PAX (CLAUDE.md §11).
+- Lo que el cliente paga con ella es la cifra de «Inicial», no la de «Promoción».
+
+Lo demás:
+- «0 semanas» cuadra con que se paga en una sola vez. En los archivos del banco, el plan recién
+  registrado sale sin plazo: `fiPlazo` 0 en `DetallePlanPago` (`archivos-del-banco.md`, «Campañas y
+  ofertas»).
+- **Por confirmar:** qué es «Promoción».
 
 ### Menú · `androidx.drawerlayout.widget.DrawerLayout` (`#menuLateral`)
 
@@ -361,7 +367,6 @@ La especificación se escribe después de la grabación de un día de trabajo (C
   - el abono normal («Cobrar») y el abono con campaña («Formalizar plan»);
   - el compromiso de pago;
   - el ticket.
-- Confirmar que «Mandar a la PAX» fue lo que puso el número en «Búsqueda de clientes».
 - La segunda página de la oferta, «Calcular otra oferta», «Siguiente opción», el botón flotante
   del cobro (`#ivCorresponsalias`) y «Pago para liquidar».
 - «Ver mapa» y cambiar el orden de la ruta.
@@ -370,7 +375,6 @@ La especificación se escribe después de la grabación de un día de trabajo (C
   - si existe «ABONO» a secas, en ruta.
 - Cómo se reparten los resultados en las categorías del tablero, y la pestaña «INVESTIGACIÓN».
 - «Cobro a cliente».
-- Por qué la ruta no bajaba («No fue posible validar la asignación del equipo») y qué la destrabó.
 
 ## Para leer las grabaciones
 
