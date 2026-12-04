@@ -409,6 +409,8 @@ class AjustesGala(private val act: AjustesSheet) {
         icono == "envio" -> Triple(Gala.tono(ctx, 0x1AD9C08A), cOro, R.drawable.gala_ic_llegar)
         // v520 · La agenda y WhatsApp: el globo de WhatsApp en el rojo de «Sin WhatsApp».
         icono == "agenda" -> GalaSinWhatsApp.rojo(ctx).let { Triple(Gala.conAlfa(it, 0x1F), it, R.drawable.gala_ic_whatsapp) }
+        // v537 · La batería sin restricciones (GalaBateria): el ámbar de lo que conviene revisar.
+        icono == BateriaApp.ICONO -> Triple(Gala.conAlfa(cAmbar, 0x1F), cAmbar, R.drawable.gala_ic_bateria)
         else -> Triple(Gala.tono(ctx, 0x0FFFFFFF), cTenue, R.drawable.gala_ic_info)
     }
 
@@ -479,7 +481,7 @@ class AjustesGala(private val act: AjustesSheet) {
             val claveBoton = boton.optString("clave", "")
             val col = when (claveBoton) {
                 "memoriaVaciar", AgendaWhatsApp.CLAVE_QUITAR -> cRosa
-                "solCambiar", AgendaWhatsApp.CLAVE_PERMITIR, AgendaWhatsApp.CLAVE_VOLVER -> cOroClaro
+                "solCambiar", AgendaWhatsApp.CLAVE_PERMITIR, AgendaWhatsApp.CLAVE_VOLVER, BateriaApp.CLAVE_PERMITIR -> cOroClaro
                 else -> cTinta
             }
             btn.visibility = View.VISIBLE

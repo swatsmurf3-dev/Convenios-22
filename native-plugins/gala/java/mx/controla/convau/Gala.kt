@@ -628,6 +628,27 @@ object Gala {
     const val CARTERA_EN_FONDO = true
 
     /**
+     * v537 · Lo demás de cada cambio de `clientes/`, también fuera del hilo de la pantalla. Lo que
+     * todavía se calculaba ahí: los avisos de las 8:00 y las 20:00 (AvisosNativos) recorrían la
+     * cartera entera en la entrega, y Clientes, abierto, leía su JSON de grupos (300+ clientes, dos
+     * veces) en el hilo que dibuja. Ahora los avisos se deciden en su hilo (si llegan varias
+     * lecturas seguidas, solo la más nueva) y Clientes lee los grupos en el hilo de su repintado: a
+     * la pantalla solo llega lo ya leído. Hoy, los compromisos, los pendientes, la agenda y el Centro
+     * de envío ya calculaban en su hilo. Cuánto tarda cada parte sale en Ajustes → Permisos, junto a
+     * la lectura de clientes. false = como en la v536.
+     */
+    const val CAMBIOS_EN_FONDO = true
+
+    /**
+     * v537 · La batería sin restricciones (GalaBateria, BateriaApp). Con restricciones, Android puede
+     * cerrar la app en segundo plano y al volver arranca de cero. La app la pide UNA vez, sola, al
+     * abrir Hoy (el diálogo de Android, un toque), y en Ajustes, debajo de Permisos, la fila «Batería
+     * sin restricciones» dice cómo está y, si sigue restringida, trae «Quitar restricción». false =
+     * como en la v536: ni la petición ni la fila (el permiso del manifest no hace nada solo).
+     */
+    const val PEDIR_BATERIA = true
+
+    /**
      * v535 · La app se actualiza sola (ActualizarApp, Actualizacion). Al abrir Hoy (y al volver,
      * como mucho cada 30 min) pregunta a app-version de Firebase por el último APK; si es más
      * nuevo, lo baja, comprueba su huella y Hoy enseña «Versión nueva v535 lista · Actualizar».

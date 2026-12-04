@@ -197,6 +197,22 @@ object GalaEstado {
         }
     }
 
+    // ── v537 · LA BATERÍA (Gala.PEDIR_BATERIA) ───────────────────────
+    // Del teléfono, no del gestor: la restricción de batería es de la app entera.
+
+    /** ¿Ya se pidió sola una vez (GalaBateria.pedirUnaVez)? Si no se puede leer, sí: no se insiste. */
+    fun bateriaPedida(ctx: Context): Boolean = try {
+        prefs(ctx).getBoolean("bateriaPedida", false)
+    } catch (_: Throwable) { true }
+
+    fun anotarBateriaPedida(ctx: Context) {
+        try {
+            prefs(ctx).edit().putBoolean("bateriaPedida", true).apply()
+        } catch (err: Throwable) {
+            Traza.anota("GalaEstado.bateriaPedida", err)
+        }
+    }
+
     fun ponerVistaZonas(ctx: Context, vista: String) {
         try {
             prefs(ctx).edit().putString("vistaZonas", if (vista == "lista") "lista" else "mapa").apply()

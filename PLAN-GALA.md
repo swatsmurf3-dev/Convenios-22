@@ -3387,3 +3387,49 @@ En los equipos:
 - leer con la ficha cerrada;
 - volver tras un cierre de Android («Sin procesos en segundo plano» en Opciones de desarrollador);
 - el número de «Lectura de clientes».
+
+## 62. v537 · El APK de versión final, la batería sin restricciones y menos trabajo en la pantalla (`VERSION_FINAL`, `Gala.PEDIR_BATERIA`, `Gala.CAMBIOS_EN_FONDO`)
+
+Angel (4-dic), después de la v536: «¿Qué más recomendaciones puedes darme para agilizar lo que ya hace la aplicación?».
+De las tres recomendaciones: «Hazlas todas de una vez».
+
+- **El APK de versión final** (`build-apk.yml`, paso «Versión final del APK (v537)», interruptor `VERSION_FINAL`).
+  Hasta la v536 el CI publicaba el APK de depuración (`assembleDebug`), y a una app de depuración Android no le aplica
+  sus optimizaciones: ART ignora su código compilado y todo corre por el intérprete y el JIT de depuración. Ahora sale
+  de `assembleRelease`:
+  - la misma app, firmada con la misma llave (`keystore/debug.keystore`): se instala encima y la actualización
+    automática (§60) sigue igual;
+  - sin R8 (no se recorta ni se renombra código) y sin lintVital;
+  - las pruebas corren en `testReleaseUnitTest`: Kotlin se compila una sola vez;
+  - «Verificar integridad del APK» detiene la publicación si la firma no es la del keystore o si salió de depuración.
+- **La batería sin restricciones** (`BateriaApp`, nucleo; `GalaBateria`, gala). Con restricciones de batería, Android
+  puede cerrar la app en segundo plano y al volver arranca de cero (§61 la regresa a la ficha, pero ese arranque
+  tarda):
+  - la app la pide UNA vez, sola, al abrir Hoy (`HoyPantallaGala.alReanudar`, a los 1.5 s), con el diálogo de Android;
+  - en Ajustes, debajo de Permisos, la fila «Batería sin restricciones» dice cómo está y, si sigue restringida, trae
+    «Quitar restricción» (el diálogo; si no, la lista de optimización; si no, la ficha de la app). En Xiaomi, además,
+    el consejo del candado en Recientes;
+  - el permiso lo declara el paso «Declarar el permiso de batería en el manifest».
+- **Menos trabajo en la pantalla con cada cambio de la cartera** (`Gala.CAMBIOS_EN_FONDO`). Lo que §61 dejó en el hilo
+  principal y todavía calculaba:
+  - los avisos de las 8:00 y las 20:00 (`AvisosNativos`) recorrían la cartera entera en la entrega: ahora se deciden
+    en su hilo, una vez aunque lleguen varias lecturas;
+  - Clientes abierto leía su JSON de grupos en el hilo que dibuja: ahora lo lee el hilo de su repintado y al principal
+    solo llega lo leído (`CarteraSheet.aplicarLeido`);
+  - Hoy, los compromisos, los pendientes, la agenda y el Centro de envío ya calculaban en su hilo;
+  - en Ajustes → Permisos, debajo de «Lectura de clientes»: «Avisos con cada lectura» y «Clientes con cada cambio».
+
+**El Bluebird** no necesita la v537 (`BUILD_LECTOR` sigue en v534). Si se instala ahí, también corre la versión final
+y, si se abre Hoy, pide la batería una vez, como en el celular.
+
+**Interruptores:** cada uno en false deja su parte como en la v536 (ver `CAMBIOS-v537.md`).
+
+**Cómo se comprueba:**
+- `BateriaAppTest` (4 pruebas nuevas);
+- `compilar-local.py` completo: las pruebas sobre la versión final, `aapt2` sin `application-debuggable` y la misma
+  huella de firma que la v536 (`apksigner`).
+
+En los equipos:
+- que la app se sienta más rápida, sobre todo al abrir y después de la primera noche cargando;
+- el diálogo de la batería al abrir Hoy, una vez, y la fila de Ajustes;
+- las tres líneas de Ajustes → Permisos.

@@ -155,6 +155,12 @@ object DiagnosticoNativo {
      */
     private fun lecturaClientes(l: Map<*, *>): String {
         if (l.isEmpty()) return "\nLectura de clientes: sin dato"
+        // v537 · Debajo, lo demás de cada cambio (Gala.CAMBIOS_EN_FONDO): los avisos y Clientes.
+        return lecturaArmado(l) + avisosConCadaLectura(m(l["avisos"])) + clientesConCadaCambio(m(l["clientes"]))
+    }
+
+    /** v536 · El armado de la cartera: fuera de la pantalla y la entrega en ella. */
+    private fun lecturaArmado(l: Map<*, *>): String {
         if (!b(l["enFondo"])) return "\nLectura de clientes: en el hilo de la pantalla (como en la v535)"
         val armadas = n(l["armadas"])
         if (armadas <= 0L) return "\nLectura de clientes: fuera de la pantalla · todavía no llega ninguna"
@@ -163,6 +169,32 @@ object DiagnosticoNativo {
             " · en la pantalla " + n(l["msEntrega"]) + " ms (máx. " + n(l["msEntregaMax"]) + ")" +
             " · " + armadas + " lectura" + (if (armadas == 1L) "" else "s") +
             (if (saltadas > 0L) ", " + saltadas + " saltada" + (if (saltadas == 1L) "" else "s") + " por llegar otra más nueva" else "")
+    }
+
+    /** v537 · Los avisos de las 8:00 y las 20:00 con cada lectura: en su hilo o en el de la pantalla. */
+    private fun avisosConCadaLectura(a: Map<*, *>): String {
+        if (a.isEmpty()) return "\nAvisos con cada lectura: sin dato"
+        val veces = n(a["lecturas"])
+        val donde = if (b(a["enFondo"])) "en su hilo" else "en el hilo de la pantalla (como en la v536)"
+        if (veces <= 0L) return "\nAvisos con cada lectura: $donde · todavía ninguna"
+        val juntadas = n(a["saltadas"])
+        return "\nAvisos con cada lectura: $donde, " + n(a["ms"]) + " ms (máx. " + n(a["msMax"]) + ")" +
+            " · " + veces + " ve" + (if (veces == 1L) "z" else "ces") +
+            (if (juntadas > 0L) ", " + juntadas + " juntada" + (if (juntadas == 1L) "" else "s") + " con la siguiente" else "")
+    }
+
+    /** v537 · Clientes con cada cambio: leer sus grupos (fuera de la pantalla) y aplicarlos (en ella). */
+    private fun clientesConCadaCambio(c: Map<*, *>): String {
+        if (c.isEmpty()) return "\nClientes con cada cambio: sin dato"
+        val veces = n(c["aplicados"])
+        if (veces <= 0L) return "\nClientes con cada cambio: todavía no se ha pintado en esta sesión"
+        val enHilo = n(c["enHilo"])
+        val leer = if (b(c["enFondo"]) && enHilo > 0L)
+            "leer " + n(c["msLeer"]) + " ms fuera de la pantalla (máx. " + n(c["msLeerMax"]) + ") · "
+        else if (b(c["enFondo"])) "leer fuera de la pantalla: todavía ningún cambio · "
+        else "leer en la pantalla (como en la v536) · "
+        return "\nClientes con cada cambio: " + leer + "en la pantalla " + n(c["ms"]) + " ms (máx. " + n(c["msMax"]) + ")" +
+            " · " + veces + " ve" + (if (veces == 1L) "z" else "ces")
     }
 
     /** _ajFbEspejosTexto(). */
