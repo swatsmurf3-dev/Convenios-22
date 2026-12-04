@@ -274,7 +274,7 @@ object RevisionCampanas {
         return "El Bluebird no contestó en " + (SIN_RESPUESTA_MS / 60_000L) + " min con $quien ($cuando)."
     }
 
-    /** Con un lector de antes de la v543, en lugar del botón. */
+    /** Con un lector de antes de RecorridoPax.DESDE_VERSION (v544), en lugar del botón. */
     fun lectorViejo(build: String?): String {
         val b = build?.trim()?.takeIf { it.isNotEmpty() }
         return "Para que el Bluebird las revise solo, instálale el APK nuevo (" + (if (b != null) "tiene la $b" else "no dice qué versión tiene") + ")."

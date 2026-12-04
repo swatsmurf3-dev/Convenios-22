@@ -363,20 +363,11 @@ class LectorBanco : AccessibilityService() {
                 return
             }
             val caja = cajas[i]
-            if (!caja.isFocused && !caja.performAction(AccessibilityNodeInfo.ACTION_FOCUS)) {
-                caja.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-            }
-            val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, p.digitos) }
-            if (!caja.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) {
-                contestar(false, PaxBluebird.NO_ACEPTO, conTeclado = true)
+            // v544 · Entero y con sus guiones, también si la caja ya tenía al mismo cliente (CajaPax).
+            val falla = CajaPax.poner(caja, p.digitos)
+            if (falla != null) {
+                contestar(false, falla, conTeclado = true)
                 return
-            }
-            if (!entero(caja, p.digitos)) {
-                caja.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-                if (!entero(caja, p.digitos)) {
-                    contestar(false, PaxBluebird.NO_QUEDO, conTeclado = true)
-                    return
-                }
             }
             val antes = textosDe(raiz)
             val pidio = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
@@ -586,12 +577,6 @@ class LectorBanco : AccessibilityService() {
 
     private fun pista(n: AccessibilityNodeInfo): String? =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) n.hintText?.toString()?.trim()?.takeIf { it.isNotEmpty() } else null
-
-    /** ¿La caja tiene el número entero? (se le vuelve a pedir su contenido a la app). */
-    private fun entero(caja: AccessibilityNodeInfo, digitos: String): Boolean {
-        caja.refresh()
-        return PaxBluebird.quedoEntero(caja.text?.toString(), digitos)
-    }
 
     private fun leer() {
         pendienteDesde = 0L

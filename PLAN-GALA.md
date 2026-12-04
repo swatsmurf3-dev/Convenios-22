@@ -3607,6 +3607,19 @@ precisó al hacerlo:
 - **La descripción de Accesibilidad** dice «Cuando tocas «Revisar» en la hoja «Campañas» de tu celular» (el botón dice
   «Revisar los N que faltan», no «Revisar campañas»).
 
+**La v544 corrige dos fallas de la primera prueba** (Angel, 4-dic: «Falla a veces», con la grabación del lector v543;
+`CAMBIOS-v544.md`):
+- **Se detenía en «Planes de pago» con todo cliente que tenía planes.** Android da «editables» los botones de la PAX
+  (`#btnContinuar`, `#btnCancelar`, `#btnNegative`…, clase Button) y la v543 no tocaba nada editable: después de escoger
+  el plan no tocaba «Continuar». Los de 0 planes sí salían. Ahora lo que no se toca es la caja de texto de verdad
+  (`RecorridoPax.esCaja`: editable y sin clase de botón; sin clase, se toma por caja). La lista cerrada no cambia.
+- **«Debes capturar un CU válido» al revisar otra vez al mismo cliente** (tras «Seguir»): la PAX no les pone los guiones
+  a los mismos dígitos que ya tenía la caja. Ahora, con el mismo número y sus guiones no se escribe nada y solo se busca;
+  con los mismos dígitos sin guiones, se vacía antes; y nunca se busca un número sin guiones (`PaxBluebird.aEscribir`,
+  `CajaPax`, también para «Mandar a la PAX»). Si aun así sale el aviso, la revisión se detiene y dice qué pasó
+  (`RecorridoPax.CU_INVALIDO`); su «ACEPTAR» no está en la lista.
+- `BUILD_LECTOR` y `RecorridoPax.DESDE_VERSION` pasan a v544: con un Bluebird en la v543, la hoja pide el APK nuevo.
+
 **El criterio.** La campaña es **buena** si el «Inicial» de su regularización (lo que paga con ella, Angel 4-dic) queda
 **abajo de su pago requerido**: con menos de lo que pagaría para ponerse al corriente, se pone al corriente.
 - Cuenta el plan «Regularizacion …» («Especial» o «Legendaria») de un solo pago: la primera página de la oferta, con

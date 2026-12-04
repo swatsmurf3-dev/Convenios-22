@@ -36,12 +36,21 @@ package mx.controla.convau
  * e «Ir a pago sugerido». Y el «atrás» de Android, solo en las pantallas del
  * recorrido y nunca en «Búsqueda de clientes». Nada que diga cobrar, formalizar,
  * calcular, liquidar, «Siguiente opción», «Conocer el descuento» ni «Reintentar»
- * (PROHIBIDAS), aunque el id coincida.
+ * (PROHIBIDAS), aunque el id coincida. Nunca una caja de texto ni la contraseña
+ * (esCaja: v544, los botones de la PAX también se anuncian «editables»).
  *
  * SE DETIENE SIN TOCAR NADA MÁS si sale una pantalla que no es la que sigue (por
  * ESTABLE_MS), si una no llega en PANTALLA_MS (tras tocar, se toca otra vez una
  * sola vez a los REINTENTO_MS), si pide la contraseña (nunca la escribe) o si no
  * puede regresar en MAX_ATRAS «atrás». Cada mensaje dice el paso y la pantalla.
+ *
+ * v544 · LO QUE FALLABA (Angel, 4-dic: «Falla a veces», con la grabación del lector
+ * v543): Android da «editables» los botones de la PAX (#btnContinuar, #btnCancelar,
+ * #btnNegative…, con la clase Button), y la v543 no tocaba nada editable: se
+ * detenía en «Planes de pago» con todo cliente que tenía planes. Ahora lo que no
+ * se toca es la caja de texto de verdad (esCaja: editable y sin clase de botón).
+ * Y el aviso «Debes capturar un CU válido» (salió al buscar otra vez al mismo
+ * cliente: PaxBluebird.aEscribir) tiene nombre y su mensaje (CU_INVALIDO).
  *
  * Kotlin PURO (CLAUDE.md §1). Lo prueba RecorridoPaxTest con los ids y textos
  * de la grabación escritos a mano, sin datos de clientes. Ningún texto sale
@@ -52,8 +61,11 @@ object RecorridoPax {
     const val PEDIDO = "revisar"
     const val RESPUESTA = "revisado"
 
-    /** Desde qué versión el lector del Bluebird sabe hacer el recorrido (LecturaPax.BUILD_LECTOR). */
-    const val DESDE_VERSION = 543
+    /**
+     * Desde qué versión el lector del Bluebird sabe hacer el recorrido (LecturaPax.BUILD_LECTOR). v544: con
+     * un lector v543 la revisión se detenía con todo cliente con planes; el celular pide el APK nuevo.
+     */
+    const val DESDE_VERSION = 544
 
     /** Un pedido más viejo que esto contra el último latido del lector ya no se atiende (como PaxBluebird). */
     const val VIGENCIA_MS = 60_000L
@@ -97,7 +109,8 @@ object RecorridoPax {
 
     /**
      * Un nodo de la pantalla, en preorden (el padre antes que sus hijos; `padre` = -1 en la raíz):
-     * su id corto (lo de después de «:id/»), su texto (o su descripción si no trae) y cómo se comporta.
+     * su id corto (lo de después de «:id/»), su texto (o su descripción si no trae), cómo se comporta
+     * y (v544) su clase, como la da Android («android.widget.Button», «android.widget.EditText»…).
      */
     data class Vista(
         val id: String,
@@ -107,7 +120,15 @@ object RecorridoPax {
         val activo: Boolean = true,
         val editable: Boolean = false,
         val contrasena: Boolean = false,
+        val clase: String = "",
     )
+
+    /**
+     * ¿Es una caja de texto? v544: Android da «editables» los botones de la PAX (#btnContinuar, #btnCancelar,
+     * #btnNegative…: clase Button), así que editable no basta. Caja es lo editable que no es un botón; sin
+     * clase no se sabe qué es, y se toma por caja.
+     */
+    fun esCaja(v: Vista): Boolean = v.editable && !v.clase.endsWith("Button")
 
     /** «com.bancoazteca.cobranzamovil:id/tvCU» → «tvCU». */
     fun idCorto(id: String?): String = id.orEmpty().substringAfterLast('/')
@@ -118,6 +139,7 @@ object RecorridoPax {
         CALCULANDO("Calculando la oferta"),
         BLOQUEO("el aviso «no puedes recibir abonos de este cliente»"),
         NO_ENCONTRADO("el aviso «No se encontró información»"),
+        CU_INVALIDO("el aviso «Debes capturar un CU válido»"),
         NO_PORTAFOLIO("el aviso «no pertenece a tu portafolio»"),
         CAMPANA_ESPECIAL("Campaña especial"),
         CON_PLAN("Plan de pago"),
@@ -150,6 +172,7 @@ object RecorridoPax {
         if (mensaje.startsWith("consultando informacion")) return Pantalla.CONSULTANDO
         if (aceptar && mensaje.contains("no puedes recibir abonos")) return Pantalla.BLOQUEO
         if (aceptar && mensaje.startsWith("no se encontro informacion")) return Pantalla.NO_ENCONTRADO
+        if (aceptar && mensaje.startsWith("debes capturar un cu valido")) return Pantalla.CU_INVALIDO
         val titulo = n(textoDeId(vs, "tvTitle"))
         if (titulo == "calculando la oferta") return Pantalla.CALCULANDO
         if (n(textoDeId(vs, "tvMsg")).contains("no pertenece a tu portafolio") && n(textoDeId(vs, "btnNegative")) == "cancelar") {
@@ -283,7 +306,7 @@ object RecorridoPax {
      */
     fun permitido(vs: List<Vista>, i: Int, digitos: String): Boolean {
         val v = vs.getOrNull(i) ?: return false
-        if (v.contrasena || v.editable) return false
+        if (v.contrasena || esCaja(v)) return false
         val t = n(textoDe(vs, i))
         if (PROHIBIDAS.any { t.contains(it) }) return false
         val propio = n(v.texto)
@@ -299,7 +322,7 @@ object RecorridoPax {
             Pantalla.NO_PORTAFOLIO -> v.id == "btnNegative" && propio == "cancelar"
             Pantalla.CAMPANA_ESPECIAL -> v.id == "btnCancelar" && propio == "ir a pago sugerido"
             Pantalla.CONSULTANDO, Pantalla.CALCULANDO, Pantalla.CON_PLAN, Pantalla.OFERTA, Pantalla.CONTRASENA,
-            Pantalla.TABLERO, Pantalla.OTRA -> false
+            Pantalla.CU_INVALIDO, Pantalla.TABLERO, Pantalla.OTRA -> false
         }
     }
 
@@ -447,6 +470,8 @@ object RecorridoPax {
             if (!quieta) return e to ESPERAR
             return tocar(e.copy(paso = Paso.REGRESO, fin = Fin.NO_ENCONTRADO, tocadoMs = ahoraMs, tocadoEn = p), vs, indiceDe(vs, "button1"), false, nombreP, "ACEPTAR")
         }
+        // v544 · La PAX no tomó el número (sin guiones): se detiene y lo dice; su ACEPTAR no se toca.
+        if (p == Pantalla.CU_INVALIDO) return detener(e, CU_INVALIDO)
         if (p != Pantalla.BUSQUEDA) return rara(e, nombreP, ahoraMs)
         val cambio = e.vioCambio || cusEnLista(vs) != e.antes
         if (!cambio && ahoraMs - e.pasoDesdeMs < VER_BUSQUEDA_MS) return e to ESPERAR
@@ -526,7 +551,7 @@ object RecorridoPax {
             }
             Pantalla.CONSULTANDO, Pantalla.CALCULANDO -> e to ESPERAR
             Pantalla.CONTRASENA -> detener(e, CONTRASENA)
-            Pantalla.TABLERO, Pantalla.OTRA -> rara(e, nombreP, ahoraMs)
+            Pantalla.CU_INVALIDO, Pantalla.TABLERO, Pantalla.OTRA -> rara(e, nombreP, ahoraMs)
         }
     }
 
@@ -628,6 +653,8 @@ object RecorridoPax {
     const val SIN_CUANTOS = "No pude leer cuántos planes tiene en «Pago de otra cantidad»."
     const val SIN_BUSCAR = "No pude darle buscar en la PAX: el Bluebird necesita Android 11 o más."
     const val SIN_PANTALLA = "El Bluebird no deja ver su pantalla: revisa que esté prendido y desbloqueado."
+    const val CU_INVALIDO =
+        "La PAX dijo «Debes capturar un CU válido»: el número quedó sin guiones. Toca «ACEPTAR» en el Bluebird y luego «Seguir»."
 
     fun textoFin(fin: Fin, esp: Boolean): String = when (fin) {
         Fin.OFERTA -> if (esp) "Leí su oferta. Tenía «Campaña especial»: revísala a mano." else "Leí su oferta."
