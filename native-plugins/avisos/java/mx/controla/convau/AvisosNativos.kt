@@ -192,7 +192,34 @@ object AvisosNativos {
      * (antes JS no lo sabía), se lo dice a JS para que cancele los suyos.
      */
     fun alLeerClientes() {
+        // v537 · Gala.CAMBIOS_EN_FONDO: llega en la entrega de la cartera, en el hilo de la
+        // pantalla, y decidir recorre la cartera entera. Se decide en el hilo de los avisos; si
+        // llegan varias lecturas mientras espera, corre una sola vez y con la más nueva (la que
+        // está en FirebaseNativeBridge cuando le toca).
+        if (Gala.CAMBIOS_EN_FONDO && contexto != null) {
+            if (!enCola.compareAndSet(false, true)) {
+                saltadas++
+                return
+            }
+            try {
+                hilo.execute {
+                    enCola.set(false)
+                    leerClientes(enFondo = true)
+                }
+                return
+            } catch (t: Throwable) {
+                // Sin hilo (no debería): como en la v536, aquí mismo.
+                enCola.set(false)
+                Traza.anota("AvisosNativos.enFondo", t)
+            }
+        }
+        leerClientes(enFondo = false)
+    }
+
+    /** Lo de siempre (la v536 entera): reprograma con la cartera de ahora y avisa el traspaso. */
+    private fun leerClientes(enFondo: Boolean) {
         val app = contexto ?: return
+        val t0 = System.nanoTime()
         var traspaso = false
         synchronized(this) {
             reprogramar(app)
@@ -200,11 +227,41 @@ object AvisosNativos {
             traspaso = e.aCargo && !ultimoACargo
             ultimoACargo = e.aCargo
         }
-        // Fuera del candado: emitir despierta al WebView.
+        val ms = (System.nanoTime() - t0) / 1_000_000L
+        msLectura = ms
+        if (ms > msLecturaMax) msLecturaMax = ms
+        lecturas++
+        if (enFondo) lecturasEnFondo++
+        // Fuera del candado: emitir despierta al WebView. Desde el hilo de los avisos, en el
+        // principal, como hasta la v536.
         if (traspaso) {
-            val r = AvisosPlugin.emitirTomados()
-            if (r != Traza.ENVIADO) Traza.anota("AvisosNativos.traspaso", "avisosTomados: $r (JS cancelará en su próximo programar)")
+            fun avisar() {
+                val r = AvisosPlugin.emitirTomados()
+                if (r != Traza.ENVIADO) Traza.anota("AvisosNativos.traspaso", "avisosTomados: $r (JS cancelará en su próximo programar)")
+            }
+            if (enFondo) android.os.Handler(android.os.Looper.getMainLooper()).post { avisar() } else avisar()
         }
+    }
+
+    // v537 · El hilo de los avisos (Gala.CAMBIOS_EN_FONDO) y su medición (Ajustes → Permisos).
+    private val hilo = java.util.concurrent.Executors.newSingleThreadExecutor(java.util.concurrent.ThreadFactory { r ->
+        Thread(r, "AvisosNativos").apply { isDaemon = true; priority = Thread.MIN_PRIORITY }
+    })
+    private val enCola = java.util.concurrent.atomic.AtomicBoolean(false)
+    @Volatile private var lecturas = 0
+    @Volatile private var lecturasEnFondo = 0
+    @Volatile private var saltadas = 0
+    @Volatile private var msLectura = 0L
+    @Volatile private var msLecturaMax = 0L
+
+    /** v537 · Para «Lectura de clientes» en Permisos: cuánto tardan los avisos con cada lectura y dónde. */
+    fun resumenLectura(): JSObject = JSObject().apply {
+        put("enFondo", Gala.CAMBIOS_EN_FONDO)
+        put("lecturas", lecturas)
+        put("enHilo", lecturasEnFondo)
+        put("saltadas", saltadas)
+        put("ms", msLectura)
+        put("msMax", msLecturaMax)
     }
 
     // ── Programar y cancelar ────────────────────────────────────────

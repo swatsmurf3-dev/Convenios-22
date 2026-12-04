@@ -133,11 +133,122 @@ class CarteraSheet : AppCompatActivity(), CampanaNav.Propia {
             gruposZonaJson: String,
             zonasDisponiblesJson: String
         ) {
-            instanciaAbierta?.runOnUiThread {
+            // v537 · Gala.CAMBIOS_EN_FONDO: desde el hilo del repintado (CarteraDirecto) los
+            // grupos se leen aquí, fuera de la pantalla, y al hilo principal solo llega lo ya
+            // leído. Desde el hilo principal (JS, el buzón), como siempre.
+            val abierta = instanciaAbierta ?: return
+            if (Gala.CAMBIOS_EN_FONDO && android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
+                val t0 = System.nanoTime()
+                val leido = try {
+                    Leido(
+                        kpisJson, parsearGrupos(gruposUrgenciaJson), parsearGrupos(gruposZonaJson),
+                        parsearZonasDisponibles(zonasDisponiblesJson)
+                    )
+                } catch (err: Throwable) {
+                    Traza.anota("CarteraSheet.leerEnFondo", err)
+                    null
+                }
+                if (leido != null) {
+                    val ms = (System.nanoTime() - t0) / 1_000_000L
+                    msLeer = ms
+                    if (ms > msLeerMax) msLeerMax = ms
+                    leidosEnHilo++
+                    abierta.runOnUiThread { instanciaAbierta?.aplicarLeido(leido) }
+                    return
+                }
+            }
+            abierta.runOnUiThread {
                 instanciaAbierta?.aplicarActualizacion(
                     kpisJson, gruposUrgenciaJson, gruposZonaJson, zonasDisponiblesJson
                 )
             }
+        }
+
+        // v537 · Lo que tarda Clientes con cada cambio: leer sus grupos (fuera de la pantalla, con
+        // Gala.CAMBIOS_EN_FONDO) y aplicarlos (en la pantalla). Para Ajustes → Permisos.
+        @Volatile private var leidosEnHilo = 0
+        @Volatile private var msLeer = 0L
+        @Volatile private var msLeerMax = 0L
+        @Volatile private var aplicados = 0
+        @Volatile private var msPantalla = 0L
+        @Volatile private var msPantallaMax = 0L
+
+        fun resumenLectura(): JSObject = JSObject().apply {
+            put("enFondo", Gala.CAMBIOS_EN_FONDO)
+            put("aplicados", aplicados)
+            put("enHilo", leidosEnHilo)
+            put("msLeer", msLeer)
+            put("msLeerMax", msLeerMax)
+            put("ms", msPantalla)
+            put("msMax", msPantallaMax)
+        }
+
+        private fun medirEnPantalla(t0: Long) {
+            val ms = (System.nanoTime() - t0) / 1_000_000L
+            msPantalla = ms
+            if (ms > msPantallaMax) msPantallaMax = ms
+            aplicados++
+        }
+
+        // v537 · Leer los grupos no toca la pantalla: viven aquí para que el hilo del
+        // repintado (actualizarSiEstaAbierta, Gala.CAMBIOS_EN_FONDO) los lea antes de
+        // pasarle nada al hilo principal. Las mismas funciones de siempre, sin cambios.
+        private fun parsearZonasDisponibles(json: String): List<String> {
+            return try {
+                val arr = JSONArray(json)
+                (0 until arr.length()).map { arr.getString(it) }
+            } catch (_: Exception) {
+                emptyList()
+            }
+        }
+
+        private fun parsearGrupos(json: String): List<GrupoZona> {
+            return try {
+                val arr = JSONArray(json)
+                (0 until arr.length()).map { i ->
+                    val o = arr.getJSONObject(i)
+                    val clientesArr = o.optJSONArray("clientes") ?: JSONArray()
+                    val clientes = (0 until clientesArr.length()).map { j ->
+                        parsearCliente(clientesArr.getJSONObject(j))
+                    }
+                    GrupoZona(
+                        zonaKey = o.optString("zonaKey", o.optString("zona", "")),
+                        zonaTitulo = o.optString("zonaTitulo", o.optString("zona", "")),
+                        hasVencidos = o.optBoolean("hasVencidos", o.optInt("vencidos", 0) > 0),
+                        total = if (o.has("total")) o.optInt("total") else clientes.size,
+                        pct = o.optDouble("pct", 0.0),
+                        nivel = o.optString("nivel", "ok"),
+                        clientes = clientes,
+                        mapaX = if (o.isNull("mapaX")) null else o.optDouble("mapaX"),
+                        mapaY = if (o.isNull("mapaY")) null else o.optDouble("mapaY"),
+                        pendientes = o.optInt("pendientes", 0),
+                        mapaPie = o.optString("mapaPie", ""),
+                    )
+                }
+            } catch (_: Exception) {
+                emptyList()
+            }
+        }
+
+        private fun parsearCliente(o: JSONObject): ClienteCartera {
+            return ClienteCartera(
+                clienteId = o.optString("clienteId"),
+                nombre = o.optString("nombre"),
+                domicilio = o.optString("domicilio"),
+                telefono = o.optString("telefono"),
+                numCliente = o.optString("numCliente"),
+                zona = o.optString("zona"),
+                tipo = o.optString("tipo"),
+                diaPago = o.optString("diaPago"),
+                estado = o.optString("estado"),
+                deudaTotal = o.optDouble("deudaTotal", 0.0),
+                pagosRealizados = o.optInt("pagosRealizados", 0),
+                numeroPagos = o.optInt("numeroPagos", 1),
+                esNoContactable = o.optBoolean("esNoContactable", false),
+                esEcoZona = o.optBoolean("esEcoZona", false),
+                sinGps = o.optBoolean("sinGps", false),
+                fotoMiniDataUrl = o.optString("fotoMiniDataUrl", "")
+            )
         }
 
         fun cerrarSiEstaAbierta() {
@@ -362,10 +473,10 @@ class CarteraSheet : AppCompatActivity(), CampanaNav.Propia {
     }
 
     /** Lo que pinta Gala cuando llegan datos: los mismos JSON, ya leídos. */
-    private fun aplicarGala(g: CarteraGala, kpisJson: String, gruposUrgenciaJson: String, gruposZonaJson: String) {
+    private fun aplicarGala(g: CarteraGala, kpisJson: String, urgencia: List<GrupoZona>, zona: List<GrupoZona>) {
         val o = try { JSONObject(kpisJson) } catch (_: Exception) { JSONObject() }
         totalCartera = o.optInt("total", 0)
-        g.aplicar(totalCartera, o.optInt("vencidos", 0), parsearGrupos(gruposUrgenciaJson), parsearGrupos(gruposZonaJson))
+        g.aplicar(totalCartera, o.optInt("vencidos", 0), urgencia, zona)
     }
 
     /** Gala: tocar un cliente (renglón o reciente) abre su ficha, como siempre. */
@@ -802,14 +913,45 @@ class CarteraSheet : AppCompatActivity(), CampanaNav.Propia {
         gruposZonaJson: String,
         zonasDisponiblesJson: String
     ) {
+        // v537 · Leer y aplicar por separado: aplicarLeido es lo de siempre con los grupos ya
+        // leídos (aquí, o en el hilo del repintado con Gala.CAMBIOS_EN_FONDO). En Gala las zonas
+        // disponibles no se usaban: no se leen, como antes.
+        val t0 = System.nanoTime()
+        aplicarLeido(
+            Leido(
+                kpisJson, parsearGrupos(gruposUrgenciaJson), parsearGrupos(gruposZonaJson),
+                if (gala != null) emptyList() else parsearZonasDisponibles(zonasDisponiblesJson)
+            ),
+            t0
+        )
+    }
+
+    /** v537 · Los cuatro datos de una actualización de Clientes, ya leídos. */
+    private class Leido(
+        val kpisJson: String,
+        val urgencia: List<GrupoZona>,
+        val zona: List<GrupoZona>,
+        val zonasDisponibles: List<String>,
+    )
+
+    /** El punto único de entrada con los grupos ya leídos. `t0`: desde cuándo cuenta lo de la pantalla. */
+    private fun aplicarLeido(l: Leido, t0: Long = System.nanoTime()) {
+        try {
+            aplicarGrupos(l)
+        } finally {
+            medirEnPantalla(t0)
+        }
+    }
+
+    private fun aplicarGrupos(l: Leido) {
         gala?.let {
-            aplicarGala(it, kpisJson, gruposUrgenciaJson, gruposZonaJson)
+            aplicarGala(it, l.kpisJson, l.urgencia, l.zona)
             return
         }
-        aplicarKpis(kpisJson)
-        gruposUrgenciaActuales = parsearGrupos(gruposUrgenciaJson)
-        gruposZonaActuales = parsearGrupos(gruposZonaJson)
-        zonasDisponibles = parsearZonasDisponibles(zonasDisponiblesJson)
+        aplicarKpis(l.kpisJson)
+        gruposUrgenciaActuales = l.urgencia
+        gruposZonaActuales = l.zona
+        zonasDisponibles = l.zonasDisponibles
 
         adaptadorUrgencia.actualizar(gruposUrgenciaActuales, zonasAbiertas)
         // El MOSAICO omite las zonas que el filtro dejó sin clientes. El
@@ -844,15 +986,6 @@ class CarteraSheet : AppCompatActivity(), CampanaNav.Propia {
         }
 
         actualizarVisibilidadPorModo()
-    }
-
-    private fun parsearZonasDisponibles(json: String): List<String> {
-        return try {
-            val arr = JSONArray(json)
-            (0 until arr.length()).map { arr.getString(it) }
-        } catch (_: Exception) {
-            emptyList()
-        }
     }
 
     /**
@@ -916,55 +1049,6 @@ class CarteraSheet : AppCompatActivity(), CampanaNav.Propia {
         }
         animadoresKpi[id] = anim
         anim.start()
-    }
-
-    private fun parsearGrupos(json: String): List<GrupoZona> {
-        return try {
-            val arr = JSONArray(json)
-            (0 until arr.length()).map { i ->
-                val o = arr.getJSONObject(i)
-                val clientesArr = o.optJSONArray("clientes") ?: JSONArray()
-                val clientes = (0 until clientesArr.length()).map { j ->
-                    parsearCliente(clientesArr.getJSONObject(j))
-                }
-                GrupoZona(
-                    zonaKey = o.optString("zonaKey", o.optString("zona", "")),
-                    zonaTitulo = o.optString("zonaTitulo", o.optString("zona", "")),
-                    hasVencidos = o.optBoolean("hasVencidos", o.optInt("vencidos", 0) > 0),
-                    total = if (o.has("total")) o.optInt("total") else clientes.size,
-                    pct = o.optDouble("pct", 0.0),
-                    nivel = o.optString("nivel", "ok"),
-                    clientes = clientes,
-                    mapaX = if (o.isNull("mapaX")) null else o.optDouble("mapaX"),
-                    mapaY = if (o.isNull("mapaY")) null else o.optDouble("mapaY"),
-                    pendientes = o.optInt("pendientes", 0),
-                    mapaPie = o.optString("mapaPie", ""),
-                )
-            }
-        } catch (_: Exception) {
-            emptyList()
-        }
-    }
-
-    private fun parsearCliente(o: JSONObject): ClienteCartera {
-        return ClienteCartera(
-            clienteId = o.optString("clienteId"),
-            nombre = o.optString("nombre"),
-            domicilio = o.optString("domicilio"),
-            telefono = o.optString("telefono"),
-            numCliente = o.optString("numCliente"),
-            zona = o.optString("zona"),
-            tipo = o.optString("tipo"),
-            diaPago = o.optString("diaPago"),
-            estado = o.optString("estado"),
-            deudaTotal = o.optDouble("deudaTotal", 0.0),
-            pagosRealizados = o.optInt("pagosRealizados", 0),
-            numeroPagos = o.optInt("numeroPagos", 1),
-            esNoContactable = o.optBoolean("esNoContactable", false),
-            esEcoZona = o.optBoolean("esEcoZona", false),
-            sinGps = o.optBoolean("sinGps", false),
-            fotoMiniDataUrl = o.optString("fotoMiniDataUrl", "")
-        )
     }
 
     // ═══ NAVEGACIÓN DE MODO Y ZONA ═══

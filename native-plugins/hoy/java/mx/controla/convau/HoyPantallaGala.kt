@@ -611,6 +611,17 @@ class HoyPantallaGala(private val act: HoySheet) {
         ActualizarApp.alCambiar = oyenteActualizar
         pintarActualizar()
         ActualizarApp.revisar(act)
+        // v537 · La batería sin restricciones: se pide sola UNA vez en el teléfono, con Hoy ya a la
+        // vista (si en ese rato se abrió otra pantalla, como la ficha al volver, espera a otra vez).
+        if (Gala.PEDIR_BATERIA) {
+            raiz.removeCallbacks(pedirBateria)
+            raiz.postDelayed(pedirBateria, BateriaApp.ESPERA_PEDIR_MS)
+        }
+    }
+
+    /** v537 · GalaBateria.pedirUnaVez decide si toca (restringida y nunca pedida). */
+    private val pedirBateria = Runnable {
+        if (!destruida && alFrente) GalaBateria.pedirUnaVez(act)
     }
 
     /**
@@ -657,6 +668,7 @@ class HoyPantallaGala(private val act: HoySheet) {
     fun alPausar() {
         mapaRuta.alPausar()
         alFrente = false
+        raiz.removeCallbacks(pedirBateria)
         if (FirebaseNativeBridge.alCambiarConexion === oyenteConexion) FirebaseNativeBridge.alCambiarConexion = null
         if (ActualizarApp.alCambiar === oyenteActualizar) ActualizarApp.alCambiar = null
         pararBrillo()

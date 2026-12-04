@@ -791,6 +791,9 @@ object FirebaseNativeBridge {
         put("msArmadoMax", msArmadoMax)
         put("msEntrega", msEntrega)
         put("msEntregaMax", msEntregaMax)
+        // v537 · Lo demás de cada cambio (Gala.CAMBIOS_EN_FONDO): los avisos y Clientes.
+        try { put("avisos", AvisosNativos.resumenLectura()) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.resumenLectura", t) }
+        try { put("clientes", CarteraSheet.resumenLectura()) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.resumenLectura", t) }
     }
 
     /**

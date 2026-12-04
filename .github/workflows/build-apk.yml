@@ -332,6 +332,38 @@ jobs:
               print('Instalar: agregado\n' + '\n'.join(lineas))
           PYEOF
 
+      # v537 · La batería sin restricciones (GalaBateria, Gala.PEDIR_BATERIA): el diálogo de
+      # Android «¿Permitir que se ejecute siempre en segundo plano?» solo se abre si el manifest
+      # declara REQUEST_IGNORE_BATTERY_OPTIMIZATIONS. Permiso normal: no se concede aparte. Paso
+      # propio (CLAUDE.md §6: función nativa con permiso = paso nuevo).
+      - name: Declarar el permiso de batería en el manifest
+        run: |
+          python3 << 'PYEOF'
+          import re
+          import xml.etree.ElementTree as ET
+
+          MANIFEST = 'android/app/src/main/AndroidManifest.xml'
+          PERMISO = 'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS'
+          try:
+              s = open(MANIFEST, encoding='utf-8').read()
+          except Exception as e:
+              raise SystemExit('Batería: no se pudo leer el manifest -> ' + str(e))
+          if re.search(r'android:name="' + re.escape(PERMISO) + '"', s):
+              print('Batería: ya estaba', PERMISO)
+          else:
+              m = re.search(r'<manifest\b[^>]*>', s)
+              if not m:
+                  raise SystemExit('Batería: no se encontró la etiqueta <manifest>')
+              linea = f'    <uses-permission android:name="{PERMISO}" />'
+              nuevo = s[:m.end()] + '\n' + linea + s[m.end():]
+              try:
+                  ET.fromstring(nuevo)
+              except Exception as e:
+                  raise SystemExit('Batería: el parche habría roto el XML -> ' + str(e))
+              open(MANIFEST, 'w', encoding='utf-8').write(nuevo)
+              print('Batería: agregado\n' + linea)
+          PYEOF
+
       # Ideas #24 y #28 del MD: orientación vertical fija (que no se voltee
       # si alguien gira el teléfono sin querer) y la barra de navegación de
       # Android coloreada para que combine con el tema oscuro. Son ajustes
@@ -1398,6 +1430,74 @@ jobs:
               print('Firma explícita declarada en', GRADLE)
           PYEOF
 
+      # ── VERSIÓN FINAL DEL APK (v537) ────────────────────────────────
+      # Hasta la v536 el APK salía de assembleDebug: una app «de depuración».
+      # A esas Android no les aplica sus optimizaciones: ART ignora su código
+      # compilado y nunca la compila por adelantado, todo corre por el
+      # intérprete y el JIT de depuración. La versión final es la MISMA app,
+      # firmada con la MISMA llave (keystore/debug.keystore): se instala encima
+      # y la actualización automática (ActualizarApp) sigue igual.
+      #   · Sin R8 (minifyEnabled false): no se recorta ni se renombra código;
+      #     los plugins se registran por reflexión (@CapacitorPlugin).
+      #   · Sin lintVital (checkReleaseBuilds = false): la revisión que Gradle
+      #     agrega solo a la versión final podría tumbar el build por avisos
+      #     que nunca se revisaron en la de depuración.
+      # INTERRUPTOR: VERSION_FINAL. En False no se toca build.gradle y
+      # android/tipo-de-apk.txt dice «debug»: las pruebas, Compilar,
+      # Renombrar y Verificar vuelven a assembleDebug como en la v536. Esos
+      # pasos leen ese archivo; sin él, también «debug» (el camino de antes).
+      - name: Versión final del APK (v537)
+        run: |
+          python3 << 'PYEOF'
+          VERSION_FINAL = True
+
+          GRADLE = 'android/app/build.gradle'
+          TIPO = 'android/tipo-de-apk.txt'
+          MARCA = '// [ConvAU] versión final firmada (v537) — ver build-apk.yml'
+
+          if not VERSION_FINAL:
+              open(TIPO, 'w', encoding='utf-8').write('debug\n')
+              print('Versión final: apagada (VERSION_FINAL = False). El APK sale de assembleDebug, como en la v536.')
+              raise SystemExit(0)
+
+          try:
+              s = open(GRADLE, encoding='utf-8').read()
+          except Exception as e:
+              print('::error::Versión final: no se pudo leer', GRADLE, '->', e)
+              raise SystemExit(1)
+
+          # Sin la firma del paso anterior el APK saldría sin firmar
+          # (app-release-unsigned.apk) y no se podría instalar.
+          if 'signingConfigs.debug' not in s:
+              print('::error::Versión final: falta la firma explícita del paso «Declarar la firma explícita en Gradle».')
+              raise SystemExit(1)
+
+          if MARCA in s:
+              print('Versión final: ya estaba declarada')
+          else:
+              bloque = (
+                  f'\n{MARCA}\n'
+                  'android {\n'
+                  '    buildTypes {\n'
+                  '        release {\n'
+                  '            signingConfig signingConfigs.debug\n'
+                  '            debuggable false\n'
+                  '            minifyEnabled false\n'
+                  '            shrinkResources false\n'
+                  '        }\n'
+                  '    }\n'
+                  '    lint {\n'
+                  '        checkReleaseBuilds = false\n'
+                  '    }\n'
+                  '}\n'
+              )
+              open(GRADLE, 'a', encoding='utf-8').write(bloque)
+              print('Versión final declarada en', GRADLE)
+
+          open(TIPO, 'w', encoding='utf-8').write('release\n')
+          print('Tipo de APK: release (la misma firma del keystore, sin R8, sin lintVital)')
+          PYEOF
+
       # ── FIREBASE NATIVO — primer tramo de la migración fuera del
       # WebView (ver el comentario largo en FirebaseNativeBridge.kt).
       # Paso AISLADO y propio a propósito: el paso "Conectar Kotlin al
@@ -2460,8 +2560,14 @@ jobs:
           PYEOF
 
           cd android
+          # v537 · Las pruebas corren sobre la misma variante que el APK
+          # (tipo-de-apk.txt, del paso «Versión final del APK»): así Kotlin
+          # se compila una sola vez y Compilar ya la encuentra hecha.
+          TIPO=$(cat tipo-de-apk.txt 2>/dev/null || echo debug)
+          if [ "$TIPO" = "release" ]; then TAREA=testReleaseUnitTest; else TAREA=testDebugUnitTest; fi
+          echo "Pruebas: $TAREA (tipo de APK: $TIPO)"
           if ls app/src/test/java/mx/controla/convau/*.kt >/dev/null 2>&1; then
-            ./gradlew testDebugUnitTest --no-daemon
+            ./gradlew $TAREA --no-daemon
           else
             echo "Sin pruebas que ejecutar."
           fi
@@ -3068,17 +3174,36 @@ jobs:
           node herramientas/espejo-ruta-banco.mjs
           node herramientas/espejo-escaneo-alta.mjs
 
+      # v537 · La versión final (assembleRelease) si el paso «Versión final
+      # del APK» la dejó puesta; si no, la de depuración de antes.
       - name: Compilar
         run: |
           chmod +x android/gradlew
           cd android
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          TIPO=$(cat tipo-de-apk.txt 2>/dev/null || echo debug)
+          echo "Tipo de APK: $TIPO"
+          if [ "$TIPO" = "release" ]; then
+            ./gradlew assembleRelease --no-daemon --stacktrace
+          else
+            ./gradlew assembleDebug --no-daemon --stacktrace
+          fi
 
       - name: Renombrar el archivo
         run: |
           mkdir -p salida
-          cp android/app/build/outputs/apk/debug/app-debug.apk \
-             salida/Convenios-v${{ github.run_number }}.apk
+          TIPO=$(cat android/tipo-de-apk.txt 2>/dev/null || echo debug)
+          if [ "$TIPO" = "release" ]; then
+            ORIGEN=android/app/build/outputs/apk/release/app-release.apk
+          else
+            ORIGEN=android/app/build/outputs/apk/debug/app-debug.apk
+          fi
+          if [ ! -f "$ORIGEN" ]; then
+            echo "::error::No salió $ORIGEN (tipo de APK: $TIPO). Si hay un app-release-unsigned.apk, faltó la firma."
+            ls -la android/app/build/outputs/apk/*/ || true
+            exit 1
+          fi
+          cp "$ORIGEN" salida/Convenios-v${{ github.run_number }}.apk
+          echo "Tipo de APK: $TIPO ($ORIGEN)"
           ls -lh salida/
 
       # Ideas #6 y #9 del MD: antes de publicar nada, se comprueba que el
@@ -3126,6 +3251,38 @@ jobs:
           keytool -printcert -jarfile "$ARCHIVO" 2>/dev/null \
             | grep -i "SHA256:" | head -1 || echo "  (no se pudo leer la firma del APK)"
           echo "-----------------------------------"
+
+          # ── v537 · VERSIÓN FINAL: MISMA FIRMA Y NO DE DEPURACIÓN ──
+          # Ya no solo se imprime: si las dos huellas se leyeron y no son
+          # iguales, el APK no se instalaría encima (ni por la actualización
+          # automática) y no se publica.
+          TIPO=$(cat android/tipo-de-apk.txt 2>/dev/null || echo debug)
+          FIRMA_KS=$(keytool -list -v -keystore keystore/debug.keystore -storepass android 2>/dev/null \
+            | grep -i "SHA256:" | head -1 | sed 's/.*SHA256: *//' || true)
+          FIRMA_APK=$(keytool -printcert -jarfile "$ARCHIVO" 2>/dev/null \
+            | grep -i "SHA256:" | head -1 | sed 's/.*SHA256: *//' || true)
+          if [ -n "$FIRMA_KS" ] && [ -n "$FIRMA_APK" ] && [ "$FIRMA_KS" != "$FIRMA_APK" ]; then
+            echo "::error::El APK salió con otra firma que la del keystore del repo: no se instalaría encima. Se detiene antes de publicar."
+            exit 1
+          fi
+          # Lo que se pidió es lo que salió: con «release», el APK no puede
+          # traer application-debuggable (aapt2 lo dice; sin aapt2 se avisa).
+          AAPT2=$(ls -d "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1 || true)
+          if [ -n "$AAPT2" ]; then
+            INSIGNIA=$("$AAPT2" dump badging "$ARCHIVO" 2>/dev/null || true)
+            case "$INSIGNIA" in
+              *application-debuggable*) DEPURACION=sí ;;
+              *) DEPURACION=no ;;
+            esac
+            echo "Tipo de APK: $TIPO · de depuración: $DEPURACION"
+            if [ "$TIPO" = "release" ] && [ "$DEPURACION" = "sí" ]; then
+              echo "::error::Se pidió la versión final y el APK salió de depuración."
+              exit 1
+            fi
+          else
+            echo "Tipo de APK: $TIPO (sin aapt2 para comprobar si es de depuración)"
+          fi
+
           if [ "$TAM" -lt 1000000 ]; then
             echo "::error::El APK pesa menos de 1 MB — probablemente quedó incompleto. Se detiene antes de publicar."
             exit 1

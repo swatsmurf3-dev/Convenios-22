@@ -199,9 +199,33 @@ object AjustesNativos {
         // (Gala.AGENDA_WHATSAPP). Va aquí y no en AjustesContrato: esa lista es el espejo de JS.
         val agenda = if (Gala.AGENDA_WHATSAPP && c != null) filaAgenda(c) else null
         filaAgendaPintada = agenda?.let { JsonPuro.escribir(it) }
-        if (agenda == null) return lista
+        // v537 · «Batería sin restricciones», con su estado, también debajo de Permisos
+        // (Gala.PEDIR_BATERIA). Por lo mismo que la agenda, fuera de AjustesContrato.
+        val bateria = if (Gala.PEDIR_BATERIA && c != null) filaBateria(c) else null
+        filaBateriaPintada = bateria?.let { JsonPuro.escribir(it) }
+        val extra = listOfNotNull(agenda, bateria)
+        if (extra.isEmpty()) return lista
         val i = lista.indexOfFirst { it["clave"] == "permisos" }
-        return if (i < 0) lista + agenda else lista.subList(0, i + 1) + agenda + lista.subList(i + 1, lista.size)
+        return if (i < 0) lista + extra else lista.subList(0, i + 1) + extra + lista.subList(i + 1, lista.size)
+    }
+
+    // ── v537 · La batería sin restricciones (Gala.PEDIR_BATERIA) ────
+
+    /** Lo último que se pintó de la fila de la batería (para repintar solo si cambia). */
+    @Volatile private var filaBateriaPintada: String? = null
+
+    private fun filaBateria(c: Context): Map<String, Any?>? = try {
+        GalaBateria.fila(c)
+    } catch (e: Throwable) {
+        Traza.anota("AjustesNativos.filaBateria", e)
+        null
+    }
+
+    /** ¿La fila de la batería diría otra cosa que la pintada? (de vuelta del diálogo de Android) */
+    private fun cambioBateria(c: Context): Boolean {
+        if (!Gala.PEDIR_BATERIA) return false
+        val f = filaBateria(c) ?: return false
+        return JsonPuro.escribir(f) != filaBateriaPintada
     }
 
     // ── v520 · La agenda y WhatsApp (Gala.AGENDA_WHATSAPP) ──────────
@@ -226,9 +250,16 @@ object AjustesNativos {
 
     /** AjustesSheet.onResume: al volver (de los ajustes de Android, de otra pantalla) la fila puede haber cambiado. */
     fun alVolverALista() {
-        if (!ACTIVO || !Gala.AGENDA_WHATSAPP) return
+        if (!ACTIVO) return
         try {
             val c = ctx() ?: return
+            // v537 · La batería primero: si su fila cambió, el repintado lleva también la de la agenda.
+            if (Gala.PEDIR_BATERIA && destinoLista == ShellNav.TAB_AJUSTES && AjustesSheet.yaEstaAbierta() && cambioBateria(c)) {
+                if (Gala.AGENDA_WHATSAPP && AgendaContactos.permitido(c)) AgendaContactos.revisarLuego()
+                repintarLista()
+                return
+            }
+            if (!Gala.AGENDA_WHATSAPP) return
             if (AgendaContactos.permitido(c)) AgendaContactos.revisarLuego()
             repintarSiCambioAgenda()
         } catch (e: Throwable) {
@@ -358,6 +389,8 @@ object AjustesNativos {
                 AgendaContactos.volverAGuardar()
                 avisar(act, "Tus clientes se vuelven a guardar en la agenda; en unos segundos lo dice esta fila.")
             }
+            // v537 · La fila de la batería (Gala.PEDIR_BATERIA): el diálogo de Android, o lo que se pueda abrir.
+            BateriaApp.CLAVE_PERMITIR -> avisar(act, GalaBateria.pedir(act))
             else -> Traza.anota("AjustesNativos.alTocarFila", "fila sin acción: $clave")
         }
     }

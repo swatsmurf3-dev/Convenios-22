@@ -141,6 +141,12 @@ Fallos preexistentes conocidos, fuera del CI: `frases-dictadas`,
 - **Firma:** `signingConfigs.debug` explícito en `build.gradle` apuntando
   a un keystore **dentro de `android/app/`**. Si el APK no instala encima,
   mirar las huellas SHA256 que imprime el CI antes que nada.
+- **El APK es la versión final (v537):** `assembleRelease`, firmado con
+  esa misma llave (se instala encima de los de depuración), sin R8 ni
+  lintVital; las pruebas corren en `testReleaseUnitTest`. Interruptor
+  `VERSION_FINAL` en el paso «Versión final del APK (v537)». «Verificar
+  integridad del APK» detiene la publicación si la firma no es la del
+  keystore o si el APK salió de depuración.
 - **Nada de `'''` de Python dentro de `run: |`** en YAML. Cadenas normales
   con `\n`. Parsear el YAML antes de subir.
 - **Permisos peligrosos no se auto-mezclan** (`CAMERA`,
