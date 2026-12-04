@@ -400,6 +400,44 @@ jobs:
               print('App del banco: agregado ' + linea)
           PYEOF
 
+      # v541 · La grabadora de los chats (GrabadoraWhatsAppCelular) anota la versión de WhatsApp y
+      # de Business, y desde Android 11 un paquete ajeno solo se ve si se declara en <queries>.
+      # Los mismos paquetes que ConversacionWhatsApp.PAQUETES y lector_whatsapp.xml.
+      - name: Declarar WhatsApp para leer su versión (v541)
+        run: |
+          python3 << 'PYEOF'
+          import re
+          import xml.etree.ElementTree as ET
+
+          MANIFEST = 'android/app/src/main/AndroidManifest.xml'
+          PAQUETES = ['com.whatsapp', 'com.whatsapp.w4b']
+          try:
+              s = open(MANIFEST, encoding='utf-8').read()
+          except Exception as e:
+              raise SystemExit('WhatsApp: no se pudo leer el manifest -> ' + str(e))
+          nuevo = s
+          for paquete in PAQUETES:
+              if re.search(r'<package\s+android:name="' + re.escape(paquete) + '"', nuevo):
+                  print('WhatsApp: ya estaba', paquete)
+                  continue
+              linea = f'<package android:name="{paquete}" />'
+              m = re.search(r'<queries\b[^>/]*>', nuevo)
+              if m:
+                  nuevo = nuevo[:m.end()] + '\n        ' + linea + nuevo[m.end():]
+              else:
+                  m = re.search(r'<manifest\b[^>]*>', nuevo)
+                  if not m:
+                      raise SystemExit('WhatsApp: no se encontró la etiqueta <manifest>')
+                  nuevo = nuevo[:m.end()] + '\n    <queries>\n        ' + linea + '\n    </queries>' + nuevo[m.end():]
+              print('WhatsApp: agregado ' + linea)
+          if nuevo != s:
+              try:
+                  ET.fromstring(nuevo)
+              except Exception as e:
+                  raise SystemExit('WhatsApp: el parche habría roto el XML -> ' + str(e))
+              open(MANIFEST, 'w', encoding='utf-8').write(nuevo)
+          PYEOF
+
       # Ideas #24 y #28 del MD: orientación vertical fija (que no se voltee
       # si alguien gira el teléfono sin querer) y la barra de navegación de
       # Android coloreada para que combine con el tema oscuro. Son ajustes

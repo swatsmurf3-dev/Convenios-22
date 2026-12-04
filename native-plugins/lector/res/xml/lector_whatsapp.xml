@@ -6,6 +6,10 @@
   toca ni escribe (sin canPerformGestures ni acciones).
   flagReportViewIds: el id de cada vista (el título del chat, la hora, el estado del mensaje).
   flagIncludeNotImportantViews: también los textos que WhatsApp no marca como importantes.
+  v541 · También graba ese chat (Gala.GRABAR_WHATSAPP, GrabadoraWhatsAppCelular): los toques,
+  lo escrito y lo elegido los pide en código (LectorWhatsApp.EVENTOS_GRABAR), no aquí. Los
+  paquetes son los de ConversacionWhatsApp.PAQUETES y del paso del CI «Declarar WhatsApp
+  para leer su versión (v541)»: si cambia uno, se cambian los tres.
 -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeViewScrolled"
