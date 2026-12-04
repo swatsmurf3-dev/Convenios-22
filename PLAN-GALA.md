@@ -3585,7 +3585,27 @@ por cliente tocando». Esto es la especificación (CLAUDE.md §3).
 - arriba, mientras falte alguien por revisar: «Se llena sola cuando abres en la PAX los planes de cada cliente con
   «Mandar a la PAX»».
 
-El paso 2 espera a que Angel pruebe la lista con su trabajo de siempre.
+El paso 2 iba a esperar a que Angel probara la lista con su trabajo de siempre; Angel preguntó «¿No hace los toques
+automáticamente?» (4-dic) y se adelantó. **El paso 2 salió en la v543** (`CAMBIOS-v543.md`). Lo que se agregó o se
+precisó al hacerlo:
+- **«Campaña especial»** sale en la línea del cliente («Revisa a mano su «Campaña especial»») en lugar de su línea de
+  siempre, para no pasar de tres datos por renglón (CLAUDE.md §12); TalkBack dice las dos.
+- **El nombre del plan no se compara** con el del cliente al guardar lo que leyó la revisión (`RevisionCampanas.deSuCU`):
+  de quién es lo dice su C.U. Así no se pierde un plan porque el banco escribe el nombre distinto.
+- **Si no se pudo mandar el pedido**, la revisión se detiene con el motivo tal cual: «No le pude mandar el cliente al
+  Bluebird: sin sesión nativa.» (CLAUDE.md §8: no se supone que fue la conexión).
+- **La hoja de otra zona**, mientras revisa: «El Bluebird está revisando otra zona (7 de 18).», con «Detener».
+- **Sin lector** (un gestor sin Bluebird), la hoja queda como la del paso 1: ni botón ni aviso.
+- **Si Android cierra la app**, la vuelta se pierde y la hoja vuelve a ofrecer «Revisar los N que faltan»: es lo mismo que
+  «Seguir», porque lo revisado ya quedó guardado.
+- **Las esperas del celular** (30 s entre clientes, 2 min sin respuesta) cuentan con el reloj que se para cuando el
+  celular duerme: dormido no recibe nada y no es culpa del Bluebird.
+- **«Mandar a la PAX» y «Pegar en la PAX» dicen «ocupado»** durante toda la vuelta (hasta 60 s después del último pedido),
+  no solo mientras abre a un cliente: entre cliente y cliente la PAX tiene que seguir en «Búsqueda de clientes».
+- **Un toque que no está en la lista** se dice por el id de la vista, nunca por su texto (puede traer un nombre o una
+  cifra).
+- **La descripción de Accesibilidad** dice «Cuando tocas «Revisar» en la hoja «Campañas» de tu celular» (el botón dice
+  «Revisar los N que faltan», no «Revisar campañas»).
 
 **El criterio.** La campaña es **buena** si el «Inicial» de su regularización (lo que paga con ella, Angel 4-dic) queda
 **abajo de su pago requerido**: con menos de lo que pagaría para ponerse al corriente, se pone al corriente.

@@ -103,9 +103,10 @@ object LecturaPax {
      * (Gala.PAX_RECONECTAR) y lee el nombre del plan de encabezado gris. v538: graba la app del
      * banco (Gala.GRABAR_PAX, GrabadoraPax). v539: la graba desde la primera pantalla, sin esperar
      * a reconocerla (GrabadoraPax.PAQUETE_BANCO). v542: «Planes de pago 0 disponibles» es sin campaña
-     * (Gala.LISTA_CAMPANAS).
+     * (Gala.LISTA_CAMPANAS). v543: revisa las campañas solo, un cliente a la vez (RecorridoPax,
+     * Gala.REVISAR_CAMPANAS).
      */
-    const val BUILD_LECTOR = "v542"
+    const val BUILD_LECTOR = "v543"
 
     /** Topes al recorrer una pantalla: textos que se toman y nodos que se visitan. */
     const val MAX_TEXTOS = 300

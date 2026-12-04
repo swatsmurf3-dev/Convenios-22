@@ -129,6 +129,36 @@ object GalaEstado {
         }
     }
 
+    // ── v543 · LA REVISIÓN DE CAMPAÑAS DE HOY (RevisionCampanas) ─────
+
+    private fun claveRevision(dia: String) = "revision:" + gestor() + ":" + dia
+
+    /**
+     * clienteId → cómo terminó su revisión HOY (lo que no cabe en el cliente: «No se pudo revisar» y los
+     * que cuentan como revisados sin campaña). Vacío si no hay o si algo falla.
+     */
+    fun revisionHoy(ctx: Context): Map<String, RevisionCampanas.Resultado> = try {
+        RevisionCampanas.leer(prefs(ctx).getString(claveRevision(hoy()), null))
+    } catch (err: Throwable) {
+        Traza.anota("GalaEstado.revisionHoy", err)
+        emptyMap()
+    }
+
+    /** Anota cómo terminó la revisión de este cliente hoy y borra las de otros días de este gestor. */
+    fun anotarRevision(ctx: Context, clienteId: String, r: RevisionCampanas.Resultado) {
+        if (clienteId.isBlank()) return
+        try {
+            val p = prefs(ctx)
+            val clave = claveRevision(hoy())
+            val ed = p.edit().putString(clave, RevisionCampanas.anotar(p.getString(clave, null), clienteId, r))
+            val prefijo = "revision:" + gestor() + ":"
+            for (k in p.all.keys) if (k.startsWith(prefijo) && k != clave) ed.remove(k)
+            ed.apply()
+        } catch (err: Throwable) {
+            Traza.anota("GalaEstado.anotarRevision", err)
+        }
+    }
+
     // ── v455 · LOS INTENTOS DE CONTACTO, 30 DÍAS (Contacto) ──────────
 
     private fun claveIntentos() = "intentos:" + gestor()

@@ -157,6 +157,12 @@ class FichaLecturaGala(
     /** «Leer de la PAX» en este cliente; también lo llama «Mandar a la PAX». */
     fun empezar() {
         if (!Gala.LECTOR_BANCO || clienteId.isBlank()) return
+        // v543 · Mientras el Bluebird revisa campañas, la sesión de este cliente se llevaría lo que lee del que está revisando.
+        RevisionCampanasCelular.ocupada()?.let {
+            avisar(it, true)
+            pintarLectura()
+            return
+        }
         if (LecturaPaxNube.sinRegla()) {
             avisar(LecturaPax.SIN_REGLA, true)
             pintarLectura()

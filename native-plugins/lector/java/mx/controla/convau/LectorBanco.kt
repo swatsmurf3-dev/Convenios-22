@@ -91,6 +91,16 @@ import kotlin.math.min
  * v539 · DESDE LA PRIMERA PANTALLA: la grabadora ya sabe cuál es la app del
  * banco (GrabadoraPax.PAQUETE_BANCO) y no espera a que el lector la reconozca
  * en una pantalla de pago.
+ *
+ * v543 · REVISA LAS CAMPAÑAS SOLO (Gala.REVISAR_CAMPANAS, RecorridoBluebird): la
+ * segunda excepción a «solo lee». Cuando el celular pide revisar a un cliente
+ * (`lecturaPax/revisar`), lo busca por su número en «Búsqueda de clientes», toca
+ * el resultado con su C.U. y abre sus pantallas hasta la oferta; lee cada una
+ * (leerAhora) y regresa con el «atrás» de Android. Qué se toca lo decide
+ * RecorridoPax (nucleo, JUnit) con una lista cerrada: nunca cobra, formaliza ni
+ * escribe cantidades o la contraseña. Mientras revisa, «Mandar a la PAX» y «Pegar
+ * en la PAX» contestan que está ocupado. Con el interruptor apagado contesta «La
+ * revisión está apagada en este APK» y no toca nada.
  */
 class LectorBanco : AccessibilityService() {
 
@@ -122,6 +132,10 @@ class LectorBanco : AccessibilityService() {
     /** v508 · El último pedido de «Mandar a la PAX» que se atendió (cada uno se escribe una sola vez). */
     private var pedidoAtendido: String? = null
     private var pegadoAtendido: String? = null
+
+    /** v543 · La revisión de campañas: el recorrido (null con el interruptor apagado) y el último pedido atendido. */
+    private var recorrido: RecorridoBluebird? = null
+    private var revisionAtendida: String? = null
 
     /** v534 · Quien oye que la pantalla se prende o se desbloquea (null: no se pudo poner). */
     private var alDespertar: BroadcastReceiver? = null
@@ -159,14 +173,15 @@ class LectorBanco : AccessibilityService() {
         try {
             LecturaPaxNube.prepararLector(applicationContext)
             if (Gala.GRABAR_PAX) prepararGrabar()
+            if (Gala.REVISAR_CAMPANAS) prepararRecorrido()
             latido(forzar = true)
-            // v508 · Los pedidos de «Mandar a la PAX» llegan por el mismo nodo; v533, también los de «Pegar en la PAX».
-            if (Gala.PAX_POR_BLUEBIRD || Gala.PEGAR_EN_PAX) {
-                FirebaseNativeBridge.alCambiarNodo(LecturaPax.NODO, QUIEN_PEDIDO) {
-                    manos.post {
-                        atenderPedido()
-                        atenderPegado()
-                    }
+            // v508 · Los pedidos de «Mandar a la PAX» llegan por el mismo nodo; v533, también los de «Pegar en la PAX»;
+            // v543, los de revisar campañas (con el interruptor apagado también se escucha: se contesta que está apagada).
+            FirebaseNativeBridge.alCambiarNodo(LecturaPax.NODO, QUIEN_PEDIDO) {
+                manos.post {
+                    atenderRevision()
+                    atenderPedido()
+                    atenderPegado()
                 }
             }
             if (Gala.PAX_RECONECTAR) escucharDespertar()
@@ -218,6 +233,8 @@ class LectorBanco : AccessibilityService() {
         alDespertar = null
         grabadora?.soltar()
         grabadora = null
+        recorrido?.soltar()
+        recorrido = null
         manos.removeCallbacksAndMessages(null)
         super.onDestroy()
     }
@@ -303,6 +320,11 @@ class LectorBanco : AccessibilityService() {
             if (p.id == pedidoAtendido) return
             pedidoAtendido = p.id
             if (PaxBluebird.vencido(p, LecturaPax.lectorMs(valor))) return
+            // v543 · A media revisión de campañas no se escribe nada en la PAX (ni con el teclado).
+            if (recorrido?.revisando == true) {
+                LecturaPaxNube.responder(PaxBluebird.Respuesta(p.id, false, false, false, RecorridoPax.OCUPADO))
+                return
+            }
             escribirNumero(p)
         } catch (err: Throwable) {
             Traza.anota("LectorBanco.pedido", err)
@@ -373,6 +395,48 @@ class LectorBanco : AccessibilityService() {
         }
     }
 
+    // ── v543 · La revisión de campañas (RecorridoBluebird) ───────────
+
+    /**
+     * Un pedido de revisar a un cliente: si es nuevo y de ahora, el recorrido. Sin pedido (el celular
+     * lo quitó: terminó la vuelta o «Detener»), ya no toca nada. Con el interruptor apagado, lo dice.
+     */
+    private fun atenderRevision() {
+        try {
+            val valor = FirebaseNativeBridge.nodo(LecturaPax.NODO)?.valor
+            val p = RecorridoPax.pedido(valor)
+            val r = recorrido
+            if (p == null) {
+                if (r != null && r.revisando) r.detenerSinContestar()
+                return
+            }
+            if (p.id == revisionAtendida) return
+            revisionAtendida = p.id
+            if (RecorridoPax.vencido(p, LecturaPax.lectorMs(valor))) return
+            if (!Gala.REVISAR_CAMPANAS || r == null) {
+                LecturaPaxNube.responderRevision(RecorridoPax.Respuesta(p.id, RecorridoPax.Fin.DETENIDO, false, RecorridoPax.ANTES, RecorridoPax.APAGADA))
+                return
+            }
+            r.empezar(p)
+        } catch (err: Throwable) {
+            Traza.anota("LectorBanco.revision", err)
+        }
+    }
+
+    /** v543 · El recorrido y los ids de cada vista (sin ellos no reconoce las pantallas), aunque la grabadora esté apagada. */
+    private fun prepararRecorrido() {
+        try {
+            if (recorrido == null) {
+                recorrido = RecorridoBluebird(this, { paqueteBanco ?: GrabadoraPax.PAQUETE_BANCO }, { leerAhora() })
+            }
+            val info = serviceInfo ?: return
+            info.flags = info.flags or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
+            serviceInfo = info
+        } catch (err: Throwable) {
+            Traza.anota("LectorBanco.prepararRecorrido", err)
+        }
+    }
+
     // ── v533 · «Pegar en la PAX» ─────────────────────────────────────
 
     /** Un pedido de pegar del celular: si es nuevo y de ahora, se pega en la caja con el cursor (PegarPax). */
@@ -384,6 +448,11 @@ class LectorBanco : AccessibilityService() {
             if (p.id == pegadoAtendido) return
             pegadoAtendido = p.id
             if (PegarPax.vencido(p, LecturaPax.lectorMs(valor))) return
+            // v543 · A media revisión de campañas no se pega nada en la PAX.
+            if (recorrido?.revisando == true) {
+                LecturaPaxNube.responderPegado(PegarPax.Respuesta(p.id, false, RecorridoPax.OCUPADO))
+                return
+            }
             pegarTexto(p)
         } catch (err: Throwable) {
             Traza.anota("LectorBanco.pegado", err)
@@ -535,12 +604,27 @@ class LectorBanco : AccessibilityService() {
             latido(forzar = false)
             return
         }
+        leerDe(raiz, abiertas, forzar = false)
+    }
+
+    /**
+     * v543 · Lo que se ve, leído y subido ya, aunque sea igual que lo último (sin esperar los 400 ms):
+     * el recorrido lo pide antes de tocar la pantalla que sigue. Dos clientes con las mismas cifras no se
+     * quedan sin subir. No va a la grabadora (la lectura de siempre ya la graba).
+     */
+    private fun leerAhora() {
+        val raiz = raizDe(emptySet()) ?: return
+        leerDe(raiz, emptySet(), forzar = true)
+    }
+
+    /** Lee esta ventana y sube lo que cambió (con `forzar`, aunque no haya cambiado). Suelta la raíz. */
+    private fun leerDe(raiz: AccessibilityNodeInfo, abiertas: Set<String>, forzar: Boolean) {
         try {
             val pk = raiz.packageName?.toString()
             if (pk == null || !sirve(pk)) return
             lecturas++
             // v538 · De la app del banco, además, la pantalla completa para la grabadora.
-            val grabar = grabadora?.takeIf { it.graba(pk) }
+            val grabar = if (forzar) null else grabadora?.takeIf { it.graba(pk) }
             val nodos = if (grabar != null) ArrayList<GrabadoraPax.Nodo>() else null
             val todos = if (nodos == null) textos(raiz) else textosGrabando(raiz, nodos)
             if (grabar != null && nodos != null) grabar.pantalla(pk, ventanaBanco, nodos)
@@ -571,7 +655,7 @@ class LectorBanco : AccessibilityService() {
             val cambio = huella != ultimaVista || pk != ultimaVistaDe
             ultimaVista = huella
             ultimaVistaDe = pk
-            if (!cambio && pk !in abiertas) {
+            if (!forzar && !cambio && pk !in abiertas) {
                 latido(forzar = false)
                 return
             }
