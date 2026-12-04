@@ -218,7 +218,9 @@ object DiagnosticoNativo {
             firebase = js("firebase") ?: firebaseNativo(),
             avisos = js("avisos") ?: avisosNativos(),
             // v419: primero si la app arrancó sin WebView y, si no, por qué.
-            login = "Arranque de la app: " + ArranqueNativo.lineaDiagnostico() + "\n\n" +
+            // v535: después, la versión instalada y la última revisión de la versión nueva (ActualizarApp).
+            login = "Arranque de la app: " + ArranqueNativo.lineaDiagnostico() + "\n" +
+                "Actualización de la app: " + ActualizarApp.lineaDiagnostico(ctx) + "\n\n" +
                 (js("login") ?: faltaDeJs("Arranque del login")),
             traza = traza(),
         )

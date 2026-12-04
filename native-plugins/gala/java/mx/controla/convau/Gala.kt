@@ -584,6 +584,15 @@ object Gala {
     const val PAX_RECONECTAR = true
 
     /**
+     * v535 · La app se actualiza sola (ActualizarApp, Actualizacion). Al abrir Hoy (y al volver,
+     * como mucho cada 30 min) pregunta a app-version de Firebase por el último APK; si es más
+     * nuevo, lo baja, comprueba su huella y Hoy enseña «Versión nueva v535 lista · Actualizar».
+     * Al tocarlo, el instalador de Android lo pone encima. Sin notificaciones. false = como en la
+     * v534: la app no pregunta ni baja nada y Hoy no enseña el renglón.
+     */
+    const val ACTUALIZAR = true
+
+    /**
      * v509 · Los clientes con las cifras al día en oro: el renglón teñido con su
      * barra a la izquierda, la joya con palomita y «ACTUALIZADO · hasta mié 18»,
      * hasta su próximo día de pago (Actualizado); los «Sin deuda», igual en

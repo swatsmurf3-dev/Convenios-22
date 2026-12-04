@@ -7,6 +7,7 @@
  * suben exactamente lo mismo.
  *
  *   firebase/funciones/index.js, package.json   → armado/
+ *   firebase/funciones/actualizacion.mjs        → armado/ (v535, app-version)
  *   netlify/functions/armar-prompt.mjs          → armado/netlify/functions/
  *   netlify/functions/gemini-proxy.js           → armado/netlify/functions/gemini-proxy.cjs (es CommonJS)
  *   netlify/lib/*.mjs                           → armado/netlify/lib/
@@ -36,6 +37,7 @@ export const VARIABLES = [
   'CONVAU_CAMPANA', 'CONVAU_CIERRE', 'CONVAU_NOCONTESTA', 'CONVAU_COMOESTA', 'CONVAU_REQUERIDO',
   'CONVAU_REPARAR', 'CONVAU_DIAPAGO', 'CONVAU_TONO',
   'CONVAU_RELOJ_MS', 'CONVAU_PRUEBA_ESFUERZO', 'CONVAU_PRUEBA_RELOJ_MS',
+  'CONVAU_GITHUB_LECTURA',   // v535 · app-version: el token de GitHub de solo lectura
 ];
 
 /** Los www/ que viajan al servidor: included_files de netlify.toml. */
@@ -60,7 +62,7 @@ function copiar(de, a) {
 export function armar({ conEnv = false, env = process.env } = {}) {
   rmSync(destino, { recursive: true, force: true });
   mkdirSync(destino, { recursive: true });
-  for (const f of ['index.js', 'package.json']) copiar(join(raiz, 'firebase', 'funciones', f), join(destino, f));
+  for (const f of ['index.js', 'package.json', 'actualizacion.mjs']) copiar(join(raiz, 'firebase', 'funciones', f), join(destino, f));
   copiar(join(raiz, 'netlify/functions/armar-prompt.mjs'), join(destino, 'netlify/functions/armar-prompt.mjs'));
   copiar(join(raiz, 'netlify/functions/gemini-proxy.js'), join(destino, 'netlify/functions/gemini-proxy.cjs'));
   for (const f of readdirSync(join(raiz, 'netlify/lib')).filter(f => f.endsWith('.mjs')))
@@ -93,5 +95,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     if (faltan.length) console.log(`AVISO: faltan ${faltan.join(', ')}: sin OpenAI, Firebase manda todo a Netlify`);
     // v527: sin GEMINI_API_KEY a propósito (Angel: «No usaré Gemini, aquí usaré OpenAI»).
     if (!r.puestas.includes('GEMINI_API_KEY')) console.log('sin GEMINI_API_KEY: lo que necesita Gemini se repite en Netlify (respaldo)');
+    if (!r.puestas.includes('CONVAU_GITHUB_LECTURA')) console.log('AVISO: falta CONVAU_GITHUB_LECTURA: la app no podrá actualizarse sola (app-version lo dice)');
   }
 }

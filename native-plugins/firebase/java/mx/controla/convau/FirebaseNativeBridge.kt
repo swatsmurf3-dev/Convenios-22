@@ -1321,6 +1321,33 @@ object FirebaseNativeBridge {
         }
     }
 
+    /**
+     * v535 · El token de la sesión nativa del gestor activo, para que el servidor sepa
+     * que pregunta un equipo con sesión (app-version, ActualizarApp). `alTener(token, null)`
+     * o `alTener(null, por qué)`, una vez y en el hilo principal. Nunca lanza.
+     */
+    fun tokenDeSesion(alTener: (String?, String?) -> Unit) {
+        val usuario = usuarioActivo()
+        if (usuario == null) {
+            val porque = if (gestorPreparado.isBlank()) "sin gestor activo del lado nativo" else "sin sesión nativa de $gestorPreparado"
+            ShellNav.enPrincipal { alTener(null, porque) }
+            return
+        }
+        try {
+            usuario.getIdToken(false).addOnCompleteListener { t ->
+                val token = if (t.isSuccessful) t.result?.token else null
+                val porque = if (token.isNullOrBlank()) {
+                    val e = t.exception
+                    "no se obtuvo el token de la sesión (" + (e?.javaClass?.simpleName ?: "sin token") + (e?.message?.let { ": " + it.take(80) } ?: "") + ")"
+                } else null
+                ShellNav.enPrincipal { alTener(token?.takeIf { it.isNotBlank() }, porque) }
+            }
+        } catch (t: Throwable) {
+            Traza.anota("FirebaseNativeBridge.tokenDeSesion", t)
+            ShellNav.enPrincipal { alTener(null, t.javaClass.simpleName + ": " + (t.message ?: "")) }
+        }
+    }
+
     /** El correo de la sesión nativa ("" si no hay): el «Sesión iniciada como» de Ajustes. */
     fun correoDeLaSesion(): String = usuarioActivo()?.email ?: ""
 

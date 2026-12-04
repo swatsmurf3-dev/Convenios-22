@@ -245,6 +245,24 @@
                 android:visibility="gone"
                 tools:text="Entrar con tu contraseña" />
 
+            <!-- v535 · La versión nueva, bajada y lista para instalar (ActualizarApp, Gala.ACTUALIZAR).
+                 Solo sale cuando hay una; nunca una notificación. -->
+            <TextView
+                android:id="@+id/hygActualizar"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:gravity="center"
+                android:minHeight="52dp"
+                android:paddingStart="22dp"
+                android:paddingTop="8dp"
+                android:paddingEnd="22dp"
+                android:paddingBottom="8dp"
+                android:textAppearance="@style/TextAppearance.Gala.Texto"
+                android:visibility="gone"
+                tools:text="Versión nueva v535 lista · Actualizar"
+                tools:visibility="visible" />
+
             <!-- La tarjeta de avance: el anillo y sus renglones. -->
             <FrameLayout
                 android:id="@+id/hygTarjeta"

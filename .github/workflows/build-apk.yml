@@ -290,6 +290,48 @@ jobs:
               print('Contactos: agregado\n' + '\n'.join(lineas))
           PYEOF
 
+      # v535 · La app se actualiza sola (ActualizarApp, Gala.ACTUALIZAR): baja el APK
+      # nuevo y se lo pasa al instalador de Android (PackageInstaller). Sin
+      # REQUEST_INSTALL_PACKAGES Android ni siquiera ofrece «Permitir de esta fuente».
+      # No se auto-mezcla desde ningún plugin (CLAUDE.md §6): paso propio, nombre EXACTO.
+      - name: Declarar el permiso de instalar la versión nueva
+        run: |
+          python3 << 'PYEOF'
+          import re
+          import xml.etree.ElementTree as ET
+
+          MANIFEST = 'android/app/src/main/AndroidManifest.xml'
+          # UPDATE_PACKAGES_WITHOUT_USER_ACTION (normal, Android 12+): con él, Android puede
+          # instalar la actualización sin volver a pedir «Actualizar» (si el equipo lo respeta).
+          PERMISOS = [
+              'android.permission.REQUEST_INSTALL_PACKAGES',
+              'android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION',
+          ]
+          try:
+              s = open(MANIFEST, encoding='utf-8').read()
+          except Exception as e:
+              raise SystemExit('Instalar: no se pudo leer el manifest -> ' + str(e))
+          lineas = []
+          for p in PERMISOS:
+              if re.search(r'android:name="' + re.escape(p) + '"', s):
+                  print('Instalar: ya estaba', p)
+              else:
+                  lineas.append(f'    <uses-permission android:name="{p}" />')
+          if not lineas:
+              print('Instalar: ya estaba todo declarado')
+          else:
+              m = re.search(r'<manifest\b[^>]*>', s)
+              if not m:
+                  raise SystemExit('Instalar: no se encontró la etiqueta <manifest>')
+              nuevo = s[:m.end()] + '\n' + '\n'.join(lineas) + s[m.end():]
+              try:
+                  ET.fromstring(nuevo)
+              except Exception as e:
+                  raise SystemExit('Instalar: el parche habría roto el XML -> ' + str(e))
+              open(MANIFEST, 'w', encoding='utf-8').write(nuevo)
+              print('Instalar: agregado\n' + '\n'.join(lineas))
+          PYEOF
+
       # Ideas #24 y #28 del MD: orientación vertical fija (que no se voltee
       # si alguien gira el teléfono sin querer) y la barra de navegación de
       # Android coloreada para que combine con el tema oscuro. Son ajustes
@@ -1264,6 +1306,44 @@ jobs:
               m2 = re.search(r'targetSdkVersion\s*=\s*(\d+)', s2)
               if m2:
                   print(f'targetSdkVersion en variables.gradle: {m2.group(1)} (se deja como está)')
+          PYEOF
+
+      # v535 · Para que la app sepa si hay una versión nueva (ActualizarApp): el versionCode
+      # es la corrida (la misma del tag vN del release) y el versionName la versión de la app
+      # (la de CACHE en www/sw.js, «v535»). Antes todos los APK salían con versionCode 1.
+      # Va como bloque al final, igual que el de compileSdk: lo último que se asigna gana.
+      # En local (compilar-local.py) la corrida es 0 y queda en 1: Android no acepta 0.
+      - name: Poner la versión del APK
+        run: |
+          python3 << 'PYEOF'
+          import re
+          MARCA = '// [ConvAU] versión del APK — ver build-apk.yml'
+          corrida = '${{ github.run_number }}'
+          codigo = max(1, int(corrida) if corrida.isdigit() else 0)
+          try:
+              sw = open('www/sw.js', encoding='utf-8').read()
+          except Exception as e:
+              raise SystemExit('Versión: no se pudo leer www/sw.js -> ' + str(e))
+          m = re.search(r"const CACHE = 'convau-(v\d+)'", sw)
+          if not m:
+              raise SystemExit("Versión: www/sw.js no tiene const CACHE = 'convau-vNNN'")
+          nombre = m.group(1)
+          p = 'android/app/build.gradle'
+          s = open(p, encoding='utf-8').read()
+          if MARCA in s:
+              print('Versión: el bloque ya estaba agregado')
+          else:
+              bloque = (
+                  f'\n{MARCA}\n'
+                  'android {\n'
+                  '    defaultConfig {\n'
+                  f'        versionCode {codigo}\n'
+                  f'        versionName "{nombre}"\n'
+                  '    }\n'
+                  '}\n'
+              )
+              open(p, 'a', encoding='utf-8').write(bloque)
+              print(f'Versión: versionCode {codigo} · versionName {nombre}')
           PYEOF
 
       - name: Declarar la firma explícita en Gradle
@@ -2920,6 +3000,15 @@ jobs:
           node herramientas/servidor-funciones.mjs
           node herramientas/servidor-funciones.mjs --negativo
 
+      # v535 · La app se actualiza sola: la función app-version (firebase/funciones/
+      # actualizacion.mjs) con un GitHub y una sesión de mentiras, que sus proyectos sean
+      # los de los gestores, que este workflow escriba la versión que ella lee y que
+      # Kotlin la llame con su nombre. Con --negativo, que el validador sí falle.
+      - name: Validar la actualización de la app (actualizacion)
+        run: |
+          node herramientas/actualizacion.mjs
+          node herramientas/actualizacion.mjs --negativo
+
       # Paso propio (v418): el modo crudo de armar-prompt. La ficha, la
       # negociacion v1 y el numero libre de la hoja mandan los datos tal
       # cual y el servidor arma la entrada con www/ia-entrada.js, el mismo
@@ -3081,6 +3170,15 @@ jobs:
           # hiciera falta uno viejo se recompila desde el commit.
           retention-days: 3
 
+      # v535 · «Versión de la app: v535» en el release: la lee app-version y la app la
+      # enseña en el renglón de Hoy («Versión nueva v535 lista»).
+      - name: Leer la versión de la app
+        run: |
+          V=$(sed -n "s/^const CACHE = 'convau-\(v[0-9]*\)'.*/\1/p" www/sw.js | head -1)
+          if [ -z "$V" ]; then echo "::error::www/sw.js no tiene const CACHE = 'convau-vNNN'"; exit 1; fi
+          echo "VERSION_APP=$V" >> "${GITHUB_ENV:-/dev/null}"
+          echo "versión de la app: $V"
+
       - name: Publicar para descargar desde el celular
         uses: softprops/action-gh-release@v2
         with:
@@ -3089,6 +3187,8 @@ jobs:
           files: salida/*
           body: |
             APK de prueba, compilado automáticamente.
+
+            Versión de la app: ${{ env.VERSION_APP }}
 
             **Para instalar:** toca el archivo `.apk` de abajo. Si Android
             pregunta, permite instalar apps de origen desconocido desde el

@@ -835,10 +835,17 @@ object LecturaPax {
             l.ultTextos + " textos · " + l.ultPasos + " de 5 pasos de la barra" + reconocio + "."
     }
 
-    /** v505 · El Bluebird trae otra versión de Conv·AU. */
-    fun otraVersion(build: String): String =
-        "En el Bluebird está " + (build.trim().takeIf { it.isNotEmpty() }?.let { "la $it" } ?: "una versión anterior") +
-            " de Conv·AU: instálale el APK nuevo para que lea."
+    /**
+     * v505 · El Bluebird trae otra versión de Conv·AU. v535 · Desde la v535 la app se actualiza
+     * sola (ActualizarApp, sin notificaciones): a un Bluebird de la v535 o posterior basta con
+     * abrir Convenios y tocar «Actualizar» en Hoy; a uno anterior, el APK a mano.
+     */
+    fun otraVersion(build: String): String {
+        val numero = Regex("^v(\\d+)$").find(build.trim())?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        val como = if (numero >= 535) "abre Convenios en el Bluebird y toca «Actualizar» en Hoy" else "instálale el APK nuevo"
+        return "En el Bluebird está " + (build.trim().takeIf { it.isNotEmpty() }?.let { "la $it" } ?: "una versión anterior") +
+            " de Conv·AU: " + como + " para que lea."
+    }
 
     // ── v506 · Lo leído se guarda en el cliente (Gala.GUARDAR_LECTURA) ──
 

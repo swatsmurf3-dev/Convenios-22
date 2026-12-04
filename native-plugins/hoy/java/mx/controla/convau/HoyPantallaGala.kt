@@ -122,6 +122,8 @@ class HoyPantallaGala(private val act: HoySheet) {
     private val detalle = act.findViewById<TextView>(R.id.hygDetalle)
     /** v463 · «Entrar con tu contraseña», debajo del aviso sin sesión nativa. */
     private val sesionBoton = act.findViewById<TextView>(R.id.hygSesion)
+    /** v535 · «Versión nueva v535 lista · Actualizar» (ActualizarApp, Gala.ACTUALIZAR). */
+    private val actualizarBoton = act.findViewById<TextView>(R.id.hygActualizar)
 
     private val tarjeta = act.findViewById<FrameLayout>(R.id.hygTarjeta)
     private val brillo = act.findViewById<View>(R.id.hygBrillo)
@@ -221,6 +223,8 @@ class HoyPantallaGala(private val act: HoySheet) {
     private var animBrillo: ValueAnimator? = null
     private var animHalo: ValueAnimator? = null
     private val oyenteConexion: () -> Unit = { act.runOnUiThread { pintarConexion() } }
+    /** v535 · ActualizarApp avisa (en el hilo principal) que cambió lo de la versión nueva. */
+    private val oyenteActualizar: () -> Unit = { pintarActualizar() }
 
     /** v462 · Cuántos clientes enseña la pestaña abierta de la zona (Gala.ZONA_EN_PARTES). */
     private var zonaMostrados = topeZona
@@ -364,6 +368,14 @@ class HoyPantallaGala(private val act: HoySheet) {
         sesionBoton.setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
             abrirSesion()
+        }
+
+        // v535 · El renglón de la versión nueva: al tocarlo, Android la instala encima.
+        actualizarBoton.background = GalaPiezas.vidrio(ctx, 26f, Gala.tono(ctx, 0x0BFFFFFF), Gala.tono(ctx, 0x2EFFFFFF))
+        actualizarBoton.setTextColor(cOro)
+        actualizarBoton.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            ActualizarApp.tocar(act)
         }
 
         // v462 · Si Hoy enseña que falta la cartera nativa, se rearma solo en
@@ -595,6 +607,30 @@ class HoyPantallaGala(private val act: HoySheet) {
         pintarCabecera()
         iniciarBrillo()
         repintarMarcas()
+        // v535 · Al abrir y al volver (como mucho cada 30 min): ¿hay versión nueva?
+        ActualizarApp.alCambiar = oyenteActualizar
+        pintarActualizar()
+        ActualizarApp.revisar(act)
+    }
+
+    /**
+     * v535 · El renglón de la versión nueva (Actualizacion.renglon): solo si hay una.
+     * Mientras baja o instala se ve, pero no se toca.
+     */
+    private fun pintarActualizar() {
+        if (destruida) return
+        val e = ActualizarApp.estado
+        val texto = if (Gala.ACTUALIZAR) Actualizacion.renglon(e) else null
+        if (texto == null) {
+            actualizarBoton.visibility = View.GONE
+            return
+        }
+        actualizarBoton.text = texto
+        actualizarBoton.contentDescription = texto
+        val tocable = Actualizacion.tocable(e)
+        actualizarBoton.isEnabled = tocable
+        actualizarBoton.alpha = if (tocable) 1f else 0.7f
+        actualizarBoton.visibility = View.VISIBLE
     }
 
     /**
@@ -622,6 +658,7 @@ class HoyPantallaGala(private val act: HoySheet) {
         mapaRuta.alPausar()
         alFrente = false
         if (FirebaseNativeBridge.alCambiarConexion === oyenteConexion) FirebaseNativeBridge.alCambiarConexion = null
+        if (ActualizarApp.alCambiar === oyenteActualizar) ActualizarApp.alCambiar = null
         pararBrillo()
         pararHalo()
     }
@@ -724,6 +761,7 @@ class HoyPantallaGala(private val act: HoySheet) {
             ClientesGala.miles(d.anilloHechos) + " " + d.anillo.lowercase()
         pintarRenglones(d)
         pintarEscribir(d)
+        pintarActualizar()
 
         // Ruta solo si llegó ruta del banco; con su número.
         atajoRuta.visibility = if (d.paradas.isEmpty()) View.GONE else View.VISIBLE

@@ -3295,3 +3295,41 @@ pagos» en lugar de «El mejor plan para (cliente)», y el nombre se buscaba sol
 los dos encabezados (`esEncabezadoDelPlan`). Para quién es, solo del verde, así que el gris no da el aviso de otro
 cliente. La clave del gris lleva lo que dice su encabezado (`plan_regularizacion_especial_diferir_el_atras`) para no
 pisar a un verde con el mismo nombre. `LecturaPaxTest.leeElPlanDeEncabezadoGris`, con las cifras de la foto.
+
+## 60. v535 · La app se actualiza sola (`Gala.ACTUALIZAR`)
+
+Angel (4-dic): «que la misma aplicación se actualice cuando haya una nueva versión sin tener que estar descargando y
+descargando el APK»; «hazlo, pero sin que la app mande notificación».
+
+- **El CI** le pone a cada APK su número: `versionCode` = la corrida (la misma del tag `vN` del release) y
+  `versionName` = la versión de la app (la de `CACHE` en `www/sw.js`). Hasta la v534 todos salían con versionCode 1.
+  El release lleva «Versión de la app: v535». Declara `REQUEST_INSTALL_PACKAGES` y
+  `UPDATE_PACKAGES_WITHOUT_USER_ACTION` (paso «Declarar el permiso de instalar la versión nueva»).
+- **El servidor:** la función `app-version` de Firebase (`firebase/funciones/actualizacion.mjs`, solo de Firebase).
+  Verifica el token de la sesión del gestor contra su proyecto (la lista es la de `FirebaseNativeBridge.CONFIGS`),
+  lee el último release del repo privado con `CONVAU_GITHUB_LECTURA` (token de GitHub de solo lectura, en los
+  secretos del repo; nunca en el APK) y contesta el build, la versión, el tamaño, la huella SHA-256 del `.sha256.txt`
+  y el enlace firmado del APK, que vence en minutos. La descarga sale directo de GitHub.
+- **La app** (`ActualizarApp`, gala; lo que se decide en `Actualizacion`, nucleo): al abrir Hoy y al volver (como
+  mucho cada 30 min; 5 min tras un fallo) pregunta. Si hay una más nueva, la baja a `filesDir/actualizacion`
+  calculando la huella. Hoy enseña un renglón: «Versión nueva v535 · bajando 45%» y luego «Versión nueva v535 lista ·
+  Actualizar». Al tocarlo: si Android todavía no deja instalar a Convenios, abre «Permitir de esta fuente» y al
+  volver sigue sola. Si ya deja, escribe el APK en una sesión de `PackageInstaller` (comprobando la huella otra vez)
+  y Android lo pone encima. La primera vez Android pregunta; en Android 12 o más puede dejar de preguntar.
+  **Ninguna notificación:** solo el renglón de Hoy. Los fallos de la descarga o de la instalación salen en el renglón
+  con su dato («No se pudo bajar v535 (HTTP 403) · Tocar para reintentar»). Los de la revisión no estorban en Hoy:
+  van al diagnóstico (Ajustes → Permisos, «Actualización de la app»).
+- **El Bluebird:** el renglón sale al abrir Convenios ahí. Cuando el lector del Bluebird es de otra versión y ya es
+  de la v535 o posterior, la ficha dice «abre Convenios en el Bluebird y toca «Actualizar» en Hoy».
+
+**Una vez a mano:** la v535 se instala con el APK, en el celular y en el Bluebird. De ahí en adelante, con el renglón.
+
+**Interruptor:** `Gala.ACTUALIZAR` en false = como en la v534: no pregunta ni baja nada y Hoy no enseña el renglón.
+
+**Cómo se comprueba:** `ActualizacionTest` (7 pruebas): leer la respuesta y sus errores, nueva solo si el APK es mayor,
+cuándo volver a preguntar, el renglón en cada estado, lo que dice el instalador (cancelar no es fallo) y la huella.
+`herramientas/actualizacion.mjs` (CI, con prueba negativa): la función con un GitHub y una sesión de mentiras (sin
+sesión, proyecto ajeno, sin llave, token vencido, release sin APK o sin huella, todo bien; la llave nunca sale de
+api.github.com ni va en la respuesta), las listas de proyectos iguales a las de Kotlin e `index.html`, la marca del
+release y el nombre de la función en Kotlin. `compilar-local.py` completo. Lo que solo se ve en los equipos: pasar
+de la v535 a la siguiente.
