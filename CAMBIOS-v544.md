@@ -119,13 +119,13 @@ dato de clientes):
   `calientes.py`, en verde (los avisos de `calientes.py` ya estaban y ninguno es de estos archivos);
 - `node --check` de `www/ia-mensajes.js` y `www/sw.js`.
 
-**`herramientas/compilar-local.py`:** todo en verde en 7.4 min.
+**`herramientas/compilar-local.py`:** todo en verde en 7.2 min, sobre lo que va en el commit.
 - Pasan las 781 pruebas de Kotlin en `testReleaseUnitTest`, sin fallas: las 778 de antes y 3 nuevas.
 - En el APK, `aapt2` confirma `versionName='v544'` sin `application-debuggable`.
 - `apksigner` da la misma huella SHA-256 que la v543 (`db692ae7…3b108`).
-- Esa vuelta copió los archivos antes de dos cambios: dos números de `PaxBluebirdTest` que salían de la grabación (ahora
-  son inventados) y un comentario de `RevisionCampanas`. Con esos cambios, las 780 pruebas de nucleo pasan sin fallas.
-  La vuelta sobre lo que va en el commit: PENDIENTE.
+- Una primera vuelta, también en verde (7.4 min), copió los archivos antes de dos cambios: dos números de
+  `PaxBluebirdTest` que salían de la grabación (ahora son inventados) y un comentario de `RevisionCampanas`. Se repitió
+  sobre el commit.
 
 **Lo que no se pudo probar aquí:**
 - El Bluebird con la PAX de verdad.
