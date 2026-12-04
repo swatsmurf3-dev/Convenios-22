@@ -284,6 +284,18 @@ Al abrir un cliente, en vez del pago sugerido pueden salir otras dos pantallas:
    - Los nombres van sin acentos. De 18 clientes con lista, 16 tenían «Regularizacion Especial» y
      «Liquidacion Especial»; 1, solo «Liquidacion Especial»; y 1, «Regularizacion Legendaria» y
      «Liquidacion Legendaria». «Leer de la PAX» no depende del nombre del plan.
+   - **El orden cambia según el cliente** (Angel, 4-dic: «a veces intercalan posiciones»): primero
+     va el que la PAX marca «El mejor plan», y a veces es la liquidación. En el archivo de las 14:20,
+     de 22 clientes con lista, con 12 iba primero la regularización y con 10 la liquidación. No se vio
+     que cambiara con el mismo cliente (17 se abrieron más de una vez). Salieron también
+     «Liquidacion Inmediata» y «Regularizacion inmediata».
+     - Por eso la revisión escoge el plan por su nombre, nunca por su lugar
+       (`RecorridoPax.planAElegir`: el primero que empieza con «Regularizacion»; si no hay, el que
+       haya). A las 14:15 tocó «Regularizacion inmediata», que estaba segunda.
+     - La lista de campañas tampoco depende del lugar (`CampanasZona`): con solo la liquidación,
+       dice «Solo liquidación».
+     - A mano, algunas veces también se abrió la liquidación después de la regularización. La
+       revisión lee solo la regularización.
    - «Continuar».
 5. **«Planes de pago», el atraso**:
    - «Explica el problema del atraso» (`#tvExplicaProblema`);

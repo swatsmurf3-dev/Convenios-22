@@ -58,6 +58,13 @@ Esta versión corrige las dos. La lista de lo que el Bluebird puede tocar no cam
   - con otros 2, al cuarto o quinto intento salió «no pertenece a tu portafolio».
 - La revisión ya vuelve a intentar a esos clientes al final de la vuelta. Queda «por confirmar» en
   `herramientas/app-del-banco.md`.
+- **El orden de los planes cambia según el cliente** (preguntaste si lo había visto):
+  - primero va el que la PAX marca «El mejor plan»;
+  - de 22 clientes con lista, con 12 iba primero la regularización y con 10 la liquidación;
+  - no vi que cambiara con el mismo cliente (17 se abrieron más de una vez).
+  La revisión no depende del lugar: escoge el plan que empieza con «Regularizacion», esté donde esté. A las 14:15
+  tocó «Regularizacion inmediata», que estaba segunda. Si no hay regularización, toma el que haya, y la lista dice
+  «Solo liquidación».
 
 ## Interruptor
 
@@ -154,6 +161,6 @@ Con la v544 en los dos equipos, y mirando el Bluebird:
 | `native-plugins/lector/java/…/LectorBanco.kt` | «Mandar a la PAX» escribe con `CajaPax` |
 | `native-plugins/gala/java/…/Gala.kt` | El comentario de `REVISAR_CAMPANAS`: necesita el lector v544 |
 | `PLAN-GALA.md` | §67: las dos fallas de la primera prueba y su corrección |
-| `herramientas/app-del-banco.md` | El archivo de las 14:20, los guiones de la caja, los botones «editables», el aviso de «no puedes recibir abonos» y la primera vuelta |
+| `herramientas/app-del-banco.md` | El archivo de las 14:20, los guiones de la caja, los botones «editables», el aviso de «no puedes recibir abonos», el orden de los planes y la primera vuelta |
 | `MAPA-DE-LA-APP.md` | `CajaPax`, lo de la v544 en la revisión y `PaxBluebirdTest` |
 | `www/ia-mensajes.js` · `www/sw.js` | `BUILD_IA` y `CACHE` a v544 |
