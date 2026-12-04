@@ -58,6 +58,21 @@ class ActualizacionTest {
         assertTrue(Actualizacion.tocaRevisar(t0 + 99 * 60_000L, t0, false, Actualizacion.Estado.Lista(v535)))
     }
 
+    /** v540 · Angel: «que revise cada que reinicio la app». Abrirla otra vez no espera los 30 min. */
+    @Test fun alAbrirLaAppOtraVezPreguntaEnEseMomento() {
+        val n = Actualizacion.Estado.Nada
+        val t0 = 1_000_000_000L
+        // Revisada hace un minuto (el proceso siguió vivo): al volver del fondo espera, al abrir la app no.
+        assertFalse(Actualizacion.tocaRevisar(t0 + 60_000L, t0, false, n))
+        assertTrue(Actualizacion.tocaRevisar(t0 + 60_000L, t0, false, n, abrioLaApp = true))
+        assertTrue(Actualizacion.tocaRevisar(t0 + 60_000L, t0, true, n, abrioLaApp = true))           // tampoco los 5 min del fallo
+        assertTrue(Actualizacion.tocaRevisar(t0, t0, false, Actualizacion.Estado.Lista(v535), abrioLaApp = true))
+        assertTrue(Actualizacion.tocaRevisar(t0, t0, false, Actualizacion.Estado.Fallo(v535, "bajar", "HTTP 403"), abrioLaApp = true))
+        // A media descarga o instalación, tampoco al abrir.
+        assertFalse(Actualizacion.tocaRevisar(t0 + 60_000L, t0, false, Actualizacion.Estado.Bajando(v535, 10), abrioLaApp = true))
+        assertFalse(Actualizacion.tocaRevisar(t0 + 60_000L, t0, false, Actualizacion.Estado.Instalando(v535), abrioLaApp = true))
+    }
+
     @Test fun elRenglonDeHoy() {
         assertNull(Actualizacion.renglon(Actualizacion.Estado.Nada))
         assertEquals("Versión nueva v535 · bajando 0%", Actualizacion.renglon(Actualizacion.Estado.Bajando(v535, 0)))

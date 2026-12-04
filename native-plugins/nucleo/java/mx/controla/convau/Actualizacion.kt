@@ -26,7 +26,10 @@ object Actualizacion {
     /** La función de Firebase (ServidorFunciones.SITIO_FIREBASE + "/" + FUNCION). */
     const val FUNCION = "app-version"
 
-    /** Al volver a Hoy se pregunta como mucho cada 30 min… */
+    /**
+     * Al volver a Hoy se pregunta como mucho cada 30 min… (v540: al abrir la app otra vez se
+     * pregunta en ese momento, sin esperarlos: tocaRevisar con `abrioLaApp`).
+     */
     const val REVISAR_CADA_MS = 30 * 60_000L
 
     /** …y tras una revisión fallida, a los 5 min. */
@@ -91,12 +94,18 @@ object Actualizacion {
     /** Cómo se nombra: «v535», o «APK 243» si el release no trae la versión de la app. */
     fun nombre(v: Version): String = v.version.ifBlank { "APK " + v.build }
 
-    /** ¿Toca preguntar otra vez? Nunca a media descarga o instalación. */
-    fun tocaRevisar(ahora: Long, ultima: Long, ultimaFallo: Boolean, estado: Estado): Boolean {
+    /**
+     * ¿Toca preguntar otra vez? Nunca a media descarga o instalación. v540 · `abrioLaApp`: la app se
+     * abrió otra vez desde la última revisión (Angel: «que revise cada que reinicio la app»). Entonces
+     * toca sin esperar los 30 min, aunque el proceso siguiera vivo: en el Bluebird el lector del banco
+     * lo mantiene vivo y cerrar la app no ponía el reloj en cero.
+     */
+    fun tocaRevisar(ahora: Long, ultima: Long, ultimaFallo: Boolean, estado: Estado, abrioLaApp: Boolean = false): Boolean {
         when (estado) {
             is Estado.Bajando, is Estado.Instalando -> return false
             is Estado.Nada, is Estado.Lista, is Estado.Permiso, is Estado.Fallo -> {}
         }
+        if (abrioLaApp) return true
         if (ultima <= 0L || ahora < ultima) return true
         return ahora - ultima >= (if (ultimaFallo) REINTENTAR_ERROR_MS else REVISAR_CADA_MS)
     }

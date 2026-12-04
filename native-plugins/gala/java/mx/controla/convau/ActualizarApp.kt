@@ -34,6 +34,10 @@ import java.util.concurrent.Executors
  *   1. revisar   Hoy la llama al abrir y al volver (como mucho cada 30 min,
  *                Actualizacion.tocaRevisar). Pide a app-version de Firebase el
  *                último APK con el token de la sesión nativa del gestor.
+ *                v540 · Al abrir la app otra vez (MainActivity nueva: lo avisa
+ *                ArranqueNativo.alCrearMain con alAbrirLaApp) pregunta sin
+ *                esperar los 30 min, aunque el proceso siguiera vivo
+ *                (Gala.REVISAR_AL_ABRIR).
  *   2. bajar     Si es más nuevo que el instalado (versionCode = corrida del CI),
  *                lo baja en su hilo a filesDir/actualizacion, calculando la
  *                huella SHA-256 mientras baja. Si no es la publicada, no se usa.
@@ -67,6 +71,12 @@ object ActualizarApp {
 
     @Volatile private var ultimaMs = 0L
     @Volatile private var ultimaFallo = false
+    /**
+     * v540 · La app se abrió otra vez y todavía no se pregunta (el proceso que nace cuenta como
+     * abrirla). Se apaga con una respuesta o con un fallo que cuenta: si la sesión todavía no está
+     * lista, sigue prendido para la siguiente vez que se vea Hoy.
+     */
+    @Volatile private var abrioLaApp = true
     @Volatile private var ultima = ""
     @Volatile private var revisandoDesde = 0L
     /** Cuándo se le pasó el APK al instalador (elapsedRealtime). */
@@ -114,6 +124,14 @@ object ActualizarApp {
 
     private fun hora(ms: Long): String = SimpleDateFormat("HH:mm", Locale.US).format(Date(ms))
 
+    /**
+     * v540 · ArranqueNativo, al nacer una MainActivity (abrir la app otra vez; la recreada por
+     * configuración no cuenta): la siguiente revisión de Hoy no espera los 30 min.
+     */
+    fun alAbrirLaApp() {
+        abrioLaApp = true
+    }
+
     // ── 1. Revisar ──────────────────────────────────────────────────
 
     /** Hoy, al abrir y al volver. `forzar` = sin esperar los 30 min (el gestor tocó reintentar). */
@@ -138,7 +156,8 @@ object ActualizarApp {
                 return
             }
             if (revisandoDesde != 0L && ahora - revisandoDesde < REVISION_COLGADA_MS) return
-            if (!forzar && !Actualizacion.tocaRevisar(System.currentTimeMillis(), ultimaMs, ultimaFallo, e)) return
+            val alAbrir = Gala.REVISAR_AL_ABRIR && abrioLaApp
+            if (!forzar && !Actualizacion.tocaRevisar(System.currentTimeMillis(), ultimaMs, ultimaFallo, e, alAbrir)) return
             revisandoDesde = ahora
             FirebaseNativeBridge.tokenDeSesion { token, porque ->
                 if (token == null) {
@@ -160,6 +179,7 @@ object ActualizarApp {
         if (contar) {
             ultimaMs = ahora
             ultimaFallo = true
+            abrioLaApp = false
         }
         revisandoDesde = 0L
         ultima = "revisada " + hora(ahora) + " · no se pudo: " + porque
@@ -209,6 +229,7 @@ object ActualizarApp {
         val ahora = System.currentTimeMillis()
         ultimaMs = ahora
         ultimaFallo = false
+        abrioLaApp = false
         revisandoDesde = 0L
         if (!Actualizacion.hayNueva(instalado, v)) {
             ultima = "revisada " + hora(ahora) + " · al día (la última es " + Actualizacion.nombre(v) + " · APK " + v.build + ")"

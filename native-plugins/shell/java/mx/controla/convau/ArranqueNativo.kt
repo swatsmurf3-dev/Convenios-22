@@ -207,6 +207,12 @@ object ArranqueNativo {
      */
     fun alCrearMain(act: Activity) {
         mainNacio = true
+        // v540 · Una MainActivity nueva es abrir la app otra vez, aunque el proceso siguiera vivo (en
+        // el Bluebird lo mantiene el lector del banco): Hoy pregunta si hay versión nueva sin esperar
+        // los 30 min. La recreada por configuración (mainRelanzada) es la misma apertura.
+        if (!mainRelanzada) {
+            try { ActualizarApp.alAbrirLaApp() } catch (e: Throwable) { Traza.anota("arranque.actualizar", e) }
+        }
         if (REABRIR_AL_VOLVER) {
             if (mainRelanzada) {
                 // v425: la misma MainActivity recreada por configuración

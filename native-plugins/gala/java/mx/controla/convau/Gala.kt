@@ -660,6 +660,15 @@ object Gala {
     const val GRABAR_PAX = true
 
     /**
+     * v540 · «Compartir» deja una copia de los archivos en Descargas › Convenios (Android 10 en
+     * adelante, sin pedir permiso) y comparte esa copia: cualquier app la abre y un explorador de
+     * archivos encuentra dónde quedó. Cada «Compartir» reemplaza la copia anterior. Un aviso sobre
+     * el menú dice dónde quedó. false = como en la v539: se comparte desde la caché de la app y no
+     * queda copia (el tipo del archivo corregido en el menú se queda igual).
+     */
+    const val COPIA_DESCARGAS = true
+
+    /**
      * v535 · La app se actualiza sola (ActualizarApp, Actualizacion). Al abrir Hoy (y al volver,
      * como mucho cada 30 min) pregunta a app-version de Firebase por el último APK; si es más
      * nuevo, lo baja, comprueba su huella y Hoy enseña «Versión nueva v535 lista · Actualizar».
@@ -667,6 +676,14 @@ object Gala {
      * v534: la app no pregunta ni baja nada y Hoy no enseña el renglón.
      */
     const val ACTUALIZAR = true
+
+    /**
+     * v540 · Abrir la app otra vez pregunta si hay versión nueva en ese momento (Angel: «que revise
+     * cada que reinicio la app»). En el Bluebird el lector del banco mantiene vivo el proceso: cerrar
+     * la app y abrirla no ponía en cero el reloj de los 30 min, y la versión nueva tardaba en salir.
+     * Al volver del fondo sigue el tope de 30 min. false = como en la v539: siempre los 30 min.
+     */
+    const val REVISAR_AL_ABRIR = true
 
     /**
      * v509 · Los clientes con las cifras al día en oro: el renglón teñido con su

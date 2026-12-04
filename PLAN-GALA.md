@@ -3499,3 +3499,30 @@ Angel (4-dic, con la v538 recién instalada en el Bluebird): «han pasado varios
 **Interruptor:** el mismo `Gala.GRABAR_PAX`. **Cómo se comprueba:** `GrabadoraPaxTest` (23 pruebas; la nueva: sin app
 recordada se graba la del banco desde la primera pantalla y la fila de recién prendido dice «listo para grabar») y
 `compilar-local.py` completo.
+
+## 65. v540 · «Compartir» con copia en Descargas y la versión nueva al abrir la app (`Gala.COPIA_DESCARGAS`, `Gala.REVISAR_AL_ABRIR`)
+
+Angel (4-dic), con la fila «Lo que grabó el Bluebird» ya con su botón: MT Manager ofrecía «localizar su ubicación» y no
+hacía nada, WhatsApp se abría y se quedaba cargando, y «Compartir con Claude» daba error. Y después: «añade la revisión
+de las actualizaciones, que revise cada que reinicio la app».
+
+- **El tipo del archivo:** el menú de compartir anunciaba el archivo como `text/plain` en el intent y como
+  `text/uri-list` en el ClipData (`ClipData.newRawUri`). El ClipData ahora lleva el mismo `text/plain`. No se sabe si eso
+  era lo que trababa a WhatsApp y a Claude: por eso va también la copia.
+- **La copia en Descargas › Convenios** (`Gala.COPIA_DESCARGAS`): los .txt se copian con MediaStore (Android 10 en
+  adelante, sin permiso; antes se borra la copia anterior, y Android solo deja borrar las de la app) y el menú comparte
+  esa copia. Así una app que no abre el archivo desde el menú lo adjunta desde la carpeta, y un explorador como MT
+  Manager encuentra dónde quedó (con la Uri de la caché no podía: la caché de la app es privada). Si con la copia el menú
+  no abre, va la de la caché. Un aviso flotante sobre el menú dice «Quedó una copia en Descargas › Convenios
+  (N archivos).» o por qué no quedó (en qué paso y el dato).
+- **La versión nueva al abrir la app** (`Gala.REVISAR_AL_ABRIR`): Hoy preguntaba como mucho cada 30 min con un reloj en
+  memoria. En el Bluebird el lector del banco mantiene vivo el proceso: cerrar la app y abrirla no lo ponía en cero, y la
+  versión nueva tardaba hasta media hora en salir. Ahora, al nacer una MainActivity (abrir la app otra vez; la recreada
+  por configuración no cuenta), `ArranqueNativo.alCrearMain` avisa a `ActualizarApp.alAbrirLaApp` y la siguiente revisión
+  de Hoy no espera (`Actualizacion.tocaRevisar` con `abrioLaApp`). Nunca a media descarga ni instalación. Al volver del
+  fondo sigue el tope de 30 min.
+- `BUILD_LECTOR` se queda en v539: el lector no cambia.
+
+**Cómo se comprueba:** `GrabadoraPaxTest` (24 pruebas; la nueva: el aviso de la copia, que el nombre y el tipo casen, la
+carpeta y el prefijo con que se borra la anterior), `ActualizacionTest` (la nueva: al abrir la app otra vez pregunta
+aunque falten minutos, también tras un fallo, y nunca a media descarga o instalación) y `compilar-local.py` completo.

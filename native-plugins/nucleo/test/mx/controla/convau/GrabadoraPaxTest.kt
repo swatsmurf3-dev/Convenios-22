@@ -510,6 +510,29 @@ class GrabadoraPaxTest {
         assertEquals("No se pudo juntar lo grabado (leer los días): sin conexión.", GrabadoraPax.avisoNoSeJunto("leer los días", "sin conexión"))
     }
 
+    /** v540 · La copia en Descargas › Convenios: su aviso, y que su nombre y su tipo casen (si no, Android le cambia el nombre). */
+    @Test fun laCopiaEnDescargasDiceDondeQuedo() {
+        assertEquals("Quedó una copia en Descargas › Convenios (1 archivo).", GrabadoraPax.avisoCopia(1))
+        assertEquals("Quedó una copia en Descargas › Convenios (3 archivos).", GrabadoraPax.avisoCopia(3))
+        assertEquals(GrabadoraPax.avisoCopia(1), GrabadoraPax.avisoCopia(0))
+        // Desde Android 12 un aviso flotante enseña dos renglones: el de la copia cabe.
+        assertTrue(GrabadoraPax.avisoCopia(12).length <= 60)
+        assertEquals(
+            "No quedó copia en Descargas (escribir el 2): sin espacio.",
+            GrabadoraPax.avisoSinCopia("escribir el 2", "sin espacio")
+        )
+        assertEquals("No quedó copia en Descargas (sin paso): sin detalle.", GrabadoraPax.avisoSinCopia("", " "))
+        assertTrue(GrabadoraPax.AVISO_SIN_COPIA_ANDROID.isNotBlank())
+        val nombre = GrabadoraPax.nombreArchivo(1_796_430_600_000L, seisHoras, 1)
+        assertTrue(nombre.startsWith(GrabadoraPax.PREFIJO_ARCHIVO))
+        assertEquals("text/plain", GrabadoraPax.TIPO_ARCHIVO)
+        assertTrue(nombre.endsWith(".txt"))
+        // Es una sola carpeta dentro de Descargas, y el prefijo no trae comodines del LIKE con que se borra la anterior.
+        assertFalse(GrabadoraPax.CARPETA_DESCARGAS.contains('/'))
+        assertTrue(GrabadoraPax.CARPETA_DESCARGAS.isNotBlank())
+        assertFalse(GrabadoraPax.PREFIJO_ARCHIVO.contains('%') || GrabadoraPax.PREFIJO_ARCHIVO.contains('_'))
+    }
+
     @Test fun laFirmaEsLaFormaNoLosTextos() {
         assertEquals(GrabadoraPax.firma(ficha("JUAN PEREZ")), GrabadoraPax.firma(ficha("MARIA LOPEZ", arriba = 400)))
         val otra = ficha("JUAN PEREZ").toMutableList().also { it[3] = it[3].copy(tocable = false) }
