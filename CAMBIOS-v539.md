@@ -44,8 +44,10 @@ Nada más cambia: lo que se graba, lo que no (contraseñas, NIP y tarjetas salvo
   - una recordada gana;
   - la primera pantalla ya sale en la parte, con `pk` de la app del banco;
   - la fila de recién prendido dice «listo para grabar».
-- **`herramientas/compilar-local.py`:** pasan las 737 pruebas de Kotlin (736 antes más la nueva) en
-  `testReleaseUnitTest`, sin fallas.
+- **`herramientas/compilar-local.py`:** todo en verde en 5,6 min. Pasan las 737 pruebas de Kotlin (736 antes más la
+  nueva) en `testReleaseUnitTest`, sin fallas. En el APK:
+  - `aapt2` confirma `versionName='v539'` sin `application-debuggable` y con el `<queries>` de la app del banco;
+  - `apksigner` da la misma huella SHA-256 que la v538 (`db692ae7…3b108`).
 - **Los validadores sueltos:**
   - `balance-kotlin.py` sobre cada `.kt` que cambió;
   - `silencios.py`, `hilos.py`, `referencias-kotlin.py`, `referencias-xml.py`, `ciclo-de-vida.py`, `claves-prefs.py`,
