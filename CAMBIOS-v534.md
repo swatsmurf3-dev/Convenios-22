@@ -70,7 +70,8 @@ al final, todavía lo escribe.
   - a los 8 s: teclado si está listo; si no, seguir esperando, o rendirse con el interruptor apagado;
   - los tiempos van en orden (4 s < 8 s < 30 s < 60 s de vigencia);
   - los textos de la espera, con la hora del Bluebird (19:22, como en la foto) y sin ella; ninguno vacío.
-- **`herramientas/compilar-local.py`:** corre los mismos pasos que el CI, con el APK y todas las pruebas de Kotlin.
+- **`herramientas/compilar-local.py`:** los mismos pasos que el CI. Todo en verde: el APK compila y pasan las 693
+  pruebas de Kotlin sin fallas (690 antes, más las 3 nuevas de `PaxBluebird`).
 - **`balance-kotlin.py`** sobre los archivos tocados.
 
 Lo que solo se ve en los equipos: tocar «Mandar a la PAX» con el Bluebird recién despertado y comprobar que lo escribe a
