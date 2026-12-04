@@ -363,6 +363,45 @@ class LecturaPaxTest {
         assertEquals("12 semanas", LecturaPax.leerTextos(junto)!!.plan!!.plazo)
     }
 
+    // v534 · El mismo plan con el encabezado gris (foto de Angel del 3-dic): «Plan para diferir el atraso en
+    // pagos» en lugar de «El mejor plan para …». Con él salía «plan sin nombre».
+    private val planGris = listOf("Planes de pago") + pasos + listOf(
+        "Plan para diferir el atraso en pagos", "Regularizacion Especial", "Más tiempo para pagar",
+        "y con pagos semanales más pequeños", "Inicial", "$779", "Semanal", "$0", "Promoción", "$108",
+        "Plazo", "0 semanas", "Total a pagar con el plan", "$779", "Formalizar plan", "Calcular otra oferta",
+    )
+
+    @Test fun leeElPlanDeEncabezadoGris() {
+        val l = LecturaPax.leerTextos(planGris)!!
+        assertEquals(LecturaPax.Pantalla.PLAN, l.pantalla)
+        // No dice para quién es: sin «para», nunca el aviso de otro cliente.
+        assertEquals(LecturaPax.Plan("Regularizacion Especial", 779L, 0L, 779L, "0 semanas", null), l.plan)
+        assertEquals(listOf("Campaña · Regularizacion Especial", "Total $779 · Inicial $779 · 0 semanas"), LecturaPax.campana(l.plan!!, "YANETH BALDERAS"))
+        assertNull(LecturaPax.nombreCoincide(l.plan!!.para, "YANETH BALDERAS"))
+        // Su clave no pisa a un plan verde con el mismo nombre.
+        val verde = LecturaPax.leerTextos(plan.map { if (it == "Regularizacion Legendaria") "Regularizacion Especial" else it })!!
+        assertEquals("plan_regularizacion_especial", LecturaPax.clave(verde))
+        assertEquals("plan_regularizacion_especial_diferir_el_atras", LecturaPax.clave(l))
+        // Con cajas, igual que el verde: el nombre es el texto de debajo del encabezado.
+        val conCajas = listOf(
+            t("Planes de pago", 440, 335, 720, 380),
+            t("Prepárate", 215, 480, 330, 512), t("En ruta", 385, 475, 470, 505), t("Localiza", 535, 470, 630, 500),
+            t("Contacta", 685, 465, 795, 495), t("Cobra", 860, 460, 932, 492),
+            t("Plan para diferir el atraso en pagos", 372, 490, 1000, 530), t("Regularizacion Especial", 370, 540, 912, 595),
+            t("Más tiempo para pagar", 447, 670, 1050, 730),
+            t("Inicial", 327, 850, 415, 885), t("$779", 318, 905, 420, 950),
+            t("Semanal", 668, 862, 803, 897), t("$0", 709, 917, 760, 960),
+            t("Promoción", 1025, 872, 1193, 907), t("$108", 1056, 927, 1158, 970),
+            t("Plazo", 211, 1035, 305, 1070), t("0 semanas", 1077, 1058, 1265, 1095),
+            t("Total a pagar con el plan", 205, 1157, 720, 1203), t("$779", 1175, 1185, 1265, 1225),
+        )
+        for (orden in listOf(conCajas, conCajas.reversed())) {
+            assertEquals(LecturaPax.Plan("Regularizacion Especial", 779L, 0L, 779L, "0 semanas", null), LecturaPax.leer(orden)!!.plan)
+        }
+        // «Planes de pago» (el título) no es el encabezado del plan.
+        assertNull(LecturaPax.leerTextos(planGris.filter { it != "Plan para diferir el atraso en pagos" })!!.plan!!.nombre)
+    }
+
     private fun t(s: String, l: Int, a: Int, r: Int, b: Int) = LecturaPax.Texto(s, l, a, r, b)
 
     @Test fun conCajasNoImportaElOrden() {

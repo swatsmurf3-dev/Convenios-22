@@ -3288,3 +3288,10 @@ quita.
 desconectado; sin confirmar, solo si dice estar conectado), qué hacer a los 8 s (teclado, seguir o rendirse con el
 interruptor apagado), los tiempos en orden y por debajo de la vigencia, y los textos de la espera con la hora del
 Bluebird. `compilar-local.py` completo. En los equipos: tocar «Mandar a la PAX» con el Bluebird recién despertado.
+
+**Y el plan gris** (Angel, 3-dic, con fotos): el mismo «Regularizacion Especial» a veces sale con el encabezado gris,
+y la ficha decía «plan sin nombre». El lector no ve el color: lee el texto. El gris dice «Plan para diferir el atraso en
+pagos» en lugar de «El mejor plan para (cliente)», y el nombre se buscaba solo debajo de este. `LecturaPax` reconoce
+los dos encabezados (`esEncabezadoDelPlan`). Para quién es, solo del verde, así que el gris no da el aviso de otro
+cliente. La clave del gris lleva lo que dice su encabezado (`plan_regularizacion_especial_diferir_el_atras`) para no
+pisar a un verde con el mismo nombre. `LecturaPaxTest.leeElPlanDeEncabezadoGris`, con las cifras de la foto.

@@ -30,6 +30,8 @@ import kotlin.math.min
  *     saldo atrasado, moratorios, pago semanal y «Pago sugerido para hoy».
  *   · Planes de pago · «El mejor plan para …» (solo con campaña): el nombre del
  *     plan, inicial, semanal, promoción, plazo y «Total a pagar con el plan».
+ *     v534: el mismo plan con el encabezado gris dice «Plan para diferir el
+ *     atraso en pagos» en lugar de «El mejor plan para …» (fotos de Angel del 3-dic).
  *
  * CÓMO SE EMPAREJA CADA ETIQUETA CON SU CIFRA, sin depender del orden en que
  * Android entrega los textos: con las cajas de cada texto en pantalla (Texto),
@@ -88,7 +90,7 @@ object LecturaPax {
      * v506: el aviso «no tiene planes de pago» lo reconoce el lector. v508: escribe el número de
      * «Mandar a la PAX» (PaxBluebird.DESDE_VERSION). v533: pega el texto de «Pegar en la PAX»
      * (PegarPax.DESDE_VERSION). v534: reconecta Firebase al prenderse la pantalla
-     * (Gala.PAX_RECONECTAR).
+     * (Gala.PAX_RECONECTAR) y lee el nombre del plan de encabezado gris.
      */
     const val BUILD_LECTOR = "v534"
 
@@ -481,12 +483,22 @@ object LecturaPax {
     private val MEJOR_PLAN = Regex("^el mejor plan para\\s*", RegexOption.IGNORE_CASE)
 
     /**
-     * El nombre del plan y para quién es. El nombre es el texto justo debajo de
-     * «El mejor plan para …» (con cajas) o el que le sigue (sin cajas).
+     * v534 · El renglón de arriba del nombre en el encabezado gris: «Plan para diferir el atraso en
+     * pagos» (Angel, 3-dic: con él salía «plan sin nombre»). No dice para quién es.
+     */
+    private val PLAN_PARA = Regex("^plan para\\b")
+
+    /** El renglón de arriba del nombre: «El mejor plan para …» (verde) o «Plan para …» (gris, v534). */
+    private fun esEncabezadoDelPlan(n: String): Boolean = n.startsWith("el mejor plan para") || PLAN_PARA.containsMatchIn(n)
+
+    /**
+     * El nombre del plan y para quién es. El nombre es el texto justo debajo del
+     * encabezado (con cajas) o el que le sigue (sin cajas). Para quién, solo de
+     * «El mejor plan para …»: «Plan para diferir…» no trae nombre de cliente.
      */
     private fun nombreDelPlan(items: List<Item>): Pair<String?, String?> {
-        val h = items.firstOrNull { it.n.startsWith("el mejor plan para") } ?: return null to null
-        val para = h.x.t.replace(MEJOR_PLAN, "").trim().ifEmpty { null }
+        val h = items.firstOrNull { esEncabezadoDelPlan(it.n) } ?: return null to null
+        val para = if (h.n.startsWith("el mejor plan para")) h.x.t.replace(MEJOR_PLAN, "").trim().ifEmpty { null } else null
         fun vale(it: Item) = it !== h && it.n.isNotEmpty() && it.n !in PASOS_N && dinero(it.n) == null
         val nombre = if (h.x.conCaja) {
             val mitad = h.x.arriba + (h.x.abajo - h.x.arriba) / 2
@@ -498,11 +510,22 @@ object LecturaPax {
         return nombre to para
     }
 
-    /** Dónde se guarda en `lecturaPax/pantallas`: una por pantalla y una por plan. Sin . # $ [ ] / */
+    /**
+     * Dónde se guarda en `lecturaPax/pantallas`: una por pantalla y una por plan. Sin . # $ [ ] /
+     * v534: un plan de encabezado gris lleva además lo que dice ese encabezado («diferir el atraso en
+     * pagos»), para no pisar a uno verde con el mismo nombre.
+     */
     fun clave(l: Lectura): String {
         if (l.pantalla != Pantalla.PLAN) return l.pantalla.clave
-        val base = l.plan?.nombre?.let { normal(it) }?.takeIf { it.isNotEmpty() } ?: ("total " + (l.plan?.total ?: 0))
-        return "plan_" + base.replace(Regex("[^a-z0-9]+"), "_").trim('_').take(40).ifEmpty { "sin_nombre" }
+        val nombre = l.plan?.nombre?.let { normal(it) }?.takeIf { it.isNotEmpty() }
+        val gris = l.textos.map { normal(it) }.firstOrNull { PLAN_PARA.containsMatchIn(it) }
+            ?.replace(PLAN_PARA, "")?.trim()?.takeIf { it.isNotEmpty() }
+        val base = when {
+            nombre == null -> "total " + (l.plan?.total ?: 0)
+            gris != null -> "$nombre $gris"
+            else -> nombre
+        }
+        return "plan_" + base.replace(Regex("[^a-z0-9]+"), "_").trim('_').take(40).trim('_').ifEmpty { "sin_nombre" }
     }
 
     /** Para no subir dos veces lo mismo: la pantalla, sus cifras y su plan. */

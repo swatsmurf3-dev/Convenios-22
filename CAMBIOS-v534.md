@@ -1,4 +1,4 @@
-# v534 · «Mandar a la PAX» a la primera
+# v534 · «Mandar a la PAX» a la primera, y el plan gris con su nombre
 
 Angel (3-dic), con la foto de la ficha: «a veces sale esto [«El Bluebird no contestó. Revisa que tenga internet y el
 lector prendido en Accesibilidad.»] y no manda los datos, cuando la PAX está conectada a internet; debo mandar o volver
@@ -41,6 +41,22 @@ agrega su parte al despertar. La ficha avisa si el Bluebird sigue con la v533.
 
 «Pegar en la PAX» también mejora con el Bluebird nuevo. Su espera en el celular sigue siendo de 8 s.
 
+## El plan gris salía «plan sin nombre»
+
+Angel (3-dic), con fotos: cuando el plan «Regularizacion Especial» sale con el encabezado verde, el lector lo lee bien.
+Cuando sale en gris, la ficha dice «Campaña · plan sin nombre».
+
+**No es el color:** el lector no ve colores, lee el texto. El nombre del plan lo buscaba justo debajo de «El mejor plan
+para (cliente)», que es lo que dice el encabezado verde. El gris dice otra cosa: **«Plan para diferir el atraso en
+pagos»**. Sin ese renglón, no encontraba el nombre. Las cifras sí las leía bien ($779 · 0 semanas), porque no dependen
+del encabezado.
+
+**Ahora** reconoce los dos encabezados, y la ficha dice «Campaña · Regularizacion Especial» en los dos casos.
+- El gris no trae nombre de cliente, así que con él no sale el aviso «el plan dice otro nombre».
+- Si un cliente tiene uno verde y uno gris con el mismo nombre, se guardan aparte: uno no borra al otro.
+
+Esto también es del Bluebird: hay que instalarle el APK nuevo.
+
 ## Cómo va
 
 | Equipo | Cuándo | Qué hace |
@@ -70,6 +86,9 @@ al final, todavía lo escribe.
   - a los 8 s: teclado si está listo; si no, seguir esperando, o rendirse con el interruptor apagado;
   - los tiempos van en orden (4 s < 8 s < 30 s < 60 s de vigencia);
   - los textos de la espera, con la hora del Bluebird (19:22, como en la foto) y sin ella; ninguno vacío.
+- **`LecturaPaxTest`** (1 prueba nueva): el plan gris con lo de la foto ($779, $0, $108, 0 semanas, $779), sin cajas y
+  con cajas en cualquier orden. Lee «Regularizacion Especial» sin nombre de cliente, la ficha ya no dice «plan sin
+  nombre», su clave no pisa a la del verde y el título «Planes de pago» no se confunde con el encabezado.
 - **`herramientas/compilar-local.py`:** los mismos pasos que el CI. Todo en verde: el APK compila y pasan las 693
   pruebas de Kotlin sin fallas (690 antes, más las 3 nuevas de `PaxBluebird`).
 - **`balance-kotlin.py`** sobre los archivos tocados.
@@ -87,7 +106,8 @@ la primera.
 | `native-plugins/nativesheet/java/…/FichaPaxGala.kt` | Reconecta al tocar y a los 4 s, espera hasta 30 s sin el teclado y dice dónde se quedó |
 | `native-plugins/lector/java/…/LectorBanco.kt` | En el Bluebird: reconecta al prenderse la pantalla o desbloquearse, y con la pantalla en uso |
 | `native-plugins/lector/java/…/LecturaPaxNube.kt` | El pedido y el latido avisan cuando Firebase los confirma |
-| `native-plugins/nucleo/java/…/LecturaPax.kt` | `BUILD_LECTOR` a v534 (la ficha avisa si el Bluebird sigue con la anterior) |
+| `native-plugins/nucleo/java/…/LecturaPax.kt` | El nombre del plan también debajo de «Plan para …» (encabezado gris), sin «para»; su clave lleva lo que dice ese encabezado. `BUILD_LECTOR` a v534 (la ficha avisa si el Bluebird sigue con la anterior) |
+| `native-plugins/nucleo/test/…/LecturaPaxTest.kt` | La prueba del plan gris |
 | `native-plugins/gala/java/…/Gala.kt` | Interruptor `PAX_RECONECTAR` (false = como la v533) |
 | `PLAN-GALA.md` | §59 |
 | `MAPA-DE-LA-APP.md` | El nodo, el lector, el módulo y el interruptor |
