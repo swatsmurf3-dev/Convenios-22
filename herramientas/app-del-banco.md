@@ -57,8 +57,9 @@ Las pantallas van en el orden del día:
     respaldos» y «Borrar copia respaldo».
 
   «Enviar operaciones pendientes» funcionó desde ahí, sin entrar (6:45 y 7:33).
-- **La app vuelve a pedir la contraseña seguido:** 9 veces de 6:05 a 7:44. A veces no se tocó nada
-  antes. Puede ser al apagarse la pantalla del Bluebird, que la grabación no ve.
+- **La app vuelve a pedir la contraseña sola.** De 6:05 a 7:44 lo hizo 4 veces, al salir del
+  tablero o de la búsqueda, aparte de las 2 veces que se abrió desde el ícono. A veces no se tocó
+  nada antes. Puede ser al apagarse la pantalla del Bluebird, que la grabación no ve.
 
 ### Tablero · `views.nuevaexperiencia.dashboard.views.CCDashboardActivity`
 
