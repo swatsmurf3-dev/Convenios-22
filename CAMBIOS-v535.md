@@ -75,8 +75,10 @@ Android solo instala encima un APK firmado con la misma llave. Todos se firman c
   - Kotlin la llama con su nombre.
 - **El armado de Firebase** (`armar-firebase.mjs`, `npm install`): `index.js` exporta `app-version`. Con la librería
   real de Firebase, una sesión falsificada se rechaza (401).
-- **`herramientas/compilar-local.py`:** los mismos pasos que el CI (resultado abajo).
-- **`servidor-funciones.mjs`, `pasos-del-ci.py`, `balance-kotlin.py`** y el YAML de los dos workflows.
+- **`herramientas/compilar-local.py`:** los mismos pasos que el CI. Todo en verde: el APK compila y pasan las 701
+  pruebas de Kotlin sin fallas (694 antes, más las 7 de `ActualizacionTest`). `aapt` confirma en el APK
+  `versionName='v535'` y los dos permisos de instalar (en local la corrida es 0 y el versionCode queda en 1).
+- **`servidor-funciones.mjs`, `pasos-del-ci.py`, `balance-kotlin.py`, `silencios.py`** y el YAML de los dos workflows.
 
 Lo que solo se ve en los equipos: pasar de la v535 a la v536 desde el renglón.
 
