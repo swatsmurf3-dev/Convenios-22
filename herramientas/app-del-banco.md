@@ -230,10 +230,17 @@ clientes, sin cobrar ni formalizar nada.
 - Lo que el cliente paga con ella es la cifra de «Inicial», no la de «Promoción».
 
 Lo demás:
+- En las dos ofertas, «Inicial» era igual a «Total a pagar con el plan» y «Semanal» venía en $0.
 - «0 semanas» cuadra con que se paga en una sola vez. En los archivos del banco, el plan recién
   registrado sale sin plazo: `fiPlazo` 0 en `DetallePlanPago` (`archivos-del-banco.md`, «Campañas y
   ofertas»).
-- **Por confirmar:** qué es «Promoción».
+- En la de Regularización, «Promoción» era justo el pago sugerido menos «Inicial»: lo que se ahorra.
+  Así la toma «Leer de la PAX», que no la guarda desde la v503 (`LecturaPax`, CLAUDE.md §11). En la
+  de Liquidación no cuadró ni con el sugerido ni con el pago para liquidar.
+- «Leer de la PAX» espera las mismas etiquetas que salen en la grabación: «Pago sugerido», «Pago
+  requerido», «Pago para liquidar», «Explica el problema del atraso», «Pago sugerido para hoy» y,
+  en la oferta, «El mejor plan para», «Inicial», «Semanal», «Promoción», «Plazo» y «Total a pagar
+  con el plan».
 
 ### Menú · `androidx.drawerlayout.widget.DrawerLayout` (`#menuLateral`)
 
