@@ -179,6 +179,11 @@ class FichaPaxGala(
 
     private fun tocar() {
         if (mandando) return
+        // v543 · Mientras el Bluebird revisa campañas, otra lectura se llevaría lo que lee del que está revisando.
+        RevisionCampanasCelular.ocupada()?.let {
+            avisar(it, true)
+            return
+        }
         if (digitos.isEmpty()) {
             avisar(TecladoPax.SIN_NUMERO, true)
             return

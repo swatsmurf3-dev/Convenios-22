@@ -742,6 +742,21 @@ object Gala {
      */
     const val LISTA_CAMPANAS = true
 
+    /**
+     * v543 · El Bluebird revisa las campañas solo (RevisionCampanas, RecorridoPax): en la hoja
+     * «Campañas», «Revisar los 18 que faltan» manda al Bluebird un cliente a la vez (uno cada 30 s como
+     * mínimo); el lector lo busca por su número en la PAX, toca el resultado con su C.U. y abre Pago
+     * sugerido, Pago requerido, Pago de otra cantidad, los planes y la oferta, lee cada pantalla y
+     * regresa a «Búsqueda de clientes» con el «atrás» de Android. Solo toca lo de su lista
+     * (RecorridoPax.permitido): nunca cobra, formaliza ni escribe cantidades o la contraseña. Lo leído
+     * se guarda en el cliente como siempre (GuardarLectura); lo que no cabe, en el celular ese día
+     * (GalaEstado), para «No se pudo revisar». Mientras revisa, la ficha no empieza otra lectura.
+     * Necesita el lector v543 en el Bluebird (RecorridoPax.DESDE_VERSION) y LISTA_CAMPANAS.
+     * false = la hoja del paso 1, sin «Revisar»; el Bluebird contesta «La revisión está apagada en este
+     * APK» y no toca nada. PLAN-GALA §67.
+     */
+    const val REVISAR_CAMPANAS = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */

@@ -25,6 +25,10 @@ import com.google.firebase.database.ServerValue
  *                                  (PaxBluebird).
  *   lecturaPax/pegar · pegado      v533 · «Pegar en la PAX»: el texto que mandó el
  *                                  celular y la respuesta del lector (PegarPax).
+ *   lecturaPax/revisar · revisado  v543 · la revisión de campañas: el cliente que el
+ *                                  celular manda revisar {id, c, n, ms} y cómo
+ *                                  terminó su recorrido {id, fin, esp, paso, m, ms}
+ *                                  (RecorridoPax, RecorridoBluebird).
  *   lecturaPax/visto               v505 · lo último que el Bluebird vio de una
  *                                  pantalla con cifras que no reconoció (nunca las
  *                                  del domicilio o los teléfonos): {ms, pk, t (el
@@ -162,6 +166,53 @@ object LecturaPaxNube {
         }
     }
 
+    /**
+     * v543 · Le pide al Bluebird que revise a este cliente (RecorridoPax): en una sola escritura, la
+     * sesión de su lectura (lo que el Bluebird lea desde ahora es suyo) y el pedido. Devuelve el id
+     * del pedido, o null y por qué no se pudo pedir. `alLlegar` corre cuando Firebase lo confirma
+     * (null) o lo rechaza (el motivo).
+     */
+    fun pedirRevision(clienteId: String, digitos: String, alLlegar: (String?) -> Unit = {}): Pair<String?, String?> {
+        return try {
+            val id = java.util.UUID.randomUUID().toString().substring(0, 8)
+            val e = FirebaseNativeBridge.escribir(
+                "update",
+                LecturaPax.NODO,
+                mapOf(
+                    LecturaPax.SESION to mapOf("c" to clienteId, "ms" to ServerValue.TIMESTAMP),
+                    RecorridoPax.PEDIDO to conHora(RecorridoPax.aPedido(id, clienteId, digitos)),
+                ),
+            ) { error ->
+                if (error != null) Traza.anota("LecturaPaxNube.pedirRevision", error)
+                try { alLlegar(error) } catch (err: Throwable) { Traza.anota("LecturaPaxNube.pedirRevision", err) }
+            }
+            if (e.motivo == null) id to null else null to e.motivo
+        } catch (err: Throwable) {
+            Traza.anota("LecturaPaxNube.pedirRevision", err)
+            null to (err.javaClass.simpleName + ": " + (err.message ?: ""))
+        }
+    }
+
+    /** v543 · La respuesta del Bluebird a ese pedido de revisar, o null si todavía no llega. */
+    fun respuestaRevision(id: String): RecorridoPax.Respuesta? = try {
+        RecorridoPax.respuesta(lectura())?.takeIf { it.id == id }
+    } catch (err: Throwable) {
+        Traza.anota("LecturaPaxNube.respuestaRevision", err)
+        null
+    }
+
+    /** v543 · Quita el pedido de revisar (terminó la vuelta, «Detener» o sin respuesta): el Bluebird deja de tocar. */
+    fun quitarRevision() {
+        try {
+            val e = FirebaseNativeBridge.escribir("remove", LecturaPax.NODO + "/" + RecorridoPax.PEDIDO, null) { error ->
+                if (error != null) Traza.anota("LecturaPaxNube.quitarRevision", error)
+            }
+            if (e.motivo != null) Traza.anota("LecturaPaxNube.quitarRevision", e.motivo)
+        } catch (err: Throwable) {
+            Traza.anota("LecturaPaxNube.quitarRevision", err)
+        }
+    }
+
     // ── En el Bluebird ───────────────────────────────────────────────
 
     /**
@@ -231,6 +282,15 @@ object LecturaPaxNube {
             escribir(mapOf(PegarPax.RESPUESTA to conHora(PegarPax.aRespuesta(r))), "responderPegado")
         } catch (err: Throwable) {
             Traza.anota("LecturaPaxNube.responderPegado", err)
+        }
+    }
+
+    /** v543 · El Bluebird contesta cómo terminó el recorrido de un cliente. */
+    fun responderRevision(r: RecorridoPax.Respuesta) {
+        try {
+            escribir(mapOf(RecorridoPax.RESPUESTA to conHora(RecorridoPax.aRespuesta(r))), "responderRevision")
+        } catch (err: Throwable) {
+            Traza.anota("LecturaPaxNube.responderRevision", err)
         }
     }
 

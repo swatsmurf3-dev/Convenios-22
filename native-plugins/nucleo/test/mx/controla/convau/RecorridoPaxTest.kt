@@ -1,0 +1,559 @@
+package mx.controla.convau
+
+import mx.controla.convau.RecorridoPax.Accion
+import mx.controla.convau.RecorridoPax.Estado
+import mx.controla.convau.RecorridoPax.Fin
+import mx.controla.convau.RecorridoPax.Hacer
+import mx.controla.convau.RecorridoPax.Pantalla
+import mx.controla.convau.RecorridoPax.Vista
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * v543 · El recorrido del Bluebird (RecorridoPax). Las pantallas son las de la grabación del 4-dic
+ * (app del banco 5088): sus ids, sus textos fijos y su forma, escritos a mano. Los nombres, los C.U. y
+ * las cifras son inventados.
+ */
+class RecorridoPaxTest {
+
+    // ── Las pantallas, como las da Android (en preorden, con su profundidad) ──
+
+    private class Arbol {
+        val vs = ArrayList<Vista>()
+        private val pila = ArrayList<Int>()
+
+        fun n(
+            prof: Int, id: String, texto: String = "", tocable: Boolean = false, activo: Boolean = true,
+            editable: Boolean = false, contrasena: Boolean = false,
+        ): Arbol {
+            while (pila.size > prof) pila.removeAt(pila.size - 1)
+            val padre = if (prof == 0) -1 else pila[prof - 1]
+            vs.add(Vista(id, texto, padre, tocable, activo, editable, contrasena))
+            pila.add(vs.size - 1)
+            return this
+        }
+    }
+
+    private val digitos = "0101086240084952"
+    private val suCU = "CU: 1-1-8624-84952 "
+
+    private fun busqueda(resultados: List<Pair<String, String>> = emptyList(), caja: String = "Nombre o C.U."): List<Vista> {
+        val a = Arbol().n(0, "action_bar_root").n(1, "content").n(2, "clBusquedaContainer").n(3, "appBarBusqueda").n(4, "tbMain")
+            .n(5, "btnAtras", tocable = true).n(5, "tvMainTitle", "Búsqueda de clientes").n(5, "btnMenu")
+            .n(3, "tvBusqueda", caja, tocable = true, editable = true).n(3, "rvClientes")
+        for ((cu, nombre) in resultados) {
+            a.n(4, "cvInfoCliente", tocable = true).n(5, "civCliente").n(5, "tvNombreCliente", nombre).n(5, "tvCU", cu)
+                .n(5, "tvRFC", "XAXX010101").n(5, "ivDetalleVisita")
+        }
+        return a.vs
+    }
+
+    private fun consultando() = Arbol().n(0, "content").n(1, "parentPanel").n(2, "topPanel").n(3, "title_template")
+        .n(4, "alertTitle", "Atención").n(1, "customPanel").n(2, "custom").n(3, "body").n(4, "progress")
+        .n(4, "message", "Consultando información\nEspere un momento...").vs
+
+    private fun aviso(mensaje: String) = Arbol().n(0, "action_bar_root").n(1, "content").n(2, "parentPanel").n(3, "topPanel")
+        .n(4, "title_template").n(5, "alertTitle", "Atención").n(3, "contentPanel").n(4, "scrollView").n(5, "message", mensaje)
+        .n(3, "buttonPanel").n(4, "button1", "ACEPTAR", tocable = true).vs
+
+    private fun bloqueo() = aviso("Por el momento no puedes recibir abonos de este cliente")
+    private fun noSeEncontro() = aviso("No se encontro información con los datos porporcionados")
+
+    private fun noPortafolio() = Arbol().n(0, "content").n(1, "", tocable = true).n(2, "ivIcn").n(2, "tvTitle", "Atención")
+        .n(2, "tvMsg", "Lo sentimos! El cliente no pertenece a tu portafolio.").n(2, "clBotones")
+        .n(3, "btnNegative", "Cancelar", tocable = true).n(3, "btnPositive", "Reintentar", tocable = true).vs
+
+    private fun calculando() = Arbol().n(0, "content").n(1, "", tocable = true).n(2, "tvTitle", "Calculando la oferta")
+        .n(2, "tvMsg", "Espera un momento.").vs
+
+    private fun cabecera(titulo: String) = Arbol().n(0, "action_bar_root").n(1, "content").n(2, "clContent").n(3, "toolbar")
+        .n(4, "appbarMain").n(5, "tbMain").n(6, "ivAtras", tocable = true).n(6, "tvMainTitle", titulo)
+        .n(3, "fcHostContainer").n(4, "flContainer")
+
+    private fun sugerido() = cabecera("Pago sugerido").n(5, "", tocable = true).n(6, "includeSugerido", tocable = true)
+        .n(7, "llHeader").n(7, "tvTitle", "Pago sugerido").n(7, "tvMontoPago", "$1,000").n(7, "tvAtrasoTitle", "Atraso")
+        .n(7, "tvMoratoriosTitle", "Moratorios").n(7, "tvAtraso", "$900").n(7, "tvMoratorios", "$23")
+        .n(7, "buttonPagar", "Cobrar", tocable = true)
+        .n(6, "tvSiguienteOpcion", "Pago requerido\nCobra $971", tocable = true)
+        .n(6, "tvFinalizarCredito", "Pago para liquidar $12,345", tocable = true).vs
+
+    private fun requerido(titulo: String = "Pago requerido", tvTitle: String = "Pago requerido") = cabecera(titulo)
+        .n(5, "includePagoRequerido", tocable = true).n(6, "llHeader").n(6, "tvTitle", tvTitle).n(6, "tvMontoPago", "$971")
+        .n(6, "buttonPagar", "Cobrar", tocable = true).n(6, "tvSiguienteOpcion", "Ir a Pago de otra cantidad", tocable = true)
+        .n(6, "tvFinalizarCredito", "Pago para liquidar $12,345", tocable = true).vs
+
+    private fun conPlan() = requerido("Plan de pago", "Pago requerido plan")
+
+    private fun otraCantidad(planes: Int) = cabecera("Pago de otra cantidad").n(5, "", tocable = true).n(6, "clInstrucciones")
+        .n(7, "tvInstrucciones", "Escribe la cantidad que va a abonar el cliente.").n(6, "clOtraCantidad")
+        .n(7, "tvTipoCredito", "Celulares y computo").n(7, "etMontoAbono", "Monto del abono", tocable = true, editable = true)
+        .n(7, "btnContinuar", "Cobrar", tocable = true)
+        .n(6, "tvSiguienteOpcion", "Planes de pago $planes disponibles", tocable = true)
+        .n(6, "tvFinalizarCredito", "Pago para liquidar\nCobra $12,345", tocable = true).vs
+
+    private fun planes(vararg nombres: String, continuarActivo: Boolean = true): List<Vista> {
+        val a = cabecera("Planes de pago").n(5, "ivRibbon").n(5, "clInstrucciones").n(6, "tvOfrecerPlanes", "Es hora de ofrecer planes")
+            .n(5, "clOpciones").n(6, "tvPlanesCliente", "Planes para el cliente").n(6, "rvOpcionesPlanes")
+        nombres.forEachIndexed { i, nombre ->
+            a.n(7, "clOpcionPlan", tocable = true)
+            if (i == 0) a.n(8, "tvMejoprPlan", "El mejor plan")
+            a.n(8, "tvNombrePlan", nombre).n(8, "ivRibbon")
+        }
+        return a.n(5, "btnContinuar", "Continuar", tocable = true, activo = continuarActivo).vs
+    }
+
+    private fun atraso() = cabecera("Planes de pago").n(5, "", tocable = true).n(6, "ivSadSqueare")
+        .n(6, "tvExplicaProblema", "Explica el problema del atraso").n(6, "tvSaldoAtrasado", "Saldo atrasado")
+        .n(6, "tvSaldoAtrasadoTotal", "$900").n(6, "tvPagoNecesario", "Pago sugerido para hoy\n\n$1,000")
+        .n(5, "btnContinuar", "Continuar", tocable = true).vs
+
+    private fun oferta(inicial: String = "$700") = cabecera("Planes de pago").n(5, "flContentPlanes").n(6, "rvPlazos")
+        .n(7, "clInfoPlan", tocable = true).n(8, "tvMejorPLan", "El mejor plan para CLIENTE UNO").n(8, "tvNombrePlan", "Regularizacion Especial")
+        .n(8, "tvInicial", "Inicial").n(8, "tvSemanal", "Semanal").n(8, "tvPromocion", "Promoción")
+        .n(8, "tvInicialValor", inicial).n(8, "tvSemanalValor", "$0").n(8, "tvPromocionValor", "$300")
+        .n(8, "tvSemanasPlazo", "0 semanas").n(8, "tvTotalPlan", "$700")
+        .n(8, "btnFormalizar", "Formalizar plan", tocable = true).n(8, "tvCalcularOferta", "Calcular otra oferta", tocable = true)
+        .n(8, "btnSiguienteOpcion", "Siguiente opción", tocable = true)
+        .n(6, "clCalculadora").n(7, "tvHeaderCalculadora", "Calcular otra oferta")
+        .n(7, "etPagoInicial", "$700", tocable = true, editable = true).n(7, "btnCalcular", "Calcular", tocable = true).vs
+
+    private fun campanaEspecial() = cabecera("Campaña especial").n(5, "clContent").n(6, "clMensaje").n(7, "appCompatTextView35", "¡Tenemos algo para ti!")
+        .n(6, "clBeneficios").n(7, "tvNombrePlan", "Regularización especial").n(7, "tvInstruccionesBeneficios", "Ofrece al cliente la campaña.")
+        .n(6, "btnContinuar", "Conocer el descuento", tocable = true).n(6, "btnCancelar", "Ir a pago sugerido", tocable = true).vs
+
+    private fun tablero() = Arbol().n(0, "action_bar_root").n(1, "content").n(2, "drawerLayout").n(3, "constraintLayout15")
+        .n(4, "ivMenu", tocable = true).n(4, "tvTitle", "Menú principal").n(3, "btnContinuar", "Ver ruta", tocable = true).vs
+
+    private fun login() = Arbol().n(0, "action_bar_root").n(1, "content").n(2, "tvInicioSesion", "Inicio de sesión")
+        .n(2, "tvContrasena", "Contraseña").n(2, "etContrasena", "", tocable = true, editable = true, contrasena = true)
+        .n(2, "btnIniciarSesion", "Iniciar sesión", tocable = true).vs
+
+    private fun i(vs: List<Vista>, id: String, texto: String? = null): Int =
+        vs.indexOfFirst { it.id == id && (texto == null || it.texto == texto) }
+
+    // ── El reloj del recorrido ───────────────────────────────────────
+
+    private var t = 1_000_000L
+
+    private fun paso(e: Estado, vs: List<Vista>, ms: Long = RecorridoPax.TICK_MS, app: Boolean = true): Pair<Estado, Accion> {
+        t += ms
+        return RecorridoPax.decidir(e, vs, t, app)
+    }
+
+    /** La misma pantalla, cada TICK_MS, hasta que haya algo que hacer (o `max` vueltas). */
+    private fun hasta(e0: Estado, vs: List<Vista>, max: Int = 200, app: Boolean = true): Pair<Estado, Accion> {
+        var e = e0
+        repeat(max) {
+            val (e2, a) = paso(e, vs, app = app)
+            e = e2
+            if (a.hacer != Hacer.ESPERAR) return e2 to a
+        }
+        return e to Accion(Hacer.ESPERAR)
+    }
+
+    private fun tocar(a: Accion, vs: List<Vista>, id: String, leer: Boolean = false) {
+        assertEquals(Hacer.TOCAR, a.hacer)
+        assertEquals(id, vs[a.indice].id)
+        assertEquals(leer, a.leer)
+        assertTrue("permitido: $id", RecorridoPax.permitido(vs, a.indice, digitos))
+    }
+
+    // ── Las pruebas ──────────────────────────────────────────────────
+
+    @Test fun cadaPantallaSeReconoce() {
+        assertEquals(Pantalla.BUSQUEDA, RecorridoPax.pantalla(busqueda()))
+        assertEquals(Pantalla.BUSQUEDA, RecorridoPax.pantalla(busqueda(listOf(suCU to "CLIENTE UNO"), digitos)))
+        assertEquals(Pantalla.CONSULTANDO, RecorridoPax.pantalla(consultando()))
+        assertEquals(Pantalla.BLOQUEO, RecorridoPax.pantalla(bloqueo()))
+        assertEquals(Pantalla.NO_ENCONTRADO, RecorridoPax.pantalla(noSeEncontro()))
+        assertEquals(Pantalla.NO_PORTAFOLIO, RecorridoPax.pantalla(noPortafolio()))
+        assertEquals(Pantalla.CALCULANDO, RecorridoPax.pantalla(calculando()))
+        assertEquals(Pantalla.SUGERIDO, RecorridoPax.pantalla(sugerido()))
+        assertEquals(Pantalla.REQUERIDO, RecorridoPax.pantalla(requerido()))
+        assertEquals(Pantalla.CON_PLAN, RecorridoPax.pantalla(conPlan()))
+        assertEquals(Pantalla.OTRA_CANTIDAD, RecorridoPax.pantalla(otraCantidad(2)))
+        assertEquals(Pantalla.PLANES, RecorridoPax.pantalla(planes("Regularizacion Especial", "Liquidacion Especial")))
+        assertEquals(Pantalla.ATRASO, RecorridoPax.pantalla(atraso()))
+        assertEquals(Pantalla.OFERTA, RecorridoPax.pantalla(oferta()))
+        assertEquals(Pantalla.CAMPANA_ESPECIAL, RecorridoPax.pantalla(campanaEspecial()))
+        assertEquals(Pantalla.TABLERO, RecorridoPax.pantalla(tablero()))
+        assertEquals(Pantalla.CONTRASENA, RecorridoPax.pantalla(login()))
+        // Otro aviso con ACEPTAR (el de la ruta) no es ninguno de los dos.
+        assertEquals(Pantalla.OTRA, RecorridoPax.pantalla(aviso("Se actualizó correctamente el orden de visita.")))
+        assertEquals(Pantalla.OTRA, RecorridoPax.pantalla(emptyList()))
+        // Los nombres: de la lista de títulos conocidos, nunca un título cualquiera (puede ser un nombre).
+        assertEquals("Menú principal", RecorridoPax.nombre(tablero()))
+        assertEquals("una pantalla que no conozco", RecorridoPax.nombre(cabecera("CLIENTE UNO").vs))
+        assertEquals("tvCU", RecorridoPax.idCorto("com.bancoazteca.cobranzamovil:id/tvCU"))
+        assertEquals("", RecorridoPax.idCorto(null))
+    }
+
+    @Test fun elCUDeLosResultados() {
+        assertEquals(listOf(1L, 1L, 8624L, 84952L), RecorridoPax.partes(digitos))
+        assertEquals("1-1-8624-84952", RecorridoPax.comoEnLaPax("#01-01-08624-0084952"))
+        assertTrue(RecorridoPax.esSuCU(suCU, digitos))
+        // Con sus ceros, como en otras pantallas del banco, también.
+        assertTrue(RecorridoPax.esSuCU("01-01-08624-0084952", digitos))
+        // Otro folio, otra sucursal, otro canal: no.
+        assertFalse(RecorridoPax.esSuCU("CU: 1-1-8624-84953 ", digitos))
+        assertFalse(RecorridoPax.esSuCU("CU: 1-1-8625-84952 ", digitos))
+        assertFalse(RecorridoPax.esSuCU("CU: 1-15-8624-84952 ", digitos))
+        assertFalse(RecorridoPax.esSuCU("CU: 1-1-8624 ", digitos))
+        // Un número que no trae 16 dígitos no se puede comprobar: nunca coincide.
+        assertNull(RecorridoPax.partes("12345"))
+        assertFalse(RecorridoPax.esSuCU("CU: 1-2-3-45 ", "12345"))
+
+        val dos = busqueda(listOf("CU: 1-1-8624-84953 " to "CLIENTE DOS", suCU to "CLIENTE UNO"), digitos)
+        val suyas = RecorridoPax.suyas(dos, digitos)
+        assertEquals(1, suyas.size)
+        assertEquals("CLIENTE UNO", RecorridoPax.textoDe(dos, suyas[0]).split(" CU:")[0])
+        assertEquals(2, RecorridoPax.suyas(busqueda(listOf(suCU to "CLIENTE UNO", suCU to "CLIENTE UNO"), digitos), digitos).size)
+        assertTrue(RecorridoPax.suyas(busqueda(), digitos).isEmpty())
+    }
+
+    @Test fun soloSeTocaLoDeLaLista() {
+        val p = { vs: List<Vista>, id: String, texto: String? -> RecorridoPax.permitido(vs, i(vs, id, texto), digitos) }
+        val res = busqueda(listOf("CU: 1-1-8624-84953 " to "CLIENTE DOS", suCU to "CLIENTE UNO"), digitos)
+        val tarjetas = res.indices.filter { res[it].id == "cvInfoCliente" }
+        assertFalse(RecorridoPax.permitido(res, tarjetas[0], digitos))
+        assertTrue(RecorridoPax.permitido(res, tarjetas[1], digitos))
+        assertFalse("la caja no se toca: se escribe", p(res, "tvBusqueda", null))
+        assertFalse("nunca el atrás de la app", p(res, "btnAtras", null))
+        // Dos resultados con su C.U.: ninguno.
+        val dobles = busqueda(listOf(suCU to "CLIENTE UNO", suCU to "CLIENTE UNO"), digitos)
+        assertFalse(dobles.indices.any { dobles[it].id == "cvInfoCliente" && RecorridoPax.permitido(dobles, it, digitos) })
+
+        assertTrue(p(sugerido(), "tvSiguienteOpcion", null))
+        assertFalse("Cobrar en Pago sugerido", p(sugerido(), "buttonPagar", null))
+        assertFalse("Pago para liquidar", p(sugerido(), "tvFinalizarCredito", null))
+        assertTrue(p(requerido(), "tvSiguienteOpcion", null))
+        assertFalse("Cobrar en Pago requerido", p(requerido(), "buttonPagar", null))
+        assertFalse("con plan no se toca nada", p(conPlan(), "tvSiguienteOpcion", null))
+        assertTrue(p(otraCantidad(2), "tvSiguienteOpcion", null))
+        assertFalse("con 0 planes no se toca (ahí salió «no pertenece»)", p(otraCantidad(0), "tvSiguienteOpcion", null))
+        assertFalse("btnContinuar dice Cobrar en Pago de otra cantidad", p(otraCantidad(2), "btnContinuar", null))
+        assertFalse("ninguna cantidad", p(otraCantidad(2), "etMontoAbono", null))
+        val pl = planes("Liquidacion Especial", "Regularizacion Especial")
+        assertTrue(pl.indices.filter { pl[it].id == "clOpcionPlan" }.all { RecorridoPax.permitido(pl, it, digitos) })
+        assertTrue(p(pl, "btnContinuar", null))
+        assertTrue(p(atraso(), "btnContinuar", null))
+        val of = oferta()
+        assertFalse("Formalizar plan", p(of, "btnFormalizar", null))
+        assertFalse("Calcular otra oferta", p(of, "tvCalcularOferta", null))
+        assertFalse("Siguiente opción", p(of, "btnSiguienteOpcion", null))
+        assertFalse("la calculadora", p(of, "btnCalcular", null))
+        assertFalse("la oferta no se toca", of.indices.any { RecorridoPax.permitido(of, it, digitos) })
+        assertTrue(p(campanaEspecial(), "btnCancelar", null))
+        assertFalse("Conocer el descuento", p(campanaEspecial(), "btnContinuar", null))
+        assertTrue(p(bloqueo(), "button1", null))
+        assertTrue(p(noSeEncontro(), "button1", null))
+        assertFalse("ACEPTAR de otro aviso", p(aviso("Se actualizó correctamente el orden de visita."), "button1", null))
+        assertTrue(p(noPortafolio(), "btnNegative", null))
+        assertFalse("Reintentar", p(noPortafolio(), "btnPositive", null))
+        assertFalse("el tablero", tablero().indices.any { RecorridoPax.permitido(tablero(), it, digitos) })
+        assertFalse("la contraseña", login().indices.any { RecorridoPax.permitido(login(), it, digitos) })
+        assertFalse(RecorridoPax.permitido(sugerido(), -1, digitos))
+        assertFalse(RecorridoPax.permitido(sugerido(), 999, digitos))
+
+        // «Cobrar» nunca, aunque el id sea uno de la lista y la pantalla la de siempre.
+        val trampaPlanes = planes("Regularizacion Especial").map { if (it.id == "btnContinuar") it.copy(texto = "Cobrar") else it }
+        assertFalse(p(trampaPlanes, "btnContinuar", null))
+        val trampaSugerido = sugerido().map { if (it.id == "tvSiguienteOpcion") it.copy(texto = "Cobrar $971") else it }
+        assertFalse(p(trampaSugerido, "tvSiguienteOpcion", null))
+        val trampaAtraso = atraso().map { if (it.id == "btnContinuar") it.copy(texto = "Formalizar plan") else it }
+        assertFalse(p(trampaAtraso, "btnContinuar", null))
+        val trampaBloqueo = bloqueo().map { if (it.id == "button1") it.copy(texto = "Reintentar") else it }
+        assertFalse(p(trampaBloqueo, "button1", null))
+        // Lo que solo para PROHIBIDAS: un renglón permitido por su id que trae «Cobrar» o «Formalizar» adentro.
+        val planCobrar = Arbol().n(0, "x").n(1, "tvMainTitle", "Planes de pago").n(1, "clOpcionPlan", tocable = true)
+            .n(2, "tvNombrePlan", "Regularizacion Especial").n(2, "btnPagar", "Cobrar", tocable = true).vs
+        assertEquals(Pantalla.PLANES, RecorridoPax.pantalla(planCobrar))
+        assertFalse(p(planCobrar, "clOpcionPlan", null))
+        val tarjetaFormalizar = busqueda(listOf(suCU to "CLIENTE UNO"), digitos).toMutableList()
+        tarjetaFormalizar.add(Vista("btnFormalizar", "Formalizar plan", tarjetaFormalizar.indexOfFirst { it.id == "cvInfoCliente" }, tocable = true))
+        assertFalse(p(tarjetaFormalizar, "cvInfoCliente", null))
+    }
+
+    @Test fun quePlanEscoge() {
+        val a = planes("Liquidacion Especial", "Regularizacion Legendaria")
+        assertEquals("tvNombrePlan", a[a.indexOfFirst { it.texto == "Regularizacion Legendaria" }].id)
+        assertTrue(RecorridoPax.textoDe(a, RecorridoPax.planAElegir(a)).contains("Regularizacion Legendaria"))
+        val b = planes("Liquidacion Especial", "Pago en partes")
+        assertTrue(RecorridoPax.textoDe(b, RecorridoPax.planAElegir(b)).contains("Liquidacion Especial"))
+        assertEquals(-1, RecorridoPax.planAElegir(sugerido()))
+        assertEquals(2, RecorridoPax.planesDisponibles(otraCantidad(2)))
+        assertEquals(0, RecorridoPax.planesDisponibles(otraCantidad(0)))
+        assertNull(RecorridoPax.planesDisponibles(sugerido()))
+        assertTrue(RecorridoPax.ofertaCompleta(oferta()))
+        assertFalse(RecorridoPax.ofertaCompleta(oferta(inicial = "")))
+    }
+
+    /** Del número a la oferta y de regreso, como Angel el 4-dic. */
+    @Test fun elRecorridoCompleto() {
+        var e = RecorridoPax.empezar(digitos, t)
+        var a: Accion
+
+        val vacia = busqueda()
+        hasta(e, vacia).let { e = it.first; a = it.second }
+        assertEquals(Hacer.ESCRIBIR, a.hacer)
+        assertEquals("tvBusqueda", vacia[a.indice].id)
+
+        hasta(e, consultando(), max = 4).let { e = it.first; assertEquals(Hacer.ESPERAR, it.second.hacer) }
+        val res = busqueda(listOf("CU: 1-1-8624-84953 " to "CLIENTE DOS", suCU to "CLIENTE UNO"), digitos)
+        hasta(e, res).let { e = it.first; a = it.second }
+        tocar(a, res, "cvInfoCliente")
+        assertTrue(RecorridoPax.textoDe(res, a.indice).contains("CLIENTE UNO"))
+
+        hasta(e, consultando(), max = 10).let { e = it.first; assertEquals(Hacer.ESPERAR, it.second.hacer) }
+        hasta(e, sugerido()).let { e = it.first; a = it.second }
+        tocar(a, sugerido(), "tvSiguienteOpcion", leer = true)
+        hasta(e, requerido()).let { e = it.first; a = it.second }
+        tocar(a, requerido(), "tvSiguienteOpcion", leer = true)
+        hasta(e, otraCantidad(2)).let { e = it.first; a = it.second }
+        tocar(a, otraCantidad(2), "tvSiguienteOpcion")
+        hasta(e, consultando(), max = 4).let { e = it.first }
+        val pl = planes("Regularizacion Especial", "Liquidacion Especial")
+        hasta(e, pl).let { e = it.first; a = it.second }
+        tocar(a, pl, "clOpcionPlan")
+        assertTrue(RecorridoPax.textoDe(pl, a.indice).contains("Regularizacion"))
+        // La pausa y «Continuar».
+        val tElegido = t
+        hasta(e, pl).let { e = it.first; a = it.second }
+        assertTrue(t - tElegido >= RecorridoPax.PAUSA_PLAN_MS)
+        tocar(a, pl, "btnContinuar")
+        hasta(e, atraso()).let { e = it.first; a = it.second }
+        tocar(a, atraso(), "btnContinuar", leer = true)
+        hasta(e, calculando(), max = 4).let { e = it.first; assertEquals(Hacer.ESPERAR, it.second.hacer) }
+        hasta(e, oferta()).let { e = it.first; a = it.second }
+        // La oferta se lee y empieza el regreso.
+        assertEquals(Hacer.ATRAS, a.hacer)
+        assertTrue(a.leer)
+        assertEquals(Fin.OFERTA, e.fin)
+
+        // De regreso, como en la grabación: el atraso, la lista (tras «Consultando»), otra cantidad, sugerido.
+        for (vs in listOf(atraso(), planes("Regularizacion Especial"), otraCantidad(2), sugerido())) {
+            hasta(e, consultando(), max = 2).let { e = it.first }
+            hasta(e, vs).let { e = it.first; a = it.second }
+            assertEquals(Hacer.ATRAS, a.hacer)
+            assertFalse(a.leer)
+        }
+        assertEquals(5, e.atras)
+        hasta(e, res).let { e = it.first; a = it.second }
+        assertEquals(Hacer.TERMINAR, a.hacer)
+        assertEquals(Fin.OFERTA, a.fin)
+        assertFalse(e.esp)
+        assertTrue(a.m.isNotBlank())
+    }
+
+    @Test fun conCeroPlanesEsSinCampana() {
+        var e = alAbrir()
+        var a: Accion
+        hasta(e, sugerido()).let { e = it.first }
+        hasta(e, requerido()).let { e = it.first }
+        hasta(e, otraCantidad(0)).let { e = it.first; a = it.second }
+        assertEquals(Hacer.ATRAS, a.hacer)
+        assertTrue("se lee: es «sin campaña»", a.leer)
+        assertEquals(Fin.SIN_PLANES, e.fin)
+        hasta(e, sugerido()).let { e = it.first; a = it.second }
+        assertEquals(Hacer.ATRAS, a.hacer)
+        hasta(e, busqueda(listOf(suCU to "CLIENTE UNO"), digitos)).let { a = it.second }
+        assertEquals(Hacer.TERMINAR, a.hacer)
+        assertEquals(Fin.SIN_PLANES, a.fin)
+    }
+
+    /** Busca, toca su resultado y queda esperando lo que abra. */
+    private fun alAbrir(): Estado {
+        var e = RecorridoPax.empezar(digitos, t)
+        e = hasta(e, busqueda()).first
+        e = hasta(e, consultando(), max = 3).first
+        val (e2, a) = hasta(e, busqueda(listOf(suCU to "CLIENTE UNO"), digitos))
+        assertEquals(Hacer.TOCAR, a.hacer)
+        return hasta(e2, consultando(), max = 3).first
+    }
+
+    @Test fun losAvisosYLasOtrasSalidas() {
+        // Bloqueo: ACEPTAR y de vuelta en Búsqueda.
+        var e = alAbrir()
+        var a: Accion
+        hasta(e, bloqueo()).let { e = it.first; a = it.second }
+        tocar(a, bloqueo(), "button1")
+        hasta(e, busqueda(listOf(suCU to "CLIENTE UNO"), digitos)).let { a = it.second }
+        assertEquals(Fin.BLOQUEADO, a.fin)
+
+        // Ya tiene un plan: no se toca nada, «atrás».
+        e = alAbrir()
+        hasta(e, conPlan()).let { e = it.first; a = it.second }
+        assertEquals(Hacer.ATRAS, a.hacer)
+        hasta(e, busqueda(listOf(suCU to "CLIENTE UNO"), digitos)).let { a = it.second }
+        assertEquals(Fin.CON_PLAN, a.fin)
+
+        // «Campaña especial»: «Ir a pago sugerido», marcada, y sigue hasta la oferta.
+        e = alAbrir()
+        hasta(e, campanaEspecial()).let { e = it.first; a = it.second }
+        tocar(a, campanaEspecial(), "btnCancelar")
+        assertTrue(e.esp)
+        hasta(e, consultando(), max = 3).let { e = it.first }
+        hasta(e, sugerido()).let { e = it.first; a = it.second }
+        tocar(a, sugerido(), "tvSiguienteOpcion", leer = true)
+
+        // «no pertenece a tu portafolio», en cualquier paso: «Cancelar», nunca «Reintentar».
+        hasta(e, noPortafolio()).let { e = it.first; a = it.second }
+        tocar(a, noPortafolio(), "btnNegative")
+        assertEquals(Fin.NO_PORTAFOLIO, e.fin)
+        hasta(e, sugerido()).let { e = it.first; a = it.second }
+        assertEquals(Hacer.ATRAS, a.hacer)
+        hasta(e, busqueda(), max = 10).let { a = it.second }
+        assertEquals(Fin.NO_PORTAFOLIO, a.fin)
+        assertTrue(RecorridoPax.textoFin(Fin.OFERTA, true).contains("Campaña especial"))
+    }
+
+    @Test fun noEncontradoSinTocar() {
+        // El aviso de la PAX: ACEPTAR.
+        var e = RecorridoPax.empezar(digitos, t)
+        var a: Accion
+        e = hasta(e, busqueda()).first
+        hasta(e, noSeEncontro()).let { e = it.first; a = it.second }
+        tocar(a, noSeEncontro(), "button1")
+        hasta(e, busqueda()).let { a = it.second }
+        assertEquals(Hacer.TERMINAR, a.hacer)
+        assertEquals(Fin.NO_ENCONTRADO, a.fin)
+
+        // Salieron resultados, ninguno con su C.U.: sin tocar.
+        e = RecorridoPax.empezar(digitos, t)
+        e = hasta(e, busqueda(listOf("CU: 9-9-9999-99999 " to "CLIENTE VIEJO"))).first
+        hasta(e, busqueda(listOf("CU: 1-1-8624-84953 " to "CLIENTE DOS"), digitos)).let { a = it.second }
+        assertEquals(Hacer.TERMINAR, a.hacer)
+        assertEquals(Fin.NO_ENCONTRADO, a.fin)
+        assertEquals(RecorridoPax.NO_SALIO, a.m)
+
+        // Dos con su C.U.: ninguno.
+        e = RecorridoPax.empezar(digitos, t)
+        e = hasta(e, busqueda()).first
+        hasta(e, busqueda(listOf(suCU to "CLIENTE UNO", suCU to "CLIENTE UNO"), digitos)).let { a = it.second }
+        assertEquals(Fin.NO_ENCONTRADO, a.fin)
+        assertEquals(RecorridoPax.VARIOS_RESULTADOS, a.m)
+
+        // La lista no cambió en 15 s: la PAX no buscó; se detiene.
+        e = RecorridoPax.empezar(digitos, t)
+        e = hasta(e, busqueda()).first
+        hasta(e, busqueda(caja = digitos)).let { a = it.second }
+        assertEquals(Hacer.DETENER, a.hacer)
+        assertEquals(RecorridoPax.NO_BUSCO, a.m)
+    }
+
+    @Test fun seDetieneSinTocarNadaMas() {
+        // No empieza fuera de «Búsqueda de clientes».
+        var a = hasta(RecorridoPax.empezar(digitos, t), sugerido()).second
+        assertEquals(Hacer.DETENER, a.hacer)
+        assertEquals(RecorridoPax.noEsBusqueda("Pago sugerido"), a.m)
+
+        // La contraseña: en el acto, y nunca la escribe.
+        var e = alAbrir()
+        a = paso(e, login()).second
+        assertEquals(Hacer.DETENER, a.hacer)
+        assertEquals(RecorridoPax.CONTRASENA, a.m)
+
+        // El tablero a media vuelta: se detiene cuando se queda (ESTABLE_MS), con la pantalla y el paso.
+        e = alAbrir()
+        e = hasta(e, sugerido()).first
+        val antes = t
+        a = hasta(e, tablero()).second
+        assertEquals(Hacer.DETENER, a.hacer)
+        assertTrue(t - antes >= RecorridoPax.ESTABLE_MS)
+        assertEquals("La PAX quedó en «Menú principal» en el paso «abrir Pago requerido».", a.m)
+
+        // Otra app.
+        e = alAbrir()
+        a = hasta(e, emptyList(), app = false).second
+        assertEquals(Hacer.DETENER, a.hacer)
+        assertTrue(a.m.contains("«otra app»"))
+
+        // Tocó y la pantalla no cambió: otra vez a los 6 s, una sola; a los 15 s más, se detiene.
+        e = alAbrir()
+        e = hasta(e, sugerido()).first
+        val tocado = t
+        hasta(e, sugerido()).let { e = it.first; a = it.second }
+        tocar(a, sugerido(), "tvSiguienteOpcion", leer = true)
+        assertTrue(t - tocado >= RecorridoPax.REINTENTO_MS)
+        a = hasta(e, sugerido()).second
+        assertEquals(Hacer.DETENER, a.hacer)
+        assertTrue(a.m, a.m.startsWith("La PAX no pasó de «Pago sugerido» en 15 s"))
+
+        // «Consultando información» sin fin.
+        e = alAbrir()
+        a = hasta(e, consultando(), max = 400).second
+        assertEquals(Hacer.DETENER, a.hacer)
+        assertTrue(a.m.contains("más de 45 s"))
+    }
+
+    @Test fun elRegresoParaEnBusquedaYNoDaVueltas() {
+        // Nunca «atrás» en Búsqueda de clientes: ahí termina.
+        var e = alAbrir()
+        e = hasta(e, conPlan()).first
+        var a = hasta(e, busqueda()).second
+        assertEquals(Hacer.TERMINAR, a.hacer)
+
+        // Si no llega a Búsqueda, MAX_ATRAS «atrás» y se detiene.
+        e = alAbrir()
+        e = hasta(e, conPlan()).first
+        var atras = 1
+        while (true) {
+            val (e2, a2) = hasta(e, if (atras % 2 == 0) sugerido() else requerido())
+            e = e2
+            a = a2
+            if (a.hacer != Hacer.ATRAS) break
+            atras++
+            assertTrue(atras <= RecorridoPax.MAX_ATRAS)
+        }
+        assertEquals(RecorridoPax.MAX_ATRAS, atras)
+        assertEquals(Hacer.DETENER, a.hacer)
+        assertTrue(a.m.contains("después de 8 «atrás»"))
+
+        // Una pantalla que no conoce en el regreso: no se da «atrás» ahí.
+        e = alAbrir()
+        e = hasta(e, conPlan()).first
+        a = hasta(e, tablero()).second
+        assertEquals(Hacer.DETENER, a.hacer)
+    }
+
+    @Test fun elPedidoYLaRespuesta() {
+        val p = RecorridoPax.pedido(mapOf("revisar" to (RecorridoPax.aPedido("a1b2", "-Nx1", digitos) + ("ms" to 5000L))))!!
+        assertEquals(RecorridoPax.Pedido("a1b2", "-Nx1", digitos, 5000L), p)
+        assertNull(RecorridoPax.pedido(mapOf("revisar" to mapOf("id" to "a", "c" to "-N", "n" to ""))))
+        assertNull(RecorridoPax.pedido(mapOf("revisar" to mapOf("id" to "a", "n" to digitos))))
+        assertNull(RecorridoPax.pedido(null))
+
+        val r = RecorridoPax.Respuesta("a1b2", Fin.OFERTA, true, "abrir la oferta", "Leí su oferta.")
+        assertEquals(r, RecorridoPax.respuesta(mapOf("revisado" to (RecorridoPax.aRespuesta(r) + ("ms" to 6000L)))))
+        val sinTexto = RecorridoPax.respuesta(mapOf("revisado" to mapOf("id" to "x", "fin" to "detenido")))!!
+        assertEquals(RecorridoPax.textoFin(Fin.DETENIDO, false), sinTexto.m)
+        assertEquals("sin paso", sinTexto.paso)
+        assertNull(RecorridoPax.respuesta(mapOf("revisado" to mapOf("id" to "x", "fin" to "otro"))))
+
+        assertTrue(RecorridoPax.vencido(p, 5000L + RecorridoPax.VIGENCIA_MS + 1))
+        assertFalse(RecorridoPax.vencido(p, 5000L + RecorridoPax.VIGENCIA_MS))
+        assertFalse(RecorridoPax.vencido(p, null))
+
+        fun lector(b: String) = LecturaPax.Lector(1L, "pk", b, 0L, 0L, "", 0, 0, "")
+        assertFalse(RecorridoPax.hayLector(lector("v542")))
+        assertTrue(RecorridoPax.hayLector(lector("v543")))
+        assertFalse(RecorridoPax.hayLector(null))
+        assertEquals("revisar", RecorridoPax.PEDIDO)
+        assertEquals("revisado", RecorridoPax.RESPUESTA)
+    }
+
+    @Test fun ningunTextoVacio() {
+        val textos = listOf(
+            RecorridoPax.CONTRASENA, RecorridoPax.APAGADA, RecorridoPax.OCUPADO, RecorridoPax.VARIOS_RESULTADOS,
+            RecorridoPax.NO_SALIO, RecorridoPax.NO_BUSCO, RecorridoPax.SIN_CUANTOS, RecorridoPax.SIN_BUSCAR,
+            RecorridoPax.SIN_PANTALLA, RecorridoPax.noEscribio(""), RecorridoPax.noEncontre("x", "y"),
+            RecorridoPax.noPermitido("x", "y"), RecorridoPax.sinRegreso("y"), RecorridoPax.noEsBusqueda("y"),
+        ) + Fin.values().flatMap { listOf(RecorridoPax.textoFin(it, false), RecorridoPax.textoFin(it, true)) } +
+            RecorridoPax.Paso.values().flatMap { listOf(it.nombre, RecorridoPax.quedoEn("y", it), RecorridoPax.noPaso("y", it), RecorridoPax.consultaLarga("y", it)) } +
+            Pantalla.values().map { it.nombre }
+        assertTrue(textos.none { it.isBlank() })
+    }
+}

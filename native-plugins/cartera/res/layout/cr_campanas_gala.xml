@@ -8,6 +8,11 @@
   título, una línea de cuenta y la lista en un NestedScrollView con
   wrap_content y peso (con 0dp la lista mide cero). Los grupos y sus
   renglones los arma el código en crcLista.
+
+  v543 · crcRevision (Gala.REVISAR_CAMPANAS): «Revisar los 18 que faltan»;
+  mientras revisa, «Revisando 7 de 18 · …» con «Detener»; detenida, su motivo
+  con «Seguir». Qué dice lo decide RevisionCampanas (nucleo). El botón es una
+  pastilla de 48 dp como la de «Campañas» (el fondo lo pone el código).
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
@@ -58,6 +63,52 @@
         android:visibility="gone"
         tools:text="Se llena sola cuando abres en la PAX los planes de cada cliente con «Mandar a la PAX»."
         tools:visibility="visible" />
+
+    <!-- v543 · La revisión: el texto (si hay) a la izquierda y el botón a la derecha; sin texto, el botón solo. -->
+    <LinearLayout
+        android:id="@+id/crcRevision"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:visibility="gone"
+        tools:visibility="visible">
+
+        <TextView
+            android:id="@+id/crcRevisionTexto"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="10dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="8"
+            android:textAppearance="@style/TextAppearance.Gala.Nota"
+            android:textColor="@color/gala_secundario"
+            android:visibility="gone"
+            tools:text="Revisando 7 de 18 · ANA LÓPEZ"
+            tools:visibility="visible" />
+
+        <TextView
+            android:id="@+id/crcRevisionBoton"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:clickable="true"
+            android:focusable="true"
+            android:fontFamily="@font/gala_sans_semi"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:minWidth="48dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:stateListAnimator="@animator/gala_toque"
+            android:textColor="@color/gala_oro_claro"
+            android:textSize="13sp"
+            android:visibility="gone"
+            tools:text="Detener"
+            tools:visibility="visible" />
+    </LinearLayout>
 
     <!-- wrap_content y peso, no 0dp: ver aj_zonas.xml (con 0dp la lista mide cero). -->
     <androidx.core.widget.NestedScrollView

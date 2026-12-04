@@ -183,6 +183,76 @@ class CampanasZonaTest {
         assertEquals(listOf("4", "3", "2", "1"), CampanasZona.deLaZona(cs).map { it.clienteId })
     }
 
+    /** v543 · Con la revisión del Bluebird: «No se pudo revisar», «Campaña especial» y a quiénes manda la vuelta. */
+    @Test fun conLaRevision() {
+        fun c(id: String, nombre: String, num: Any?, estado: String = "vencido") =
+            ClientesGala.Cli(id, nombre, num, "8341234567", "centro", "Centro", estado)
+        fun num(k: Int) = "#01-01-08624-00" + k.toString().padStart(5, '0')
+        val clientes = listOf(
+            c("1", "ANA LOPEZ", num(1)),
+            c("2", "BERTA RUIZ", num(2)),
+            c("3", "CARLOS DIAZ", num(3)),
+            c("4", "DORA GIL", null),
+            c("5", "ELSA MORA", num(5)),
+            c("6", "FIDEL ROJAS", num(6), "activo"),
+            c("7", "GABY NUÑEZ", num(7), "activo"),
+            c("8", "HUGO PAZ", num(8), "activo"),
+        )
+        val crudos = mapOf(
+            "1" to crudo(planes = listOf(plan(regEsp, 850L))),
+            "8" to crudo(sin = true),
+        )
+        val detenido = RecorridoPax.quedoEn("Menú principal", RecorridoPax.Paso.REQUERIDO)
+        fun r(fin: RecorridoPax.Fin, m: String = RecorridoPax.textoFin(fin, false), esp: Boolean = false) =
+            RevisionCampanas.Resultado(fin.clave, esp, m, 1L)
+        val resultados = mapOf(
+            "1" to r(RecorridoPax.Fin.OFERTA, esp = true),
+            "2" to r(RecorridoPax.Fin.CON_PLAN),
+            "3" to r(RecorridoPax.Fin.BLOQUEADO),
+            "6" to r(RecorridoPax.Fin.OFERTA),
+            "7" to r(RecorridoPax.Fin.DETENIDO, detenido),
+            // Lo guardado en el cliente manda: lo leyó después a mano.
+            "8" to r(RecorridoPax.Fin.DETENIDO, detenido),
+        )
+        val h = CampanasZona.hoja("centro", "Centro", clientes, { crudos[it] }, ahora, utc, resultados, conRevision = true)
+        assertEquals(listOf(CampanasZona.Grupo.ABAJO, CampanasZona.Grupo.SIN, CampanasZona.Grupo.NO_SE_PUDO, CampanasZona.Grupo.FALTA),
+            h.secciones.map { it.grupo })
+        fun fila(id: String) = h.secciones.flatMap { it.filas }.first { it.clienteId == id }
+        // «Campaña especial»: su línea lo dice; el monto, el grupo y TalkBack siguen con la campaña.
+        assertEquals(CampanasZona.TEXTO_ESP, fila("1").detalle)
+        assertEquals("$850", fila("1").monto)
+        assertEquals("ANA LOPEZ. Campaña de $850. $350 abajo de su requerido. " + CampanasZona.TEXTO_ESP + ".", fila("1").leer)
+        // No se pudo revisar, en el orden de la zona y con su motivo.
+        assertEquals(listOf("2", "3", "4", "6", "7"), h.secciones.first { it.grupo == CampanasZona.Grupo.NO_SE_PUDO }.filas.map { it.clienteId })
+        assertEquals("Ya tiene un plan de pago", fila("2").detalle)
+        assertTrue(fila("2").revisado)
+        assertEquals("La PAX no deja recibirle abonos por el momento", fila("3").detalle)
+        assertFalse(fila("3").revisado)
+        assertEquals(RevisionCampanas.SIN_NUMERO, fila("4").detalle)
+        assertEquals(RevisionCampanas.LEIDA_SIN_GUARDAR, fila("6").detalle)
+        assertEquals(detenido.removeSuffix("."), fila("7").detalle)
+        assertEquals(CampanasZona.Grupo.SIN, fila("8").grupo)
+        assertNull(fila("2").monto)
+        // Revisados: la oferta guardada, «sin campaña» y «ya tiene plan».
+        assertEquals("3 de 8 revisados hoy · 1 abajo de su requerido", h.resumen)
+        // La vuelta: los que faltan y tienen número, en el orden de la zona; el bloqueado al final; sin el que no tiene número.
+        assertEquals(listOf("5", "6", "7", "3"), h.porRevisar.map { it.clienteId })
+        assertEquals("ELSA MORA", h.porRevisar[0].nombre)
+        assertEquals("0101086240000005", h.porRevisar[0].digitos)
+        assertEquals(RevisionCampanas.AYUDA, h.ayuda)
+
+        // Sin la revisión: el que no tiene número sigue «sin revisar hoy» y nadie entra a la vuelta.
+        val sin = CampanasZona.hoja("centro", "Centro", clientes, { crudos[it] }, ahora, utc, resultados, conRevision = false)
+        assertEquals(CampanasZona.Grupo.FALTA, sin.secciones.flatMap { it.filas }.first { it.clienteId == "4" }.grupo)
+        assertTrue(sin.porRevisar.isEmpty())
+        assertEquals(CampanasZona.AYUDA, sin.ayuda)
+        // Faltan solo los que no tienen número: la ayuda de siempre, sin botón.
+        val soloSinNumero = CampanasZona.hoja("centro", "Centro", listOf(c("4", "DORA GIL", null)), { null }, ahora, utc, emptyMap(), true)
+        assertTrue(soloSinNumero.porRevisar.isEmpty())
+        assertEquals(CampanasZona.AYUDA, soloSinNumero.ayuda)
+        for (s in h.secciones) for (f in s.filas) assertTrue(f.detalle.isNotBlank() && f.leer.isNotBlank())
+    }
+
     @Test fun losTextos() {
         assertEquals("0 de 3 revisados hoy", CampanasZona.resumen(0, 3, 0))
         assertEquals("1 de 1 revisado hoy · ninguno abajo de su requerido", CampanasZona.resumen(1, 1, 0))
@@ -202,7 +272,7 @@ class CampanasZonaTest {
             CampanasZona.hoja(CarteraContrato.SIN_ZONA, "", emptyList(), { null }, ahora, utc).titulo)
         for (t in listOf(CampanasZona.BOTON, CampanasZona.BOTON_LEER, CampanasZona.TEXTO_SIN, CampanasZona.TEXTO_FALTA,
             CampanasZona.TEXTO_ARRIBA, CampanasZona.TEXTO_SIN_REQUERIDO, CampanasZona.TEXTO_SOLO_LIQUIDACION, CampanasZona.TEXTO_EN_SEMANAS,
-            CampanasZona.TEXTO_SIN_REGULARIZACION, CampanasZona.AYUDA, CampanasZona.VACIO) + CampanasZona.Grupo.values().map { it.rotulo }) {
+            CampanasZona.TEXTO_SIN_REGULARIZACION, CampanasZona.AYUDA, CampanasZona.VACIO, CampanasZona.TEXTO_ESP) + CampanasZona.Grupo.values().map { it.rotulo }) {
             assertTrue(t.isNotBlank())
         }
     }

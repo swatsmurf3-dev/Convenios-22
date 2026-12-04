@@ -1,0 +1,662 @@
+package mx.controla.convau
+
+/**
+ * ═══════════════════════════════════════════════════════════════════
+ * RecorridoPax — el Bluebird revisa las campañas solo (v543, Gala.REVISAR_CAMPANAS)
+ * ═══════════════════════════════════════════════════════════════════
+ *
+ * Angel (4-dic): «Hazlo automático». Paso 2 de PLAN-GALA.md §67. El celular
+ * manda un cliente a la vez (RevisionCampanas) y el lector del Bluebird
+ * (RecorridoBluebird, en LectorBanco) lo abre en la app del banco hasta la
+ * oferta, lee cada pantalla y regresa a «Búsqueda de clientes». Aquí se decide
+ * TODO lo del recorrido: qué pantalla es, qué se toca, cuándo se espera, cuándo
+ * se regresa y cuándo se detiene. Allá solo se aplana la pantalla (Vista) y se
+ * hace lo que dice decidir().
+ *
+ *   lecturaPax/revisar    {id, c (el cliente), n (los dígitos), ms}: lo escribe el
+ *                         celular, en la misma escritura que la sesión de lectura.
+ *   lecturaPax/revisado   {id, fin, esp, paso, m, ms}: lo escribe el Bluebird al
+ *                         terminar con ese cliente.
+ *
+ * LAS PANTALLAS (grabación del 4-dic, app del banco 5088) se reconocen por el id
+ * de sus vistas y por su texto, nunca por su posición: Búsqueda de clientes
+ * (#tvBusqueda, resultados #cvInfoCliente con #tvCU «CU: 1-1-8624-84952 », sin
+ * ceros), «Consultando información» y «Calculando la oferta» (se espera), los
+ * avisos de bloqueo y de «No se encontro información» (#button1 «ACEPTAR»), «no
+ * pertenece a tu portafolio» (#btnNegative «Cancelar»), «Campaña especial»
+ * (#btnCancelar «Ir a pago sugerido»), «Plan de pago» (ya tiene un plan), Pago
+ * sugerido y Pago requerido (#tvSiguienteOpcion), Pago de otra cantidad («Planes
+ * de pago N disponibles»), la lista de planes (#clOpcionPlan, #btnContinuar), la
+ * explicación del atraso y la oferta (#tvInicialValor).
+ *
+ * LO ÚNICO QUE SE TOCA (permitido(): la pantalla, el id y el texto, los tres):
+ * el resultado con su C.U., #tvSiguienteOpcion en Pago sugerido, Pago requerido y
+ * Pago de otra cantidad (con 1 o más planes), #clOpcionPlan, «Continuar» en la
+ * lista y en el atraso, «ACEPTAR» de los dos avisos, «Cancelar» de «no pertenece»
+ * e «Ir a pago sugerido». Y el «atrás» de Android, solo en las pantallas del
+ * recorrido y nunca en «Búsqueda de clientes». Nada que diga cobrar, formalizar,
+ * calcular, liquidar, «Siguiente opción», «Conocer el descuento» ni «Reintentar»
+ * (PROHIBIDAS), aunque el id coincida.
+ *
+ * SE DETIENE SIN TOCAR NADA MÁS si sale una pantalla que no es la que sigue (por
+ * ESTABLE_MS), si una no llega en PANTALLA_MS (tras tocar, se toca otra vez una
+ * sola vez a los REINTENTO_MS), si pide la contraseña (nunca la escribe) o si no
+ * puede regresar en MAX_ATRAS «atrás». Cada mensaje dice el paso y la pantalla.
+ *
+ * Kotlin PURO (CLAUDE.md §1). Lo prueba RecorridoPaxTest con los ids y textos
+ * de la grabación escritos a mano, sin datos de clientes. Ningún texto sale
+ * vacío (CLAUDE.md §8).
+ */
+object RecorridoPax {
+
+    const val PEDIDO = "revisar"
+    const val RESPUESTA = "revisado"
+
+    /** Desde qué versión el lector del Bluebird sabe hacer el recorrido (LecturaPax.BUILD_LECTOR). */
+    const val DESDE_VERSION = 543
+
+    /** Un pedido más viejo que esto contra el último latido del lector ya no se atiende (como PaxBluebird). */
+    const val VIGENCIA_MS = 60_000L
+
+    /** Lo más que se espera a que llegue la pantalla que sigue (sin contar «Consultando información»). */
+    const val PANTALLA_MS = 15_000L
+
+    /** Si tras tocar la pantalla no cambia, se toca otra vez a los tantos (una sola vez). */
+    const val REINTENTO_MS = 6_000L
+
+    /** Lo más que se espera en «Consultando información» o «Calculando la oferta». */
+    const val CONSULTA_MS = 45_000L
+
+    /** Una pantalla que no es la que sigue tiene que quedarse esto antes de detenerse (puede ir de paso). */
+    const val ESTABLE_MS = 1_500L
+
+    /** Lo que tiene que quedarse quieta una pantalla para tocarla (la que se está armando, no). */
+    const val QUIETA_MS = 400L
+
+    /** Tras darle buscar, lo que se espera antes de mirar los resultados si la lista no cambió. */
+    const val VER_BUSQUEDA_MS = 1_800L
+
+    /** Entre elegir el plan y tocar «Continuar». */
+    const val PAUSA_PLAN_MS = 700L
+
+    /** La oferta se da por leída cuando trae su «Inicial» o pasado esto. */
+    const val OFERTA_MS = 4_000L
+
+    /** Los «atrás» de Android para volver a «Búsqueda de clientes», como mucho. */
+    const val MAX_ATRAS = 8
+
+    /** Cada cuánto se mira la pantalla mientras dura el recorrido. */
+    const val TICK_MS = 300L
+
+    /** Lo que nunca se toca aunque el id coincida (con el texto normalizado del nodo y sus hijos). */
+    val PROHIBIDAS = listOf(
+        "cobrar", "formalizar", "calcular", "liquidar", "siguiente opcion", "conocer el descuento", "reintentar",
+    )
+
+    // ── La pantalla, aplanada ────────────────────────────────────────
+
+    /**
+     * Un nodo de la pantalla, en preorden (el padre antes que sus hijos; `padre` = -1 en la raíz):
+     * su id corto (lo de después de «:id/»), su texto (o su descripción si no trae) y cómo se comporta.
+     */
+    data class Vista(
+        val id: String,
+        val texto: String,
+        val padre: Int,
+        val tocable: Boolean = false,
+        val activo: Boolean = true,
+        val editable: Boolean = false,
+        val contrasena: Boolean = false,
+    )
+
+    /** «com.bancoazteca.cobranzamovil:id/tvCU» → «tvCU». */
+    fun idCorto(id: String?): String = id.orEmpty().substringAfterLast('/')
+
+    enum class Pantalla(val nombre: String) {
+        BUSQUEDA("Búsqueda de clientes"),
+        CONSULTANDO("Consultando información"),
+        CALCULANDO("Calculando la oferta"),
+        BLOQUEO("el aviso «no puedes recibir abonos de este cliente»"),
+        NO_ENCONTRADO("el aviso «No se encontró información»"),
+        NO_PORTAFOLIO("el aviso «no pertenece a tu portafolio»"),
+        CAMPANA_ESPECIAL("Campaña especial"),
+        CON_PLAN("Plan de pago"),
+        SUGERIDO("Pago sugerido"),
+        REQUERIDO("Pago requerido"),
+        OTRA_CANTIDAD("Pago de otra cantidad"),
+        PLANES("Planes de pago"),
+        ATRASO("Explica el problema del atraso"),
+        OFERTA("la oferta"),
+        CONTRASENA("la contraseña"),
+        TABLERO("Menú principal"),
+        OTRA("una pantalla que no conozco"),
+    }
+
+    /** Cuando la ventana a la vista no es de la app del banco. */
+    const val OTRA_APP = "otra app"
+
+    private fun n(s: String?): String = LecturaPax.normal(s)
+
+    private fun textoDeId(vs: List<Vista>, id: String): String =
+        vs.firstOrNull { it.id == id && it.texto.isNotBlank() }?.texto.orEmpty()
+
+    private fun hay(vs: List<Vista>, id: String): Boolean = vs.any { it.id == id }
+
+    /** Qué pantalla es, por sus ids y sus textos. */
+    fun pantalla(vs: List<Vista>): Pantalla {
+        if (vs.any { it.contrasena } || hay(vs, "etContrasena")) return Pantalla.CONTRASENA
+        val mensaje = n(textoDeId(vs, "message"))
+        val aceptar = n(textoDeId(vs, "button1")) == "aceptar"
+        if (mensaje.startsWith("consultando informacion")) return Pantalla.CONSULTANDO
+        if (aceptar && mensaje.contains("no puedes recibir abonos")) return Pantalla.BLOQUEO
+        if (aceptar && mensaje.startsWith("no se encontro informacion")) return Pantalla.NO_ENCONTRADO
+        val titulo = n(textoDeId(vs, "tvTitle"))
+        if (titulo == "calculando la oferta") return Pantalla.CALCULANDO
+        if (n(textoDeId(vs, "tvMsg")).contains("no pertenece a tu portafolio") && n(textoDeId(vs, "btnNegative")) == "cancelar") {
+            return Pantalla.NO_PORTAFOLIO
+        }
+        return when (n(textoDeId(vs, "tvMainTitle"))) {
+            "busqueda de clientes" -> if (vs.any { it.id == "tvBusqueda" && it.editable }) Pantalla.BUSQUEDA else Pantalla.OTRA
+            "campana especial" -> Pantalla.CAMPANA_ESPECIAL
+            "plan de pago" -> Pantalla.CON_PLAN
+            "pago sugerido" -> if (hay(vs, "tvSiguienteOpcion")) Pantalla.SUGERIDO else Pantalla.OTRA
+            "pago requerido" -> if (hay(vs, "tvSiguienteOpcion")) Pantalla.REQUERIDO else Pantalla.OTRA
+            "pago de otra cantidad" -> if (hay(vs, "tvSiguienteOpcion")) Pantalla.OTRA_CANTIDAD else Pantalla.OTRA
+            "planes de pago" -> when {
+                hay(vs, "tvExplicaProblema") -> Pantalla.ATRASO
+                hay(vs, "clOpcionPlan") -> Pantalla.PLANES
+                hay(vs, "tvInicialValor") || hay(vs, "btnFormalizar") -> Pantalla.OFERTA
+                else -> Pantalla.OTRA
+            }
+            else -> if (titulo == "menu principal") Pantalla.TABLERO else Pantalla.OTRA
+        }
+    }
+
+    /** Títulos de la app del banco que se pueden nombrar (nunca el texto de un título cualquiera: puede ser un nombre). */
+    private val CONOCIDAS = listOf(
+        "Búsqueda de clientes", "Pago sugerido", "Pago requerido", "Pago de otra cantidad", "Planes de pago",
+        "Clientes de cobranza", "Resumen de operaciones", "Resumen del cliente", "Menú principal",
+    )
+
+    /** Cómo se le dice al gestor la pantalla en un mensaje. */
+    fun nombre(vs: List<Vista>, p: Pantalla = pantalla(vs)): String {
+        if (p != Pantalla.OTRA) return p.nombre
+        val titulos = listOf("tvMainTitle", "tvTitle").map { n(textoDeId(vs, it)) }
+        return CONOCIDAS.firstOrNull { c -> titulos.any { it == n(c) } } ?: p.nombre
+    }
+
+    // ── El árbol ─────────────────────────────────────────────────────
+
+    /** ¿j cuelga de `de`? (por sus padres, con tope: nunca da vueltas sin fin). */
+    private fun cuelga(vs: List<Vista>, j: Int, de: Int): Boolean {
+        var k = vs[j].padre
+        var vueltas = 0
+        while (k in vs.indices && vueltas++ < 64) {
+            if (k == de) return true
+            k = vs[k].padre
+        }
+        return false
+    }
+
+    /** Los que cuelgan de i (en preorden van seguidos después de él). */
+    private fun hijos(vs: List<Vista>, i: Int): List<Int> {
+        val out = ArrayList<Int>()
+        var j = i + 1
+        while (j < vs.size && cuelga(vs, j, i)) out.add(j++)
+        return out
+    }
+
+    /** El texto del nodo y el de sus hijos, juntos (un renglón de la lista trae el suyo en sus hijos). */
+    fun textoDe(vs: List<Vista>, i: Int): String =
+        (listOf(i) + hijos(vs, i)).map { vs[it].texto.trim() }.filter { it.isNotEmpty() }.joinToString(" ")
+
+    // ── El C.U. ──────────────────────────────────────────────────────
+
+    /** Los 16 dígitos del número de cliente en sus cuatro partes (2-2-5-7) sin ceros; null si no son 16. */
+    fun partes(digitos: String): List<Long>? {
+        val d = digitos.filter { it in '0'..'9' }
+        if (d.length != 16) return null
+        return listOf(d.substring(0, 2), d.substring(2, 4), d.substring(4, 9), d.substring(9, 16)).map { it.toLong() }
+    }
+
+    /** Las cuatro partes de un «CU: 1-1-8624-84952 » (con o sin ceros); null si no son cuatro números. */
+    fun partesDe(texto: String): List<Long>? {
+        val g = Regex("\\d+").findAll(texto).map { it.value }.toList()
+        if (g.size != 4 || g.any { it.length > 9 }) return null
+        return g.map { it.toLong() }
+    }
+
+    /** ¿Ese «CU: …» es el de este número? (cada parte por su valor: «01» y «1» son la misma). */
+    fun esSuCU(texto: String, digitos: String): Boolean {
+        val p = partes(digitos) ?: return false
+        return partesDe(texto) == p
+    }
+
+    /** Como lo escribe la PAX: «1-1-8624-84952»; null si el número no trae 16 dígitos. */
+    fun comoEnLaPax(digitos: String): String? = partes(digitos)?.joinToString("-")
+
+    /** El renglón de resultados (#cvInfoCliente) del que cuelga i, o -1. */
+    private fun tarjetaDe(vs: List<Vista>, i: Int): Int {
+        var k = i
+        var vueltas = 0
+        while (k in vs.indices && vueltas++ < 64) {
+            if (vs[k].id == "cvInfoCliente") return k
+            k = vs[k].padre
+        }
+        return -1
+    }
+
+    private fun cuDe(vs: List<Vista>, tarjeta: Int): String? =
+        vs.indices.firstOrNull { vs[it].id == "tvCU" && tarjetaDe(vs, it) == tarjeta }?.let { vs[it].texto }
+
+    /** Los renglones de resultados cuyo C.U. es el de este número. */
+    fun suyas(vs: List<Vista>, digitos: String): List<Int> =
+        vs.indices.filter { i -> vs[i].id == "cvInfoCliente" && cuDe(vs, i)?.let { esSuCU(it, digitos) } == true }
+
+    /** Los C.U. de la lista de resultados, para saber si cambió después de buscar. */
+    fun cusEnLista(vs: List<Vista>): Set<String> = vs.filter { it.id == "tvCU" }.map { it.texto.trim() }.toSet()
+
+    // ── Los planes ───────────────────────────────────────────────────
+
+    private fun nombrePlan(vs: List<Vista>, p: Int): String =
+        n(hijos(vs, p).firstOrNull { vs[it].id == "tvNombrePlan" }?.let { vs[it].texto })
+
+    /** El plan que se toca: el primero «Regularizacion …»; si no hay, el primero. -1 si no hay planes. */
+    fun planAElegir(vs: List<Vista>): Int {
+        val planes = vs.indices.filter { vs[it].id == "clOpcionPlan" }
+        if (planes.isEmpty()) return -1
+        return planes.firstOrNull { nombrePlan(vs, it).startsWith("regularizacion") } ?: planes.first()
+    }
+
+    /** Cuántos planes dice «Pago de otra cantidad» (LecturaPax, lo mismo que guarda «sin campaña»). */
+    fun planesDisponibles(vs: List<Vista>): Int? = LecturaPax.planesDisponibles(vs.map { it.texto }.filter { it.isNotBlank() })
+
+    /** ¿La oferta ya trae su «Inicial»? (#tvInicialValor con una cifra). */
+    fun ofertaCompleta(vs: List<Vista>): Boolean = vs.any { it.id == "tvInicialValor" && it.texto.any { c -> c in '0'..'9' } }
+
+    // ── Lo único que se toca ─────────────────────────────────────────
+
+    /**
+     * ¿Se puede tocar el nodo i en esta pantalla? Una lista cerrada: la pantalla, el id y el texto
+     * tienen que ser los de la lista, y nada que diga una palabra de PROHIBIDAS. Lo que no está aquí no
+     * se toca aunque el recorrido lo pida.
+     */
+    fun permitido(vs: List<Vista>, i: Int, digitos: String): Boolean {
+        val v = vs.getOrNull(i) ?: return false
+        if (v.contrasena || v.editable) return false
+        val t = n(textoDe(vs, i))
+        if (PROHIBIDAS.any { t.contains(it) }) return false
+        val propio = n(v.texto)
+        return when (pantalla(vs)) {
+            Pantalla.BUSQUEDA -> v.id == "cvInfoCliente" && suyas(vs, digitos) == listOf(i)
+            Pantalla.SUGERIDO -> v.id == "tvSiguienteOpcion" && propio.startsWith("pago requerido")
+            Pantalla.REQUERIDO -> v.id == "tvSiguienteOpcion" && propio == "ir a pago de otra cantidad"
+            Pantalla.OTRA_CANTIDAD -> v.id == "tvSiguienteOpcion" && propio.startsWith("planes de pago") &&
+                (planesDisponibles(listOf(Vista("tvMainTitle", "Pago de otra cantidad", -1), v)) ?: 0) >= 1
+            Pantalla.PLANES -> v.id == "clOpcionPlan" || (v.id == "btnContinuar" && propio == "continuar")
+            Pantalla.ATRASO -> v.id == "btnContinuar" && propio == "continuar"
+            Pantalla.BLOQUEO, Pantalla.NO_ENCONTRADO -> v.id == "button1" && propio == "aceptar"
+            Pantalla.NO_PORTAFOLIO -> v.id == "btnNegative" && propio == "cancelar"
+            Pantalla.CAMPANA_ESPECIAL -> v.id == "btnCancelar" && propio == "ir a pago sugerido"
+            Pantalla.CONSULTANDO, Pantalla.CALCULANDO, Pantalla.CON_PLAN, Pantalla.OFERTA, Pantalla.CONTRASENA,
+            Pantalla.TABLERO, Pantalla.OTRA -> false
+        }
+    }
+
+    /** En qué pantallas se puede dar «atrás» para regresar (nunca en Búsqueda de clientes ni en una que no conoce). */
+    val SE_REGRESA = setOf(
+        Pantalla.SUGERIDO, Pantalla.REQUERIDO, Pantalla.OTRA_CANTIDAD, Pantalla.PLANES, Pantalla.ATRASO,
+        Pantalla.OFERTA, Pantalla.CON_PLAN, Pantalla.CAMPANA_ESPECIAL,
+    )
+
+    // ── El recorrido ─────────────────────────────────────────────────
+
+    enum class Paso(val nombre: String) {
+        BUSCAR("buscar su número"),
+        RESULTADOS("buscar su número"),
+        ABRIR("abrir al cliente"),
+        REQUERIDO("abrir Pago requerido"),
+        OTRA_CANTIDAD("abrir Pago de otra cantidad"),
+        PLANES("abrir los planes"),
+        ELEGIR("elegir el plan"),
+        ATRASO("abrir la explicación del atraso"),
+        OFERTA("abrir la oferta"),
+        REGRESO("regresar a Búsqueda de clientes"),
+    }
+
+    enum class Fin(val clave: String) {
+        OFERTA("oferta"),
+        SIN_PLANES("sin_planes"),
+        CON_PLAN("con_plan"),
+        BLOQUEADO("bloqueado"),
+        NO_PORTAFOLIO("no_portafolio"),
+        NO_ENCONTRADO("no_encontrado"),
+        DETENIDO("detenido"),
+    }
+
+    fun fin(clave: String?): Fin? = Fin.values().firstOrNull { it.clave == clave }
+
+    /** Cómo va el recorrido de un cliente. */
+    data class Estado(
+        val digitos: String,
+        val paso: Paso,
+        /** Desde cuándo se espera la pantalla del paso (sin contar «Consultando información»). */
+        val pasoDesdeMs: Long,
+        val ultimoMs: Long,
+        /** La pantalla a la vista y desde cuándo. */
+        val vista: Pantalla? = null,
+        val vistaDesdeMs: Long = 0L,
+        /** Lo que se ve (para saber si ya se quedó quieta) y desde cuándo. */
+        val firma: Int = 0,
+        val firmaDesdeMs: Long = 0L,
+        /** Lo último que se tocó: cuándo y en qué pantalla (si sigue ahí, no tomó el toque). */
+        val tocadoMs: Long = 0L,
+        val tocadoEn: Pantalla? = null,
+        val reintentos: Int = 0,
+        /** Salió «Campaña especial». */
+        val esp: Boolean = false,
+        /** Cómo terminó (ya va de regreso). */
+        val fin: Fin? = null,
+        val atras: Int = 0,
+        /** Los C.U. de la lista antes de buscar y si ya se vio que buscó. */
+        val antes: Set<String> = emptySet(),
+        val vioCambio: Boolean = false,
+    )
+
+    fun empezar(digitos: String, ahoraMs: Long): Estado = Estado(digitos, Paso.BUSCAR, ahoraMs, ahoraMs)
+
+    enum class Hacer { ESPERAR, ESCRIBIR, TOCAR, ATRAS, TERMINAR, DETENER }
+
+    /**
+     * Lo que sigue. ESCRIBIR: el número en la caja `indice` y darle buscar. TOCAR: el nodo `indice`.
+     * ATRAS: el «atrás» de Android. Con `leer`, antes se lee la pantalla (y se sube). TERMINAR y
+     * DETENER llevan cómo terminó y el mensaje.
+     */
+    data class Accion(val hacer: Hacer, val indice: Int = -1, val leer: Boolean = false, val fin: Fin? = null, val m: String = "")
+
+    private val ESPERAR = Accion(Hacer.ESPERAR)
+
+    private fun firmaDe(p: Pantalla, vs: List<Vista>): Int = (p.name + "|" + vs.joinToString("\u0001") { it.id + "=" + it.texto }).hashCode()
+
+    /**
+     * El corazón: con la pantalla a la vista (`deLaApp` = la ventana es de la app del banco), cómo va
+     * y qué sigue.
+     */
+    fun decidir(e0: Estado, vs: List<Vista>, ahoraMs: Long, deLaApp: Boolean): Pair<Estado, Accion> {
+        val p = if (deLaApp) pantalla(vs) else Pantalla.OTRA
+        val nombreP = if (deLaApp) nombre(vs, p) else OTRA_APP
+        val f = firmaDe(p, vs)
+        var e = e0
+        if (e.vista != p) e = e.copy(vista = p, vistaDesdeMs = ahoraMs)
+        if (e.firma != f || e.firmaDesdeMs == 0L) e = e.copy(firma = f, firmaDesdeMs = ahoraMs)
+        val delta = (ahoraMs - e0.ultimoMs).coerceAtLeast(0L)
+        if (p == Pantalla.CONSULTANDO || p == Pantalla.CALCULANDO) {
+            // La espera de la app del banco no cuenta para los 15 s del paso, hasta CONSULTA_MS.
+            e = e.copy(pasoDesdeMs = e.pasoDesdeMs + delta, ultimoMs = ahoraMs, vioCambio = e.vioCambio || e.paso == Paso.RESULTADOS)
+            if (ahoraMs - e.vistaDesdeMs > CONSULTA_MS) return detener(e, consultaLarga(nombreP, e.paso))
+            return e to ESPERAR
+        }
+        e = e.copy(ultimoMs = ahoraMs)
+        if (p == Pantalla.CONTRASENA) return detener(e, CONTRASENA)
+        val quieta = ahoraMs - e.firmaDesdeMs >= QUIETA_MS
+        val vencido = ahoraMs - e.pasoDesdeMs > PANTALLA_MS
+        return when (e.paso) {
+            Paso.BUSCAR -> buscar(e, vs, p, nombreP, ahoraMs, quieta)
+            Paso.RESULTADOS -> resultados(e, vs, p, nombreP, ahoraMs, quieta, vencido)
+            Paso.ELEGIR -> elegir(e, vs, p, nombreP, ahoraMs, quieta, vencido)
+            Paso.REGRESO -> regreso(e, vs, p, nombreP, ahoraMs, quieta)
+            Paso.ABRIR, Paso.REQUERIDO, Paso.OTRA_CANTIDAD, Paso.PLANES, Paso.ATRASO, Paso.OFERTA ->
+                adelante(e, vs, p, nombreP, ahoraMs, quieta, vencido)
+        }
+    }
+
+    private fun detener(e: Estado, m: String): Pair<Estado, Accion> = e to Accion(Hacer.DETENER, fin = Fin.DETENIDO, m = m)
+
+    private fun terminar(e: Estado, fin: Fin, m: String): Pair<Estado, Accion> = e to Accion(Hacer.TERMINAR, fin = fin, m = m)
+
+    /** Una pantalla que no es la que sigue: si se queda, se detiene sin tocar nada. */
+    private fun rara(e: Estado, nombreP: String, ahoraMs: Long): Pair<Estado, Accion> =
+        if (ahoraMs - e.vistaDesdeMs >= ESTABLE_MS) detener(e, quedoEn(nombreP, e.paso)) else e to ESPERAR
+
+    /** Tocar `i` si está permitido; si no, se detiene y lo dice. */
+    private fun tocar(e: Estado, vs: List<Vista>, i: Int, leer: Boolean, nombreP: String, que: String): Pair<Estado, Accion> {
+        if (i < 0) return detener(e, noEncontre(que, nombreP))
+        if (!permitido(vs, i, e.digitos)) return detener(e, noPermitido(que, nombreP))
+        return e to Accion(Hacer.TOCAR, i, leer)
+    }
+
+    private fun indiceDe(vs: List<Vista>, id: String): Int = vs.indexOfFirst { it.id == id }
+
+    /** Paso 1: en «Búsqueda de clientes», el número y buscar. */
+    private fun buscar(e: Estado, vs: List<Vista>, p: Pantalla, nombreP: String, ahoraMs: Long, quieta: Boolean): Pair<Estado, Accion> {
+        if (p != Pantalla.BUSQUEDA) {
+            return if (ahoraMs - e.vistaDesdeMs >= ESTABLE_MS) detener(e, noEsBusqueda(nombreP)) else e to ESPERAR
+        }
+        if (!quieta) return e to ESPERAR
+        val caja = vs.indexOfFirst { it.id == "tvBusqueda" && it.editable }
+        if (caja < 0) return detener(e, PaxBluebird.SIN_CAJA)
+        val e2 = e.copy(paso = Paso.RESULTADOS, pasoDesdeMs = ahoraMs, tocadoMs = ahoraMs, tocadoEn = p, antes = cusEnLista(vs), vioCambio = false)
+        return e2 to Accion(Hacer.ESCRIBIR, caja)
+    }
+
+    /** Los resultados: el único con su C.U.; ninguno o más de uno, «no encontrado» sin tocar. */
+    private fun resultados(
+        e: Estado, vs: List<Vista>, p: Pantalla, nombreP: String, ahoraMs: Long, quieta: Boolean, vencido: Boolean,
+    ): Pair<Estado, Accion> {
+        if (p == Pantalla.NO_ENCONTRADO) {
+            if (!quieta) return e to ESPERAR
+            return tocar(e.copy(paso = Paso.REGRESO, fin = Fin.NO_ENCONTRADO, tocadoMs = ahoraMs, tocadoEn = p), vs, indiceDe(vs, "button1"), false, nombreP, "ACEPTAR")
+        }
+        if (p != Pantalla.BUSQUEDA) return rara(e, nombreP, ahoraMs)
+        val cambio = e.vioCambio || cusEnLista(vs) != e.antes
+        if (!cambio && ahoraMs - e.pasoDesdeMs < VER_BUSQUEDA_MS) return e to ESPERAR
+        if (!quieta) return e to ESPERAR
+        val suyas = suyas(vs, e.digitos)
+        if (suyas.size == 1) {
+            val e2 = e.copy(paso = Paso.ABRIR, pasoDesdeMs = ahoraMs, tocadoMs = ahoraMs, tocadoEn = p, reintentos = 0)
+            return tocar(e2, vs, suyas[0], false, nombreP, "su resultado")
+        }
+        if (suyas.size > 1) return terminar(e, Fin.NO_ENCONTRADO, VARIOS_RESULTADOS)
+        if (cambio) return terminar(e, Fin.NO_ENCONTRADO, NO_SALIO)
+        return if (vencido) detener(e, NO_BUSCO) else e to ESPERAR
+    }
+
+    /** Lo que se espera en cada paso hacia adelante (además de «no pertenece», que puede salir en cualquiera). */
+    private fun aceptables(paso: Paso): Set<Pantalla> {
+        val base = when (paso) {
+            Paso.ABRIR -> setOf(Pantalla.SUGERIDO, Pantalla.CAMPANA_ESPECIAL, Pantalla.CON_PLAN, Pantalla.BLOQUEO, Pantalla.NO_ENCONTRADO)
+            Paso.REQUERIDO -> setOf(Pantalla.REQUERIDO)
+            Paso.OTRA_CANTIDAD -> setOf(Pantalla.OTRA_CANTIDAD)
+            Paso.PLANES -> setOf(Pantalla.PLANES)
+            Paso.ATRASO -> setOf(Pantalla.ATRASO)
+            Paso.OFERTA -> setOf(Pantalla.OFERTA)
+            Paso.BUSCAR, Paso.RESULTADOS, Paso.ELEGIR, Paso.REGRESO -> emptySet()
+        }
+        return base + Pantalla.NO_PORTAFOLIO
+    }
+
+    /** Hacia adelante: si llegó la que sigue, se actúa; si sigue la que se tocó, se espera (o se toca otra vez). */
+    private fun adelante(
+        e: Estado, vs: List<Vista>, p: Pantalla, nombreP: String, ahoraMs: Long, quieta: Boolean, vencido: Boolean,
+    ): Pair<Estado, Accion> {
+        if (p == e.tocadoEn) {
+            if (quieta && e.reintentos == 0 && ahoraMs - e.tocadoMs >= REINTENTO_MS) return actuar(e, vs, p, nombreP, ahoraMs, reintento = true)
+            return if (vencido) detener(e, noPaso(nombreP, e.paso)) else e to ESPERAR
+        }
+        if (p !in aceptables(e.paso)) return rara(e, nombreP, ahoraMs)
+        if (!quieta) return if (vencido) detener(e, noPaso(nombreP, e.paso)) else e to ESPERAR
+        return actuar(e, vs, p, nombreP, ahoraMs, reintento = false)
+    }
+
+    /** Lo que se hace en cada pantalla del recorrido. */
+    private fun actuar(e: Estado, vs: List<Vista>, p: Pantalla, nombreP: String, ahoraMs: Long, reintento: Boolean): Pair<Estado, Accion> {
+        val r = if (reintento) 1 else 0
+        fun hacia(paso: Paso, extra: Estado.() -> Estado = { this }): Estado =
+            e.copy(paso = paso, pasoDesdeMs = ahoraMs, tocadoMs = ahoraMs, tocadoEn = p, reintentos = r).extra()
+        fun deRegreso(fin: Fin): Estado = e.copy(paso = Paso.REGRESO, fin = fin, pasoDesdeMs = ahoraMs, tocadoMs = ahoraMs, tocadoEn = p)
+        return when (p) {
+            Pantalla.SUGERIDO -> tocar(hacia(Paso.REQUERIDO), vs, indiceDe(vs, "tvSiguienteOpcion"), true, nombreP, "Pago requerido")
+            Pantalla.REQUERIDO -> tocar(hacia(Paso.OTRA_CANTIDAD), vs, indiceDe(vs, "tvSiguienteOpcion"), true, nombreP, "Ir a Pago de otra cantidad")
+            Pantalla.OTRA_CANTIDAD -> {
+                val planes = planesDisponibles(vs)
+                when {
+                    planes == null -> if (ahoraMs - e.pasoDesdeMs > PANTALLA_MS) detener(e, SIN_CUANTOS) else e to ESPERAR
+                    // 0 planes: se lee (es «sin campaña») y de regreso.
+                    planes == 0 -> deRegreso(Fin.SIN_PLANES).copy(atras = 1) to Accion(Hacer.ATRAS, leer = true)
+                    else -> tocar(hacia(Paso.PLANES), vs, indiceDe(vs, "tvSiguienteOpcion"), false, nombreP, "Planes de pago")
+                }
+            }
+            Pantalla.PLANES -> tocar(hacia(Paso.ELEGIR), vs, planAElegir(vs), false, nombreP, "un plan")
+            Pantalla.ATRASO -> tocar(hacia(Paso.OFERTA), vs, indiceDe(vs, "btnContinuar"), true, nombreP, "Continuar")
+            Pantalla.OFERTA -> {
+                val lista = ofertaCompleta(vs) || ahoraMs - e.vistaDesdeMs >= OFERTA_MS
+                if (lista) deRegreso(Fin.OFERTA).copy(atras = 1) to Accion(Hacer.ATRAS, leer = true) else e to ESPERAR
+            }
+            Pantalla.CAMPANA_ESPECIAL ->
+                // «Ir a pago sugerido», como Angel; queda marcada para que la vea a mano. Nunca «Conocer el descuento».
+                tocar(hacia(Paso.ABRIR) { copy(esp = true) }, vs, indiceDe(vs, "btnCancelar"), false, nombreP, "Ir a pago sugerido")
+            Pantalla.CON_PLAN -> deRegreso(Fin.CON_PLAN).copy(atras = 1) to Accion(Hacer.ATRAS)
+            Pantalla.BLOQUEO -> tocar(deRegreso(Fin.BLOQUEADO), vs, indiceDe(vs, "button1"), false, nombreP, "ACEPTAR")
+            Pantalla.NO_ENCONTRADO -> tocar(deRegreso(Fin.NO_ENCONTRADO), vs, indiceDe(vs, "button1"), false, nombreP, "ACEPTAR")
+            Pantalla.NO_PORTAFOLIO -> tocar(deRegreso(Fin.NO_PORTAFOLIO), vs, indiceDe(vs, "btnNegative"), false, nombreP, "Cancelar")
+            Pantalla.BUSQUEDA -> {
+                // Tocar otra vez su resultado (el primer toque no lo abrió).
+                val suyas = suyas(vs, e.digitos)
+                if (suyas.size == 1) tocar(hacia(Paso.ABRIR), vs, suyas[0], false, nombreP, "su resultado") else detener(e, noPaso(nombreP, e.paso))
+            }
+            Pantalla.CONSULTANDO, Pantalla.CALCULANDO -> e to ESPERAR
+            Pantalla.CONTRASENA -> detener(e, CONTRASENA)
+            Pantalla.TABLERO, Pantalla.OTRA -> rara(e, nombreP, ahoraMs)
+        }
+    }
+
+    /** Ya tocó el plan: una pausa y «Continuar». */
+    private fun elegir(
+        e: Estado, vs: List<Vista>, p: Pantalla, nombreP: String, ahoraMs: Long, quieta: Boolean, vencido: Boolean,
+    ): Pair<Estado, Accion> {
+        if (p == Pantalla.NO_PORTAFOLIO) return if (quieta) actuar(e, vs, p, nombreP, ahoraMs, reintento = false) else e to ESPERAR
+        if (p != Pantalla.PLANES) return rara(e, nombreP, ahoraMs)
+        if (ahoraMs - e.tocadoMs < PAUSA_PLAN_MS) return e to ESPERAR
+        val i = vs.indexOfFirst { it.id == "btnContinuar" }
+        if (i >= 0 && !vs[i].activo) return if (vencido) detener(e, noPaso(nombreP, e.paso)) else e to ESPERAR
+        val e2 = e.copy(paso = Paso.ATRASO, pasoDesdeMs = ahoraMs, tocadoMs = ahoraMs, tocadoEn = p)
+        return tocar(e2, vs, i, false, nombreP, "Continuar")
+    }
+
+    /** De regreso: «atrás» una vez por pantalla, esperando a que cambie, hasta «Búsqueda de clientes». */
+    private fun regreso(e: Estado, vs: List<Vista>, p: Pantalla, nombreP: String, ahoraMs: Long, quieta: Boolean): Pair<Estado, Accion> {
+        val fin = e.fin ?: Fin.DETENIDO
+        // Se actúa en una pantalla nueva; en la misma que se tocó, solo si no tomó el toque (REINTENTO_MS).
+        val toca = quieta && (p != e.tocadoEn || ahoraMs - e.tocadoMs >= REINTENTO_MS)
+        return when (p) {
+            Pantalla.BUSQUEDA -> if (quieta) terminar(e, fin, textoFin(fin, e.esp)) else e to ESPERAR
+            Pantalla.BLOQUEO, Pantalla.NO_ENCONTRADO ->
+                if (toca) tocar(e.copy(tocadoMs = ahoraMs, tocadoEn = p), vs, indiceDe(vs, "button1"), false, nombreP, "ACEPTAR") else e to ESPERAR
+            Pantalla.NO_PORTAFOLIO ->
+                if (toca) tocar(e.copy(tocadoMs = ahoraMs, tocadoEn = p), vs, indiceDe(vs, "btnNegative"), false, nombreP, "Cancelar") else e to ESPERAR
+            in SE_REGRESA -> {
+                if (!quieta) return e to ESPERAR
+                if (!toca && e.atras > 0) return e to ESPERAR
+                if (e.atras >= MAX_ATRAS) return detener(e, sinRegreso(nombreP))
+                e.copy(atras = e.atras + 1, tocadoMs = ahoraMs, tocadoEn = p) to Accion(Hacer.ATRAS)
+            }
+            else -> rara(e, nombreP, ahoraMs)
+        }
+    }
+
+    // ── El pedido y la respuesta (Firebase) ──────────────────────────
+
+    /** El paso de una respuesta que no lo trae, y el de una que se contesta antes de empezar (apagada u ocupado). */
+    const val SIN_PASO = "sin paso"
+    const val ANTES = "antes de empezar"
+
+    data class Pedido(val id: String, val cliente: String, val digitos: String, val ms: Long?)
+
+    data class Respuesta(val id: String, val fin: Fin, val esp: Boolean, val paso: String, val m: String)
+
+    private fun numero(v: Any?): Long? = when (v) {
+        is Number -> v.toLong()
+        is String -> v.trim().toLongOrNull()
+        else -> null
+    }
+
+    private fun mapa(v: Any?): Map<*, *>? = v as? Map<*, *>
+
+    /** Lo que escribe el celular en `revisar` (sin la hora: la pone el servidor). */
+    fun aPedido(id: String, cliente: String, digitos: String): Map<String, Any?> =
+        linkedMapOf("id" to id, "c" to cliente, "n" to digitos)
+
+    /** El pedido que está en `lecturaPax` (todo el nodo), o null. */
+    fun pedido(valor: Any?): Pedido? {
+        val m = mapa(mapa(valor)?.get(PEDIDO)) ?: return null
+        val id = (m["id"] as? String)?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val c = (m["c"] as? String)?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val n = TecladoPax.digitos(m["n"]?.toString()).takeIf { it.isNotEmpty() } ?: return null
+        return Pedido(id, c, n, numero(m["ms"]))
+    }
+
+    /** Lo que escribe el Bluebird en `revisado` (sin la hora). Ningún texto vacío. */
+    fun aRespuesta(r: Respuesta): Map<String, Any?> = linkedMapOf(
+        "id" to r.id, "fin" to r.fin.clave, "esp" to r.esp,
+        "paso" to r.paso.ifBlank { SIN_PASO }, "m" to r.m.ifBlank { textoFin(r.fin, r.esp) },
+    )
+
+    fun respuesta(valor: Any?): Respuesta? {
+        val m = mapa(mapa(valor)?.get(RESPUESTA)) ?: return null
+        val id = (m["id"] as? String)?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val fin = fin(m["fin"] as? String) ?: return null
+        val esp = m["esp"] == true
+        val paso = (m["paso"] as? String)?.trim()?.takeIf { it.isNotEmpty() } ?: SIN_PASO
+        val texto = (m["m"] as? String)?.trim()?.takeIf { it.isNotEmpty() } ?: textoFin(fin, esp)
+        return Respuesta(id, fin, esp, paso, texto)
+    }
+
+    /** ¿El pedido es de antes del último latido del lector por más de VIGENCIA_MS? */
+    fun vencido(p: Pedido, lectorMs: Long?): Boolean = p.ms != null && lectorMs != null && p.ms + VIGENCIA_MS < lectorMs
+
+    /** ¿El lector del Bluebird sabe hacer el recorrido? (su latido dice v543 o más). */
+    fun hayLector(l: LecturaPax.Lector?): Boolean = (PaxBluebird.version(l?.build) ?: 0) >= DESDE_VERSION
+
+    // ── Los textos ───────────────────────────────────────────────────
+
+    const val CONTRASENA = "La PAX pidió la contraseña. Escríbela, deja abierta «Búsqueda de clientes» y toca «Seguir»."
+    const val APAGADA = "La revisión está apagada en este APK."
+    const val OCUPADO = "El Bluebird está revisando campañas: detén la revisión en la hoja «Campañas»."
+    const val VARIOS_RESULTADOS = "Salió más de un resultado con su C.U.: no toqué ninguno."
+    const val NO_SALIO = "Su C.U. no salió en los resultados de la PAX."
+    const val NO_BUSCO = "La PAX no buscó el número en 15 s. Revisa el Bluebird y toca «Seguir»."
+    const val SIN_CUANTOS = "No pude leer cuántos planes tiene en «Pago de otra cantidad»."
+    const val SIN_BUSCAR = "No pude darle buscar en la PAX: el Bluebird necesita Android 11 o más."
+    const val SIN_PANTALLA = "El Bluebird no deja ver su pantalla: revisa que esté prendido y desbloqueado."
+
+    fun textoFin(fin: Fin, esp: Boolean): String = when (fin) {
+        Fin.OFERTA -> if (esp) "Leí su oferta. Tenía «Campaña especial»: revísala a mano." else "Leí su oferta."
+        Fin.SIN_PLANES -> "El banco no tiene planes para él."
+        Fin.CON_PLAN -> "Ya tiene un plan de pago."
+        Fin.BLOQUEADO -> "La PAX no deja recibirle abonos por el momento."
+        Fin.NO_PORTAFOLIO -> "La PAX dice que no pertenece a tu portafolio."
+        Fin.NO_ENCONTRADO -> "La PAX no lo encontró por su número."
+        Fin.DETENIDO -> "La revisión se detuvo."
+    }
+
+    fun quedoEn(pantalla: String, paso: Paso): String = "La PAX quedó en «$pantalla» en el paso «${paso.nombre}»."
+
+    fun noPaso(pantalla: String, paso: Paso): String =
+        "La PAX no pasó de «$pantalla» en " + (PANTALLA_MS / 1000) + " s (paso «${paso.nombre}»)."
+
+    fun consultaLarga(pantalla: String, paso: Paso): String =
+        "La PAX se quedó en «$pantalla» más de " + (CONSULTA_MS / 1000) + " s (paso «${paso.nombre}»)."
+
+    fun noEsBusqueda(pantalla: String): String =
+        "Para empezar, la PAX tiene que estar en «Búsqueda de clientes» (está en «$pantalla»). Déjala ahí y toca «Seguir»."
+
+    fun sinRegreso(pantalla: String): String =
+        "No pude regresar a «Búsqueda de clientes»: quedó en «$pantalla» después de $MAX_ATRAS «atrás»."
+
+    fun noEncontre(que: String, pantalla: String): String = "No encontré «$que» en «$pantalla»: no toqué nada."
+
+    fun noPermitido(que: String, pantalla: String): String =
+        "Iba a tocar «$que» en «$pantalla» y no está en la lista de lo que se puede tocar: no lo toqué."
+
+    fun noEscribio(motivo: String): String = motivo.trim().ifEmpty { "No pude escribir el número en la PAX." }
+}

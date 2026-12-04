@@ -25,9 +25,16 @@ import java.util.TimeZone
  * con «Mandar a la PAX», como siempre; el Bluebird que los abre solo es el paso 2.
  *
  * LOS GRUPOS: abajo de su requerido (de la diferencia más grande a la más chica),
- * con campaña (de lo que ahorra más a lo que ahorra menos), sin campaña y sin
- * revisar hoy (en el orden de la zona: vencidos primero y de la A a la Z). Tres
- * datos por renglón: el nombre, el monto y una línea.
+ * con campaña (de lo que ahorra más a lo que ahorra menos), sin campaña, no se
+ * pudo revisar (v543) y sin revisar hoy (en el orden de la zona: vencidos primero
+ * y de la A a la Z). Tres datos por renglón: el nombre, el monto y una línea.
+ *
+ * v543 · CON LA REVISIÓN (Gala.REVISAR_CAMPANAS, RevisionCampanas): lo que contestó
+ * el Bluebird y no cabe en el cliente (ya tiene plan, no es de su portafolio, no lo
+ * encontró, la PAX no deja abrirlo, se detuvo o no se pudo guardar) va a «No se pudo
+ * revisar» con su motivo; los que no tienen número de cliente, también. Lo guardado
+ * en el cliente manda. Si salió «Campaña especial», su línea lo dice. La hoja trae,
+ * además, a quiénes manda la vuelta (porRevisar).
  *
  * Kotlin PURO (CLAUDE.md §1). Lo prueba CampanasZonaTest. Ningún texto sale
  * vacío (CLAUDE.md §8): lo que no va, en null.
@@ -45,12 +52,16 @@ object CampanasZona {
     const val TEXTO_EN_SEMANAS = "Su regularización se leyó en semanas"
     const val TEXTO_SIN_REGULARIZACION = "Sin regularización de un solo pago"
     const val AYUDA = "Se llena sola cuando abres en la PAX los planes de cada cliente con «Mandar a la PAX»."
+
+    /** v543 · La línea de quien tenía «Campaña especial» (el Bluebird tocó «Ir a pago sugerido»). */
+    const val TEXTO_ESP = "Revisa a mano su «Campaña especial»"
     const val VACIO = "En esta zona no hay clientes que deban."
 
     enum class Grupo(val rotulo: String) {
         ABAJO("ABAJO DE SU REQUERIDO"),
         CON("CON CAMPAÑA"),
         SIN("SIN CAMPAÑA"),
+        NO_SE_PUDO("NO SE PUDO REVISAR"),
         FALTA("SIN REVISAR HOY"),
     }
 
@@ -77,6 +88,8 @@ object CampanasZona {
         val leer: String,
         /** Para ordenar dentro de su grupo, de mayor a menor (la diferencia o lo que ahorra); null al final. */
         val orden: Long?,
+        /** v543 · ¿Cuenta como revisado hoy? (si no, entra a la vuelta, si tiene número). */
+        val revisado: Boolean,
     )
 
     data class Seccion(val grupo: Grupo, val cuenta: String, val filas: List<Fila>)
@@ -91,6 +104,8 @@ object CampanasZona {
         val secciones: List<Seccion>,
         /** null si hay clientes. */
         val vacio: String?,
+        /** v543 · A quiénes manda la vuelta, en orden (vacía sin la revisión). */
+        val porRevisar: List<RevisionCampanas.Item> = emptyList(),
     )
 
     // ── Lo leído ─────────────────────────────────────────────────────
@@ -149,16 +164,31 @@ object CampanasZona {
 
     // ── El renglón ───────────────────────────────────────────────────
 
-    fun fila(cli: ClientesGala.Cli, c: Map<String, Any?>?, hoyISO: String): Fila {
+    /**
+     * v543 · `r`: lo que contestó hoy el Bluebird de este cliente en la revisión (RevisionCampanas);
+     * `conRevision`: la revisión está prendida y el lector la sabe hacer (los que no tienen número
+     * de cliente van a «No se pudo revisar»).
+     */
+    fun fila(cli: ClientesGala.Cli, c: Map<String, Any?>?, hoyISO: String, r: RevisionCampanas.Resultado? = null, conRevision: Boolean = false): Fila {
         val nombre = ClientesGala.nombreVisible(cli.nombre)
         val l = leido(c, hoyISO)
-        fun f(grupo: Grupo, monto: Long?, detalle: String, orden: Long? = null): Fila {
+        // «Campaña especial»: su línea lo dice (tres datos por renglón); TalkBack dice las dos cosas.
+        val esp = r?.esp == true && r.clave == RecorridoPax.Fin.OFERTA.clave
+        fun f(grupo: Grupo, monto: Long?, detalle: String, orden: Long? = null, revisado: Boolean = true): Fila {
             val m = monto?.let { pesos(it) }
-            val leer = nombre + ". " + (m?.let { "Campaña de $it. " } ?: "") + detalle + "."
-            return Fila(cli.clienteId, nombre, grupo, m, detalle, leer, orden)
+            val linea = if (esp && grupo != Grupo.FALTA && grupo != Grupo.NO_SE_PUDO) TEXTO_ESP else detalle
+            val leer = nombre + ". " + (m?.let { "Campaña de $it. " } ?: "") + detalle + "." + (if (linea != detalle) " $linea." else "")
+            return Fila(cli.clienteId, nombre, grupo, m, linea, leer, orden, revisado)
         }
-        if (!l.deHoy) return f(Grupo.FALTA, null, TEXTO_FALTA)
-        if (l.planes.isEmpty()) return if (l.sinCampana) f(Grupo.SIN, null, TEXTO_SIN) else f(Grupo.FALTA, null, TEXTO_FALTA)
+        fun noSePudo(): Fila? {
+            if (r != null) return f(Grupo.NO_SE_PUDO, null, RevisionCampanas.detalle(r), revisado = RevisionCampanas.cuenta(r))
+            if (conRevision) RevisionCampanas.sinNumero(cli)?.let { return f(Grupo.NO_SE_PUDO, null, it, revisado = false) }
+            return null
+        }
+        if (!l.deHoy) return noSePudo() ?: f(Grupo.FALTA, null, TEXTO_FALTA, revisado = false)
+        if (l.planes.isEmpty()) {
+            return if (l.sinCampana) f(Grupo.SIN, null, TEXTO_SIN) else noSePudo() ?: f(Grupo.FALTA, null, TEXTO_FALTA, revisado = false)
+        }
         val reg = regularizacion(l.planes)
         val req = l.requerido
         val sug = l.sugerido
@@ -192,6 +222,10 @@ object CampanasZona {
         return az.filter { it.estado == "vencido" } + az.filter { it.estado != "vencido" }
     }
 
+    /**
+     * v543 · `resultados`: lo que contestó hoy el Bluebird en la revisión, por cliente (GalaEstado);
+     * `conRevision`: la revisión está prendida y el lector la sabe hacer.
+     */
     fun hoja(
         zonaKey: String,
         zonaTitulo: String,
@@ -199,9 +233,18 @@ object CampanasZona {
         crudo: (String) -> Map<String, Any?>?,
         ahoraMs: Long,
         zona: TimeZone,
+        resultados: Map<String, RevisionCampanas.Resultado> = emptyMap(),
+        conRevision: Boolean = false,
     ): Hoja {
         val hoy = LecturaPax.hoyISO(ahoraMs, zona)
-        val filas = deLaZona(clientes).map { fila(it, crudo(it.clienteId), hoy) }
+        val cs = deLaZona(clientes)
+        val filas = cs.map { fila(it, crudo(it.clienteId), hoy, resultados[it.clienteId], conRevision) }
+        // La vuelta: los que faltan y tienen número, en el orden de la zona; los que la PAX no dejaba abrir, al final.
+        val faltan = if (!conRevision) emptyList() else cs.indices.filter { !filas[it].revisado }.mapNotNull { i ->
+            RevisionCampanas.numero(cs[i])?.let { RevisionCampanas.Item(cs[i].clienteId, filas[i].nombre, it) }
+        }
+        val porRevisar = faltan.filter { !RevisionCampanas.bloqueado(resultados[it.clienteId]) } +
+            faltan.filter { RevisionCampanas.bloqueado(resultados[it.clienteId]) }
         val secciones = Grupo.values().mapNotNull { g ->
             val fs = filas.filter { it.grupo == g }
             if (fs.isEmpty()) return@mapNotNull null
@@ -210,14 +253,19 @@ object CampanasZona {
             Seccion(g, ClientesGala.clientes(fs.size), orden)
         }
         val total = filas.size
-        val revisados = filas.count { it.grupo != Grupo.FALTA }
+        val revisados = filas.count { it.revisado }
         val abajo = filas.count { it.grupo == Grupo.ABAJO }
         return Hoja(
             titulo = BOTON + " · " + ClientesGala.zonaVisible(zonaKey, zonaTitulo),
             resumen = resumen(revisados, total, abajo),
-            ayuda = if (filas.any { it.grupo == Grupo.FALTA }) AYUDA else null,
+            ayuda = when {
+                filas.all { it.revisado } -> null
+                porRevisar.isNotEmpty() -> RevisionCampanas.AYUDA
+                else -> AYUDA
+            },
             secciones = secciones,
             vacio = if (total == 0) VACIO else null,
+            porRevisar = porRevisar,
         )
     }
 

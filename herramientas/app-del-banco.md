@@ -530,6 +530,15 @@ conseguir un abono y les mando mensaje».
   especificación de PLAN-GALA §67, y su paso 1 (la lista de campañas de la zona) salió en la v542.
 - Con el siguiente cliente ya escogido, no pasaría el minuto sin tocar el Bluebird en el que la PAX
   pide la contraseña.
+- **Desde la v543 el Bluebird las revisa solo** (paso 2 de §67, `RecorridoPax`). Reconoce cada
+  pantalla por el id de sus vistas y su texto, los mismos de arriba: el resultado con su `#tvCU`
+  (sin ceros de relleno), `#tvSiguienteOpcion` en «Pago sugerido» y «Pago requerido», el renglón
+  «Planes de pago · N disponibles», `#clOpcionPlan` con su `#tvNombrePlan`, `#btnContinuar` en la
+  lista y en el atraso, `#btnCancelar` («Ir a pago sugerido») en «Campaña especial» y los botones
+  de los avisos. Ahí ya distingue «Plan de pago» y «Por el momento no puedes recibir abonos…»
+  (`con_plan` y `bloqueado`); «Leer de la PAX» sigue sin distinguirlos. Si la app del banco cambia
+  un id o un texto, la revisión se detiene en ese paso y lo dice: hace falta una grabación nueva
+  para ajustarla.
 
 **Anotar sola la visita que se registra en la PAX.** La misión trae el número del cliente:
 - «Contacto con …» (`#tvClienteUnico`) y «Resumen del cliente» (`#tvCU`);
