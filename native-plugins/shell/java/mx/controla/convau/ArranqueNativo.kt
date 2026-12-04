@@ -207,12 +207,6 @@ object ArranqueNativo {
      */
     fun alCrearMain(act: Activity) {
         mainNacio = true
-        // v540 · Una MainActivity nueva es abrir la app otra vez, aunque el proceso siguiera vivo (en
-        // el Bluebird lo mantiene el lector del banco): Hoy pregunta si hay versión nueva sin esperar
-        // los 30 min. La recreada por configuración (mainRelanzada) es la misma apertura.
-        if (!mainRelanzada) {
-            try { ActualizarApp.alAbrirLaApp() } catch (e: Throwable) { Traza.anota("arranque.actualizar", e) }
-        }
         if (REABRIR_AL_VOLVER) {
             if (mainRelanzada) {
                 // v425: la misma MainActivity recreada por configuración
@@ -225,7 +219,11 @@ object ArranqueNativo {
                 Traza.anota("arranque.mainNueva", "MainActivity recreada por configuración: se conserva el estado (dentro=$dentro hoyAbierta=$hoyAbierta)")
             } else {
                 reiniciarParaMainNueva()
+                seAbrioLaApp()
             }
+        } else {
+            // Sin REABRIR_AL_VOLVER no se distingue la recreada por configuración: cada una cuenta.
+            seAbrioLaApp()
         }
         try {
             val ctx = act.applicationContext
@@ -304,6 +302,16 @@ object ArranqueNativo {
      * (sesion, abrirNuevoCliente) ni los registros del proceso
      * (siguiendoMain, mainNacio, la Traza).
      */
+    /**
+     * v540 · Una MainActivity nueva es abrir la app otra vez, aunque el proceso siguiera vivo (en el
+     * Bluebird lo mantiene el lector del banco): Hoy pregunta si hay versión nueva sin esperar los
+     * 30 min (ActualizarApp.alAbrirLaApp, Gala.REVISAR_AL_ABRIR). La recreada por configuración es la
+     * misma apertura y no llega aquí.
+     */
+    private fun seAbrioLaApp() {
+        try { ActualizarApp.alAbrirLaApp() } catch (e: Throwable) { Traza.anota("arranque.actualizar", e) }
+    }
+
     private fun reiniciarParaMainNueva() {
         if (dentro || hoyAbierta > 0 || reabrirPendiente) {
             Traza.anota("arranque.mainNueva",
