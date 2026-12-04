@@ -343,6 +343,12 @@ atraso  = pagoIdx - pagosRealizados
   lo leía y escribía, incluidos los `_gemRuta*`, se borró en la v416).
 - Texto → coordenadas es peligroso (un pin malo no se ve).
   Coordenadas → texto es seguro (borrador que el gestor corrige).
+- **`registroPax` (Angel, v538):** lo que el Bluebird graba de la app del banco para entenderla
+  (cada pantalla con sus datos tal cual, las ventanas y lo que hace el gestor), comprimido, 30 días,
+  aparte de `lecturaPax` (el celular baja ese nodo entero). Nunca lo escrito en contraseñas o NIP;
+  de una tarjeta, solo los últimos 4. **Nunca va al servidor de mensajes ni al repo:** trae datos
+  de clientes; lo que se aprenda de la app del banco se escribe a mano en un documento.
+  `herramientas/registro-pax.py` abre los archivos que manda el celular.
 
 **Importación MIC (Backup_sqlite)** — el importador de la app se retiró en
 la v415. Estas reglas siguen valiendo al procesar archivos del banco fuera

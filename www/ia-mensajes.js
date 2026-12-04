@@ -1023,7 +1023,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 04-dic-E · v537 · APK de versión final, batería sin restricciones y menos trabajo en la pantalla';
+const BUILD_IA = 'build 04-dic-F · v538 · el Bluebird graba la app del banco';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)

@@ -16,9 +16,10 @@ DÓNDE
   Firebase Console → el proyecto → Realtime Database → pestaña "Reglas"
 
 QUÉ PEGAR
-  El bloque completo. Estos diez nodos son TODOS los que toca la app —
+  El bloque completo. Estos doce nodos son TODOS los que toca la app —
   se sacaron recorriendo cada llamada a ref() del código, no de memoria.
-  (v465: se agregó intentosContacto; v503: lecturaPax; v524: conversaciones, el último.)
+  (v465: se agregó intentosContacto; v503: lecturaPax; v524: conversaciones;
+  v538: registroPax, el último.)
 
     {
       "rules": {
@@ -66,6 +67,10 @@ QUÉ PEGAR
         "conversaciones": {
           ".read": "auth != null",
           ".write": "auth != null"
+        },
+        "registroPax": {
+          ".read": "auth != null",
+          ".write": "auth != null"
         }
       }
     }
@@ -87,6 +92,15 @@ QUÉ SE VE SI FALTA UNO
   banco y la sesión de lectura de la ficha («Leer de la PAX»). Solo hace
   falta en el proyecto del gestor que use el Bluebird; sin esa regla la
   ficha lo dice: «Falta la regla «lecturaPax» en Firebase».
+
+  REGISTROPAX (v538): lo que el Bluebird graba de la app del banco para
+  entenderla (cada pantalla con sus datos, las ventanas y lo que hace el
+  gestor; nunca contraseñas ni NIP, de una tarjeta solo los últimos 4),
+  comprimido, de los últimos 30 días. Va aparte de lecturaPax porque el
+  celular baja lecturaPax entero y esto pesa megas. Solo hace falta en el
+  proyecto del gestor que use el Bluebird; sin esa regla, Ajustes →
+  «Lo que grabó el Bluebird» dice «Falta la regla «registroPax» en
+  Firebase».
 
   CONVERSACIONES (v524): lo que el lector de WhatsApp leyó del chat de
   cada cliente (los dos lados, hasta 100 mensajes o 90 días), para la

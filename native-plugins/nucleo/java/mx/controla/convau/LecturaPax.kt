@@ -94,9 +94,10 @@ object LecturaPax {
      * v506: el aviso «no tiene planes de pago» lo reconoce el lector. v508: escribe el número de
      * «Mandar a la PAX» (PaxBluebird.DESDE_VERSION). v533: pega el texto de «Pegar en la PAX»
      * (PegarPax.DESDE_VERSION). v534: reconecta Firebase al prenderse la pantalla
-     * (Gala.PAX_RECONECTAR) y lee el nombre del plan de encabezado gris.
+     * (Gala.PAX_RECONECTAR) y lee el nombre del plan de encabezado gris. v538: graba la app del
+     * banco (Gala.GRABAR_PAX, GrabadoraPax).
      */
-    const val BUILD_LECTOR = "v534"
+    const val BUILD_LECTOR = "v538"
 
     /** Topes al recorrer una pantalla: textos que se toman y nodos que se visitan. */
     const val MAX_TEXTOS = 300

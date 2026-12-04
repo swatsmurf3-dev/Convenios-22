@@ -3433,3 +3433,50 @@ En los equipos:
 - que la app se sienta más rápida, sobre todo al abrir y después de la primera noche cargando;
 - el diálogo de la batería al abrir Hoy, una vez, y la fila de Ajustes;
 - las tres líneas de Ajustes → Permisos.
+
+## 63. v538 · El Bluebird graba la app del banco (`Gala.GRABAR_PAX`)
+
+Angel (4-dic): «que analice en qué ventana estoy, qué información hay… todo lo que hago en la aplicación del banco para
+que así en un futuro puedas sugerir mejores ideas», y también los datos de los clientes: «es como los archivos que te
+mando… lo ideal es que analice a detalle lo más posible para que sepas qué hay, cómo se usa y dónde está». Lo acordado:
+grabar todo de la app del banco, salvo contraseñas y NIP (y de una tarjeta, todo menos los últimos 4), en un nodo aparte,
+30 días, con «Compartir» en Ajustes para mandarlo.
+
+- **Qué graba el lector** (`LectorBanco`, `GrabadoraBluebird`; lo decide `GrabadoraPax`, nucleo). Solo de la app del
+  banco (la que reconoció por su barra de pasos, recordada en `GalaEstado.paxPaquete`):
+  - cada pantalla, cada vez que cambia: todos sus nodos (hasta 3,000) con su clase, su id, su texto, su descripción, su
+    pista, su caja y cómo se comportan. La forma de la pantalla (su esqueleto) va una vez al día; cada pantalla lleva
+    sus textos, lo que cambia (marcado, elegido, foco, desactivado) y las cajas que se movieron. Igual a la anterior, no
+    se graba;
+  - las ventanas que se abren, con su nombre de Android;
+  - lo que hace el gestor, con la hora: toques (y largos), lo que escribe, lo que elige y lo que desliza (uno por
+    segundo de cada lista). Son avisos que el lector pide al prenderse y que van solo a la grabadora: lo de leer
+    (`textos`, el reconocimiento, «Mandar a la PAX», «Pegar en la PAX») no cambia;
+  - la versión de la app del banco (paso «Declarar la app del banco para leer su versión (v538)»; si Android no la deja
+    ver, «sin dato»).
+- **Lo que no se graba:** lo escrito en una caja de contraseña (su texto ni sale de `LectorBanco`) y, en una pantalla con
+  contraseña o con un teclado de NIP (los diez dígitos para tocar, en tres columnas o en una fila), lo tecleado (va como
+  #) y el detalle de cada toque, también del que llega antes de que se lea la pantalla del teclado: lo que hace el gestor
+  espera a la pantalla siguiente para saberlo. De un número de tarjeta (13 a 19 dígitos, de 2 a 6 al inicio, Luhn, en un
+  bloque o en grupos de 4 o 4-6-5), solo los últimos 4. El número de cliente y la CLABE no son tarjeta.
+- **Dónde va:** `registroPax`, con su propia regla en Firebase (no dentro de `lecturaPax`: el celular la baja entera).
+  Los renglones (JSON) se juntan en partes de unos 200,000 caracteres o de un minuto, comprimidas con gzip en Base64, en un
+  solo update con la cuenta del día. Topes del día: 10,000 pantallas o 15 MB comprimidos. El Bluebird borra lo de más de
+  30 días una vez al día. Nunca va al servidor de mensajes.
+- **En el celular:** Ajustes, debajo de Permisos, «Lo que grabó el Bluebird» (`GrabadoPaxNube`): días, pantallas, megas y
+  lo último, o qué falta (la regla, actualizar el Bluebird, que todavía no llega nada). «Compartir» junta las partes en
+  .txt de hasta 20 millones de caracteres y abre el menú de Android. Solo sale con un Bluebird con el lector.
+- **Para leerlo:** `herramientas/registro-pax.py` abre los .txt: los renglones, las pantallas armadas con su esqueleto y
+  lo que hizo el gestor entre una y otra, y un resumen. Lo que sale trae datos de clientes: no va al repo (CLAUDE.md §10).
+
+**El Bluebird sí necesita la v538** (`BUILD_LECTOR` pasa a v538; hasta entonces la ficha y la fila piden actualizarlo).
+
+**Interruptor:** `Gala.GRABAR_PAX` en false deja todo como en la v537.
+
+**Cómo se comprueba:**
+- `GrabadoraPaxTest` (22 pruebas nuevas);
+- de punta a punta: lo que escribe el Kotlin real lo abre `registro-pax.py`, con acentos y Ñ;
+- `compilar-local.py` completo y `aapt2` con la consulta de la app del banco en el manifest.
+
+En los equipos: la regla en Firebase, el Bluebird actualizado, unas pantallas de la app del banco y la fila de Ajustes
+del celular con «Compartir».

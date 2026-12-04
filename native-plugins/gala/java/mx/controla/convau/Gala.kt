@@ -649,6 +649,17 @@ object Gala {
     const val PEDIR_BATERIA = true
 
     /**
+     * v538 · El Bluebird graba la app del banco para entenderla (GrabadoraPax, GrabadoraBluebird,
+     * GrabadoPaxNube): cada pantalla con todos sus datos tal cual, las ventanas y lo que hace el
+     * gestor (toques, lo que escribe, lo que elige y lo que desliza), con la hora. Nunca lo escrito
+     * en contraseñas o NIP; de una tarjeta, solo los últimos 4. Solo lee: no toca la app del banco.
+     * Va comprimido a `registroPax` (su propia regla en Firebase), se queda 30 días y nunca sale al
+     * servidor de mensajes. En el celular, Ajustes → «Lo que grabó el Bluebird» con «Compartir».
+     * false = como en la v537: el lector no pide los avisos de toques ni graba, y no hay fila.
+     */
+    const val GRABAR_PAX = true
+
+    /**
      * v535 · La app se actualiza sola (ActualizarApp, Actualizacion). Al abrir Hoy (y al volver,
      * como mucho cada 30 min) pregunta a app-version de Firebase por el último APK; si es más
      * nuevo, lo baja, comprueba su huella y Hoy enseña «Versión nueva v535 lista · Actualizar».

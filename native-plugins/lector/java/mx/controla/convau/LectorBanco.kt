@@ -1,6 +1,7 @@
 package mx.controla.convau
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -78,6 +79,14 @@ import kotlin.math.min
  * en PaxBluebird.CONFIRMAR_MS diciendo estar conectado, esa conexión se quedó
  * colgada y también se reconecta. Con la pantalla en uso, un aviso de pantalla
  * revisa lo mismo cada REVISAR_CONEXION_MS (se fue la red y volvió).
+ *
+ * v538 · GRABA LA APP DEL BANCO (Gala.GRABAR_PAX, GrabadoraBluebird): de la app
+ * del banco, cada pantalla completa (todos sus nodos, con su texto, su caja y
+ * cómo se comportan; textosGrabando junta los mismos textos de siempre y,
+ * aparte, los nodos) y lo que hace el gestor (toques, lo que escribe, lo que
+ * elige, lo que desliza y las ventanas: avisos que se piden aquí, al prender,
+ * y que van solo a la grabadora, sin tocar lo de leer). Nunca lo escrito en
+ * contraseñas: su texto ni sale de aquí. Solo lee, como siempre.
  */
 class LectorBanco : AccessibilityService() {
 
@@ -121,6 +130,16 @@ class LectorBanco : AccessibilityService() {
     /** v534 · Cuándo un aviso de pantalla revisó la conexión por última vez. */
     private var conexionRevisada = 0L
 
+    /** v538 · La grabación de la app del banco (null: Gala.GRABAR_PAX apagado o no se pudo preparar). */
+    private var grabadora: GrabadoraBluebird? = null
+
+    /** v538 · La clase de la última ventana de la app del banco (va con cada pantalla que se graba). */
+    private var ventanaBanco: String? = null
+
+    /** v538 · Deslizar: el último que se grabó y de qué clase de lista (uno por segundo, sin pedirle nada a Android). */
+    private var ultimoDeslizar = 0L
+    private var deslizadoDe: String? = null
+
     // Lo que cuenta el latido.
     private var avisos = 0L
     private var lecturas = 0L
@@ -135,6 +154,7 @@ class LectorBanco : AccessibilityService() {
         if (!Gala.LECTOR_BANCO) return
         try {
             LecturaPaxNube.prepararLector(applicationContext)
+            if (Gala.GRABAR_PAX) prepararGrabar()
             latido(forzar = true)
             // v508 · Los pedidos de «Mandar a la PAX» llegan por el mismo nodo; v533, también los de «Pegar en la PAX».
             if (Gala.PAX_POR_BLUEBIRD || Gala.PEGAR_EN_PAX) {
@@ -154,6 +174,11 @@ class LectorBanco : AccessibilityService() {
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {
         if (!Gala.LECTOR_BANCO || e == null) return
         try {
+            // v538 · Los avisos de toques, texto, elegir y deslizar solo los pide la grabadora: ahí se quedan.
+            if ((e.eventType and EVENTOS_GRABAR) != 0) {
+                grabarEvento(e)
+                return
+            }
             avisos++
             if (Gala.PAX_RECONECTAR) revisarConexion()
             val pk = e.packageName?.toString() ?: return
@@ -161,7 +186,10 @@ class LectorBanco : AccessibilityService() {
             val conocido = paqueteBanco
             if (conocido != null && pk != conocido) return
             if (avisaron.size < MAX_APPS) avisaron.add(pk)
-            if (e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) abrieron.add(pk)
+            if (e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+                abrieron.add(pk)
+                grabarEvento(e)
+            }
             // Se lee cuando la pantalla deja de cambiar, sin esperar más de MAX_ESPERA_MS desde el
             // primer aviso: también se lee una pantalla que no deja de moverse.
             val ahora = SystemClock.elapsedRealtime()
@@ -184,6 +212,8 @@ class LectorBanco : AccessibilityService() {
             try { unregisterReceiver(r) } catch (err: Throwable) { Traza.anota("LectorBanco.soltarDespertar", err) }
         }
         alDespertar = null
+        grabadora?.soltar()
+        grabadora = null
         manos.removeCallbacksAndMessages(null)
         super.onDestroy()
     }
@@ -505,7 +535,11 @@ class LectorBanco : AccessibilityService() {
             val pk = raiz.packageName?.toString()
             if (pk == null || !sirve(pk)) return
             lecturas++
-            val todos = textos(raiz)
+            // v538 · De la app del banco, además, la pantalla completa para la grabadora.
+            val grabar = grabadora?.takeIf { it.graba(pk) }
+            val nodos = if (grabar != null) ArrayList<GrabadoraPax.Nodo>() else null
+            val todos = if (nodos == null) textos(raiz) else textosGrabando(raiz, nodos)
+            if (grabar != null && nodos != null) grabar.pantalla(pk, ventanaBanco, nodos)
             val crudos = todos.map { it.first.t }
             val pasos = LecturaPax.pasosEn(crudos)
             // Primero lo que se ve; si así no se reconoce, con todo lo de la pantalla.
@@ -524,6 +558,7 @@ class LectorBanco : AccessibilityService() {
             if (paqueteBanco == null && LecturaPax.esLaAppDelBanco(crudos)) {
                 paqueteBanco = pk
                 limitarA(pk)
+                grabadora?.reconocida(pk)
             }
             val huella = LecturaPax.huella(lectura)
             val cambio = huella != ultimaVista || pk != ultimaVistaDe
@@ -635,8 +670,179 @@ class LectorBanco : AccessibilityService() {
         LecturaPaxNube.latido(latidoMapa())
     }
 
-    private fun latidoMapa(): Map<String, Any?> =
-        LecturaPax.latido(paqueteBanco, avisos, lecturas, ultApp, ultTextos, ultPasos, ultPantalla)
+    /** El latido; v538: con cómo va la grabación (`gr`), si graba. */
+    private fun latidoMapa(): Map<String, Any?> {
+        val m = LecturaPax.latido(paqueteBanco, avisos, lecturas, ultApp, ultTextos, ultPasos, ultPantalla)
+        val gr = grabadora?.estado ?: return m
+        return LinkedHashMap(m).apply { put(GrabadoraPax.LATIDO, gr) }
+    }
+
+    // ── v538 · La grabación de la app del banco (Gala.GRABAR_PAX) ────
+
+    /**
+     * La grabadora y los avisos que necesita: toques, texto, elegir y deslizar (los de leer siguen
+     * igual), con el id de cada vista. Lo de antes de reconocer la app del banco no se graba.
+     */
+    private fun prepararGrabar() {
+        try {
+            if (grabadora == null) grabadora = GrabadoraBluebird(applicationContext)
+            val info = serviceInfo ?: return
+            info.eventTypes = info.eventTypes or EVENTOS_GRABAR
+            info.flags = info.flags or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
+            serviceInfo = info
+        } catch (err: Throwable) {
+            Traza.anota("LectorBanco.prepararGrabar", err)
+        }
+    }
+
+    /** Un aviso de la app del banco que va a la grabadora: lo que hizo el gestor o la ventana que se abrió. */
+    private fun grabarEvento(e: AccessibilityEvent) {
+        val g = grabadora ?: return
+        val pk = e.packageName?.toString() ?: return
+        if (!g.graba(pk)) return
+        val tipo = when (e.eventType) {
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> GrabadoraPax.Tipo.VENTANA
+            AccessibilityEvent.TYPE_VIEW_CLICKED -> GrabadoraPax.Tipo.TOQUE
+            AccessibilityEvent.TYPE_VIEW_LONG_CLICKED -> GrabadoraPax.Tipo.LARGO
+            AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED -> GrabadoraPax.Tipo.TEXTO
+            AccessibilityEvent.TYPE_VIEW_SCROLLED -> GrabadoraPax.Tipo.DESLIZA
+            AccessibilityEvent.TYPE_VIEW_SELECTED -> GrabadoraPax.Tipo.ELIGE
+            else -> return
+        }
+        val t = System.currentTimeMillis()
+        val clase = e.className?.toString()
+        if (tipo == GrabadoraPax.Tipo.VENTANA) {
+            // Una ventana nueva (no un panel que cambió dentro): sus pantallas llevan su nombre.
+            if (e.contentChangeTypes == 0) ventanaBanco = clase
+            g.evento(pk, GrabadoraPax.Evento(tipo, t, clase, texto = textoDe(e)))
+            return
+        }
+        if (tipo == GrabadoraPax.Tipo.DESLIZA) {
+            if (clase == deslizadoDe && t - ultimoDeslizar in 0 until GrabadoraPax.DESLIZAR_MS) return
+            deslizadoDe = clase
+            ultimoDeslizar = t
+        }
+        val fuente = try { e.source } catch (err: Throwable) {
+            Traza.anota("LectorBanco.fuente", err)
+            null
+        }
+        try {
+            val contrasena = e.isPassword || fuente?.isPassword == true
+            val caja = Rect()
+            fuente?.getBoundsInScreen(caja)
+            g.evento(
+                pk,
+                GrabadoraPax.Evento(
+                    tipo, t, clase,
+                    id = fuente?.viewIdResourceName,
+                    // De una contraseña, ni el texto sale de aquí.
+                    texto = if (contrasena) null else textoDe(e),
+                    desc = if (contrasena) null else e.contentDescription?.toString(),
+                    l = caja.left, tt = caja.top, r = caja.right, b = caja.bottom,
+                    conCaja = fuente != null,
+                    contrasena = contrasena,
+                    agregados = if (tipo == GrabadoraPax.Tipo.TEXTO) e.addedCount else -1,
+                    quitados = if (tipo == GrabadoraPax.Tipo.TEXTO) e.removedCount else -1,
+                    desde = if (tipo == GrabadoraPax.Tipo.DESLIZA) e.fromIndex else -1,
+                    hasta = if (tipo == GrabadoraPax.Tipo.DESLIZA) e.toIndex else -1,
+                    total = if (tipo == GrabadoraPax.Tipo.DESLIZA) e.itemCount else -1,
+                    y = if (tipo == GrabadoraPax.Tipo.DESLIZA) e.scrollY else -1,
+                )
+            )
+        } catch (err: Throwable) {
+            Traza.anota("LectorBanco.grabarEvento", err)
+        } finally {
+            fuente?.let { soltar(it) }
+        }
+    }
+
+    /** El texto de un aviso (sus partes juntas), o null si no trae. */
+    private fun textoDe(e: AccessibilityEvent): String? =
+        e.text.orEmpty().joinToString(" ") { it?.toString().orEmpty() }.takeIf { it.isNotBlank() }
+
+    /**
+     * Como textos(), con los mismos textos en el mismo orden (lo que se lee no cambia), y además
+     * cada nodo de la pantalla, con su profundidad, para la grabadora: hasta GrabadoraPax.MAX_NODOS,
+     * aunque ya no quepan más textos. La raíz la suelta quien la pidió (leer); aquí solo las hijas.
+     */
+    private fun textosGrabando(raiz: AccessibilityNodeInfo, nodos: MutableList<GrabadoraPax.Nodo>): List<Pair<LecturaPax.Texto, Boolean>> {
+        val salida = ArrayList<Pair<LecturaPax.Texto, Boolean>>()
+        val pila = ArrayDeque<AccessibilityNodeInfo>()
+        val profs = ArrayDeque<Int>()
+        val caja = Rect()
+        tomar(raiz, caja, salida)
+        grabarNodo(raiz, 0, caja, nodos)
+        for (i in raiz.childCount - 1 downTo 0) raiz.getChild(i)?.let {
+            pila.addLast(it)
+            profs.addLast(1)
+        }
+        var vistos = 0
+        while (pila.isNotEmpty()) {
+            val n = pila.removeLast()
+            val prof = profs.removeLast()
+            vistos++
+            try {
+                if (vistos <= LecturaPax.MAX_NODOS) {
+                    if (salida.size < LecturaPax.MAX_TEXTOS) tomar(n, caja, salida)
+                    if (nodos.size < GrabadoraPax.MAX_NODOS) grabarNodo(n, prof, caja, nodos)
+                    for (i in n.childCount - 1 downTo 0) n.getChild(i)?.let {
+                        pila.addLast(it)
+                        profs.addLast(prof + 1)
+                    }
+                }
+            } catch (err: Throwable) {
+                Traza.anota("LectorBanco.textosGrabando", err)
+            } finally {
+                soltar(n)
+            }
+        }
+        return salida
+    }
+
+    /** Un nodo tal como lo da Android, para la grabadora. De una contraseña, sin su texto. Nunca lanza. */
+    private fun grabarNodo(n: AccessibilityNodeInfo, prof: Int, caja: Rect, nodos: MutableList<GrabadoraPax.Nodo>) {
+        try {
+            n.getBoundsInScreen(caja)
+            val contrasena = n.isPassword
+            val coleccion = n.collectionInfo
+            val elemento = n.collectionItemInfo
+            nodos.add(
+                GrabadoraPax.Nodo(
+                    prof = prof,
+                    clase = n.className?.toString(),
+                    id = n.viewIdResourceName,
+                    texto = if (contrasena) null else n.text?.toString(),
+                    desc = n.contentDescription?.toString(),
+                    pista = pista(n),
+                    estado = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) n.stateDescription?.toString() else null,
+                    panel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) n.paneTitle?.toString() else null,
+                    l = caja.left,
+                    t = caja.top,
+                    r = caja.right,
+                    b = caja.bottom,
+                    tocable = n.isClickable,
+                    largo = n.isLongClickable,
+                    editable = n.isEditable,
+                    desliza = n.isScrollable,
+                    marcable = n.isCheckable,
+                    marcado = n.isChecked,
+                    elegido = n.isSelected,
+                    activo = n.isEnabled,
+                    foco = n.isFocused,
+                    contrasena = contrasena,
+                    visible = n.isVisibleToUser,
+                    encabezado = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && n.isHeading,
+                    hijos = n.childCount,
+                    filas = coleccion?.rowCount ?: -1,
+                    columnas = coleccion?.columnCount ?: -1,
+                    fila = elemento?.rowIndex ?: -1,
+                    columna = elemento?.columnIndex ?: -1,
+                )
+            )
+        } catch (err: Throwable) {
+            Traza.anota("LectorBanco.grabarNodo", err)
+        }
+    }
 
     /** Antes de Android 13 los nodos se devuelven a mano; después ya no hace falta. */
     @Suppress("DEPRECATION")
@@ -666,5 +872,10 @@ class LectorBanco : AccessibilityService() {
 
         /** v534 · Cada cuánto, como mucho, un aviso de pantalla revisa la conexión con Firebase. */
         const val REVISAR_CONEXION_MS = 10_000L
+
+        /** v538 · Los avisos que pide la grabadora (los de leer vienen del XML del servicio). */
+        const val EVENTOS_GRABAR = AccessibilityEvent.TYPE_VIEW_CLICKED or AccessibilityEvent.TYPE_VIEW_LONG_CLICKED or
+            AccessibilityEvent.TYPE_VIEW_SELECTED or AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED or
+            AccessibilityEvent.TYPE_VIEW_SCROLLED
     }
 }

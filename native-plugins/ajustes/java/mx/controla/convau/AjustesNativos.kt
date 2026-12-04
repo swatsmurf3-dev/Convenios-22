@@ -203,7 +203,12 @@ object AjustesNativos {
         // (Gala.PEDIR_BATERIA). Por lo mismo que la agenda, fuera de AjustesContrato.
         val bateria = if (Gala.PEDIR_BATERIA && c != null) filaBateria(c) else null
         filaBateriaPintada = bateria?.let { JsonPuro.escribir(it) }
-        val extra = listOfNotNull(agenda, bateria)
+        // v538 · «Lo que grabó el Bluebird» (Gala.GRABAR_PAX): lo que hay en Firebase y «Compartir».
+        // Solo con un Bluebird con el lector; se vuelve a leer como mucho cada minuto.
+        val grabado = if (Gala.GRABAR_PAX) filaGrabado() else null
+        filaGrabadoPintada = grabado?.let { JsonPuro.escribir(it) }
+        if (Gala.GRABAR_PAX) revisarGrabado()
+        val extra = listOfNotNull(agenda, bateria, grabado)
         if (extra.isEmpty()) return lista
         val i = lista.indexOfFirst { it["clave"] == "permisos" }
         return if (i < 0) lista + extra else lista.subList(0, i + 1) + extra + lista.subList(i + 1, lista.size)
@@ -226,6 +231,33 @@ object AjustesNativos {
         if (!Gala.PEDIR_BATERIA) return false
         val f = filaBateria(c) ?: return false
         return JsonPuro.escribir(f) != filaBateriaPintada
+    }
+
+    // ── v538 · Lo que grabó el Bluebird (Gala.GRABAR_PAX) ───────────
+
+    /** Lo último que se pintó de la fila de lo grabado (para repintar solo si cambia). */
+    @Volatile private var filaGrabadoPintada: String? = null
+
+    private fun filaGrabado(): Map<String, Any?>? = try {
+        GrabadoPaxNube.fila()
+    } catch (e: Throwable) {
+        Traza.anota("AjustesNativos.filaGrabado", e)
+        null
+    }
+
+    /** Lee otra vez lo grabado (si toca); si la fila dice otra cosa y Ajustes sigue abierta, se repinta. */
+    private fun revisarGrabado() {
+        try {
+            GrabadoPaxNube.revisar {
+                if (ACTIVO && destinoLista == ShellNav.TAB_AJUSTES && AjustesSheet.yaEstaAbierta() &&
+                    filaGrabado()?.let { JsonPuro.escribir(it) } != filaGrabadoPintada
+                ) {
+                    repintarLista()
+                }
+            }
+        } catch (e: Throwable) {
+            Traza.anota("AjustesNativos.revisarGrabado", e)
+        }
     }
 
     // ── v520 · La agenda y WhatsApp (Gala.AGENDA_WHATSAPP) ──────────
@@ -391,6 +423,8 @@ object AjustesNativos {
             }
             // v537 · La fila de la batería (Gala.PEDIR_BATERIA): el diálogo de Android, o lo que se pueda abrir.
             BateriaApp.CLAVE_PERMITIR -> avisar(act, GalaBateria.pedir(act))
+            // v538 · «Compartir» lo que grabó el Bluebird (Gala.GRABAR_PAX): los .txt y el menú de Android.
+            GrabadoraPax.CLAVE_COMPARTIR -> GrabadoPaxNube.compartir(act) { texto -> avisar(act, texto) }
             else -> Traza.anota("AjustesNativos.alTocarFila", "fila sin acción: $clave")
         }
     }
