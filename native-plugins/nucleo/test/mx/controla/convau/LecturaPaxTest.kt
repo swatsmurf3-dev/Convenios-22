@@ -685,4 +685,144 @@ class LecturaPaxTest {
         for (s in listOf(LecturaPax.BOTON, LecturaPax.LEER_BOTON, LecturaPax.COPIAR, LecturaPax.COPIADO, LecturaPax.PRUEBA,
             LecturaPax.SIN_REGLA, LecturaPax.SIN_LECTOR, LecturaPax.ESPERANDO)) assertTrue("vacío: «$s»", s.isNotBlank())
     }
+
+    /** v536 · Lo demás que leyó el Bluebird (las otras cifras y la campaña) también se guarda en el cliente. */
+    @Test fun loDemasTambienSeGuarda() {
+        val utc = TimeZone.getTimeZone("UTC")
+        val ahora = java.util.Calendar.getInstance(utc).apply { clear(); set(2026, 11, 4, 12, 0) }.timeInMillis
+        val hoy = "2026-12-04"
+        val nombre = "PEREZ LOPEZ MARIA ELENA"
+        val p = LecturaPax.leerTextos(plan)!!.plan!!
+        val todo = LecturaPax.Juntada(
+            1000L,
+            mapOf("requerido" to 971L, "sugerido" to 1339L, "atraso" to 948L, "moratorios" to 23L, "liquidar" to 12461L, "semanal" to 368L),
+            listOf(p), listOf(LecturaPax.Pantalla.SUGERIDO, LecturaPax.Pantalla.ATRASO, LecturaPax.Pantalla.PLAN), 2000L, "",
+        )
+        fun guardar(c: Map<String, Any?>, j: LecturaPax.Juntada, extras: Boolean = true, quien: String? = nombre) =
+            LecturaPax.aGuardar(c, j, ahora, utc, calcularDias = false, sinDeuda = false, extras = extras, nombreCliente = quien)
+        val g = guardar(emptyMap(), todo)!!
+        assertEquals(
+            mapOf("f" to hoy, "r" to 971L, "atraso" to 948L, "moratorios" to 23L, "liquidar" to 12461L, "semanal" to 368L),
+            g[LecturaPax.CIFRAS_PAX],
+        )
+        // La campaña sin la promoción ni el nombre que dice el plan.
+        assertEquals(
+            mapOf("f" to hoy, "planes" to listOf(mapOf("n" to "Regularizacion Legendaria", "t" to 1033L, "i" to 1033L, "s" to 0L, "p" to "0 semanas"))),
+            g[LecturaPax.CAMPANA_PAX],
+        )
+        assertFalse(g.toString(), g.toString().contains("338") || g.toString().contains("Maria Elena"))
+        // Ya guardado, como lo devuelve Firebase (HashMap, Double, otro orden): nada que escribir.
+        val comoFirebase = HashMap<String, Any?>(g).apply {
+            put(LecturaPax.CIFRAS_PAX, hashMapOf("semanal" to 368.0, "liquidar" to 12461L, "moratorios" to 23L, "atraso" to 948.0, "r" to 971L, "f" to hoy))
+            put(LecturaPax.CAMPANA_PAX, hashMapOf("planes" to arrayListOf(hashMapOf("p" to "0 semanas", "s" to 0L, "i" to 1033.0, "t" to 1033L, "n" to "Regularizacion Legendaria")), "f" to hoy))
+        }
+        assertNull(guardar(comoFirebase, todo))
+        // También si Firebase da la lista como mapa con claves 0, 1…
+        val comoMapa = HashMap(comoFirebase).apply {
+            put(LecturaPax.CAMPANA_PAX, mapOf("f" to hoy, "planes" to mapOf("0" to mapOf("n" to "Regularizacion Legendaria", "t" to 1033L, "i" to 1033L, "s" to 0L, "p" to "0 semanas"))))
+        }
+        assertNull(guardar(comoMapa, todo))
+        // El mismo día, la misma campaña y sin cifras: nada. Otro día, la misma campaña: cambia su fecha.
+        assertNull(guardar(comoFirebase, todo.copy(cifras = emptyMap())))
+        val otroDia = LecturaPax.aGuardar(comoFirebase, todo, ahora + 86_400_000L, utc, false, false, true, nombre)!!
+        assertEquals("2026-12-05", (otroDia[LecturaPax.CAMPANA_PAX] as Map<*, *>)["f"])
+        // Sin el interruptor: como antes, ni cifrasPax ni campanaPax.
+        val sinExtras = guardar(emptyMap(), todo, extras = false)!!
+        assertFalse(sinExtras.containsKey(LecturaPax.CIFRAS_PAX) || sinExtras.containsKey(LecturaPax.CAMPANA_PAX))
+        // El plan de otro cliente no se guarda.
+        assertFalse(guardar(emptyMap(), todo, quien = "JUAN PEREZ")!!.containsKey(LecturaPax.CAMPANA_PAX))
+        // «Sin planes de pago»: sin campaña, con su fecha.
+        val sinPlanes = todo.copy(planes = emptyList(), pantallas = listOf(LecturaPax.Pantalla.SUGERIDO, LecturaPax.Pantalla.SIN_PLANES))
+        assertEquals(mapOf("f" to hoy, "sin" to true), guardar(emptyMap(), sinPlanes)!![LecturaPax.CAMPANA_PAX])
+        // Sin nada de campaña leído, la guardada se queda como estaba.
+        val soloCifras = todo.copy(planes = emptyList(), pantallas = listOf(LecturaPax.Pantalla.SUGERIDO))
+        assertFalse(guardar(mapOf(LecturaPax.CAMPANA_PAX to mapOf("f" to "2026-12-01", "sin" to true)), soloCifras)!!.containsKey(LecturaPax.CAMPANA_PAX))
+        // Solo la campaña (sin el sugerido): se guarda sola y el estado lo dice.
+        val soloPlan = LecturaPax.Juntada(1000L, emptyMap(), listOf(p), listOf(LecturaPax.Pantalla.PLAN), 2000L, "")
+        assertEquals(setOf(LecturaPax.CAMPANA_PAX), guardar(emptyMap(), soloPlan)!!.keys)
+        assertEquals(LecturaPax.CAMPANA_SIN_CIFRAS, LecturaPax.estadoGuardado(emptyMap(), null, soloPlan, ahora, utc, true, nombre))
+        assertEquals(LecturaPax.FALTA_SUGERIDO, LecturaPax.estadoGuardado(emptyMap(), null, soloPlan, ahora, utc, false, nombre))
+        assertEquals(LecturaPax.FALTA_SUGERIDO, LecturaPax.estadoGuardado(emptyMap(), null, soloPlan, ahora, utc, true, "JUAN PEREZ"))
+        assertTrue(LecturaPax.estadoGuardado(emptyMap(), g, todo, ahora, utc, true, nombre).startsWith(LecturaPax.GUARDADO))
+        // Sin ninguna de las demás cifras: la cifrasPax de antes se borra (sería de otra lectura).
+        val sinDemas = todo.copy(cifras = mapOf("requerido" to 971L, "sugerido" to 1339L))
+        val borra = guardar(mapOf(LecturaPax.CIFRAS_PAX to mapOf("f" to "2026-12-01", "r" to 900L, "atraso" to 1L)), sinDemas)!!
+        assertTrue(borra.containsKey(LecturaPax.CIFRAS_PAX))
+        assertNull(borra[LecturaPax.CIFRAS_PAX])
+        assertFalse(guardar(emptyMap(), sinDemas)!!.containsKey(LecturaPax.CIFRAS_PAX))
+        // Lo guardado se vuelve a leer como planes (sin «para»).
+        assertEquals(listOf(LecturaPax.Plan("Regularizacion Legendaria", 1033L, 0L, 1033L, "0 semanas", null)), LecturaPax.planesGuardados(g[LecturaPax.CAMPANA_PAX]))
+        assertEquals(listOf(LecturaPax.Plan("Regularizacion Legendaria", 1033L, 0L, 1033L, "0 semanas", null)), LecturaPax.planesGuardados(comoMapa[LecturaPax.CAMPANA_PAX]))
+        assertTrue(LecturaPax.planesGuardados(mapOf("f" to hoy, "sin" to true)).isEmpty())
+        assertTrue(LecturaPax.sinCampanaGuardada(mapOf("f" to hoy, "sin" to true)))
+        assertFalse(LecturaPax.sinCampanaGuardada(g[LecturaPax.CAMPANA_PAX]))
+        assertTrue(LecturaPax.planesGuardados("basura").isEmpty())
+        assertTrue(LecturaPax.CAMPANA_SIN_CIFRAS.isNotBlank())
+        // Ninguno de los dos viaja al servidor de mensajes.
+        assertTrue(LecturaPax.CIFRAS_PAX in FichaConsulta.SOLO_EN_EL_TELEFONO && LecturaPax.CAMPANA_PAX in FichaConsulta.SOLO_EN_EL_TELEFONO)
+    }
+
+    /** v536 · Sin la ficha a la vista: los primeros minutos de la sesión y hasta que las cifras ya no cuadran. */
+    @Test fun enFondoSoloLoDeEseCliente() {
+        val l = LecturaPax.leerTextos(plan)!!
+        val pantallas = linkedMapOf<String, Any?>(
+            "sugerido" to guardada("sugerido", 1500L, "sugerido" to 1339L, "requerido" to 971L, "atraso" to 948L, "moratorios" to 23L, "liquidar" to 12461L),
+            "atraso" to guardada("atraso", 1800L, "atraso" to 948L, "moratorios" to 23L, "semanal" to 368L, "sugerido" to 1339L),
+            LecturaPax.clave(l) to LecturaPax.aMapa(l) + ("ms" to 2000L),
+            // De antes de empezar: del cliente anterior.
+            "requerido" to guardada("requerido", 900L, "requerido" to 999L),
+        )
+        val valor = mapOf("sesion" to mapOf("c" to "k1", "ms" to 1000L), "pantallas" to pantallas)
+        val j = LecturaPax.juntarEnFondo(valor, "k1")!!
+        assertEquals(
+            mapOf("sugerido" to 1339L, "requerido" to 971L, "atraso" to 948L, "moratorios" to 23L, "liquidar" to 12461L, "semanal" to 368L),
+            j.cifras,
+        )
+        assertEquals(listOf(LecturaPax.Pantalla.SUGERIDO, LecturaPax.Pantalla.ATRASO, LecturaPax.Pantalla.PLAN), j.pantallas)
+        assertEquals(2000L, j.ultimoMs)
+        assertTrue(j.crudo, j.crudo.contains("— Explica el atraso —\ntexto de atraso"))
+        // Sin el «ahora»: no vence (el celular se puede enterar tarde, al despertar).
+        assertEquals(j, LecturaPax.juntarEnFondo(valor, "k1"))
+        // Otro cliente que el gestor abrió en el Bluebird sin tocar «Mandar a la PAX»: su «Pago para
+        // liquidar» no cuadra; esa pantalla y las que siguen no cuentan, aunque sean del plan.
+        val otro = valor + ("pantallas" to (pantallas + mapOf(
+            "requerido" to guardada("requerido", 2500L, "requerido" to 500L, "atraso" to 500L, "moratorios" to 0L, "liquidar" to 9000L),
+            "plan_otro" to mapOf("p" to "plan", "ms" to 2600L, "c" to emptyMap<String, Long>(), "pn" to "Otro plan", "pt" to 400L, "t" to ""),
+        )))
+        val cortada = LecturaPax.juntarEnFondo(otro, "k1")!!
+        assertEquals(971L, cortada.cifras["requerido"])
+        assertEquals(12461L, cortada.cifras["liquidar"])
+        assertEquals(listOf(l.plan), cortada.planes)
+        assertEquals(2000L, cortada.ultimoMs)
+        // Con la ficha a la vista, como siempre: la más nueva gana.
+        assertEquals(500L, LecturaPax.juntar(otro, "k1", 5000L)!!.cifras["requerido"])
+        // Lo que llega después de FONDO_MS no cuenta (con la ficha a la vista, sí, hasta SESION_MS).
+        val tarde = mapOf("sesion" to mapOf("c" to "k1", "ms" to 1000L),
+            "pantallas" to mapOf("sugerido" to guardada("sugerido", 1000L + LecturaPax.FONDO_MS + 1, "sugerido" to 1339L, "requerido" to 971L)))
+        assertNull(LecturaPax.juntarEnFondo(tarde, "k1"))
+        assertEquals(1339L, LecturaPax.juntar(tarde, "k1", 1000L + LecturaPax.FONDO_MS + 2)!!.cifras["sugerido"])
+        // La primera pantalla, aunque solo traiga una cifra, empieza la cuenta.
+        val soloUna = mapOf("sesion" to mapOf("c" to "k1", "ms" to 1000L), "pantallas" to mapOf(
+            "requerido" to guardada("requerido", 1100L, "requerido" to 971L),
+            "sugerido" to guardada("sugerido", 1200L, "sugerido" to 1339L, "requerido" to 980L),
+        ))
+        assertEquals(mapOf("requerido" to 971L), LecturaPax.juntarEnFondo(soloUna, "k1")!!.cifras)
+        // Otro cliente en la sesión, sin pantallas a tiempo o sin sesión: nada.
+        assertNull(LecturaPax.juntarEnFondo(valor, "k2"))
+        assertNull(LecturaPax.juntarEnFondo(mapOf("sesion" to mapOf("c" to "k1", "ms" to 5000L), "pantallas" to pantallas), "k1"))
+        assertNull(LecturaPax.juntarEnFondo(mapOf("pantallas" to pantallas), "k1"))
+        assertNull(LecturaPax.juntarEnFondo(null, "k1"))
+
+        // Qué ya se guardó: otra sesión o una pantalla más nueva, sí; la misma, no (lo que cambió el gestor a mano se queda).
+        val m = LecturaPax.marca(j)!!
+        assertEquals(LecturaPax.MarcaGuardado(1000L, 2000L), m)
+        assertTrue(LecturaPax.hayQueGuardar(null, j))
+        assertFalse(LecturaPax.hayQueGuardar(m, j))
+        assertFalse(LecturaPax.hayQueGuardar(LecturaPax.MarcaGuardado(1000L, 2600L), j))
+        assertTrue(LecturaPax.hayQueGuardar(LecturaPax.MarcaGuardado(1000L, 1800L), j))
+        assertTrue(LecturaPax.hayQueGuardar(LecturaPax.MarcaGuardado(500L, 2000L), j))
+        val sinPantallas = j.copy(pantallas = emptyList(), ultimoMs = null)
+        assertFalse(LecturaPax.hayQueGuardar(null, sinPantallas))
+        assertNull(LecturaPax.marca(sinPantallas))
+    }
 }

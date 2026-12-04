@@ -52,6 +52,10 @@ import kotlin.math.min
  * cliente. En la v503 nada de esto se guardaba en el cliente: solo se veía.
  * v506 (Gala.GUARDAR_LECTURA): el requerido y el sugerido se guardan en el
  * cliente con la fecha de hoy (aGuardar); la campaña, todavía no.
+ * v536 (Gala.TARJETA_DEL_BANCO): también las demás cifras (`cifrasPax`) y la
+ * campaña (`campanaPax`, sin la promoción ni el nombre del plan), para que la
+ * ficha las enseñe después (TarjetaBanco). Y se guarda sin la ficha a la vista
+ * (Gala.GUARDAR_EN_FONDO, juntarEnFondo, GuardarLectura).
  *
  * v506 · LA APP DEL BANCO REAL (com.bancoazteca.cobranzamovil, 13-nov) no deja
  * ver su barra de pasos a la accesibilidad: el lector la reconoce por sus
@@ -685,6 +689,13 @@ object LecturaPax {
         val s = sesion(valor) ?: return null
         if (s.cliente != clienteId || ahoraMs - s.ms > SESION_MS) return null
         val nuevas = guardadas(valor).filter { it.ms >= s.ms }
+        val visto = visto(valor)?.takeIf { it.ms >= s.ms }
+        val anterior = guardadas(valor).filter { it.ms < s.ms && s.ms - it.ms <= ANTES_MS }.maxByOrNull { it.ms }
+        return juntada(s, nuevas, visto, anterior, lector(valor))
+    }
+
+    /** Las pantallas de una sesión, juntas: la cifra más nueva gana; cada plan, una vez. */
+    private fun juntada(s: Sesion, nuevas: List<Guardada>, visto: Visto?, anterior: Guardada?, lector: Lector?): Juntada {
         val cifras = LinkedHashMap<String, Long>()
         val planes = LinkedHashMap<String, Plan>()
         val pantallas = ArrayList<Pantalla>()
@@ -693,13 +704,73 @@ object LecturaPax {
             g.plan?.let { planes[g.clave] = it }
             if (g.pantalla !in pantallas) pantallas.add(g.pantalla)
         }
-        val visto = visto(valor)?.takeIf { it.ms >= s.ms }
         val crudo = (nuevas.map { "— " + it.pantalla.nombre + " —\n" + it.crudo } +
             listOfNotNull(visto?.let { "— Lo que vio el Bluebird sin reconocerlo (" + it.paquete + ", " + it.pasos + " de 5 pasos) —\n" + it.texto }))
             .joinToString("\n\n")
-        val anterior = guardadas(valor).filter { it.ms < s.ms && s.ms - it.ms <= ANTES_MS }.maxByOrNull { it.ms }
-        return Juntada(s.ms, cifras, planes.values.toList(), pantallas, nuevas.maxOfOrNull { it.ms }, crudo, anterior, visto, lector(valor))
+        return Juntada(s.ms, cifras, planes.values.toList(), pantallas, nuevas.maxOfOrNull { it.ms }, crudo, anterior, visto, lector)
     }
+
+    // ── v536 · Lo que se guarda sin la ficha a la vista (GuardarLectura, Gala.GUARDAR_EN_FONDO) ──
+
+    /**
+     * v536 · Cuánto después de empezar la sesión cuenta lo que lea el Bluebird para guardarlo sin la
+     * ficha a la vista (la ficha a la vista sigue con sus SESION_MS). Tocar «Mandar a la PAX» y abrir
+     * las pantallas es cosa de uno o dos minutos; con más tiempo crece la probabilidad de que lo
+     * que llegue sea de otro cliente, que el gestor abrió en el Bluebird sin pasar por el celular
+     * (las pantallas de cifras del banco no traen el nombre: no hay cómo saber de quién son).
+     */
+    const val FONDO_MS = 5 * 60 * 1000L
+
+    /** v536 · Las cifras que traen dos o más pantallas del mismo cliente (el semanal solo sale en una). */
+    private val COMPARTIDAS = listOf(REQUERIDO, SUGERIDO, ATRASO, MORATORIOS, LIQUIDAR)
+
+    /**
+     * v536 · Lo juntado para guardar sin la ficha a la vista: como juntar(), pero
+     *   · solo con las pantallas que subió el Bluebird en los primeros FONDO_MS de la sesión, por la
+     *     hora del servidor (aunque el celular se entere tarde, al despertar, cuenta lo mismo);
+     *   · y hasta la primera que no cuadra con las anteriores: una cifra que ya trajo otra pantalla
+     *     con otro valor (el «Pago para liquidar» de dos clientes casi nunca es igual) dice que ya es
+     *     otro cliente. Esa y las que siguen no se guardan. Un cobro a la mitad también cambia las
+     *     cifras: sin la ficha a la vista se queda lo de antes del cobro (con la ficha, lo más nuevo).
+     * Sin el «ahora»: no vence. null si la sesión no es de ese cliente o no llegó nada a tiempo.
+     */
+    fun juntarEnFondo(valor: Any?, clienteId: String): Juntada? {
+        val s = sesion(valor) ?: return null
+        if (s.cliente != clienteId) return null
+        val cuadran = ArrayList<Guardada>()
+        val vistas = HashMap<String, Long>()
+        for (g in guardadas(valor).filter { it.ms >= s.ms && it.ms - s.ms <= FONDO_MS }) {
+            val otroCliente = COMPARTIDAS.any { k ->
+                val v = g.cifras[k]
+                val antes = vistas[k]
+                v != null && antes != null && v != antes
+            }
+            if (otroCliente) break
+            for (k in COMPARTIDAS) {
+                val v = g.cifras[k] ?: continue
+                if (k !in vistas) vistas[k] = v
+            }
+            cuadran.add(g)
+        }
+        if (cuadran.isEmpty()) return null
+        return juntada(s, cuadran, null, null, null)
+    }
+
+    /** v536 · Hasta dónde se guardó una sesión: su inicio y la pantalla más nueva que ya se escribió. */
+    data class MarcaGuardado(val desdeMs: Long, val hastaMs: Long)
+
+    /**
+     * v536 · ¿Hay algo nuevo que guardar? Sí con otra sesión o con una pantalla más nueva que la
+     * última guardada; no si ya se guardó esa (ni otra vez si después el gestor cambió las cifras a
+     * mano: lo suyo se queda). Sin pantallas, nada.
+     */
+    fun hayQueGuardar(ultima: MarcaGuardado?, j: Juntada): Boolean {
+        val hasta = j.ultimoMs ?: return false
+        return ultima == null || ultima.desdeMs != j.desdeMs || hasta > ultima.hastaMs
+    }
+
+    /** v536 · La marca de lo que se acaba de guardar (null sin pantallas). */
+    fun marca(j: Juntada): MarcaGuardado? = j.ultimoMs?.let { MarcaGuardado(j.desdeMs, it) }
 
     // ── Los textos de la ficha ───────────────────────────────────────
 
@@ -880,9 +951,24 @@ object LecturaPax {
         return null
     }
 
-    /** Lo guardado y lo nuevo valen lo mismo (Firebase da los números como Long, Double o texto). */
+    /**
+     * Lo guardado y lo nuevo valen lo mismo (Firebase da los números como Long, Double o texto).
+     * v536 · También mapas y listas (cifrasPax, campanaPax), campo por campo: comparar su texto
+     * fallaba por el orden de las claves (Firebase da un HashMap) y se escribiría cada vez.
+     */
     private fun igual(a: Any?, b: Any?): Boolean {
         if (a == null || b == null) return a == null && b == null
+        val la = lista(a)
+        val lb = lista(b)
+        if (la != null || lb != null) {
+            if (la == null || lb == null || la.size != lb.size) return false
+            return la.indices.all { igual(la[it], lb[it]) }
+        }
+        if (a is Map<*, *> || b is Map<*, *>) {
+            val ma = sinNulos(a) ?: return false
+            val mb = sinNulos(b) ?: return false
+            return ma.keys == mb.keys && ma.all { (k, v) -> igual(v, mb[k]) }
+        }
         if (a !is String || b !is String) {
             val na = if (a is Number) Math.round(a.toDouble()) else (a as? String)?.trim()?.toLongOrNull()
             val nb = if (b is Number) Math.round(b.toDouble()) else (b as? String)?.trim()?.toLongOrNull()
@@ -890,6 +976,95 @@ object LecturaPax {
         }
         return a.toString() == b.toString()
     }
+
+    /** v536 · Una lista tal cual o como la puede dar Firebase (un mapa con claves 0, 1, 2…); null si no es lista. */
+    private fun lista(v: Any?): List<Any?>? = when {
+        v is List<*> -> v
+        v is Map<*, *> && v.isNotEmpty() && v.keys.all { k -> k.toString().isNotEmpty() && k.toString().all { it in '0'..'9' } } ->
+            v.entries.sortedBy { it.key.toString().toLongOrNull() ?: 0L }.map { it.value }
+        else -> null
+    }
+
+    /** v536 · Un mapa con claves de texto y sin los valores nulos (que en Firebase no existen); null si no es mapa. */
+    private fun sinNulos(v: Any?): Map<String, Any?>? {
+        val m = v as? Map<*, *> ?: return null
+        val salida = LinkedHashMap<String, Any?>()
+        for ((k, x) in m) if (x != null) salida[k.toString()] = x
+        return salida
+    }
+
+    // ── v536 · Lo demás que lee el Bluebird, también al cliente (Gala.TARJETA_DEL_BANCO) ──
+
+    /**
+     * v536 · `clientes/<k>/cifrasPax`: las cifras que lee el Bluebird y no tienen campo propio en el
+     * cliente: {f (la fecha de las cifras, como pagoFecha), r (el requerido con que se leyeron), atraso,
+     * moratorios, liquidar, semanal} (las que se leyeron). Con `f` y `r` la ficha sabe si siguen siendo
+     * de las cifras que tiene el cliente: si después llegan otras (la carga del banco, la hoja
+     * Mensaje), ya no se enseñan. No viaja al servidor de mensajes (FichaConsulta.SOLO_EN_EL_TELEFONO).
+     */
+    const val CIFRAS_PAX = "cifrasPax"
+
+    /**
+     * v536 · `clientes/<k>/campanaPax`: la campaña que leyó el Bluebird, con su fecha: {f, planes:
+     * [{n (nombre), t (total), i (inicial), s (semanal), p (plazo)}]} o {f, sin: true} si el banco dijo
+     * que no tiene planes de pago. Nunca la promoción (CLAUDE.md §11) ni el nombre que dice el plan, y
+     * ningún plan que diga el nombre de otro cliente. Tampoco viaja al servidor de mensajes.
+     */
+    const val CAMPANA_PAX = "campanaPax"
+
+    /** v536 · Las cifras de `cifrasPax`, en el orden en que se enseñan. */
+    val EXTRAS = listOf(ATRASO, MORATORIOS, LIQUIDAR, SEMANAL)
+
+    /** v536 · Lo que va en `cifrasPax`; null si no se leyó ninguna de las EXTRAS (la de antes se borra). */
+    fun cifrasPax(j: Juntada, requerido: Long, hoyISO: String): Map<String, Any?>? {
+        val leidas = EXTRAS.filter { j.cifras[it] != null }
+        if (leidas.isEmpty()) return null
+        val m = LinkedHashMap<String, Any?>()
+        m["f"] = hoyISO
+        m["r"] = requerido
+        for (k in leidas) m[k] = j.cifras[k]
+        return m
+    }
+
+    /**
+     * v536 · Lo que va en `campanaPax`: los planes de este cliente (nombreCoincide no dice que sea
+     * otro) o «sin campaña» si el banco lo dijo; null si en esta sesión no se leyó nada de campaña
+     * (la guardada se queda como estaba).
+     */
+    fun campanaPax(j: Juntada, nombreCliente: String?, hoyISO: String): Map<String, Any?>? {
+        val suyos = j.planes.filter { nombreCoincide(it.para, nombreCliente) != false }
+        if (suyos.isNotEmpty()) {
+            val planes = suyos.map { p ->
+                val m = LinkedHashMap<String, Any?>()
+                p.nombre?.trim()?.takeIf { it.isNotEmpty() }?.let { m["n"] = it }
+                p.total?.let { m["t"] = it }
+                p.inicial?.let { m["i"] = it }
+                p.semanal?.let { m["s"] = it }
+                p.plazo?.trim()?.takeIf { it.isNotEmpty() }?.let { m["p"] = it }
+                m
+            }
+            return linkedMapOf("f" to hoyISO, "planes" to planes)
+        }
+        if (j.planes.isEmpty() && Pantalla.SIN_PLANES in j.pantallas) return linkedMapOf("f" to hoyISO, "sin" to true)
+        return null
+    }
+
+    /**
+     * v536 · Los planes guardados en `campanaPax` (sin «para»: el aviso de otro nombre es de la
+     * lectura), o una lista vacía si dice «sin campaña» o no se entiende.
+     */
+    fun planesGuardados(campana: Any?): List<Plan> {
+        val m = campana as? Map<*, *> ?: return emptyList()
+        val planes = lista(m["planes"]) ?: return emptyList()
+        return planes.mapNotNull { x ->
+            val p = x as? Map<*, *> ?: return@mapNotNull null
+            Plan((p["n"] as? String)?.trim()?.takeIf { it.isNotEmpty() }, numero(p["i"]), numero(p["s"]), numero(p["t"]),
+                (p["p"] as? String)?.trim()?.takeIf { it.isNotEmpty() }, null)
+        }
+    }
+
+    /** v536 · ¿`campanaPax` dice que el banco no tiene planes de pago para él? */
+    fun sinCampanaGuardada(campana: Any?): Boolean = (campana as? Map<*, *>)?.get("sin") == true
 
     private val PAGOS_ATRASADOS_RX = Regex("(?im)^\\s*pagos atrasados\\s*\\n\\s*(\\d{1,3})\\s*$")
 
@@ -967,6 +1142,11 @@ object LecturaPax {
      *
      * Solo lo que cambia; null si ya está todo igual (no se escribe dos veces lo mismo). Un valor
      * null en el mapa borra el campo (updateChildren).
+     *
+     * v536 · Con `extras` (Gala.TARJETA_DEL_BANCO), también lo demás que leyó: `cifrasPax` (atraso,
+     * moratorios, liquidar y semanal) junto con el requerido y el sugerido, y `campanaPax` (los planes
+     * de la campaña de `nombreCliente` o «sin campaña»), que va solo: se guarda aunque falte el
+     * sugerido.
      */
     fun aGuardar(
         cliente: Map<String, Any?>,
@@ -975,11 +1155,35 @@ object LecturaPax {
         zona: TimeZone,
         calcularDias: Boolean = true,
         sinDeuda: Boolean = true,
+        extras: Boolean = false,
+        nombreCliente: String? = null,
     ): Map<String, Any?>? {
-        val req = j.cifras[REQUERIDO] ?: return null
-        val sug = j.cifras[SUGERIDO] ?: return null
         val hoyISO = hoyISO(ahoraMs, zona)
         val cambios = LinkedHashMap<String, Any?>()
+        val req = j.cifras[REQUERIDO]
+        val sug = j.cifras[SUGERIDO]
+        if (req != null && sug != null) principales(cambios, cliente, j, req, sug, hoyISO, ahoraMs, zona, calcularDias, sinDeuda)
+        if (extras) {
+            if (req != null && sug != null) cambios[CIFRAS_PAX] = cifrasPax(j, req, hoyISO)
+            campanaPax(j, nombreCliente, hoyISO)?.let { cambios[CAMPANA_PAX] = it }
+        }
+        val reales = cambios.filter { (k, v) -> !igual(cliente[k], v) }
+        return if (reales.isEmpty()) null else LinkedHashMap(reales)
+    }
+
+    /** El requerido, el sugerido, su fecha, los días y «Sin deuda» (lo de la v506 y la v507). */
+    private fun principales(
+        cambios: MutableMap<String, Any?>,
+        cliente: Map<String, Any?>,
+        j: Juntada,
+        req: Long,
+        sug: Long,
+        hoyISO: String,
+        ahoraMs: Long,
+        zona: TimeZone,
+        calcularDias: Boolean,
+        sinDeuda: Boolean,
+    ) {
         cambios["pagoRequerido"] = req
         cambios["pagoSugerido"] = sug
         cambios["pagoFecha"] = hoyISO
@@ -1019,8 +1223,6 @@ object LecturaPax {
                 }
             }
         }
-        val reales = cambios.filter { (k, v) -> !igual(cliente[k], v) }
-        return if (reales.isEmpty()) null else LinkedHashMap(reales)
     }
 
     /**
@@ -1040,6 +1242,27 @@ object LecturaPax {
             else -> null
         }
         return if (extra == null) GUARDADO else "$GUARDADO $extra"
+    }
+
+    /** v536 · La campaña se guardó, las cifras todavía no (falta el requerido o el sugerido). */
+    const val CAMPANA_SIN_CIFRAS = "La campaña quedó guardada en el cliente. Para guardar las cifras, abre también Pago sugerido en el Bluebird."
+
+    /**
+     * v536 · El estado de lo guardado, para la caja: qué falta (FALTA_SUGERIDO, o CAMPANA_SIN_CIFRAS si
+     * con `extras` la campaña sí se guardó) o, con el requerido y el sugerido, textoGuardado.
+     */
+    fun estadoGuardado(
+        cliente: Map<String, Any?>,
+        cambios: Map<String, Any?>?,
+        j: Juntada,
+        ahoraMs: Long,
+        zona: TimeZone,
+        extras: Boolean,
+        nombreCliente: String?,
+    ): String {
+        val falta = faltaParaGuardar(j)
+        if (falta != null) return if (extras && campanaPax(j, nombreCliente, hoyISO(ahoraMs, zona)) != null) CAMPANA_SIN_CIFRAS else falta
+        return textoGuardado(cliente, cambios, j, ahoraMs, zona)
     }
 
     /** Cuando no se pudo copiar lo leído, con lo que dijo Android (CLAUDE.md §8). */

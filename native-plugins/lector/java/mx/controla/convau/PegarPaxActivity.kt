@@ -14,6 +14,7 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.TextView
+import java.util.TimeZone
 
 /**
  * ═══════════════════════════════════════════════════════════════════
@@ -22,9 +23,17 @@ import android.widget.TextView
  *
  * Android la ofrece al seleccionar texto en cualquier app (ACTION_PROCESS_TEXT)
  * y en «Compartir» (ACTION_SEND, texto). Deja el texto en Firebase
- * (LecturaPaxNube.pedirPegado), espera la respuesta del Bluebird hasta
- * PegarPax.ESPERA_MS y la dice en un aviso pequeño abajo, que no tapa la app
- * de donde vino (la ventana no es modal: los toques de fuera pasan a esa app).
+ * (LecturaPaxNube.pedirPegado), espera la respuesta del Bluebird y la dice en
+ * un aviso pequeño abajo, que no tapa la app de donde vino (la ventana no es
+ * modal: los toques de fuera pasan a esa app).
+ *
+ * v536 · A LA PRIMERA (Gala.PEGAR_RECONECTAR), como «Mandar a la PAX» en la v534
+ * (FichaPaxGala): si Firebase está desconectado al tocar, se reconecta ya; si a
+ * los PegarPax.CONFIRMAR_MS no confirmó el pedido y dice estar conectado, la
+ * conexión se quedó colgada y se reconecta. A los PegarPax.ESPERA_MS sin
+ * respuesta el aviso dice «Sigo esperando…» y el pedido se queda hasta
+ * PegarPax.ESPERA_TOTAL_MS; al final dice si el texto no salió del celular o si
+ * el Bluebird no lo tomó. Sin el interruptor, como en la v535: a los 8 s se rinde.
  * Se cierra sola. Nunca devuelve texto a la app de origen: el texto
  * seleccionado no cambia.
  *
@@ -39,8 +48,12 @@ class PegarPaxActivity : Activity() {
     private val manos = Handler(Looper.getMainLooper())
     private var pedidoId: String? = null
     private var terminado = false
+    /** v536 · Firebase ya confirmó el pedido: el texto salió del celular. */
+    private var llego = false
     private lateinit var aviso: TextView
     private val sinRespuesta = Runnable { alNoContestar() }
+    private val revisarLlegada = Runnable { alRevisarLlegada() }
+    private val rendirse = Runnable { alRendirse() }
     private val cerrar = Runnable { if (!isFinishing) finish() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -129,12 +142,19 @@ class PegarPaxActivity : Activity() {
             decir(PegarPax.SIN_GESTOR, true, 5000L)
             return
         }
-        if (FirebaseNativeBridge.gestorActivo() != gestor) FirebaseNativeBridge.activarGestor(applicationContext, gestor)
+        val recienActivado = FirebaseNativeBridge.gestorActivo() != gestor
+        if (recienActivado) FirebaseNativeBridge.activarGestor(applicationContext, gestor)
         if (!FirebaseNativeBridge.haySesionNativa()) {
             decir(PegarPax.SIN_SESION, true, 5000L)
             return
         }
-        val (id, motivo) = LecturaPaxNube.pedirPegado(texto)
+        // v536 · Desconectado (el celular venía dormido): se reconecta ya y el pedido sale al conectar.
+        // Con el gestor recién activado su primera conexión ya va empezando: no se le interrumpe.
+        if (Gala.PEGAR_RECONECTAR && !recienActivado) {
+            reconectarSi(PaxBluebird.reconectarAlEmpezar(conectado()), "pegar en la PAX")
+        }
+        llego = false
+        val (id, motivo) = LecturaPaxNube.pedirPegado(texto) { error -> manos.post { alLlegar(error) } }
         if (id == null) {
             decir(PegarPax.noSePudo(motivo), true, 5000L)
             return
@@ -143,7 +163,35 @@ class PegarPaxActivity : Activity() {
         decir(PegarPax.MANDANDO, false)
         FirebaseNativeBridge.alCambiarNodo(LecturaPax.NODO, QUIEN) { manos.post { revisarRespuesta() } }
         manos.postDelayed(sinRespuesta, PegarPax.ESPERA_MS)
+        if (Gala.PEGAR_RECONECTAR) manos.postDelayed(revisarLlegada, PegarPax.CONFIRMAR_MS)
         revisarRespuesta()
+    }
+
+    /** v536 · Firebase confirmó el pedido (null) o lo rechazó: rechazado, no hay a quién esperar. */
+    private fun alLlegar(error: String?) {
+        if (!Gala.PEGAR_RECONECTAR || pedidoId == null || terminado) return
+        if (error == null) {
+            llego = true
+            return
+        }
+        terminar()
+        decir(PegarPax.noSePudo(error), true, 5000L)
+    }
+
+    /** v536 · A los CONFIRMAR_MS sin confirmación y «conectado»: la conexión se quedó colgada. */
+    private fun alRevisarLlegada() {
+        if (pedidoId == null || terminado) return
+        reconectarSi(PaxBluebird.reconectarSinConfirmar(llego, conectado()), "pegar en la PAX sin confirmar")
+    }
+
+    private fun conectado(): Boolean = try { FirebaseNativeBridge.estaConectado() } catch (err: Throwable) {
+        Traza.anota("PegarPaxActivity.conectado", err)
+        false
+    }
+
+    private fun reconectarSi(si: Boolean, motivo: String) {
+        if (!si) return
+        FirebaseNativeBridge.reconectar(motivo)?.let { Traza.anota("PegarPaxActivity.reconectar", it) }
     }
 
     /** Cambió `lecturaPax`: ¿ya contestó el Bluebird este pedido? */
@@ -156,16 +204,39 @@ class PegarPaxActivity : Activity() {
         decir(r.motivo, !r.ok, if (r.ok) 2500L else 5000L)
     }
 
-    /** El Bluebird no contestó a tiempo: con su latido se dice por qué, si se sabe (otra versión, sin lector). */
+    /**
+     * Pasaron ESPERA_MS sin respuesta del Bluebird. v536: se sigue esperando (el pedido se queda: un
+     * Bluebird que acaba de despertar lo toma al reconectar), salvo que su latido diga que su versión
+     * no sabe pegar; entonces, como antes, se dice por qué con su latido.
+     */
     private fun alNoContestar() {
         if (pedidoId == null || terminado) return
+        val lector = LecturaPaxNube.lector()
+        when (PegarPax.alVencer(lector, Gala.PEGAR_RECONECTAR)) {
+            PegarPax.AlVencer.SEGUIR -> {
+                decir(PegarPax.sigoEsperando(llego, lector, TimeZone.getDefault()), false)
+                manos.postDelayed(rendirse, PegarPax.ESPERA_TOTAL_MS - PegarPax.ESPERA_MS)
+            }
+            PegarPax.AlVencer.RENDIRSE -> {
+                terminar()
+                decir(PegarPax.noContesto(lector), true, 6000L)
+            }
+        }
+    }
+
+    /** v536 · Pasó ESPERA_TOTAL_MS sin respuesta: se dice dónde se quedó el texto. */
+    private fun alRendirse() {
+        if (pedidoId == null || terminado) return
+        val salio = llego
         terminar()
-        decir(PegarPax.noContesto(LecturaPaxNube.lector()), true, 6000L)
+        decir(PegarPax.noLoTomo(salio, LecturaPaxNube.lector(), TimeZone.getDefault()), true, 6000L)
     }
 
     private fun terminar() {
         terminado = true
         manos.removeCallbacks(sinRespuesta)
+        manos.removeCallbacks(revisarLlegada)
+        manos.removeCallbacks(rendirse)
         soltarEscucha()
         LecturaPaxNube.quitarPegado()
     }

@@ -537,6 +537,9 @@ object FirebaseNativeBridge {
         // del nuevo: se suelta hasta que llegue la primera lectura.
         clientesHoy = null
         clientesCrudos = null
+        // v536: y la foto de la que salen sus huellas, y la que esperaba su hilo.
+        ultimaFoto = null
+        fotoPendiente.set(null)
 
         try {
             val ref = FirebaseDatabase.getInstance(appLocal).getReference("clientes")
@@ -549,6 +552,9 @@ object FirebaseNativeBridge {
                     override fun onDataChange(snapshot: DataSnapshot) {
                         conteoClientes = snapshot.childrenCount.toInt()
                         ultimaLecturaClientes = System.currentTimeMillis()
+                        // v536 (Gala.CARTERA_EN_FONDO): se arma en el hilo de la cartera y se
+                        // entrega aquí después (armarEnFondo). Lo de abajo, la v535 entera.
+                        if (Gala.CARTERA_EN_FONDO && armarEnFondo(this, snapshot)) return
                         try {
                             val nuevas = sortedMapOf<String, String>()
                             for (cliente in snapshot.children) {
@@ -617,6 +623,174 @@ object FirebaseNativeBridge {
         } catch (t: Throwable) {
             errorAuth = "no se pudo leer clientes: " + (t.message ?: "?")
         }
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // v536 · LA CARTERA SE ARMA FUERA DEL HILO DE LA PANTALLA
+    //        (Gala.CARTERA_EN_FONDO)
+    // ═══════════════════════════════════════════════════════════════
+    //
+    // Firebase avisa en el hilo principal, el mismo que dibuja. Hasta la
+    // v535 cada aviso de `clientes/` armaba ahí mismo los 300+ clientes tres
+    // veces (clientesHoy, clientesCrudos y el resumen del segundo espejo)
+    // más sus huellas: con cada cobro, cada mensaje enviado, cada cifra que
+    // guarda el Bluebird, la pantalla se detenía lo que tardara eso.
+    //
+    // AHORA onDataChange solo deja la foto (DataSnapshot es inmutable: se
+    // lee desde otro hilo sin candados) y el hilo de la cartera arma
+    // clientesHoy y clientesCrudos. Si mientras tanto llegan otras, se queda
+    // la más nueva: las de en medio nadie las iba a ver. La entrega vuelve
+    // al hilo principal, donde Hoy, Cartera, los avisos y los oyentes de
+    // alCambiarNodo("clientes") la esperaban: para ellos nada cambia, salvo
+    // que llega unos milisegundos después.
+    //
+    // Una foto del gestor anterior que termina de armarse después del
+    // cambio no se entrega: la entrega comprueba que la escucha sea la de
+    // ahora (observarClientes y soltarEscuchas la cambian).
+    //
+    // Las huellas y el resumen solo los leen el diagnóstico y JS (con
+    // WebView, para comparar): se calculan de la última foto al pedirlos
+    // (huellasAlDia), una vez por foto.
+
+    /** Uno solo, para que las fotos se armen en orden. Nunca se apaga (vive lo que el proceso). */
+    private val hiloCartera: java.util.concurrent.ExecutorService by lazy {
+        java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "convau-cartera").apply { isDaemon = true } }
+    }
+    private val principal by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
+
+    /** La foto más nueva que el hilo todavía no toma, con la escucha que la trajo. */
+    private val fotoPendiente = java.util.concurrent.atomic.AtomicReference<Pair<ValueEventListener, DataSnapshot>?>(null)
+
+    /** La última foto entregada: de ella salen las huellas y el resumen cuando se piden. */
+    @Volatile private var ultimaFoto: DataSnapshot? = null
+    /** De qué foto son las huellas y el resumen ya calculados (para no repetirlos). */
+    private var fotoDeLasHuellas: DataSnapshot? = null
+    private val candadoHuellas = Any()
+
+    // La medición, para Ajustes → Permisos (DiagnosticoNativo).
+    @Volatile private var armadas = 0
+    @Volatile private var saltadas = 0
+    @Volatile private var msArmado = -1L
+    @Volatile private var msArmadoMax = 0L
+    @Volatile private var msEntrega = -1L
+    @Volatile private var msEntregaMax = 0L
+
+    /** onDataChange: deja la foto para el hilo de la cartera. false = no se pudo y se arma ahí, como en la v535. */
+    private fun armarEnFondo(escucha: ValueEventListener, foto: DataSnapshot): Boolean {
+        return try {
+            if (fotoPendiente.getAndSet(escucha to foto) != null) saltadas++
+            hiloCartera.execute { armarLaPendiente() }
+            true
+        } catch (t: Throwable) {
+            fotoPendiente.set(null)
+            Traza.anota("FirebaseNativeBridge.carteraEnFondo", t)
+            false
+        }
+    }
+
+    /** En el hilo de la cartera. Nunca lanza: un fallo aquí tumbaría la app entera. */
+    private fun armarLaPendiente() {
+        try {
+            val (escucha, foto) = fotoPendiente.getAndSet(null) ?: return
+            val t0 = System.nanoTime()
+            // Cada una en su try, como en onDataChange: si una falla, la otra sigue valiendo.
+            val hoy = try { armarClientesHoy(foto) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.clientesHoy", t); null }
+            val crudos = try { armarCrudos(foto) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.clientesCrudos", t); null }
+            val ms = (System.nanoTime() - t0) / 1_000_000L
+            principal.post { entregar(escucha, foto, hoy, crudos, ms) }
+        } catch (t: Throwable) {
+            Traza.anota("FirebaseNativeBridge.carteraEnFondo", t)
+        }
+    }
+
+    /** En el hilo principal: lo mismo que hacía onDataChange con lo armado. */
+    private fun entregar(
+        escucha: ValueEventListener,
+        foto: DataSnapshot,
+        hoy: List<HoyContrato.Cliente>?,
+        crudos: List<Pair<String, Map<String, Any?>>>?,
+        ms: Long,
+    ) {
+        try {
+            // Del gestor anterior (la escucha ya se cambió o se soltó): no se entrega.
+            if (escuchaClientes !== escucha) return
+            val t0 = System.nanoTime()
+            ultimaFoto = foto
+            if (hoy != null) clientesHoy = hoy
+            if (crudos != null) clientesCrudos = crudos
+            try { HoyDirecto.alCambiarLaCarteraNativa() } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.hoy", t) }
+            try { AvisosNativos.alLeerClientes() } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.avisos", t) }
+            try { CarteraDirecto.alCambiarLaCarteraNativa() } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.cartera", t) }
+            avisarCambio("clientes")
+            val enPantalla = (System.nanoTime() - t0) / 1_000_000L
+            msArmado = ms
+            if (ms > msArmadoMax) msArmadoMax = ms
+            msEntrega = enPantalla
+            if (enPantalla > msEntregaMax) msEntregaMax = enPantalla
+            armadas++
+        } catch (t: Throwable) {
+            Traza.anota("FirebaseNativeBridge.entregar", t)
+        }
+    }
+
+    private fun armarClientesHoy(foto: DataSnapshot): List<HoyContrato.Cliente> {
+        val lista = ArrayList<HoyContrato.Cliente>(foto.childrenCount.toInt())
+        for (nodo in foto.children) lista.add(aClienteHoy(nodo, aCliente(nodo)))
+        return lista
+    }
+
+    private fun armarCrudos(foto: DataSnapshot): List<Pair<String, Map<String, Any?>>> {
+        val crudos = ArrayList<Pair<String, Map<String, Any?>>>(foto.childrenCount.toInt())
+        for (nodo in foto.children) {
+            val clave = nodo.key ?: continue
+            @Suppress("UNCHECKED_CAST")
+            val valor = (nodo.value as? Map<String, Any?>) ?: emptyMap()
+            crudos.add(clave to valor)
+        }
+        return crudos
+    }
+
+    /**
+     * Las huellas y el resumen del segundo espejo, de la última foto
+     * entregada. Con Gala.CARTERA_EN_FONDO se calculan aquí, al pedirlos
+     * (el diagnóstico, JS), una vez por foto; sin él ya los dejó
+     * onDataChange. Puede correr en cualquier hilo.
+     */
+    private fun huellasAlDia() {
+        if (!Gala.CARTERA_EN_FONDO) return
+        val foto = ultimaFoto ?: return
+        synchronized(candadoHuellas) {
+            if (fotoDeLasHuellas === foto) return
+            try {
+                val nuevas = sortedMapOf<String, String>()
+                for (cliente in foto.children) {
+                    val clave = cliente.key ?: continue
+                    nuevas[clave] = huellaDe(cliente)
+                }
+                val sb = StringBuilder()
+                for ((clave, huella) in nuevas) {
+                    sb.append(clave).append('{').append(huella).append('}')
+                }
+                huellas.clear()
+                huellas.putAll(nuevas)
+                huellaGlobal = fnv1a(sb.toString())
+                resumenCalculo = calcularResumen(foto)
+            } catch (t: Throwable) {
+                Traza.anota("FirebaseNativeBridge.huellas", t)
+            }
+            fotoDeLasHuellas = foto
+        }
+    }
+
+    /** v536 · Cuánto tarda la lectura de clientes, para Ajustes → Permisos. */
+    private fun resumenLectura(): JSObject = JSObject().apply {
+        put("enFondo", Gala.CARTERA_EN_FONDO)
+        put("armadas", armadas)
+        put("saltadas", saltadas)
+        put("msArmado", msArmado)
+        put("msArmadoMax", msArmadoMax)
+        put("msEntrega", msEntrega)
+        put("msEntregaMax", msEntregaMax)
     }
 
     /**
@@ -761,6 +935,8 @@ object FirebaseNativeBridge {
 
     /** Todo el estado de arriba, listo para mandarlo a JS tal cual. */
     fun diagnostico(): JSObject {
+        // v536: las huellas y el resumen se calculan al pedirlos (Gala.CARTERA_EN_FONDO).
+        huellasAlDia()
         val o = JSObject()
         o.put("gestor", gestorPreparado)
         o.put("conectado", conectado)
@@ -771,6 +947,8 @@ object FirebaseNativeBridge {
         o.put("errorAuth", errorAuth)
         o.put("conteoClientes", conteoClientes)
         o.put("ultimaLecturaClientes", ultimaLecturaClientes)
+        // v536: dónde se arma la cartera y cuánto tarda.
+        try { o.put("lecturaClientes", resumenLectura()) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.diagnostico", t) }
         o.put("persistencia", persistencia)
         o.put("huella", huellaGlobal)
         // El segundo espejo. null mientras no se haya leído nada: es
@@ -812,6 +990,7 @@ object FirebaseNativeBridge {
      * contenido de toda la cartera por el puente en cada consulta.
      */
     fun claves(): JSObject {
+        huellasAlDia()
         val arr = org.json.JSONArray()
         for (clave in huellas.keys.sorted()) arr.put(clave)
         val o = JSObject()
@@ -828,6 +1007,7 @@ object FirebaseNativeBridge {
      * con la que salir de él.
      */
     fun huellasDe(claves: List<String>): JSObject {
+        huellasAlDia()
         val datos = JSObject()
         for (clave in claves) {
             datos.put(clave, huellas[clave] ?: "")
@@ -1245,9 +1425,15 @@ object FirebaseNativeBridge {
         listenerClientesInstalado = ""
         clientesHoy = null
         clientesCrudos = null
-        huellas.clear()
-        huellaGlobal = ""
-        resumenCalculo = null
+        // v536: la foto de la que salen las huellas y la que esperaba su hilo.
+        ultimaFoto = null
+        fotoPendiente.set(null)
+        synchronized(candadoHuellas) {
+            fotoDeLasHuellas = null
+            huellas.clear()
+            huellaGlobal = ""
+            resumenCalculo = null
+        }
         conteoClientes = -1
         ultimaLecturaClientes = 0L
         for ((_, par) in escuchasNodo) {

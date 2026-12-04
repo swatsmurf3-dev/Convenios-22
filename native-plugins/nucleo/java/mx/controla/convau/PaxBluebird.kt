@@ -216,8 +216,8 @@ object PaxBluebird {
             ". Revisa que tenga internet y vuelve a tocar «Mandar a la PAX»."
     }
 
-    /** « (lo último que supe de él: 19:22)», o nada si nunca dio señales. */
-    private fun ultimaSenal(lector: LecturaPax.Lector?, zona: java.util.TimeZone): String =
+    /** « (lo último que supe de él: 19:22)», o nada si nunca dio señales. v536: también lo usa PegarPax. */
+    fun ultimaSenal(lector: LecturaPax.Lector?, zona: java.util.TimeZone): String =
         lector?.let { " (lo último que supe de él: " + LecturaPax.hora(it.ms, zona) + ")" }.orEmpty()
 
     /** El Bluebird no pudo y va con el teclado. */
