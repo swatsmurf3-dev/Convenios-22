@@ -173,6 +173,35 @@ object PaxBluebird {
     fun quedoEntero(textoCaja: String?, digitos: String): Boolean =
         digitos.isNotEmpty() && TecladoPax.digitos(textoCaja) == digitos
 
+    /**
+     * v544 · Como deja la PAX el número en la caja cuando le pone los guiones: «01-01-08624-0084952» (2-2-5-7,
+     * con sus ceros; grabación del 4-dic). null si no son 16 dígitos.
+     */
+    fun enLaCaja(digitos: String): String? {
+        val d = TecladoPax.digitos(digitos)
+        if (d.length != 16) return null
+        return d.substring(0, 2) + "-" + d.substring(2, 4) + "-" + d.substring(4, 9) + "-" + d.substring(9, 16)
+    }
+
+    /** v544 · ¿La caja tiene el número con los guiones de la PAX? (solo con 16 dígitos: si no, no se sabe). */
+    fun conGuiones(textoCaja: String?, digitos: String): Boolean {
+        val f = enLaCaja(digitos) ?: return false
+        return textoCaja?.trim() == f
+    }
+
+    /**
+     * v544 · Lo que se escribe en la caja, en orden, antes de darle buscar. La PAX le pone los guiones al
+     * número que se le escribe, salvo si la caja ya tenía esos mismos dígitos: entonces lo deja sin guiones y
+     * al buscar dice «Debes capturar un CU válido» (grabación del 4-dic con el lector v543, al revisar otra
+     * vez al mismo cliente). Con el mismo número y sus guiones, nada (solo se busca); con los mismos dígitos
+     * sin guiones, primero vaciarla; lo demás, el número, como desde la v508.
+     */
+    fun aEscribir(textoCaja: String?, digitos: String): List<String> = when {
+        conGuiones(textoCaja, digitos) -> emptyList()
+        quedoEntero(textoCaja, digitos) -> listOf("", digitos)
+        else -> listOf(digitos)
+    }
+
     /** ¿Le dio buscar? La pantalla cambió después de pedirlo (salieron resultados, el cliente u otra pantalla). */
     fun yaBusco(antes: List<String>, despues: List<String>): Boolean = antes.toSet() != despues.toSet()
 
@@ -186,6 +215,7 @@ object PaxBluebird {
     const val SIN_CAJA = "No encontré la caja «Nombre o C.U.» en el Bluebird."
     const val NO_ACEPTO = "La caja del Bluebird no aceptó el número."
     const val NO_QUEDO = "El número no quedó entero en la caja del Bluebird."
+    const val SIN_GUIONES = "La PAX no le puso los guiones al número: no le di buscar."
 
     /** El Bluebird no contestó a tiempo; `conTeclado`: va con el teclado Bluetooth. */
     fun noContesto(conTeclado: Boolean): String =

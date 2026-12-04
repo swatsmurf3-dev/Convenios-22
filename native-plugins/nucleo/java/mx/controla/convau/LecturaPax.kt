@@ -104,9 +104,10 @@ object LecturaPax {
      * banco (Gala.GRABAR_PAX, GrabadoraPax). v539: la graba desde la primera pantalla, sin esperar
      * a reconocerla (GrabadoraPax.PAQUETE_BANCO). v542: «Planes de pago 0 disponibles» es sin campaña
      * (Gala.LISTA_CAMPANAS). v543: revisa las campañas solo, un cliente a la vez (RecorridoPax,
-     * Gala.REVISAR_CAMPANAS).
+     * Gala.REVISAR_CAMPANAS). v544: toca los botones de la PAX aunque Android los dé «editables» y no
+     * busca un número sin guiones (RecorridoPax.esCaja, PaxBluebird.aEscribir).
      */
-    const val BUILD_LECTOR = "v543"
+    const val BUILD_LECTOR = "v544"
 
     /** Topes al recorrer una pantalla: textos que se toman y nodos que se visitan. */
     const val MAX_TEXTOS = 300

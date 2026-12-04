@@ -4,7 +4,6 @@ import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.graphics.PixelFormat
 import android.os.Build
-import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -199,27 +198,15 @@ class RecorridoBluebird(
     }
 
     /**
-     * El número en la caja de «Búsqueda de clientes» y buscar (como «Mandar a la PAX»): se revisa que
-     * quedó entero y se le da buscar con el teclado. null = listo; si no, por qué no.
+     * El número en la caja de «Búsqueda de clientes» y buscar (como «Mandar a la PAX»): CajaPax lo deja
+     * entero y con sus guiones (v544: también cuando la caja ya tenía al mismo cliente) y se le da buscar
+     * con el teclado. null = listo; si no, por qué no.
      */
     private fun escribir(caja: AccessibilityNodeInfo, digitos: String): String? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return RecorridoPax.SIN_BUSCAR
-        if (!caja.isFocused && !caja.performAction(AccessibilityNodeInfo.ACTION_FOCUS)) {
-            caja.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-        }
-        val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, digitos) }
-        if (!caja.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) return RecorridoPax.noEscribio(PaxBluebird.NO_ACEPTO)
-        if (!entero(caja, digitos)) {
-            caja.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-            if (!entero(caja, digitos)) return RecorridoPax.noEscribio(PaxBluebird.NO_QUEDO)
-        }
+        CajaPax.poner(caja, digitos)?.let { return RecorridoPax.noEscribio(it) }
         if (!caja.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)) return RecorridoPax.SIN_BUSCAR
         return null
-    }
-
-    private fun entero(caja: AccessibilityNodeInfo, digitos: String): Boolean {
-        caja.refresh()
-        return PaxBluebird.quedoEntero(caja.text?.toString(), digitos)
     }
 
     // ── La pantalla, aplanada ────────────────────────────────────────
@@ -250,11 +237,17 @@ class RecorridoBluebird(
         return vistas
     }
 
-    /** Un nodo: su id corto, su texto (o su descripción) y cómo se comporta. De una contraseña, sin texto. */
+    /**
+     * Un nodo: su id corto, su texto (o su descripción), cómo se comporta y su clase (v544: los botones de la
+     * PAX también se dan «editables»; la clase dice si es caja, RecorridoPax.esCaja). De una contraseña, sin texto.
+     */
     private fun vista(n: AccessibilityNodeInfo, padre: Int): RecorridoPax.Vista {
         val contrasena = n.isPassword
         val texto = if (contrasena) "" else n.text?.toString()?.trim().orEmpty().ifEmpty { n.contentDescription?.toString()?.trim().orEmpty() }
-        return RecorridoPax.Vista(RecorridoPax.idCorto(n.viewIdResourceName), texto, padre, n.isClickable, n.isEnabled, n.isEditable, contrasena)
+        return RecorridoPax.Vista(
+            RecorridoPax.idCorto(n.viewIdResourceName), texto, padre, n.isClickable, n.isEnabled, n.isEditable, contrasena,
+            n.className?.toString().orEmpty(),
+        )
     }
 
     // ── La pantalla, prendida ────────────────────────────────────────

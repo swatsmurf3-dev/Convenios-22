@@ -80,6 +80,37 @@ class PaxBluebirdTest {
         assertTrue(PaxBluebird.yaBusco(escrito, listOf("Prepárate", "En ruta")))
     }
 
+    /**
+     * v544 · Lo que se escribe en la caja antes de buscar (grabación del 4-dic con el lector v543): la PAX le
+     * pone los guiones al número, salvo si la caja ya tenía esos mismos dígitos; entonces lo deja sin guiones y
+     * al buscar dice «Debes capturar un CU válido».
+     */
+    @Test fun laCajaAntesDeBuscar() {
+        val d = "0101086240084952"
+        assertEquals("01-01-08624-0084952", PaxBluebird.enLaCaja(d))
+        assertEquals("01-23-45678-9012345", PaxBluebird.enLaCaja("0123456789012345"))
+        assertNull(PaxBluebird.enLaCaja("12345"))
+        assertNull(PaxBluebird.enLaCaja("12345678901234567890"))
+        assertTrue(PaxBluebird.conGuiones("01-01-08624-0084952", d))
+        assertTrue(PaxBluebird.conGuiones(" 01-01-08624-0084952 ", d))
+        assertFalse(PaxBluebird.conGuiones("0101086240084952", d))
+        assertFalse(PaxBluebird.conGuiones("01-01-08624-0084953", d))
+        assertFalse(PaxBluebird.conGuiones(null, d))
+        assertFalse("sin 16 dígitos no hay guiones que revisar", PaxBluebird.conGuiones("12345", "12345"))
+        // Vacía (su pista) u otro cliente: se escribe, como desde la v508.
+        assertEquals(listOf(d), PaxBluebird.aEscribir("Nombre o C.U.", d))
+        assertEquals(listOf(d), PaxBluebird.aEscribir(null, d))
+        assertEquals(listOf(d), PaxBluebird.aEscribir("01-01-00000-0000001", d))
+        // El mismo, con sus guiones: no se toca, solo se busca.
+        assertEquals(emptyList<String>(), PaxBluebird.aEscribir("01-01-08624-0084952", d))
+        // El mismo, sin guiones: se vacía antes de escribirlo.
+        assertEquals(listOf("", d), PaxBluebird.aEscribir("0101086240084952", d))
+        assertEquals(listOf("", d), PaxBluebird.aEscribir("0101 0862 4008 4952", d))
+        // Un número que no es de 16 (el de un pedido viejo): igual, sin revisar guiones.
+        assertEquals(listOf("12345"), PaxBluebird.aEscribir("", "12345"))
+        assertEquals(listOf("", "12345"), PaxBluebird.aEscribir("12345", "12345"))
+    }
+
     @Test fun losTextos() {
         assertEquals("El Bluebird no contestó: va con el teclado.", PaxBluebird.noContesto(true))
         assertTrue(PaxBluebird.noContesto(false).contains("internet"))
@@ -89,7 +120,7 @@ class PaxBluebirdTest {
         assertEquals("No se pudo mandar por el Bluebird (sin sesión nativa).", PaxBluebird.noSePudo("sin sesión nativa"))
         assertTrue(PaxBluebird.noSePudo(null).contains("sin detalle"))
         for (t in listOf(PaxBluebird.ESCRITO, PaxBluebird.ESCRITO_SIN_BUSCAR, PaxBluebird.NO_ES_BUSQUEDA, PaxBluebird.OTRA_APP,
-            PaxBluebird.SIN_PANTALLA, PaxBluebird.SIN_CAJA, PaxBluebird.NO_ACEPTO, PaxBluebird.NO_QUEDO)) {
+            PaxBluebird.SIN_PANTALLA, PaxBluebird.SIN_CAJA, PaxBluebird.NO_ACEPTO, PaxBluebird.NO_QUEDO, PaxBluebird.SIN_GUIONES)) {
             assertTrue("vacío: «$t»", t.isNotBlank())
         }
     }

@@ -30,6 +30,9 @@ archivos de la grabación no van al repo (CLAUDE.md §10). Se abren con `herrami
     eventos y 82 formas;
   - el de las 9:50, también con todo el día desde las 3:36: 106 partes, 956 pantallas, 1426
     eventos y 171 formas. Trae la revisión de campañas y las primeras visitas.
+- El de las 14:20 (lectores v539, v542 desde las 11:57 y v543 desde las 14:08) trae todo el día:
+  231 partes, 2342 pantallas, 3273 eventos y 384 formas. Al final, de 14:13 a 14:18, la primera
+  vuelta de la revisión automática (abajo, en «Para qué serviría»).
 
 ## Las pantallas que se vieron
 
@@ -191,6 +194,13 @@ Lo que trae:
   - Luego salen «Consultando información» y el cliente buscado. Así se vio funcionar «Mandar a la
     PAX» con la app del banco de verdad: el número quedó entero.
   - En la mañana del 4-dic, todas las búsquedas fueron así: ninguna se tecleó.
+  - **Los guiones los pone la PAX** al escribirse el número, también de un jalón (v543, 14:13): el
+    lector escribió los 16 dígitos solos y la caja quedó «01-01-…». **Salvo si la caja ya tenía
+    esos mismos dígitos** (al buscar otra vez al mismo cliente): ahí se quedaron sin guiones y al
+    buscar salió «Debes capturar un CU válido (Ej. 01-01-01234-1234).» con «ACEPTAR» (el aviso de
+    siempre, `#message` y `#button1`). Con la caja vacía o con otro cliente, siempre los puso.
+    Desde la v544 Conv·AU no reescribe el mismo número y nunca busca uno sin guiones
+    (`PaxBluebird.aEscribir`).
 - Cada resultado (`#cvInfoCliente`, en `#rvClientes`) trae:
   - la foto (`#civCliente`) y el nombre, nombre primero (`#tvNombreCliente`);
   - «CU: …» sin ningún cero de relleno (`#tvCU`, como `1-1-8624-84952`);
@@ -209,10 +219,27 @@ Lo que trae:
 
   **Por confirmar:** por qué no se pueden recibir abonos de esos clientes.
 
+  En el archivo de las 14:20, el aviso salió con 15 clientes en la mañana, casi siempre de 3 a
+  5 s después de tocar el resultado. Angel volvió a tocar el resultado 1 o 2 s después:
+  - con 2 de ellos, al tercer intento abrió el cobro y llegó a la oferta;
+  - con otros 2, al cuarto o quinto intento salió «no pertenece a tu portafolio».
+  - Una vez salió con un cliente que la revisión acababa de abrir dos veces en 3 min, cuya
+    oferta se calculó las dos veces.
+  **Por confirmar:** si el aviso a veces es pasajero. La revisión ya vuelve a intentar a esos
+  clientes al final de la vuelta.
+
 ### El cobro · `views.nuevaexperiencia.host.views.CCHostActivity`
 
 Es una sola ventana para varias pantallas, que se distinguen por `#tvMainTitle`. El 4-dic se
 recorrió con unos 20 clientes, sin cobrar ni formalizar nada.
+
+**Los botones se anuncian «editables».** Android da con la bandera «se escribe» casi todos los
+botones de la PAX, aunque su clase es Button: `#btnContinuar`, `#btnCancelar`, `#btnNegative`,
+`#btnPositive`, `#btnFormalizar`, `#btnCalcular`, `#btnSiguienteOpcion` y `#buttonPagar`. Un toque
+largo en «Continuar» abrió «Autocompletar», como en una caja de texto. No lo son: `#button1` de los
+avisos ni los renglones (`#clOpcionPlan`, `#tvSiguienteOpcion`, `#cvInfoCliente`). Las cajas de
+verdad son de la clase EditText: `#tvBusqueda`, `#etMontoAbono`, `#etPagoInicial` y `#etContrasena`.
+Por eso la revisión de la v543 no tocaba «Continuar» (abajo).
 
 Al abrir un cliente, en vez del pago sugerido pueden salir otras dos pantallas:
 - **«Campaña especial»** (se vio con un cliente):
@@ -539,6 +566,18 @@ conseguir un abono y les mando mensaje».
   (`con_plan` y `bloqueado`); «Leer de la PAX» sigue sin distinguirlos. Si la app del banco cambia
   un id o un texto, la revisión se detiene en ese paso y lo dice: hace falta una grabación nueva
   para ajustarla.
+- **La primera vuelta (archivo de las 14:20, lector v543)**:
+  - Salieron bien:
+    - uno que no se encontró (aviso «No se encontro información»);
+    - tres de 0 planes: buscar, abrir, «Pago requerido», «Ir a Pago de otra cantidad» y de
+      regreso, en unos 12 s cada uno.
+  - Con el primero que tenía planes, la revisión escogió «Regularizacion inmediata» y no tocó
+    «Continuar»: es el botón «editable» de arriba. Angel siguió a mano hasta la oferta.
+  - Con «Seguir» salió el mismo cliente, y su número ya estaba en la caja: «Debes capturar un CU
+    válido» (arriba, en «Búsqueda de clientes»).
+  - Al escoger el plan no cambia nada en la pantalla, ni con el toque de Angel: en la mañana tocó
+    «Continuar» de 0.1 a 0.9 s después, 36 veces.
+  - Las dos fallas se corrigen en la v544.
 
 **Anotar sola la visita que se registra en la PAX.** La misión trae el número del cliente:
 - «Contacto con …» (`#tvClienteUnico`) y «Resumen del cliente» (`#tvCU`);

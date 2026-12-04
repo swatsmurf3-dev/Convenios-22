@@ -15,7 +15,8 @@ import org.junit.Test
 /**
  * v543 · El recorrido del Bluebird (RecorridoPax). Las pantallas son las de la grabación del 4-dic
  * (app del banco 5088): sus ids, sus textos fijos y su forma, escritos a mano. Los nombres, los C.U. y
- * las cifras son inventados.
+ * las cifras son inventados. v544: con la clase de cada vista, y los botones de la PAX «editables»
+ * como los da Android (grabación del 4-dic con el lector v543).
  */
 class RecorridoPaxTest {
 
@@ -27,14 +28,27 @@ class RecorridoPaxTest {
 
         fun n(
             prof: Int, id: String, texto: String = "", tocable: Boolean = false, activo: Boolean = true,
-            editable: Boolean = false, contrasena: Boolean = false,
+            editable: Boolean = false, contrasena: Boolean = false, clase: String = "",
         ): Arbol {
             while (pila.size > prof) pila.removeAt(pila.size - 1)
             val padre = if (prof == 0) -1 else pila[prof - 1]
-            vs.add(Vista(id, texto, padre, tocable, activo, editable, contrasena))
+            vs.add(Vista(id, texto, padre, tocable, activo, editable, contrasena, clase))
             pila.add(vs.size - 1)
             return this
         }
+
+        /** Un botón de la PAX: Android lo da «editable» (#btnContinuar, #btnCancelar, #btnNegative…). */
+        fun boton(prof: Int, id: String, texto: String, activo: Boolean = true): Arbol =
+            n(prof, id, texto, tocable = true, activo = activo, editable = true, clase = BOTON)
+
+        /** Una caja de texto de verdad (#tvBusqueda, #etMontoAbono, #etContrasena…). */
+        fun caja(prof: Int, id: String, texto: String, contrasena: Boolean = false): Arbol =
+            n(prof, id, texto, tocable = true, editable = true, contrasena = contrasena, clase = CAJA)
+    }
+
+    private companion object {
+        const val BOTON = "android.widget.Button"
+        const val CAJA = "android.widget.EditText"
     }
 
     private val digitos = "0101086240084952"
@@ -43,7 +57,7 @@ class RecorridoPaxTest {
     private fun busqueda(resultados: List<Pair<String, String>> = emptyList(), caja: String = "Nombre o C.U."): List<Vista> {
         val a = Arbol().n(0, "action_bar_root").n(1, "content").n(2, "clBusquedaContainer").n(3, "appBarBusqueda").n(4, "tbMain")
             .n(5, "btnAtras", tocable = true).n(5, "tvMainTitle", "Búsqueda de clientes").n(5, "btnMenu")
-            .n(3, "tvBusqueda", caja, tocable = true, editable = true).n(3, "rvClientes")
+            .caja(3, "tvBusqueda", caja).n(3, "rvClientes")
         for ((cu, nombre) in resultados) {
             a.n(4, "cvInfoCliente", tocable = true).n(5, "civCliente").n(5, "tvNombreCliente", nombre).n(5, "tvCU", cu)
                 .n(5, "tvRFC", "XAXX010101").n(5, "ivDetalleVisita")
@@ -57,14 +71,14 @@ class RecorridoPaxTest {
 
     private fun aviso(mensaje: String) = Arbol().n(0, "action_bar_root").n(1, "content").n(2, "parentPanel").n(3, "topPanel")
         .n(4, "title_template").n(5, "alertTitle", "Atención").n(3, "contentPanel").n(4, "scrollView").n(5, "message", mensaje)
-        .n(3, "buttonPanel").n(4, "button1", "ACEPTAR", tocable = true).vs
+        .n(3, "buttonPanel").n(4, "button1", "ACEPTAR", tocable = true, clase = BOTON).vs
 
     private fun bloqueo() = aviso("Por el momento no puedes recibir abonos de este cliente")
     private fun noSeEncontro() = aviso("No se encontro información con los datos porporcionados")
 
     private fun noPortafolio() = Arbol().n(0, "content").n(1, "", tocable = true).n(2, "ivIcn").n(2, "tvTitle", "Atención")
         .n(2, "tvMsg", "Lo sentimos! El cliente no pertenece a tu portafolio.").n(2, "clBotones")
-        .n(3, "btnNegative", "Cancelar", tocable = true).n(3, "btnPositive", "Reintentar", tocable = true).vs
+        .boton(3, "btnNegative", "Cancelar").boton(3, "btnPositive", "Reintentar").vs
 
     private fun calculando() = Arbol().n(0, "content").n(1, "", tocable = true).n(2, "tvTitle", "Calculando la oferta")
         .n(2, "tvMsg", "Espera un momento.").vs
@@ -76,21 +90,21 @@ class RecorridoPaxTest {
     private fun sugerido() = cabecera("Pago sugerido").n(5, "", tocable = true).n(6, "includeSugerido", tocable = true)
         .n(7, "llHeader").n(7, "tvTitle", "Pago sugerido").n(7, "tvMontoPago", "$1,000").n(7, "tvAtrasoTitle", "Atraso")
         .n(7, "tvMoratoriosTitle", "Moratorios").n(7, "tvAtraso", "$900").n(7, "tvMoratorios", "$23")
-        .n(7, "buttonPagar", "Cobrar", tocable = true)
+        .boton(7, "buttonPagar", "Cobrar")
         .n(6, "tvSiguienteOpcion", "Pago requerido\nCobra $971", tocable = true)
         .n(6, "tvFinalizarCredito", "Pago para liquidar $12,345", tocable = true).vs
 
     private fun requerido(titulo: String = "Pago requerido", tvTitle: String = "Pago requerido") = cabecera(titulo)
         .n(5, "includePagoRequerido", tocable = true).n(6, "llHeader").n(6, "tvTitle", tvTitle).n(6, "tvMontoPago", "$971")
-        .n(6, "buttonPagar", "Cobrar", tocable = true).n(6, "tvSiguienteOpcion", "Ir a Pago de otra cantidad", tocable = true)
+        .boton(6, "buttonPagar", "Cobrar").n(6, "tvSiguienteOpcion", "Ir a Pago de otra cantidad", tocable = true)
         .n(6, "tvFinalizarCredito", "Pago para liquidar $12,345", tocable = true).vs
 
     private fun conPlan() = requerido("Plan de pago", "Pago requerido plan")
 
     private fun otraCantidad(planes: Int) = cabecera("Pago de otra cantidad").n(5, "", tocable = true).n(6, "clInstrucciones")
         .n(7, "tvInstrucciones", "Escribe la cantidad que va a abonar el cliente.").n(6, "clOtraCantidad")
-        .n(7, "tvTipoCredito", "Celulares y computo").n(7, "etMontoAbono", "Monto del abono", tocable = true, editable = true)
-        .n(7, "btnContinuar", "Cobrar", tocable = true)
+        .n(7, "tvTipoCredito", "Celulares y computo").caja(7, "etMontoAbono", "Monto del abono")
+        .boton(7, "btnContinuar", "Cobrar")
         .n(6, "tvSiguienteOpcion", "Planes de pago $planes disponibles", tocable = true)
         .n(6, "tvFinalizarCredito", "Pago para liquidar\nCobra $12,345", tocable = true).vs
 
@@ -102,34 +116,34 @@ class RecorridoPaxTest {
             if (i == 0) a.n(8, "tvMejoprPlan", "El mejor plan")
             a.n(8, "tvNombrePlan", nombre).n(8, "ivRibbon")
         }
-        return a.n(5, "btnContinuar", "Continuar", tocable = true, activo = continuarActivo).vs
+        return a.boton(5, "btnContinuar", "Continuar", activo = continuarActivo).vs
     }
 
     private fun atraso() = cabecera("Planes de pago").n(5, "", tocable = true).n(6, "ivSadSqueare")
         .n(6, "tvExplicaProblema", "Explica el problema del atraso").n(6, "tvSaldoAtrasado", "Saldo atrasado")
         .n(6, "tvSaldoAtrasadoTotal", "$900").n(6, "tvPagoNecesario", "Pago sugerido para hoy\n\n$1,000")
-        .n(5, "btnContinuar", "Continuar", tocable = true).vs
+        .boton(5, "btnContinuar", "Continuar").vs
 
     private fun oferta(inicial: String = "$700") = cabecera("Planes de pago").n(5, "flContentPlanes").n(6, "rvPlazos")
         .n(7, "clInfoPlan", tocable = true).n(8, "tvMejorPLan", "El mejor plan para CLIENTE UNO").n(8, "tvNombrePlan", "Regularizacion Especial")
         .n(8, "tvInicial", "Inicial").n(8, "tvSemanal", "Semanal").n(8, "tvPromocion", "Promoción")
         .n(8, "tvInicialValor", inicial).n(8, "tvSemanalValor", "$0").n(8, "tvPromocionValor", "$300")
         .n(8, "tvSemanasPlazo", "0 semanas").n(8, "tvTotalPlan", "$700")
-        .n(8, "btnFormalizar", "Formalizar plan", tocable = true).n(8, "tvCalcularOferta", "Calcular otra oferta", tocable = true)
-        .n(8, "btnSiguienteOpcion", "Siguiente opción", tocable = true)
+        .boton(8, "btnFormalizar", "Formalizar plan").n(8, "tvCalcularOferta", "Calcular otra oferta", tocable = true)
+        .boton(8, "btnSiguienteOpcion", "Siguiente opción")
         .n(6, "clCalculadora").n(7, "tvHeaderCalculadora", "Calcular otra oferta")
-        .n(7, "etPagoInicial", "$700", tocable = true, editable = true).n(7, "btnCalcular", "Calcular", tocable = true).vs
+        .caja(7, "etPagoInicial", "$700").boton(7, "btnCalcular", "Calcular").vs
 
     private fun campanaEspecial() = cabecera("Campaña especial").n(5, "clContent").n(6, "clMensaje").n(7, "appCompatTextView35", "¡Tenemos algo para ti!")
         .n(6, "clBeneficios").n(7, "tvNombrePlan", "Regularización especial").n(7, "tvInstruccionesBeneficios", "Ofrece al cliente la campaña.")
-        .n(6, "btnContinuar", "Conocer el descuento", tocable = true).n(6, "btnCancelar", "Ir a pago sugerido", tocable = true).vs
+        .boton(6, "btnContinuar", "Conocer el descuento").boton(6, "btnCancelar", "Ir a pago sugerido").vs
 
     private fun tablero() = Arbol().n(0, "action_bar_root").n(1, "content").n(2, "drawerLayout").n(3, "constraintLayout15")
-        .n(4, "ivMenu", tocable = true).n(4, "tvTitle", "Menú principal").n(3, "btnContinuar", "Ver ruta", tocable = true).vs
+        .n(4, "ivMenu", tocable = true).n(4, "tvTitle", "Menú principal").boton(3, "btnContinuar", "Ver ruta").vs
 
     private fun login() = Arbol().n(0, "action_bar_root").n(1, "content").n(2, "tvInicioSesion", "Inicio de sesión")
-        .n(2, "tvContrasena", "Contraseña").n(2, "etContrasena", "", tocable = true, editable = true, contrasena = true)
-        .n(2, "btnIniciarSesion", "Iniciar sesión", tocable = true).vs
+        .n(2, "tvContrasena", "Contraseña").caja(2, "etContrasena", "", contrasena = true)
+        .n(2, "btnIniciarSesion", "Iniciar sesión", tocable = true, clase = BOTON).vs
 
     private fun i(vs: List<Vista>, id: String, texto: String? = null): Int =
         vs.indexOfFirst { it.id == id && (texto == null || it.texto == texto) }
@@ -169,6 +183,7 @@ class RecorridoPaxTest {
         assertEquals(Pantalla.CONSULTANDO, RecorridoPax.pantalla(consultando()))
         assertEquals(Pantalla.BLOQUEO, RecorridoPax.pantalla(bloqueo()))
         assertEquals(Pantalla.NO_ENCONTRADO, RecorridoPax.pantalla(noSeEncontro()))
+        assertEquals(Pantalla.CU_INVALIDO, RecorridoPax.pantalla(aviso("Debes capturar un CU válido (Ej. 01-01-01234-1234).")))
         assertEquals(Pantalla.NO_PORTAFOLIO, RecorridoPax.pantalla(noPortafolio()))
         assertEquals(Pantalla.CALCULANDO, RecorridoPax.pantalla(calculando()))
         assertEquals(Pantalla.SUGERIDO, RecorridoPax.pantalla(sugerido()))
@@ -275,6 +290,52 @@ class RecorridoPaxTest {
         val tarjetaFormalizar = busqueda(listOf(suCU to "CLIENTE UNO"), digitos).toMutableList()
         tarjetaFormalizar.add(Vista("btnFormalizar", "Formalizar plan", tarjetaFormalizar.indexOfFirst { it.id == "cvInfoCliente" }, tocable = true))
         assertFalse(p(tarjetaFormalizar, "cvInfoCliente", null))
+    }
+
+    /**
+     * v544 · Android da «editables» los botones de la PAX: #btnContinuar, #btnCancelar, #btnNegative…, todos con
+     * la clase Button (grabación del 4-dic con el lector v543; un toque largo en «Continuar» abrió «Autocompletar»).
+     * La v543 no tocaba nada editable y se detenía en «Planes de pago» con todo cliente que tenía planes.
+     */
+    @Test fun losBotonesDeLaPaxSeAnuncianEditables() {
+        val pl = planes("Liquidacion Inmediata", "Regularizacion inmediata")
+        val cont = i(pl, "btnContinuar")
+        assertTrue(pl[cont].editable)
+        assertFalse(RecorridoPax.esCaja(pl[cont]))
+        assertTrue(RecorridoPax.permitido(pl, cont, digitos))
+        assertTrue(RecorridoPax.permitido(atraso(), i(atraso(), "btnContinuar"), digitos))
+        assertTrue(RecorridoPax.permitido(campanaEspecial(), i(campanaEspecial(), "btnCancelar"), digitos))
+        assertTrue(RecorridoPax.permitido(noPortafolio(), i(noPortafolio(), "btnNegative"), digitos))
+        // Una caja de texto, nunca: ni con el id y el texto de un botón de la lista.
+        val trampa = pl.map { if (it.id == "btnContinuar") it.copy(clase = CAJA) else it }
+        assertTrue(RecorridoPax.esCaja(trampa[cont]))
+        assertFalse(RecorridoPax.permitido(trampa, cont, digitos))
+        // Editable sin clase (no se sabe qué es): tampoco.
+        val sinClase = pl.map { if (it.id == "btnContinuar") it.copy(clase = "") else it }
+        assertFalse(RecorridoPax.permitido(sinClase, cont, digitos))
+        // El botón de los avisos no se anuncia editable; las cajas de la PAX siguen siendo cajas.
+        assertFalse(RecorridoPax.esCaja(bloqueo()[i(bloqueo(), "button1")]))
+        assertTrue(RecorridoPax.esCaja(busqueda()[i(busqueda(), "tvBusqueda")]))
+        assertTrue(RecorridoPax.esCaja(otraCantidad(2)[i(otraCantidad(2), "etMontoAbono")]))
+        assertTrue(RecorridoPax.esCaja(oferta()[i(oferta(), "etPagoInicial")]))
+        // Lo prohibido sigue prohibido aunque ahora los botones se puedan tocar.
+        assertFalse(RecorridoPax.permitido(oferta(), i(oferta(), "btnFormalizar"), digitos))
+        assertFalse(RecorridoPax.permitido(campanaEspecial(), i(campanaEspecial(), "btnContinuar"), digitos))
+        assertFalse(RecorridoPax.permitido(noPortafolio(), i(noPortafolio(), "btnPositive"), digitos))
+        assertFalse(RecorridoPax.permitido(sugerido(), i(sugerido(), "buttonPagar"), digitos))
+    }
+
+    /** v544 · «Debes capturar un CU válido»: la PAX no le puso los guiones al número. Se detiene y lo dice. */
+    @Test fun elAvisoDelCUInvalido() {
+        val malo = aviso("Debes capturar un CU válido (Ej. 01-01-01234-1234).")
+        assertEquals(Pantalla.CU_INVALIDO, RecorridoPax.pantalla(malo))
+        assertEquals("el aviso «Debes capturar un CU válido»", RecorridoPax.nombre(malo))
+        assertFalse("su ACEPTAR no está en la lista", RecorridoPax.permitido(malo, i(malo, "button1"), digitos))
+        var e = RecorridoPax.empezar(digitos, t)
+        e = hasta(e, busqueda()).first
+        val a = hasta(e, malo).second
+        assertEquals(Hacer.DETENER, a.hacer)
+        assertEquals(RecorridoPax.CU_INVALIDO, a.m)
     }
 
     @Test fun quePlanEscoge() {
@@ -539,7 +600,10 @@ class RecorridoPaxTest {
 
         fun lector(b: String) = LecturaPax.Lector(1L, "pk", b, 0L, 0L, "", 0, 0, "")
         assertFalse(RecorridoPax.hayLector(lector("v542")))
-        assertTrue(RecorridoPax.hayLector(lector("v543")))
+        // v544: el lector v543 se detenía con todo cliente con planes; el celular pide el APK nuevo.
+        assertFalse(RecorridoPax.hayLector(lector("v543")))
+        assertTrue(RecorridoPax.hayLector(lector("v544")))
+        assertTrue(RecorridoPax.hayLector(lector(LecturaPax.BUILD_LECTOR)))
         assertFalse(RecorridoPax.hayLector(null))
         assertEquals("revisar", RecorridoPax.PEDIDO)
         assertEquals("revisado", RecorridoPax.RESPUESTA)
@@ -549,7 +613,7 @@ class RecorridoPaxTest {
         val textos = listOf(
             RecorridoPax.CONTRASENA, RecorridoPax.APAGADA, RecorridoPax.OCUPADO, RecorridoPax.VARIOS_RESULTADOS,
             RecorridoPax.NO_SALIO, RecorridoPax.NO_BUSCO, RecorridoPax.SIN_CUANTOS, RecorridoPax.SIN_BUSCAR,
-            RecorridoPax.SIN_PANTALLA, RecorridoPax.noEscribio(""), RecorridoPax.noEncontre("x", "y"),
+            RecorridoPax.SIN_PANTALLA, RecorridoPax.CU_INVALIDO, RecorridoPax.noEscribio(""), RecorridoPax.noEncontre("x", "y"),
             RecorridoPax.noPermitido("x", "y"), RecorridoPax.sinRegreso("y"), RecorridoPax.noEsBusqueda("y"),
         ) + Fin.values().flatMap { listOf(RecorridoPax.textoFin(it, false), RecorridoPax.textoFin(it, true)) } +
             RecorridoPax.Paso.values().flatMap { listOf(it.nombre, RecorridoPax.quedoEn("y", it), RecorridoPax.noPaso("y", it), RecorridoPax.consultaLarga("y", it)) } +

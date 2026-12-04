@@ -751,7 +751,8 @@ object Gala {
      * (RecorridoPax.permitido): nunca cobra, formaliza ni escribe cantidades o la contraseña. Lo leído
      * se guarda en el cliente como siempre (GuardarLectura); lo que no cabe, en el celular ese día
      * (GalaEstado), para «No se pudo revisar». Mientras revisa, la ficha no empieza otra lectura.
-     * Necesita el lector v543 en el Bluebird (RecorridoPax.DESDE_VERSION) y LISTA_CAMPANAS.
+     * Necesita el lector v544 en el Bluebird (RecorridoPax.DESDE_VERSION; v544: toca los botones de la
+     * PAX que Android da «editables» y no busca un número sin guiones) y LISTA_CAMPANAS.
      * false = la hoja del paso 1, sin «Revisar»; el Bluebird contesta «La revisión está apagada en este
      * APK» y no toca nada. PLAN-GALA §67.
      */
