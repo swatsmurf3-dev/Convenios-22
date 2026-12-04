@@ -15,6 +15,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.widget.TextView
 import androidx.core.content.ContextCompat
+import java.util.TimeZone
 
 /**
  * ═══════════════════════════════════════════════════════════════════
@@ -49,6 +50,14 @@ import androidx.core.content.ContextCompat
  * respuesta, o si la caja no aceptó el número, va con el teclado Bluetooth,
  * solo si ya está listo (permisos, Bluetooth y la PAX vinculada): no se abre
  * el panel de la primera vez por eso. PLAN-GALA.md §55.
+ *
+ * v534 · A LA PRIMERA (Gala.PAX_RECONECTAR): si Firebase está desconectado al
+ * tocar (el celular venía dormido), se reconecta ya; si a los
+ * PaxBluebird.CONFIRMAR_MS Firebase no confirma el pedido y dice estar
+ * conectado, esa conexión se quedó colgada y también se reconecta. Sin el
+ * teclado listo, a los ESPERA_MS el pedido se queda (el Bluebird lo toma en
+ * cuanto reconecte) hasta ESPERA_TOTAL_MS, y el aviso final dice si el número
+ * no salió del celular o si el Bluebird no lo tomó.
  */
 class FichaPaxGala(
     private val hoja: ClienteSheet,
@@ -80,6 +89,14 @@ class FichaPaxGala(
     /** v508 · El pedido al Bluebird que se está esperando (null: ninguno). */
     private var pedidoId: String? = null
     private val sinRespuesta = Runnable { alNoContestar() }
+
+    /** v534 · Cada pedido lleva su turno: la confirmación de uno viejo no cuenta para el nuevo. */
+    private var turnoPedido = 0
+
+    /** v534 · Firebase ya confirmó el pedido: el número salió del celular. */
+    private var llego = false
+    private val revisarLlegada = Runnable { alRevisarLlegada() }
+    private val rendirse = Runnable { alRendirse() }
 
     // ═════════════════════════════════════════════════════════════════
     // MONTAJE Y PINTADO
@@ -247,7 +264,11 @@ class FichaPaxGala(
         mandando = true
         pintarBoton()
         try { alMandar() } catch (err: Throwable) { Traza.anota("FichaPaxGala.alMandar", err) }
-        val (id, motivo) = LecturaPaxNube.pedirTecleo(digitos)
+        // v534 · Desconectado (el celular venía dormido): se reconecta ya y el pedido sale al conectar.
+        if (Gala.PAX_RECONECTAR) reconectarSi(PaxBluebird.reconectarAlEmpezar(conectado()), "mandar a la PAX")
+        llego = false
+        val turno = ++turnoPedido
+        val (id, motivo) = LecturaPaxNube.pedirTecleo(digitos) { error -> raiz.post { alLlegar(turno, error) } }
         if (id == null) {
             // No se pudo ni pedir: con el teclado si está listo.
             siguienteConTeclado(PaxBluebird.noSePudo(motivo))
@@ -256,6 +277,34 @@ class FichaPaxGala(
         pedidoId = id
         FirebaseNativeBridge.alCambiarNodo(LecturaPax.NODO, QUIEN) { raiz.post { revisarRespuesta() } }
         raiz.postDelayed(sinRespuesta, PaxBluebird.ESPERA_MS)
+        if (Gala.PAX_RECONECTAR) raiz.postDelayed(revisarLlegada, PaxBluebird.CONFIRMAR_MS)
+    }
+
+    /** v534 · Firebase confirmó el pedido (error null) o lo rechazó: rechazado, no hay a quién esperar. */
+    private fun alLlegar(turno: Int, error: String?) {
+        if (!Gala.PAX_RECONECTAR || turno != turnoPedido || pedidoId == null) return
+        if (error == null) {
+            llego = true
+            return
+        }
+        terminarPedido()
+        siguienteConTeclado(PaxBluebird.noSePudo(error))
+    }
+
+    /** v534 · A los CONFIRMAR_MS sin confirmación y «conectado»: la conexión se quedó colgada. */
+    private fun alRevisarLlegada() {
+        if (pedidoId == null) return
+        reconectarSi(PaxBluebird.reconectarSinConfirmar(llego, conectado()), "mandar a la PAX sin confirmar")
+    }
+
+    private fun conectado(): Boolean = try { FirebaseNativeBridge.estaConectado() } catch (err: Throwable) {
+        Traza.anota("FichaPaxGala.conectado", err)
+        false
+    }
+
+    private fun reconectarSi(si: Boolean, motivo: String) {
+        if (!si) return
+        FirebaseNativeBridge.reconectar(motivo)?.let { Traza.anota("FichaPaxGala.reconectar", it) }
     }
 
     /** Cambió `lecturaPax`: ¿ya contestó el Bluebird este pedido? */
@@ -282,15 +331,34 @@ class FichaPaxGala(
     /** El Bluebird no contestó a tiempo (sin internet, con el lector apagado o con otra versión). */
     private fun alNoContestar() {
         if (pedidoId == null) return
-        terminarPedido()
-        if (tecladoListo()) {
-            avisar(PaxBluebird.noContesto(true), false)
-            mandarConTeclado()
-        } else {
-            mandando = false
-            pintarBoton()
-            avisar(PaxBluebird.noContesto(false), true)
+        when (PaxBluebird.alVencer(tecladoListo(), Gala.PAX_RECONECTAR)) {
+            PaxBluebird.AlVencer.TECLADO -> {
+                terminarPedido()
+                avisar(PaxBluebird.noContesto(true), false)
+                mandarConTeclado()
+            }
+            PaxBluebird.AlVencer.SEGUIR -> {
+                // v534 · El pedido se queda: un Bluebird que acaba de despertar lo toma al reconectar.
+                avisar(PaxBluebird.sigoEsperando(llego, LecturaPaxNube.lector(), TimeZone.getDefault()), false)
+                raiz.postDelayed(rendirse, PaxBluebird.ESPERA_TOTAL_MS - PaxBluebird.ESPERA_MS)
+            }
+            PaxBluebird.AlVencer.RENDIRSE -> {
+                terminarPedido()
+                mandando = false
+                pintarBoton()
+                avisar(PaxBluebird.noContesto(false), true)
+            }
         }
+    }
+
+    /** v534 · Pasó ESPERA_TOTAL_MS sin respuesta: se dice dónde se quedó el número. */
+    private fun alRendirse() {
+        if (pedidoId == null) return
+        val salio = llego
+        terminarPedido()
+        mandando = false
+        pintarBoton()
+        avisar(PaxBluebird.noLoTomo(salio, LecturaPaxNube.lector(), TimeZone.getDefault()), true)
     }
 
     /** El Bluebird no pudo: con el teclado si ya está listo; si no, se dice por qué. */
@@ -309,6 +377,8 @@ class FichaPaxGala(
     private fun terminarPedido() {
         pedidoId = null
         raiz.removeCallbacks(sinRespuesta)
+        raiz.removeCallbacks(revisarLlegada)
+        raiz.removeCallbacks(rendirse)
         FirebaseNativeBridge.alCambiarNodo(LecturaPax.NODO, QUIEN) { }
         LecturaPaxNube.quitarPedido()
     }

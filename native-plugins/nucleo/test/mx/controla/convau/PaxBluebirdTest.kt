@@ -93,4 +93,63 @@ class PaxBluebirdTest {
             assertTrue("vacío: «$t»", t.isNotBlank())
         }
     }
+
+    // ── v534 · A la primera: la conexión y la espera ───────────────────
+
+    private val zona = java.util.TimeZone.getTimeZone("America/Monterrey")
+
+    /** El latido de las 19:22 del 3-dic-2026 en Ciudad Victoria (UTC−6): 01:22 UTC del 4-dic. */
+    private val lector1922 = LecturaPax.Lector(1_796_347_320_000L, "com.banco.app", "v533", 10L, 2L, "com.banco.app", 12, 0, "")
+
+    @Test fun reconectaSoloCuandoHaceFalta() {
+        // Al tocar (o al despertar el Bluebird): solo si Firebase dice que no está conectado.
+        assertTrue(PaxBluebird.reconectarAlEmpezar(false))
+        assertFalse(PaxBluebird.reconectarAlEmpezar(true))
+        // Sin confirmación y «conectado»: conexión colgada, se reconecta.
+        assertTrue(PaxBluebird.reconectarSinConfirmar(llego = false, conectado = true))
+        // Sin confirmación y desconectado: ya está reconectando, no se le interrumpe.
+        assertFalse(PaxBluebird.reconectarSinConfirmar(llego = false, conectado = false))
+        // Confirmado: nada que hacer.
+        assertFalse(PaxBluebird.reconectarSinConfirmar(llego = true, conectado = true))
+        assertFalse(PaxBluebird.reconectarSinConfirmar(llego = true, conectado = false))
+    }
+
+    @Test fun laEsperaLarga() {
+        assertEquals(PaxBluebird.AlVencer.TECLADO, PaxBluebird.alVencer(tecladoListo = true, esperaLarga = true))
+        assertEquals(PaxBluebird.AlVencer.TECLADO, PaxBluebird.alVencer(tecladoListo = true, esperaLarga = false))
+        assertEquals(PaxBluebird.AlVencer.SEGUIR, PaxBluebird.alVencer(tecladoListo = false, esperaLarga = true))
+        // El interruptor apagado: como la v533, se rinde a los ESPERA_MS.
+        assertEquals(PaxBluebird.AlVencer.RENDIRSE, PaxBluebird.alVencer(tecladoListo = false, esperaLarga = false))
+        // Los tiempos en orden: revisar la conexión, el aviso de que sigue, rendirse; y el Bluebird todavía
+        // atiende un pedido que recibe al final de la espera.
+        assertTrue(PaxBluebird.CONFIRMAR_MS < PaxBluebird.ESPERA_MS)
+        assertTrue(PaxBluebird.ESPERA_MS < PaxBluebird.ESPERA_TOTAL_MS)
+        assertTrue(PaxBluebird.ESPERA_TOTAL_MS < PaxBluebird.VIGENCIA_MS)
+        // Lo que tarda un Bluebird recién despertado en reconectar a su turno: hasta 30 s.
+        assertTrue(PaxBluebird.ESPERA_TOTAL_MS >= 30_000L)
+    }
+
+    @Test fun losTextosDeLaEspera() {
+        assertEquals("19:22", LecturaPax.hora(lector1922.ms, zona))
+        assertTrue(PaxBluebird.sigoEsperando(false, lector1922, zona).contains("no sale de tu celular"))
+        assertEquals(
+            "El número ya salió de tu celular; el Bluebird todavía no lo toma (lo último que supe de él: 19:22). Sigo esperando…",
+            PaxBluebird.sigoEsperando(true, lector1922, zona),
+        )
+        assertEquals("El número ya salió de tu celular; el Bluebird todavía no lo toma. Sigo esperando…", PaxBluebird.sigoEsperando(true, null, zona))
+
+        // Al rendirse, dónde se quedó: el celular sin conexión, o el Bluebird que no lo tomó (con su hora si se sabe).
+        val sinSalir = PaxBluebird.noLoTomo(false, lector1922, zona)
+        assertTrue(sinSalir.contains("no salió de tu celular en 30 s") && sinSalir.contains("tu señal"))
+        assertFalse(sinSalir.contains("Bluebird"))
+        assertEquals(
+            "El número salió, pero el Bluebird no lo tomó en 30 s (lo último que supe de él: 19:22). Revisa que tenga internet y vuelve a tocar «Mandar a la PAX».",
+            PaxBluebird.noLoTomo(true, lector1922, zona),
+        )
+        assertTrue(PaxBluebird.noLoTomo(true, null, zona).contains("lector prendido en Accesibilidad"))
+        for (llego in listOf(true, false)) for (l in listOf(lector1922, null)) {
+            assertTrue(PaxBluebird.sigoEsperando(llego, l, zona).isNotBlank())
+            assertTrue(PaxBluebird.noLoTomo(llego, l, zona).isNotBlank())
+        }
+    }
 }

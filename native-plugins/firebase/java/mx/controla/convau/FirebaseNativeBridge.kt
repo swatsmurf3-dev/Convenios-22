@@ -679,6 +679,67 @@ object FirebaseNativeBridge {
     /** v434 · ¿Hay conexión con Firebase ahora? (`.info/connected`). Lo enseña Hoy en Gala. */
     fun estaConectado(): Boolean = conectado
 
+    // ═══════════════════════════════════════════════════════════════
+    // v534 · RECONECTAR YA (Gala.PAX_RECONECTAR)
+    // ═══════════════════════════════════════════════════════════════
+    //
+    // El SDK reconecta solo, pero espera su turno: 1 s tras la primera
+    // falla y 1.3 veces más cada vez, hasta 30 s, con un azar de 0.7
+    // (RetryHelper de firebase-database 22.0.1, el del BOM 34.9.0; no
+    // vigila la red). Un equipo dormido —el celular en la bolsa, el
+    // Bluebird con la pantalla apagada— acumula fallas, y al despertar el
+    // siguiente intento podía tardar entre 9 y 30 s. «Mandar a la PAX»
+    // esperaba 8: por eso a la segunda sí salía.
+    //
+    // goOffline() cierra la conexión (también una que se quedó colgada) y
+    // deja el reintento en cero (PersistentConnectionImpl.interrupt llama
+    // a signalSuccess); goOnline() reconecta en el acto. Lo escrito
+    // mientras tanto sigue en la cola del disco y sale al reconectar, y
+    // las escuchas se quedan puestas.
+
+    /**
+     * Entre dos reconexiones, al menos esto: nunca en cadena, y nunca se corta un
+     * intento recién empezado (con poca señal, el saludo seguro tarda segundos).
+     * Entre una y otra el SDK reintenta solo y seguido: la reconexión dejó su
+     * espera en cero (1 s, 1.3 s, 1.7 s…).
+     */
+    private const val RECONECTAR_CADA_MS = 10_000L
+
+    @Volatile private var ultimaReconexion = 0L
+    @Volatile private var reconexiones = 0
+    @Volatile private var motivoReconexion = ""
+
+    /**
+     * Reconecta Firebase ya, sin esperar el turno del SDK. null = se pidió;
+     * si no, por qué no (sin gestor, sin app nativa o hace un momento).
+     * Nunca lanza.
+     */
+    fun reconectar(motivo: String): String? {
+        val gestor = gestorPreparado
+        if (gestor.isBlank()) return "sin gestor activo del lado nativo"
+        val ahora = android.os.SystemClock.elapsedRealtime()
+        if (ultimaReconexion != 0L && ahora - ultimaReconexion < RECONECTAR_CADA_MS) {
+            return "se reconectó hace " + (ahora - ultimaReconexion) + " ms"
+        }
+        val appLocal = try {
+            FirebaseApp.getInstance("nativo-$gestor")
+        } catch (_: IllegalStateException) {
+            null
+        } ?: return "sin app nativa del gestor $gestor"
+        return try {
+            val database = FirebaseDatabase.getInstance(appLocal)
+            database.goOffline()
+            database.goOnline()
+            ultimaReconexion = ahora
+            reconexiones++
+            motivoReconexion = motivo
+            null
+        } catch (t: Throwable) {
+            Traza.anota("FirebaseNativeBridge.reconectar", t)
+            t.javaClass.simpleName + ": " + (t.message ?: "")
+        }
+    }
+
     /**
      * v434 · Quien enseña la conexión (Hoy en Gala, solo mientras se ve: lo
      * pone en onResume y lo quita en onPause). Un solo lugar a propósito: no
@@ -703,6 +764,9 @@ object FirebaseNativeBridge {
         val o = JSObject()
         o.put("gestor", gestorPreparado)
         o.put("conectado", conectado)
+        // v534: cuántas veces se reconectó a la fuerza y por qué la última.
+        o.put("reconexiones", reconexiones)
+        o.put("motivoReconexion", motivoReconexion)
         o.put("autenticado", autenticado)
         o.put("errorAuth", errorAuth)
         o.put("conteoClientes", conteoClientes)

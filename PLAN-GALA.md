@@ -3246,3 +3246,52 @@ la IA, lo que va a «Negociar», el recorte con «…» y la tarjeta de la ficha
 `herramientas/prompt-maestro.mjs` (137): la conversación limpia, SU RESPUESTA, la sección y la CONVERSACIÓN aislada solo
 con ella, TU MENSAJE ANTERIOR real y que el prompt con conversación no escriba frases que caza la revisión.
 `compilar-local.py` completo.
+
+## 59. v534 · «Mandar a la PAX» a la primera (`Gala.PAX_RECONECTAR`)
+
+Angel (3-dic), con la foto de la ficha: «a veces sale esto ["El Bluebird no contestó. Revisa que tenga internet y el
+lector prendido en Accesibilidad."] y no manda los datos, cuando la PAX está conectada a internet; debo mandar o
+volver a presionar para que funcione». En la misma foto: «Lo último que vio el Bluebird (19:22)» a las 20:02.
+
+**Por qué pasaba:** el pedido viaja por Firebase (§55) y el SDK nativo reconecta solo, pero a su turno: 1 s tras la
+primera falla y 1.3 veces más cada vez, hasta 30 s, con un azar de 0.7 (`RetryHelper` de firebase-database 22.0.1, el
+del BOM 34.9.0; se leyó del propio SDK). No vigila la red. Un equipo dormido —el Bluebird con la pantalla apagada entre
+cliente y cliente, el celular en la bolsa— acumula fallas, y al despertar el siguiente intento podía tardar entre 9 y
+30 s. El celular se rendía a los 8 y quitaba el pedido; para la segunda vez la conexión ya estaba arriba.
+
+**Cómo va ahora** (`FirebaseNativeBridge.reconectar`, `PaxBluebird`, `FichaPaxGala`, `LectorBanco`):
+- **Reconectar ya:** `goOffline()` + `goOnline()` cierra la conexión (también una colgada) y deja el reintento en
+  cero (`PersistentConnectionImpl.interrupt` llama a `signalSuccess`): reconecta en el acto. Lo escrito sigue en la
+  cola del disco y las escuchas se quedan. Nunca dos en menos de 10 s: no corta un intento recién empezado, y entre una y
+  otra el SDK reintenta solo y seguido (su espera quedó en cero).
+- **En el Bluebird,** al prenderse la pantalla o desbloquearse (`SCREEN_ON`, `USER_PRESENT`): si Firebase está
+  desconectado, se reconecta ya; manda el latido y, si a los `CONFIRMAR_MS` (4 s) Firebase no lo confirmó diciendo
+  estar conectado, esa conexión se quedó colgada y se reconecta. Con la pantalla en uso, un aviso de pantalla revisa la
+  conexión cada 10 s como mucho (se fue la red y volvió). De paso, el latido al despertar hace que la ficha vea la hora
+  real del Bluebird en «Lo último que vio».
+- **En el celular,** al tocar: desconectado, se reconecta ya y el pedido sale al conectar. A los 4 s sin confirmación
+  y «conectado», se reconecta. A los 8 s, con el teclado Bluetooth listo, va con él como antes; sin él, el pedido se
+  queda y la ficha dice «Sigo esperando…» (si el número ya salió del celular y la hora del último aviso del Bluebird).
+  A los `ESPERA_TOTAL_MS` (30 s, menos que la vigencia de un minuto) se rinde y dice dónde se quedó: «El número no
+  salió de tu celular…: revisa tu señal» o «El número salió, pero el Bluebird no lo tomó… (lo último que supe de él:
+  19:22)». Si Firebase rechaza el pedido, se dice en el acto con su motivo.
+
+**APK nuevo en los dos equipos:** `BUILD_LECTOR` pasa a v534 y la ficha avisa si el Bluebird sigue con la anterior.
+Solo con el celular nuevo ya mejora (reconecta su lado y espera más); el Bluebird nuevo reconecta el suyo al despertar.
+
+**«Pegar en la PAX»** (v533) gana la mitad del Bluebird sin cambiar nada; su espera en el celular sigue en 8 s.
+
+**Interruptor:** `Gala.PAX_RECONECTAR` en false = como en la v533: nadie reconecta, a los 8 s se rinde y el pedido se
+quita.
+
+**Cómo se comprueba:** `PaxBluebirdTest` (3 pruebas nuevas, 8 en total): cuándo reconectar (al empezar, solo
+desconectado; sin confirmar, solo si dice estar conectado), qué hacer a los 8 s (teclado, seguir o rendirse con el
+interruptor apagado), los tiempos en orden y por debajo de la vigencia, y los textos de la espera con la hora del
+Bluebird. `compilar-local.py` completo. En los equipos: tocar «Mandar a la PAX» con el Bluebird recién despertado.
+
+**Y el plan gris** (Angel, 3-dic, con fotos): el mismo «Regularizacion Especial» a veces sale con el encabezado gris,
+y la ficha decía «plan sin nombre». El lector no ve el color: lee el texto. El gris dice «Plan para diferir el atraso en
+pagos» en lugar de «El mejor plan para (cliente)», y el nombre se buscaba solo debajo de este. `LecturaPax` reconoce
+los dos encabezados (`esEncabezadoDelPlan`). Para quién es, solo del verde, así que el gris no da el aviso de otro
+cliente. La clave del gris lleva lo que dice su encabezado (`plan_regularizacion_especial_diferir_el_atras`) para no
+pisar a un verde con el mismo nombre. `LecturaPaxTest.leeElPlanDeEncabezadoGris`, con las cifras de la foto.

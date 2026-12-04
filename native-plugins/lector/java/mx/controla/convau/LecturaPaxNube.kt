@@ -78,16 +78,20 @@ object LecturaPaxNube {
 
     /**
      * v508 · Le pide al Bluebird que escriba este número en «Búsqueda de clientes» (PaxBluebird).
-     * Devuelve el id del pedido, o null y por qué no se pudo pedir.
+     * Devuelve el id del pedido, o null y por qué no se pudo pedir. v534 · `alLlegar` corre cuando
+     * Firebase confirma que lo recibió (null) o lo rechaza (el motivo); nunca si no llega.
      */
-    fun pedirTecleo(digitos: String): Pair<String?, String?> {
+    fun pedirTecleo(digitos: String, alLlegar: (String?) -> Unit = {}): Pair<String?, String?> {
         return try {
             val id = java.util.UUID.randomUUID().toString().substring(0, 8)
             val e = FirebaseNativeBridge.escribir(
                 "set",
                 LecturaPax.NODO + "/" + PaxBluebird.PEDIDO,
                 conHora(PaxBluebird.aPedido(id, digitos)),
-            ) { error -> if (error != null) Traza.anota("LecturaPaxNube.pedirTecleo", error) }
+            ) { error ->
+                if (error != null) Traza.anota("LecturaPaxNube.pedirTecleo", error)
+                try { alLlegar(error) } catch (err: Throwable) { Traza.anota("LecturaPaxNube.pedirTecleo", err) }
+            }
             if (e.motivo == null) id to null else null to e.motivo
         } catch (err: Throwable) {
             Traza.anota("LecturaPaxNube.pedirTecleo", err)
@@ -187,10 +191,13 @@ object LecturaPaxNube {
         }
     }
 
-    /** v505 · El latido del lector solo (LecturaPax.latido). */
-    fun latido(latido: Map<String, Any?>) {
+    /**
+     * v505 · El latido del lector solo (LecturaPax.latido). v534 · `alLlegar` corre cuando Firebase
+     * lo confirma (null) o lo rechaza (el motivo): así el Bluebird sabe si su conexión entrega.
+     */
+    fun latido(latido: Map<String, Any?>, alLlegar: (String?) -> Unit = {}) {
         try {
-            escribir(mapOf(LecturaPax.LECTOR to conHora(latido)), "latido")
+            escribir(mapOf(LecturaPax.LECTOR to conHora(latido)), "latido", alLlegar)
         } catch (err: Throwable) {
             Traza.anota("LecturaPaxNube.latido", err)
         }
@@ -225,9 +232,10 @@ object LecturaPaxNube {
 
     private fun conHora(m: Map<String, Any?>): Map<String, Any?> = LinkedHashMap(m).apply { put("ms", ServerValue.TIMESTAMP) }
 
-    private fun escribir(cambios: Map<String, Any?>, paso: String) {
+    private fun escribir(cambios: Map<String, Any?>, paso: String, alLlegar: (String?) -> Unit = {}) {
         val e = FirebaseNativeBridge.escribir("update", LecturaPax.NODO, cambios) { error ->
             if (error != null) Traza.anota("LecturaPaxNube.$paso", error)
+            try { alLlegar(error) } catch (err: Throwable) { Traza.anota("LecturaPaxNube.$paso", err) }
         }
         if (e.motivo != null) Traza.anota("LecturaPaxNube.$paso", e.motivo)
     }

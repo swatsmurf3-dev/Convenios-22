@@ -29,6 +29,14 @@ package mx.controla.convau
  * Solo con un lector que lo sabe hacer (su latido dice v508 o más): un gestor
  * sin Bluebird sigue con el teclado, sin esperar a nadie.
  *
+ * v534 · A LA PRIMERA (Gala.PAX_RECONECTAR). Angel (3-dic): «a veces sale "El
+ * Bluebird no contestó" y no manda los datos… debo volver a presionar». Con un
+ * equipo recién despertado, Firebase esperaba su turno para reconectar (hasta
+ * 30 s) y el celular se rendía a los ESPERA_MS. Ahora se reconecta en el acto
+ * (reconectarAlEmpezar, reconectarSinConfirmar), sin el teclado listo se sigue
+ * esperando hasta ESPERA_TOTAL_MS (alVencer) y el aviso final dice si el número
+ * no salió del celular o si el Bluebird no lo tomó (noLoTomo).
+ *
  * Kotlin PURO (CLAUDE.md §1). Lo prueba PaxBluebirdTest. Ningún texto sale
  * vacío (CLAUDE.md §8).
  */
@@ -48,6 +56,19 @@ object PaxBluebird {
 
     /** Desde qué versión el lector del Bluebird sabe escribir el número. */
     const val DESDE_VERSION = 508
+
+    /**
+     * v534 · Si Firebase no confirma que recibió el pedido en esto, se revisa la conexión
+     * (reconectarSinConfirmar). Da tiempo a una reconexión normal: el saludo seguro y la sesión.
+     */
+    const val CONFIRMAR_MS = 4000L
+
+    /**
+     * v534 · Sin el teclado listo, cuánto se espera al Bluebird en total antes de rendirse: lo que
+     * tarda en reconectar un Bluebird que acaba de despertar. Menos que VIGENCIA_MS, para que el
+     * Bluebird todavía lo atienda si lo recibe al final.
+     */
+    const val ESPERA_TOTAL_MS = 30_000L
 
     data class Pedido(val id: String, val digitos: String, val ms: Long?)
 
@@ -99,6 +120,33 @@ object PaxBluebird {
     /** ¿Hay un lector en el Bluebird que sepa escribir el número? (si no, directo con el teclado). */
     fun hayLector(l: LecturaPax.Lector?): Boolean = (version(l?.build) ?: 0) >= DESDE_VERSION
 
+    // ── v534 · La conexión y la espera ──────────────────────────────
+
+    /**
+     * Al mandar el pedido (o al despertar el Bluebird): si Firebase no está conectado, se
+     * reconecta ya, sin esperar el turno del SDK (hasta 30 s tras un rato dormido).
+     */
+    fun reconectarAlEmpezar(conectado: Boolean): Boolean = !conectado
+
+    /**
+     * A los CONFIRMAR_MS sin que Firebase confirme lo escrito: si dice que está conectado, esa
+     * conexión se quedó colgada y se reconecta; si dice que no, ya está reconectando: se le deja.
+     */
+    fun reconectarSinConfirmar(llego: Boolean, conectado: Boolean): Boolean = !llego && conectado
+
+    /** Qué se hace cuando pasan ESPERA_MS sin respuesta del Bluebird. */
+    enum class AlVencer { TECLADO, SEGUIR, RENDIRSE }
+
+    /**
+     * Con el teclado Bluetooth listo, va con él (como desde la v508). Sin él, con `esperaLarga`
+     * (Gala.PAX_RECONECTAR) se sigue esperando hasta ESPERA_TOTAL_MS; sin ella, se rinde (v533).
+     */
+    fun alVencer(tecladoListo: Boolean, esperaLarga: Boolean): AlVencer = when {
+        tecladoListo -> AlVencer.TECLADO
+        esperaLarga -> AlVencer.SEGUIR
+        else -> AlVencer.RENDIRSE
+    }
+
     // ── En el Bluebird: la pantalla y la caja ────────────────────────
 
     /** ¿Es «Búsqueda de clientes»? Por su título o por la caja «Nombre o C.U.». */
@@ -143,6 +191,34 @@ object PaxBluebird {
     fun noContesto(conTeclado: Boolean): String =
         if (conTeclado) "El Bluebird no contestó: va con el teclado." else
             "El Bluebird no contestó. Revisa que tenga internet y el lector prendido en Accesibilidad."
+
+    /**
+     * v534 · A los ESPERA_MS, mientras se sigue esperando: si el número ya salió del celular
+     * (`llego`: Firebase lo confirmó) y, si se sabe, cuándo dio señales el Bluebird por última vez.
+     */
+    fun sigoEsperando(llego: Boolean, lector: LecturaPax.Lector?, zona: java.util.TimeZone): String =
+        if (!llego) "El número todavía no sale de tu celular: estoy reconectando con Firebase. Sigo intentando…"
+        else "El número ya salió de tu celular; el Bluebird todavía no lo toma" + ultimaSenal(lector, zona) + ". Sigo esperando…"
+
+    /**
+     * v534 · Pasó ESPERA_TOTAL_MS: dónde se quedó. Sin confirmación de Firebase, el número no salió
+     * del celular (la señal del celular); con ella, el Bluebird no lo tomó.
+     */
+    fun noLoTomo(llego: Boolean, lector: LecturaPax.Lector?, zona: java.util.TimeZone): String {
+        val s = (ESPERA_TOTAL_MS / 1000).toString()
+        if (!llego) {
+            return "El número no salió de tu celular en $s s: no hay conexión con Firebase. Revisa tu señal y vuelve a tocar «Mandar a la PAX»."
+        }
+        if (lector == null) {
+            return "El número salió, pero el Bluebird no lo tomó en $s s. Revisa que tenga internet y el lector prendido en Accesibilidad."
+        }
+        return "El número salió, pero el Bluebird no lo tomó en $s s" + ultimaSenal(lector, zona) +
+            ". Revisa que tenga internet y vuelve a tocar «Mandar a la PAX»."
+    }
+
+    /** « (lo último que supe de él: 19:22)», o nada si nunca dio señales. */
+    private fun ultimaSenal(lector: LecturaPax.Lector?, zona: java.util.TimeZone): String =
+        lector?.let { " (lo último que supe de él: " + LecturaPax.hora(it.ms, zona) + ")" }.orEmpty()
 
     /** El Bluebird no pudo y va con el teclado. */
     fun conTeclado(motivo: String): String = motivo.trim().ifEmpty { "El Bluebird no pudo." }.let {
