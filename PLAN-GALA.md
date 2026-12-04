@@ -3480,3 +3480,22 @@ grabar todo de la app del banco, salvo contraseñas y NIP (y de una tarjeta, tod
 
 En los equipos: la regla en Firebase, el Bluebird actualizado, unas pantallas de la app del banco y la fila de Ajustes
 del celular con «Compartir».
+
+## 64. v539 · El Bluebird graba desde la primera pantalla
+
+Angel (4-dic, con la v538 recién instalada en el Bluebird): «han pasado varios minutos y no ha registrado nada».
+
+- **Por qué:** en la v538 la grabadora solo grababa la app que el lector ya había reconocido. El lector la reconoce en una
+  pantalla de pago de un cliente (Pago sugerido, Pago requerido, Explica el atraso, Plan de campaña o «no tiene planes de
+  pago», con la barra de pasos). Recién instalada no había ninguna recordada (`GalaEstado.paxPaquete` vacío), así que no
+  grababa nada hasta que se abría una de esas pantallas, aunque se usara la app del banco.
+- **Qué cambia:** la grabadora ya sabe cuál es la app del banco (`GrabadoraPax.PAQUETE_BANCO`, la misma del paso del
+  `<queries>` del CI) y la graba desde su primera pantalla (`GrabadoraPax.paqueteInicial`: la recordada o, si ninguna,
+  esa). Si el banco cambiara de app, el lector la reconoce en su primera pantalla de pago y se graba esa, como antes.
+- **El primer latido:** `GrabadoraBluebird.estado` arranca con la grabación en cero, así que el latido de prender el
+  lector ya lleva `gr`. Sin eso, hasta el latido siguiente la fila del celular decía que esa versión no graba.
+- `BUILD_LECTOR` a v539: el Bluebird necesita esta versión.
+
+**Interruptor:** el mismo `Gala.GRABAR_PAX`. **Cómo se comprueba:** `GrabadoraPaxTest` (23 pruebas; la nueva: sin app
+recordada se graba la del banco desde la primera pantalla y la fila de recién prendido dice «listo para grabar») y
+`compilar-local.py` completo.

@@ -58,6 +58,23 @@ object GrabadoraPax {
     /** La versión del formato de los renglones: va en cada parte y en el archivo. */
     const val FORMATO = 1
 
+    // ── La app que se graba ──────────────────────────────────────────
+
+    /**
+     * v539 · La app del banco. Es la misma del paso «Declarar la app del banco para leer su versión
+     * (v538)» de build-apk.yml: si cambia, se cambian los dos. Con ella se graba desde la primera
+     * pantalla. En la v538 la grabación esperaba a que el lector reconociera la app en una pantalla
+     * de pago (Pago sugerido, Pago requerido…); después de instalarla, no grababa nada hasta abrir una.
+     */
+    const val PAQUETE_BANCO = "com.bancoazteca.cobranzamovil"
+
+    /**
+     * v539 · La app que se graba al prender el lector: la que el lector ya reconoció y quedó
+     * recordada (GalaEstado.paxPaquete) o, si todavía ninguna, la del banco. Si el banco cambiara
+     * de app, el lector la reconoce en su primera pantalla de pago y desde ahí se graba esa.
+     */
+    fun paqueteInicial(recordado: String?): String = recordado?.trim()?.takeIf { it.isNotEmpty() } ?: PAQUETE_BANCO
+
     // ── Topes ────────────────────────────────────────────────────────
 
     /** Días que se quedan en Firebase (hoy y los 29 anteriores). */

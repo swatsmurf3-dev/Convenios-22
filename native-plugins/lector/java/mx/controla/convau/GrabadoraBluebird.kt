@@ -26,7 +26,9 @@ import java.util.concurrent.TimeUnit
  *
  * QUÉ APP: la que el lector reconoció por su barra de pasos, recordada en
  * GalaEstado: después de apagarse y prenderse, el lector graba desde la
- * primera pantalla, sin esperar a reconocerla otra vez.
+ * primera pantalla, sin esperar a reconocerla otra vez. v539: si todavía no
+ * reconoció ninguna, la del banco (GrabadoraPax.paqueteInicial); la v538
+ * no grababa nada hasta que se abría una pantalla de pago.
  *
  * LOS 30 DÍAS: una vez al día, con la primera parte que sube, borra los
  * días que ya no se guardan (GrabadoraPax.diasABorrar).
@@ -47,11 +49,15 @@ class GrabadoraBluebird(private val ctx: Context) {
     /** Lo juntado (solo en el hilo de la grabadora). */
     private val g = GrabadoraPax.Grabacion(LecturaPax.BUILD_LECTOR)
 
-    /** La app del banco que se graba ("" = todavía ninguna). */
-    @Volatile private var paquete: String = GalaEstado.paxPaquete(ctx)
+    /** La app del banco que se graba: la recordada o, v539, la del banco (nunca vacía). */
+    @Volatile private var paquete: String = GrabadoraPax.paqueteInicial(GalaEstado.paxPaquete(ctx))
 
-    /** Lo que cuenta el latido (lo escribe el hilo de la grabadora; lo lee el principal). */
-    @Volatile var estado: Map<String, Any?>? = null
+    /**
+     * Lo que cuenta el latido (lo escribe el hilo de la grabadora; lo lee el principal). v539:
+     * desde que se crea, para que el primer latido (el de prender el lector) ya diga que graba;
+     * sin él, el celular decía que esa versión no graba hasta el latido siguiente.
+     */
+    @Volatile var estado: Map<String, Any?>? = GrabadoraPax.aLatido("", 0, false, null)
         private set
 
     /** El último error de Firebase al subir (null: la última subida llegó). Hilo principal y de la grabadora. */
@@ -71,7 +77,10 @@ class GrabadoraBluebird(private val ctx: Context) {
     /** ¿Se graba esta app? Solo la del banco. */
     fun graba(pk: String?): Boolean = pk != null && pk.isNotEmpty() && pk == paquete
 
-    /** El lector reconoció la app del banco: se graba de aquí en adelante (y la próxima vez, desde el principio). */
+    /**
+     * El lector reconoció la app del banco. Si es la que ya se grababa (desde la v539, casi
+     * siempre), nada cambia; si es otra, se graba esa de aquí en adelante y queda recordada.
+     */
     fun reconocida(pk: String) {
         if (pk.isEmpty() || pk == paquete) return
         paquete = pk

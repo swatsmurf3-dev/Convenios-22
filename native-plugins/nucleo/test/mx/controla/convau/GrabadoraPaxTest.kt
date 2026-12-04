@@ -442,6 +442,37 @@ class GrabadoraPaxTest {
         assertNull(GrabadoraPax.fila(null, null, null, null, ahora, seisHoras))
     }
 
+    @Test fun sinAppRecordadaGrabaLaDelBancoDesdeElPrincipio() {
+        // v539: sin app recordada, la del banco. La v538 esperaba a reconocerla en una pantalla de
+        // pago y, recién instalada, no grababa nada hasta que se abría una.
+        assertEquals("com.bancoazteca.cobranzamovil", GrabadoraPax.PAQUETE_BANCO)
+        for (nada in listOf(null, "", "   ")) assertEquals(GrabadoraPax.PAQUETE_BANCO, GrabadoraPax.paqueteInicial(nada))
+        assertEquals("com.otro.banco", GrabadoraPax.paqueteInicial("com.otro.banco"))
+        assertEquals("com.otro.banco", GrabadoraPax.paqueteInicial(" com.otro.banco "))
+
+        // Con esa app, la primera pantalla ya se graba (sin reconocer nada antes).
+        val g = GrabadoraPax.Grabacion("v539")
+        g.paquete = GrabadoraPax.paqueteInicial(null)
+        assertNull(g.alDia(dia))
+        assertNull(g.pantalla(1_000L, "com.bancoazteca.Inicio", ficha("JUAN PEREZ")))
+        val p = g.cerrar()
+        val r = renglones(p)
+        assertEquals(1, p!!.pantallas)
+        assertEquals("i", r[0]["k"])
+        assertEquals(GrabadoraPax.PAQUETE_BANCO, r[0]["pk"])
+        assertEquals(listOf("i", "e", "p"), r.map { it["k"] })
+
+        // El latido de recién prendido (GrabadoraBluebird.estado al crearse): la fila dice que está
+        // listo para grabar, no que esa versión no graba.
+        val ahora = 1_796_430_600_000L
+        val recien = GrabadoraPax.deLatido(mapOf(GrabadoraPax.LATIDO to GrabadoraPax.aLatido("", 0, false, null)))
+        assertNotNull(recien)
+        assertEquals(
+            "El Bluebird está listo para grabar: se ve aquí en cuanto uses la app del banco.",
+            GrabadoraPax.fila(null, recien, LecturaPax.BUILD_LECTOR, null, ahora, seisHoras)!!["sub"]
+        )
+    }
+
     @Test fun ningunTextoSaleVacio() {
         val ahora = 1_796_430_600_000L
         val resumenes = listOf(null, GrabadoraPax.Resumen(1, 0, 0, 0, null, false), GrabadoraPax.Resumen(1, 1, 1, 1, ahora, true))

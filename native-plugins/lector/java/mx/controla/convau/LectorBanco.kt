@@ -87,6 +87,10 @@ import kotlin.math.min
  * elige, lo que desliza y las ventanas: avisos que se piden aquí, al prender,
  * y que van solo a la grabadora, sin tocar lo de leer). Nunca lo escrito en
  * contraseñas: su texto ni sale de aquí. Solo lee, como siempre.
+ *
+ * v539 · DESDE LA PRIMERA PANTALLA: la grabadora ya sabe cuál es la app del
+ * banco (GrabadoraPax.PAQUETE_BANCO) y no espera a que el lector la reconozca
+ * en una pantalla de pago.
  */
 class LectorBanco : AccessibilityService() {
 
@@ -681,7 +685,8 @@ class LectorBanco : AccessibilityService() {
 
     /**
      * La grabadora y los avisos que necesita: toques, texto, elegir y deslizar (los de leer siguen
-     * igual), con el id de cada vista. Lo de antes de reconocer la app del banco no se graba.
+     * igual), con el id de cada vista. v539: graba la app del banco desde su primera pantalla, sin
+     * esperar a reconocerla (GrabadoraPax.paqueteInicial).
      */
     private fun prepararGrabar() {
         try {

@@ -367,6 +367,7 @@ jobs:
       # v538 · La grabación del Bluebird (GrabadoraBluebird) anota la versión de la
       # app del banco. Desde Android 11 una app solo ve las otras apps que declara:
       # se declara esa sola, sin permisos. Si no se ve, la grabación dice «sin dato».
+      # v539 · Es la misma de GrabadoraPax.PAQUETE_BANCO: si cambia, se cambian las dos.
       - name: Declarar la app del banco para leer su versión (v538)
         run: |
           python3 << 'PYEOF'

@@ -95,9 +95,10 @@ object LecturaPax {
      * «Mandar a la PAX» (PaxBluebird.DESDE_VERSION). v533: pega el texto de «Pegar en la PAX»
      * (PegarPax.DESDE_VERSION). v534: reconecta Firebase al prenderse la pantalla
      * (Gala.PAX_RECONECTAR) y lee el nombre del plan de encabezado gris. v538: graba la app del
-     * banco (Gala.GRABAR_PAX, GrabadoraPax).
+     * banco (Gala.GRABAR_PAX, GrabadoraPax). v539: la graba desde la primera pantalla, sin esperar
+     * a reconocerla (GrabadoraPax.PAQUETE_BANCO).
      */
-    const val BUILD_LECTOR = "v538"
+    const val BUILD_LECTOR = "v539"
 
     /** Topes al recorrer una pantalla: textos que se toman y nodos que se visitan. */
     const val MAX_TEXTOS = 300
