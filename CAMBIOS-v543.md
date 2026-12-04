@@ -127,7 +127,14 @@ Bluebird.» La especificación decía «Revisar campañas», pero el botón dice
     `marco-que-crece.py`, `raiz-de-hoja.py`, `vistas-de-textura.py`, `prestamos-kotlin.py` y `conexiones-mensaje.py`,
     todos en verde (los avisos de `raiz-de-hoja.py` y `calientes.py` ya estaban);
   - el layout y las cadenas, parseados como XML; `node --check` de `www/ia-mensajes.js` y `www/sw.js`.
-- **`herramientas/compilar-local.py`:** COMPILAR
+- **`herramientas/compilar-local.py`:** todo en verde en 6.7 min, sobre lo que va en el commit.
+  - Pasan las 778 pruebas de Kotlin en `testReleaseUnitTest`, sin fallas: las 757 de antes y 21 nuevas.
+  - Kotlin no dio avisos.
+  - En el APK, `aapt2` confirma `versionName='v543'` sin `application-debuggable`, y trae `crcRevision`,
+    `crcRevisionTexto` y `crcRevisionBoton`.
+  - `apksigner` da la misma huella SHA-256 que la v542 (`db692ae7…3b108`).
+  - Una primera vuelta, también en verde, salió con `versionName='v542'`: copió los archivos antes de que subiera `CACHE`
+    en `www/sw.js`. Se repitió sobre el commit.
 
 **Lo que no se pudo probar aquí:** el Bluebird con la PAX de verdad. Con la v543 en los dos equipos, y mirando el
 Bluebird:
