@@ -182,6 +182,30 @@
                             tools:text="12 de 30 actualizados" />
                     </LinearLayout>
                 </LinearLayout>
+
+                <!-- v542 · «Campañas» (Gala.LISTA_CAMPANAS): abre la hoja CampanasGala. Solo en la
+                     lista de una zona, sin buscar y con el lector del Bluebird. 48 dp de alto: la
+                     cabecera no crece (PLAN-GALA §67); la pastilla la pone el código. -->
+                <TextView
+                    android:id="@+id/crgCampanas"
+                    android:layout_width="wrap_content"
+                    android:layout_height="48dp"
+                    android:layout_marginStart="8dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:fontFamily="@font/gala_sans_semi"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:minWidth="48dp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:stateListAnimator="@animator/gala_toque"
+                    android:textColor="@color/gala_oro_claro"
+                    android:textSize="13sp"
+                    android:visibility="gone"
+                    tools:text="Campañas"
+                    tools:visibility="visible" />
             </LinearLayout>
 
             <!-- El buscador. -->

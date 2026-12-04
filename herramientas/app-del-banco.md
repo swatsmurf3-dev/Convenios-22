@@ -203,7 +203,9 @@ Lo que trae:
   |---|---|
   | «Por el momento no puedes recibir abonos de este cliente» | 11, con 6 clientes, ninguno de la ruta de hoy. Sale de 3 a 5 s después de tocar el resultado. Angel los volvió a intentar: a uno, 4 veces |
   | «No se encontro información con los datos porporcionados» (así escrito) | 1 |
-  | «Lo sentimos! El cliente no pertenece a tu portafolio.», con «Cancelar» y «Reintentar» | 1 |
+
+  «Lo sentimos! El cliente no pertenece a tu portafolio.» salió una vez, pero no al tocar un resultado: salió al tocar
+  «Planes de pago 0 disponibles» (abajo, «Pago de otra cantidad»).
 
   **Por confirmar:** por qué no se pueden recibir abonos de esos clientes.
 
@@ -239,9 +241,13 @@ Al abrir un cliente, en vez del pago sugerido pueden salir otras dos pantallas:
    - abajo, «Planes de pago · N disponibles» y «Pago para liquidar · Cobra $…».
    - De 20 clientes, 17 tenían 2 planes, 1 tenía uno y 2, ninguno («Planes de pago 0
      disponibles»). Con 0, Angel ya no abre la lista, así que la PAX no llega al aviso «El cliente
-     no tiene planes de pago disponibles», que es lo único que «Leer de la PAX» reconoce como «sin
-     planes» (`LecturaPax`, `Pantalla.SIN_PLANES`). «Leer de la PAX» tampoco lee «Pago de otra
-     cantidad».
+     no tiene planes de pago disponibles», que hasta la v541 era lo único que «Leer de la PAX»
+     reconocía como «sin planes» (`LecturaPax`, `Pantalla.SIN_PLANES`). **Desde la v542**
+     (`Gala.LISTA_CAMPANAS`), «Pago de otra cantidad» con «Planes de pago 0 disponibles» también es
+     «sin planes»; con 1 o más, esa pantalla no se guarda.
+   - Una vez Angel sí tocó «Planes de pago 0 disponibles»: salió «Consultando información» y luego
+     «Lo sentimos! El cliente no pertenece a tu portafolio.» (`ComponentDialog`, con «Cancelar» y
+     «Reintentar»). Al cerrarlo volvió a «Pago de otra cantidad», todavía con 0.
 4. **«Planes de pago», la lista**:
    - «Es hora de ofrecer planes» (`#tvOfrecerPlanes`);
    - entre comillas, lo que el banco sugiere decir: «“No te preocupes, tengo soluciones para ti. Se
@@ -516,11 +522,12 @@ conseguir un abono y les mando mensaje».
 
 **Revisar campañas de corrido.** Lo que ya se sabe:
 - «Mandar a la PAX» ya pone el número sin teclear, y «Leer de la PAX» ya lee la oferta.
-- «Leer de la PAX» todavía no distingue tres casos: 0 planes en «Pago de otra cantidad», el
-  cliente que ya tiene un plan («Plan de pago») y el que no se puede cobrar («Por el momento no
-  puedes recibir abonos de este cliente»).
+- «Leer de la PAX» todavía no distingue dos casos: el cliente que ya tiene un plan («Plan de pago»)
+  y el que no se puede cobrar («Por el momento no puedes recibir abonos de este cliente»). Los 0
+  planes de «Pago de otra cantidad» ya los lee desde la v542.
 - Para decir cuál es beneficiosa hay un dato: el «Inicial» de «Regularizacion Especial» quedó abajo
-  del requerido en 11 de 16 ofertas. **El criterio lo pone Angel.**
+  del requerido en 11 de 16 ofertas. **Angel aprobó el criterio** (abajo de su requerido): es la
+  especificación de PLAN-GALA §67, y su paso 1 (la lista de campañas de la zona) salió en la v542.
 - Con el siguiente cliente ya escogido, no pasaría el minuto sin tocar el Bluebird en el que la PAX
   pide la contraseña.
 

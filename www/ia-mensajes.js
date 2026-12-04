@@ -1023,7 +1023,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 04-dic-I · v541 · el celular graba los chats con tus clientes (WhatsApp y Business)';
+const BUILD_IA = 'build 04-dic-J · v542 · la lista de campañas de la zona';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)

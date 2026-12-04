@@ -3570,13 +3570,22 @@ cliente u otra ventana empieza otro chat, lo escrito seguido, el tope de los avi
 cuenta del día, la fila, ningún texto vacío y el encabezado; el del banco sale igual), de punta a punta con
 `registro-pax.py` y `compilar-local.py` completo con los dos paquetes en el `<queries>` del manifest.
 
-## 67. Revisar campañas de corrido · especificación por aprobar (`Gala.LISTA_CAMPANAS`, `Gala.REVISAR_CAMPANAS`)
+## 67. Revisar campañas de corrido · especificación aprobada (`Gala.LISTA_CAMPANAS`, `Gala.REVISAR_CAMPANAS`)
 
 Angel (4-dic): «voy checando de uno por uno si tienen campañas que sean beneficiosas y así puedo conseguir un abono y
 les mando mensaje». Lo hace a mano en la PAX: 7 toques y unos 12 s hasta la oferta, 4 o 5 «atrás» para volver, de 1.5 a
 2 min por cliente (la grabación del 4-dic: `herramientas/app-del-banco.md`, «Una mañana de trabajo»). Pidió «Hazlo
 automático» y aprobó el criterio («si me parece bien ese criterio»). Es lo que §55 dejó para después: «revisar cliente
-por cliente tocando». Esto es la especificación (CLAUDE.md §3): no hay código hasta que Angel la apruebe.
+por cliente tocando». Esto es la especificación (CLAUDE.md §3).
+
+**Especificación aprobada** (Angel, 4-dic: «Si al terminar haz merge»). **El paso 1 salió en la v542**
+(`CAMBIOS-v542.md`). Lo que se agregó al hacerlo, para que ningún renglón quede sin decir nada (CLAUDE.md §8):
+- en «Con campaña», tres textos para casos que aquí no se nombraban: «Sin su requerido de hoy» (el Bluebird no leyó hoy
+  sus cifras), «Su regularización se leyó en semanas» y «Sin regularización de un solo pago»;
+- arriba, mientras falte alguien por revisar: «Se llena sola cuando abres en la PAX los planes de cada cliente con
+  «Mandar a la PAX»».
+
+El paso 2 espera a que Angel pruebe la lista con su trabajo de siempre.
 
 **El criterio.** La campaña es **buena** si el «Inicial» de su regularización (lo que paga con ella, Angel 4-dic) queda
 **abajo de su pago requerido**: con menos de lo que pagaría para ponerse al corriente, se pone al corriente.
@@ -3677,7 +3686,9 @@ grabadora; el recorrido los pide también con ella apagada) y, además, por su t
    hace falta (en la grabación, las 16 ofertas con nombre eran del cliente tocado y 8 venían sin nombre).
 2. **«Consultando información»** (unos 3 s): espera. En vez del cobro puede salir:
    - el aviso de bloqueo, o «No se encontro información…»: toca «ACEPTAR» → `bloqueado` o `no_encontrado`;
-   - «no pertenece a tu portafolio»: toca «Cancelar» (nunca «Reintentar») → `no_portafolio`;
+   - «no pertenece a tu portafolio»: toca «Cancelar» (nunca «Reintentar») → `no_portafolio`. En la grabación no salió
+     aquí: salió al tocar «Planes de pago 0 disponibles», que el recorrido no toca (paso 5). Se reconoce en cualquier
+     paso;
    - «Campaña especial»: toca «Ir a pago sugerido» (`#btnCancelar`, lo que hizo Angel) y sigue, nunca «Conocer el
      descuento». Queda marcado (`esp`) para que Angel la vea a mano;
    - «Plan de pago» (ya tiene un plan): `con_plan`.
