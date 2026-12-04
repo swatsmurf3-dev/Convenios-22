@@ -121,8 +121,12 @@ con abrir Convenios ahí y tocar «Actualizar» en Hoy. El celular también nece
   - el archivo de «Compartir» y su firma.
 - **De punta a punta:** lo que escribe el Kotlin de verdad (gzip, Base64, renglones con acentos y Ñ) lo abre
   `registro-pax.py` y arma las pantallas con su esqueleto.
-- **`herramientas/compilar-local.py`:** las 736 pruebas de Kotlin (714 antes más las 22 nuevas) pasan en
-  `testReleaseUnitTest`, sin fallas.
+- **`herramientas/compilar-local.py`:** todo en verde en 5,6 min. Pasan las 736 pruebas de Kotlin (714 antes más
+  las 22 nuevas) en `testReleaseUnitTest`, sin fallas. En el APK:
+  - `aapt2` confirma `versionName='v538'` sin `application-debuggable`;
+  - el manifest trae el `<queries>` con la app del banco (`com.bancoazteca.cobranzamovil`);
+  - el FileProvider de la cámara trae la carpeta `compartir/`;
+  - `apksigner` da la misma huella SHA-256 que el keystore y que la v537 (`db692ae7…3b108`).
 - **Los validadores sueltos:**
   - `balance-kotlin.py` sobre cada `.kt` que cambió;
   - `silencios.py`, `hilos.py`, `referencias-kotlin.py`, `referencias-xml.py`, `ciclo-de-vida.py`, `claves-prefs.py`,
