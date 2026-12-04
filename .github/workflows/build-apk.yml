@@ -364,6 +364,41 @@ jobs:
               print('Batería: agregado\n' + linea)
           PYEOF
 
+      # v538 · La grabación del Bluebird (GrabadoraBluebird) anota la versión de la
+      # app del banco. Desde Android 11 una app solo ve las otras apps que declara:
+      # se declara esa sola, sin permisos. Si no se ve, la grabación dice «sin dato».
+      - name: Declarar la app del banco para leer su versión (v538)
+        run: |
+          python3 << 'PYEOF'
+          import re
+          import xml.etree.ElementTree as ET
+
+          MANIFEST = 'android/app/src/main/AndroidManifest.xml'
+          PAQUETE = 'com.bancoazteca.cobranzamovil'
+          try:
+              s = open(MANIFEST, encoding='utf-8').read()
+          except Exception as e:
+              raise SystemExit('App del banco: no se pudo leer el manifest -> ' + str(e))
+          if re.search(r'<package\s+android:name="' + re.escape(PAQUETE) + '"', s):
+              print('App del banco: ya estaba', PAQUETE)
+          else:
+              linea = f'<package android:name="{PAQUETE}" />'
+              m = re.search(r'<queries\b[^>/]*>', s)
+              if m:
+                  nuevo = s[:m.end()] + '\n        ' + linea + s[m.end():]
+              else:
+                  m = re.search(r'<manifest\b[^>]*>', s)
+                  if not m:
+                      raise SystemExit('App del banco: no se encontró la etiqueta <manifest>')
+                  nuevo = s[:m.end()] + '\n    <queries>\n        ' + linea + '\n    </queries>' + s[m.end():]
+              try:
+                  ET.fromstring(nuevo)
+              except Exception as e:
+                  raise SystemExit('App del banco: el parche habría roto el XML -> ' + str(e))
+              open(MANIFEST, 'w', encoding='utf-8').write(nuevo)
+              print('App del banco: agregado ' + linea)
+          PYEOF
+
       # Ideas #24 y #28 del MD: orientación vertical fija (que no se voltee
       # si alguien gira el teléfono sin querer) y la barra de navegación de
       # Android coloreada para que combine con el tema oscuro. Son ajustes
@@ -1932,6 +1967,9 @@ jobs:
                    carpetaCamara() vuelve aquí. Peor destino, pero nunca
                    ningún destino. -->
               <cache-path name="camara" path="camara/" />
+              <!-- v538 · Lo que grabó el Bluebird, en .txt para mandarlo
+                   (GrabadoPaxNube.compartir). Se borra al juntarlo otra vez. -->
+              <cache-path name="compartir" path="compartir/" />
           </paths>
           XMLEOF
           python3 << 'PYEOF'

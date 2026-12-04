@@ -213,6 +213,22 @@ object GalaEstado {
         }
     }
 
+    // ── v538 · LA APP DEL BANCO QUE SE GRABA (Gala.GRABAR_PAX) ───────
+    // Del Bluebird, no del gestor: la que el lector reconoció por su barra de pasos.
+
+    /** La app del banco que el lector reconoció alguna vez ("" si nunca): se graba desde que se prende. */
+    fun paxPaquete(ctx: Context): String = try {
+        prefs(ctx).getString("paxPaquete", "").orEmpty()
+    } catch (_: Throwable) { "" }
+
+    fun anotarPaxPaquete(ctx: Context, paquete: String) {
+        try {
+            prefs(ctx).edit().putString("paxPaquete", paquete).apply()
+        } catch (err: Throwable) {
+            Traza.anota("GalaEstado.paxPaquete", err)
+        }
+    }
+
     fun ponerVistaZonas(ctx: Context, vista: String) {
         try {
             prefs(ctx).edit().putString("vistaZonas", if (vista == "lista") "lista" else "mapa").apply()
