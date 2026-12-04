@@ -3569,3 +3569,188 @@ WhatsApp normal y el WhatsApp Business ya que uso los dos».
 cliente u otra ventana empieza otro chat, lo escrito seguido, el tope de los avisos, los dos WhatsApp, el renglón «c», la
 cuenta del día, la fila, ningún texto vacío y el encabezado; el del banco sale igual), de punta a punta con
 `registro-pax.py` y `compilar-local.py` completo con los dos paquetes en el `<queries>` del manifest.
+
+## 67. Revisar campañas de corrido · especificación por aprobar (`Gala.LISTA_CAMPANAS`, `Gala.REVISAR_CAMPANAS`)
+
+Angel (4-dic): «voy checando de uno por uno si tienen campañas que sean beneficiosas y así puedo conseguir un abono y
+les mando mensaje». Lo hace a mano en la PAX: 7 toques y unos 12 s hasta la oferta, 4 o 5 «atrás» para volver, de 1.5 a
+2 min por cliente (la grabación del 4-dic: `herramientas/app-del-banco.md`, «Una mañana de trabajo»). Pidió «Hazlo
+automático» y aprobó el criterio («si me parece bien ese criterio»). Es lo que §55 dejó para después: «revisar cliente
+por cliente tocando». Esto es la especificación (CLAUDE.md §3): no hay código hasta que Angel la apruebe.
+
+**El criterio.** La campaña es **buena** si el «Inicial» de su regularización (lo que paga con ella, Angel 4-dic) queda
+**abajo de su pago requerido**: con menos de lo que pagaría para ponerse al corriente, se pone al corriente.
+- Cuenta el plan «Regularizacion …» («Especial» o «Legendaria») de un solo pago: la primera página de la oferta, con
+  «Semanal» en $0 y «0 semanas». La liquidación queda fuera del criterio (su «Inicial» quedó siempre arriba del
+  requerido).
+- Igual o arriba del requerido: tiene campaña, pero no buena.
+- El requerido y el sugerido son los que leyó el Bluebird ese mismo día. Nunca los de la carga del banco ni los que
+  escribió el gestor.
+- Lo que ahorra se cuenta contra su **sugerido** (sugerido − «Inicial»: así salió «Promoción» en 13 de 16 ofertas), nunca
+  contra el requerido (CLAUDE.md §11).
+- En la grabación, 11 de 16 regularizaciones especiales quedaron abajo del requerido.
+- Lo calcula Kotlin puro (`CampanasZona`, nucleo, JUnit). La IA no interviene: los montos de oferta los da la PAX
+  (CLAUDE.md §11).
+
+### Paso 1 · v542 · La lista de campañas de la zona (`Gala.LISTA_CAMPANAS`)
+
+Todavía sin tocar nada en la PAX: la lista se llena con lo que el Bluebird ya lee cuando Angel abre los planes con
+«Mandar a la PAX», como hoy. Así se prueban el criterio y la lista con su forma de trabajar antes de automatizar.
+
+- **Dónde:** en la lista de una zona (Clientes), un botón de texto «Campañas» a la derecha del título, en el renglón de
+  «Volver» (48 dp: la cabecera no crece, §12). Solo si el lector del Bluebird ya dio señales (`PaxBluebird.hayLector`):
+  los gestores sin Bluebird no lo ven. Buscando, no sale. «12 de 30 actualizados» sigue con su regla (la forma más
+  completa que quepa), ahora con menos ancho.
+- **Abre una hoja** (`CampanasGala`, con `yaEstaAbierta()` como las demás): «Campañas · Centro», «12 de 30 revisados hoy ·
+  4 abajo de su requerido» y los clientes de la zona que deben (sin liquidados ni repetidos), en grupos:
+  1. **ABAJO DE SU REQUERIDO**, de la diferencia más grande a la más chica: el nombre; a la derecha, el «Inicial» (lo que
+     pagaría); debajo, «$350 abajo de su requerido».
+  2. **CON CAMPAÑA**, de lo que ahorra más a lo que ahorra menos: el nombre; a la derecha, el «Inicial»; debajo, «Ahorra
+     $1,100 de su sugerido» o, si no se puede saber, «Arriba de su requerido» («Solo liquidación» si no hay
+     regularización).
+  3. **SIN CAMPAÑA**: «El banco no tiene planes para él».
+  4. **NO SE PUDO REVISAR** (llega con el paso 2): el motivo.
+  5. **SIN REVISAR HOY**: «Falta abrir sus planes en la PAX».
+  Tres datos por renglón como máximo, el dinero en su columna (Barlow Condensed) y el color nunca solo. Los de ruta, que
+  en Conv·AU no traen monto, llevan las cifras de la PAX; sin lectura no hay monto: va el texto.
+- **Tocar un renglón** abre la ficha del cliente encima de la hoja; al cerrarla, vuelve la hoja. En la ficha ya están las
+  cifras y la campaña (`TarjetaBanco`), y la hoja Mensaje trae la campaña en «Oferta autorizada en PAX»
+  (`Gala.OFERTA_DE_LECTURA`): de ahí manda su mensaje, como hoy.
+- **De dónde sale:** de lo mismo que enseña la ficha: `clientes/<k>/campanaPax` con `f` de hoy (sus planes, o «sin») y
+  `pagoRequerido`/`pagoSugerido` con `pagoFecha` de hoy (los escribe `GuardarLectura`). Lo de otro día no cuenta: va a
+  «Sin revisar hoy».
+- **Lo nuevo que lee el Bluebird** (`LecturaPax`): «Pago de otra cantidad» con «Planes de pago 0 disponibles» es «sin
+  campaña» (`Pantalla.SIN_PLANES`). Hoy solo se reconoce el aviso «no tiene planes de pago», al que Angel nunca llega: con
+  0 ya no abre la lista. Con 1 o más, esa pantalla no se guarda. `BUILD_LECTOR` pasa a v542.
+
+**Interruptor:** `Gala.LISTA_CAMPANAS` en false = sin el botón «Campañas», y el Bluebird lee como en la v541.
+
+**Cómo se comprueba:** `CampanasZonaTest` (nueva): el criterio (abajo, igual y arriba; «Legendaria»; la liquidación
+nunca; un plan en semanas no cuenta), el ahorro contra el sugerido y nunca contra el requerido, el orden de cada grupo,
+solo lo de hoy, los de ruta sin monto, tres datos por renglón y ningún texto vacío (CLAUDE.md §8). `LecturaPaxTest`: «Pago
+de otra cantidad» con 0 y con 2 disponibles, con los textos de la grabación y sin datos de clientes.
+`compilar-local.py` completo. Con Angel: una mañana de su trabajo de siempre, y la lista al final.
+
+### Paso 2 · v543 · El Bluebird las revisa solo (`Gala.REVISAR_CAMPANAS`)
+
+**Lo que hace Angel:**
+1. En el Bluebird deja abierta «Búsqueda de clientes».
+2. En la hoja «Campañas» toca **«Revisar los 18 que faltan»**: los de la zona sin revisar hoy, primero los vencidos y en
+   el orden de la lista. Entran los de la ruta de hoy: el 4-dic se encontraron igual buscándolos por número (15 de 26). No
+   reabre el descarte de la v492 («Mandar a la PAX» desde la ruta del banco), que era para buscar a mano.
+3. Ve «Revisando 7 de 18 · <nombre>», con «Detener»; los renglones se acomodan conforme llegan. Mientras, puede usar el
+   celular. Si Android cierra la app, la revisión se detiene y «Seguir» continúa con los que faltan.
+
+**Un cliente a la vez, y lo manda el celular**, como «Mandar a la PAX» (`RevisionCampanas` en el celular, con
+`LecturaPaxNube`):
+- El celular escribe, en una sola escritura, `lecturaPax/sesion` = {c, ms} (la lectura de ese cliente, como hoy) y
+  `lecturaPax/revisar` = {id, c, n (los dígitos), ms}. Si Firebase no está conectado, reconecta ya (lo de la v534). Un
+  pedido de más de un minuto antes del último latido ya no se atiende (como `PaxBluebird.VIGENCIA_MS`).
+- El Bluebird contesta en `lecturaPax/revisado` = {id, fin, esp, paso, m, ms}:
+  - `fin`: `oferta`, `sin_planes`, `con_plan` (ya tiene un plan), `bloqueado` («Por el momento no puedes recibir abonos de
+    este cliente»), `no_portafolio`, `no_encontrado` o `detenido`;
+  - `esp`: si salió «Campaña especial»;
+  - `paso`: el último paso, que va en todo error (CLAUDE.md §8);
+  - `m`: lo que se le dice al gestor.
+- Lo leído llega por `lecturaPax/pantallas/<clave>`, como siempre. Con la respuesta, el celular lo guarda en el cliente
+  con lo mismo de hoy (`LecturaPax.juntarEnFondo` → `GuardarLectura.guardar` y `anotarCampana`): el Bluebird nunca
+  escribe en el cliente. Luego manda el siguiente.
+- Lo que no cabe en el cliente se queda en el celular, solo ese día (`GalaEstado`), para «No se pudo revisar»: `con_plan`,
+  `bloqueado`, `no_portafolio`, `no_encontrado`, `detenido` y lo que no se pudo guardar (con su motivo). `con_plan`,
+  `no_portafolio` y `no_encontrado` cuentan como revisados hoy; los demás, no. Los que no tienen número de cliente no
+  entran a la vuelta y van ahí con «Sin número de cliente».
+- Los `bloqueado` se intentan otra vez al final de la vuelta (Angel los volvía a intentar; uno abrió a la tercera). Si
+  sigue: «La PAX no deja cobrarle hoy».
+- Un cliente cada 30 s como mínimo (`MIN_POR_CLIENTE_MS`), aunque el Bluebird acabe antes: más cerca del paso de una
+  persona (Angel va a uno cada 1.5–2 min). Se calculan unos 20 s de toques por cliente: 30 clientes en unos 15 min.
+- Sin respuesta en 2 min, se detiene: «El Bluebird no contestó en 2 min con <nombre> (lo último que supe de él: 9:12)».
+- **Mientras revisa, la ficha no empieza otra lectura:** «Mandar a la PAX» y «Leer de la PAX» dicen «El Bluebird está
+  revisando campañas (7 de 18): detén la revisión en la hoja «Campañas»». Si no, la sesión de otro cliente se llevaría lo
+  que lee el Bluebird del que está revisando.
+
+**El recorrido en el Bluebird** (`RecorridoBluebird`, llamado desde `LectorBanco`; qué pantalla es y qué se toca lo decide
+`RecorridoPax`, nucleo, JUnit). Por el id de cada vista de la app del banco (el lector los pide desde la v538 para la
+grabadora; el recorrido los pide también con ella apagada) y, además, por su texto:
+1. **Búsqueda de clientes:** pone el número y le da buscar (lo de «Mandar a la PAX»). En los resultados toca el único cuyo
+   «CU: …» es el de ese cliente (`#tvCU` va sin ceros de relleno: los 20 dígitos en 2-2-5-7, cada parte sin sus ceros).
+   Ninguno, o más de uno: `no_encontrado`, sin tocar. Así se sabe de quién es lo que sigue, y el nombre de la oferta no
+   hace falta (en la grabación, las 16 ofertas con nombre eran del cliente tocado y 8 venían sin nombre).
+2. **«Consultando información»** (unos 3 s): espera. En vez del cobro puede salir:
+   - el aviso de bloqueo, o «No se encontro información…»: toca «ACEPTAR» → `bloqueado` o `no_encontrado`;
+   - «no pertenece a tu portafolio»: toca «Cancelar» (nunca «Reintentar») → `no_portafolio`;
+   - «Campaña especial»: toca «Ir a pago sugerido» (`#btnCancelar`, lo que hizo Angel) y sigue, nunca «Conocer el
+     descuento». Queda marcado (`esp`) para que Angel la vea a mano;
+   - «Plan de pago» (ya tiene un plan): `con_plan`.
+3. **Pago sugerido:** lo lee y toca «Pago requerido · Cobra $…» (`#tvSiguienteOpcion`).
+4. **Pago requerido:** lo lee y toca «Ir a Pago de otra cantidad» (`#tvSiguienteOpcion`).
+5. **Pago de otra cantidad:** lee «Planes de pago · N disponibles». Con 0: `sin_planes` (lo guarda el paso 1). Si no, toca
+   ese renglón.
+6. **Planes de pago, la lista:** toca el plan «Regularizacion …» (`#clOpcionPlan` con su `#tvNombrePlan`); si no hay, el
+   primero. Luego «Continuar» (`#btnContinuar`).
+7. **Explica el problema del atraso:** lo lee y toca «Continuar».
+8. **«Calculando la oferta»** (como 1 s): espera. **La oferta:** la lee, espera a que se suba y queda `oferta`.
+9. **De regreso:** el «atrás» de Android (`GLOBAL_ACTION_BACK`), uno por pantalla y esperando a que cambie, hasta
+   «Búsqueda de clientes» (8 como máximo; nunca en «Búsqueda de clientes»). Ahí contesta.
+- Cada pantalla con cifras se lee antes de tocar la siguiente (el mismo `leer()` de siempre), sin depender de la espera de
+  400 ms.
+- La segunda página de la oferta (en semanas), la liquidación y «Calcular otra oferta» no se abren.
+
+**Lo único que toca** (`RecorridoPax.permitido` exige la pantalla, el id y el texto): el resultado con su C.U.,
+`#tvSiguienteOpcion` en Pago sugerido y Pago requerido, «Planes de pago · N disponibles», `#clOpcionPlan`, «Continuar» en
+la lista y en el atraso, «ACEPTAR» del bloqueo y de «No se encontro información», «Cancelar» de «no pertenece», «Ir a pago
+sugerido» de «Campaña especial» y el «atrás» de Android. **Nunca:** «Cobrar» (`#buttonPagar`, y `#btnContinuar` en «Pago
+de otra cantidad», que ahí dice «Cobrar»), «Formalizar plan», «Calcular otra oferta», «Siguiente opción», «Conocer el
+descuento», «Reintentar», «Pago para liquidar», el tablero, la misión, el menú, la caja de la contraseña ni ninguna
+cantidad. Un toque que no está en la lista no se hace aunque el código lo pida: se detiene y lo dice.
+
+**Se detiene sin tocar nada más** (`detenido`, con el paso y lo que vio):
+- si sale una pantalla que no es la que sigue (otra del banco, otra app, el tablero): «La PAX quedó en «Tablero» en el paso
+  «abrir los planes»»;
+- si una pantalla no llega en 15 s, o no cambia tras tocar (se toca otra vez, una sola, a los 6 s);
+- si pide la contraseña: «La PAX pidió la contraseña. Escríbela, deja abierta «Búsqueda de clientes» y toca «Seguir»». El
+  recorrido nunca la escribe;
+- con «Detener» en el celular (quita `revisar`): el Bluebird ya no toca nada y deja la PAX donde está;
+- con un pedido de «Mandar a la PAX» o «Pegar en la PAX» a media revisión (de otro teléfono, por ejemplo): no lo atiende y
+  contesta «El Bluebird está revisando campañas: detén la revisión en la hoja «Campañas»».
+Si la app del banco cambia (hoy es la versión 5088), se detiene en el primer paso que no reconoce y lo dice: nunca toca a
+ciegas.
+
+**La pantalla del Bluebird, prendida** mientras revisa: una ventana de accesibilidad de 1 px que no se puede tocar, con
+`FLAG_KEEP_SCREEN_ON` (`TYPE_ACCESSIBILITY_OVERLAY`: sin permiso nuevo). Se quita al terminar, al detenerse o 60 s
+después del último pedido. Los toques de la accesibilidad no pasan por la pantalla táctil, y puede que la PAX no los
+cuente como actividad: si por eso pide la contraseña a media vuelta, se verá en la primera prueba y se detiene como
+arriba.
+
+**Solo con un lector que lo sabe hacer:** `BUILD_LECTOR` pasa a v543 (`RecorridoPax.DESDE_VERSION`). Con uno de antes, la
+hoja lo dice en lugar del botón: «Para que el Bluebird las revise solo, instálale el APK nuevo (tiene la v542)».
+
+**La descripción de Accesibilidad** cambia (Android la enseña al prenderlo): «… Cuando tocas «Revisar campañas» en tu
+celular, abre uno por uno a esos clientes en la app del banco hasta la oferta y regresa; nunca cobra, formaliza ni escribe
+cantidades. No lee los chats. Préndelo solo en el Bluebird.»
+
+**APK nuevo en los dos equipos.** La regla de `lecturaPax` en Firebase ya cubre `revisar` y `revisado`. Sin permiso,
+Activity ni librería nueva: el CI no cambia.
+
+**Interruptor:** `Gala.REVISAR_CAMPANAS` en false = la hoja del paso 1, sin «Revisar»; el Bluebird contesta «La revisión
+está apagada en este APK» y no toca nada.
+
+**Cómo se comprueba:** `RecorridoPaxTest` (nueva): cada pantalla con los textos e ids de la grabación (escritos a mano,
+sin datos de clientes); el C.U. (con ceros, otro folio, otra sucursal, dos resultados); `permitido` con pruebas negativas
+(«Cobrar» en cada pantalla aunque el id sea `#btnContinuar`, «Formalizar plan», «Calcular otra oferta», «Conocer el
+descuento», «Reintentar»); qué plan escoge; qué hace en cada paso; el regreso que para en «Búsqueda de clientes»; las
+esperas; el pedido y la respuesta; ningún texto vacío. `compilar-local.py` completo. En el Bluebird, con Angel mirando:
+primero una zona chica, y la lista contra lo que él vea en la PAX.
+
+**Lo que no hace:** cobrar, formalizar, registrar visitas, escribir cantidades o la contraseña, mandar mensajes (los manda
+Angel desde la ficha), abrir la segunda página de la oferta ni decidir por él: la lista solo ordena.
+
+**Lo que acepta Angel al aprobarla:**
+- Cada cliente abierto es una consulta a los servidores del banco («Consultando información», «Calculando la oferta»),
+  una cada 30 s. El 4-dic, unas 20 consultas de oferta no movieron los contadores del tablero (solo las visitas), pero el
+  banco puede ver esas consultas.
+- La PAX es la herramienta de su empleador: si sus reglas no permiten automatizarla, eso lo decide él.
+- Una actualización de la app del banco puede cambiar sus ids o sus textos: la revisión se detiene y lo dice hasta que se
+  ajuste con una grabación nueva.
+
+Al entregar cada paso: su `CAMBIOS-vNNN.md`, MAPA-DE-LA-APP.md (el nodo `lecturaPax`, la hoja) y esta sección con
+«Especificación aprobada».
