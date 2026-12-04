@@ -534,7 +534,8 @@ antes quedó en `resources/android-icons-v447/`.
   `importar-www`, `pasos-del-ci`, `sol-gala` (v441: cada color Gala con su versión
   Sol, ninguno suelto en el código; con `--prueba`), `registro-pax` (v538: abre los .txt de
   «Lo que grabó el Bluebird» —renglones, pantallas armadas con su esqueleto y un resumen—;
-  lo que sale trae datos de clientes y no va al repo) y las de calidad del texto.
+  lo que sale trae datos de clientes y no va al repo; lo que se aprende de la app del banco va en
+  `app-del-banco.md`) y las de calidad del texto.
 
 **Estado en la v418** (corrida completa): todo en verde salvo tres fallos
 conocidos. `matriz-prompts` (50–61 según el sorteo, siempre en negociación) y

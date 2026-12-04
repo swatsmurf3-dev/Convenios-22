@@ -347,7 +347,8 @@ atraso  = pagoIdx - pagosRealizados
   (cada pantalla con sus datos tal cual, las ventanas y lo que hace el gestor), comprimido, 30 días,
   aparte de `lecturaPax` (el celular baja ese nodo entero). Nunca lo escrito en contraseñas o NIP;
   de una tarjeta, solo los últimos 4. **Nunca va al servidor de mensajes ni al repo:** trae datos
-  de clientes; lo que se aprenda de la app del banco se escribe a mano en un documento.
+  de clientes; lo que se aprenda de la app del banco se escribe a mano en
+  `herramientas/app-del-banco.md`.
   `herramientas/registro-pax.py` abre los archivos que manda el celular. «Compartir» (v540) deja
   la copia en Descargas › Convenios del teléfono y la reemplaza cada vez: también trae datos de
   clientes.
