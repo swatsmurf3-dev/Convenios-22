@@ -531,6 +531,10 @@ class LecturaPaxTest {
         assertEquals("En el Bluebird está la v503 de Conv·AU: instálale el APK nuevo para que lea.", LecturaPax.estado(base.copy(lector = viejo), false, utc))
         assertTrue(LecturaPax.estadoEsAviso(base.copy(lector = viejo), false))
         assertTrue(LecturaPax.otraVersion("").contains("una versión anterior"))
+        // v535 · Desde la v535 el Bluebird se actualiza solo: se le dice que toque «Actualizar».
+        assertEquals("En el Bluebird está la v535 de Conv·AU: abre Convenios en el Bluebird y toca «Actualizar» en Hoy para que lea.",
+            LecturaPax.otraVersion("v535"))
+        assertTrue(LecturaPax.otraVersion("v534").endsWith("instálale el APK nuevo para que lea."))
         // Sin avisos de Android.
         val mudo = l.copy(eventos = 0L, lecturas = 0L)
         assertEquals(

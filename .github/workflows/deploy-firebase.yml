@@ -7,6 +7,8 @@
 # Lo que necesita en GitHub (Settings → Secrets and variables → Actions), una sola vez:
 #   Secretos:  FIREBASE_CUENTA_SERVICIO  (el JSON de la cuenta de servicio, completo)
 #              OPENAI_API_KEY · GEMINI_API_KEY
+#              CONVAU_GITHUB_LECTURA (v535: token de GitHub de solo lectura del repo, «Contents: Read-only»;
+#              con él app-version le da a la app el enlace del último APK)
 #   Variable (o secreto, sirve igual): CONVAU_OPENAI_MODELO (el mismo valor que en Netlify).
 #   Opcionales, con su valor por omisión (CLAUDE.md §9): CONVAU_MODELO=openai,
 #   CONVAU_OPENAI_SOLO=angel, CONVAU_OPENAI_ESFUERZO=none. Si se ponen, mandan las de GitHub.
@@ -81,6 +83,7 @@ jobs:
           CONVAU_EJEMPLOS: ${{ vars.CONVAU_EJEMPLOS }}
           CONVAU_BANCO: ${{ vars.CONVAU_BANCO }}
           CONVAU_RECADOS: ${{ vars.CONVAU_RECADOS }}
+          CONVAU_GITHUB_LECTURA: ${{ secrets.CONVAU_GITHUB_LECTURA }}
         run: node herramientas/armar-firebase.mjs --env
 
       - name: Instalar dependencias
@@ -90,7 +93,8 @@ jobs:
       - name: Probar que cargan (antes de subir)
         working-directory: firebase/armado
         run: |
-          node -e "import('./index.js').then(m=>{if(!m.armar||!m.armar.prompt||!m.gemini||!m.gemini.proxy){console.log('::error::index.js no exporta armar.prompt y gemini.proxy');process.exit(1)}console.log('exporta: armar-prompt, gemini-proxy')}).catch(e=>{console.log('::error::index.js no carga: '+e.message);process.exit(1)})"
+          node -e "import('./index.js').then(m=>{if(!m.armar||!m.armar.prompt||!m.gemini||!m.gemini.proxy||!m.app||!m.app.version){console.log('::error::index.js no exporta armar.prompt, gemini.proxy y app.version');process.exit(1)}console.log('exporta: armar-prompt, gemini-proxy, app-version')}).catch(e=>{console.log('::error::index.js no carga: '+e.message);process.exit(1)})"
+          node -e "import('./actualizacion.mjs').then(m=>{if(typeof m.handler!=='function')process.exit(1);console.log('app-version carga')}).catch(e=>{console.log('::error::app-version no carga: '+e.message);process.exit(1)})"
           node -e "import('./netlify/functions/armar-prompt.mjs').then(m=>{if(typeof m.handler!=='function')process.exit(1);console.log('armar-prompt carga')}).catch(e=>{console.log('::error::armar-prompt no carga (falta un archivo en included_files de netlify.toml?): '+e.message);process.exit(1)})"
 
       - name: Credenciales
@@ -141,7 +145,7 @@ jobs:
           B=https://us-central1-$PROYECTO.cloudfunctions.net
           sleep 10
           FN=${SOLO:-armar-prompt}
-          case "$FN" in gemini-proxy) FN=armar-prompt ;; esac
+          case "$FN" in gemini-proxy|app-version) FN=armar-prompt ;; esac
           c=$(curl -s -o /dev/null -w '%{http_code}' -X OPTIONS "$B/$FN")
           echo "OPTIONS $FN: HTTP $c"
           r=$(curl -s -X POST "$B/$FN" -H 'Content-Type: application/json' -d '{"tipo":"escaneo","cual":"alta","cliente":{}}' -w '\nHTTP %{http_code}')
@@ -152,6 +156,17 @@ jobs:
             exit 1
           fi
           echo "armar-prompt contesta en Firebase"
+          # v535 · app-version sin sesión tiene que contestar 401 con su mensaje (con sesión da el enlace del APK).
+          if [ -z "$SOLO" ] || [ "$SOLO" = "app-version" ]; then
+            v=$(curl -s "$B/app-version" -w '\nHTTP %{http_code}')
+            echo "$v" | tail -1
+            if ! echo "$v" | grep -q 'HTTP 401' || ! echo "$v" | grep -q 'app-version'; then
+              echo "::error::app-version no contesta como debe sin sesion (esperaba 401 con su mensaje): la app no podra actualizarse sola. Revisar en la consola de Firebase: Functions, Registros."
+              echo "$v" | head -c 400
+              exit 1
+            fi
+            echo "app-version contesta en Firebase (sin sesion: 401)"
+          fi
 
       - name: Borrar las credenciales
         if: always()

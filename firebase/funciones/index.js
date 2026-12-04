@@ -1,4 +1,4 @@
-// firebase/funciones/index.js · v526
+// firebase/funciones/index.js · v526 (v535: app-version)
 //
 // ─────────────────────────────────────────────────────────────────
 // QUÉ ES ESTO
@@ -102,3 +102,8 @@ const geminiProxy = deNetlify('gemini-proxy', async () => require('./netlify/fun
 // grupo del nombre; un export llamado 'armar-prompt' no lo encuentra el runtime).
 export const armar = { prompt: armarPrompt };
 export const gemini = { proxy: geminiProxy };
+
+// v535 · «app-version»: la última versión del APK para que la app se actualice sola
+// (ActualizarApp.kt). Solo de Firebase, sin copia en Netlify: su código está aquí mismo.
+const appVersion = deNetlify('app-version', () => import('./actualizacion.mjs'));
+export const app = { version: appVersion };
