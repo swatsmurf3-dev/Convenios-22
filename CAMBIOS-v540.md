@@ -60,8 +60,13 @@ ponerla para que las siguientes versiones le salgan al abrir la app.
     el tipo casen, la carpeta y el prefijo con que se borra la anterior.
   - `ActualizacionTest` (8): al abrir la app otra vez pregunta aunque falte para los 30 min, también tras un fallo, y
     nunca a media descarga o instalación.
-- **`herramientas/compilar-local.py`:** pasan las 739 pruebas de Kotlin (737 antes más las dos nuevas) en
-  `testReleaseUnitTest`, sin fallas. La compilación completa del APK, en curso.
+- **`herramientas/compilar-local.py`:** todo en verde en 5,5 min. Pasan las 739 pruebas de Kotlin (737 antes más las
+  dos nuevas) en `testReleaseUnitTest`, sin fallas. En el APK:
+  - `aapt2` confirma `versionName='v540'` sin `application-debuggable`;
+  - `apksigner` da la misma huella SHA-256 que la v539 (`db692ae7…3b108`).
+- **La primera vuelta de `compilar-local.py` salió roja en `sin-webview.mjs`**, que vigila la forma de `alCrearMain`
+  (v425): el aviso a `ActualizarApp` estaba entre dos renglones que van juntos. Ahora va después de
+  `reiniciarParaMainNueva()` (la MainActivity nueva) y, sin `REABRIR_AL_VOLVER`, en su `else`. La segunda vuelta, en verde.
 - **Los validadores sueltos:**
   - `balance-kotlin.py` sobre cada `.kt` que cambió;
   - `silencios.py`, `hilos.py`, `referencias-kotlin.py`, `referencias-xml.py`, `ciclo-de-vida.py`, `claves-prefs.py`,
