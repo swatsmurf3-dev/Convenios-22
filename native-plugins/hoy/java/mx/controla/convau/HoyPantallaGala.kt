@@ -607,7 +607,8 @@ class HoyPantallaGala(private val act: HoySheet) {
         pintarCabecera()
         iniciarBrillo()
         repintarMarcas()
-        // v535 · Al abrir y al volver (como mucho cada 30 min): ¿hay versión nueva?
+        // v535 · Al abrir y al volver (como mucho cada 30 min): ¿hay versión nueva? v540: al abrir la
+        // app otra vez, sin esperar los 30 min (ActualizarApp.alAbrirLaApp).
         ActualizarApp.alCambiar = oyenteActualizar
         pintarActualizar()
         ActualizarApp.revisar(act)

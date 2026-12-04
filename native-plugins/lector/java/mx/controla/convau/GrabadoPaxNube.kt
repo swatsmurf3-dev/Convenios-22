@@ -2,10 +2,15 @@ package mx.controla.convau
 
 import android.app.Activity
 import android.content.ClipData
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
 import android.os.SystemClock
+import android.provider.MediaStore
+import android.widget.Toast
 import androidx.core.content.FileProvider
 import java.io.File
 import java.io.OutputStreamWriter
@@ -32,6 +37,16 @@ import java.util.concurrent.atomic.AtomicBoolean
  * la app (se borran al juntar otra vez) y salen por el FileProvider de la
  * cámara, probando la carpeta con el propio FileProvider (CLAUDE.md §7).
  * QUÉ dice cada texto lo decide GrabadoraPax (nucleo, JUnit).
+ *
+ * v540 (Gala.COPIA_DESCARGAS) · Con la v538, MT Manager no podía «localizar su
+ * ubicación» (la caché de la app es privada), WhatsApp se quedaba cargando y
+ * «Compartir con Claude» daba error. Ahora los archivos se copian también a
+ * Descargas › Convenios (MediaStore, Android 10 en adelante, sin permiso) y el
+ * menú comparte esa copia; si con ella el menú no abre, va la de la caché. Un
+ * aviso flotante sobre el menú dice dónde quedó (o por qué no quedó), para
+ * adjuntarla desde la carpeta si una app no la abre desde el menú. Y el menú
+ * anuncia cada archivo como texto: el ClipData decía «text/uri-list» (una
+ * lista de direcciones) y el intent «text/plain».
  */
 object GrabadoPaxNube {
 
@@ -125,8 +140,8 @@ object GrabadoPaxNube {
                 ShellNav.enPrincipal {
                     juntando.set(false)
                     val a = ShellNav.activityVisible() ?: act
-                    val aviso = r.aviso ?: mandar(a, r.archivos)
-                    if (aviso != null) avisar(aviso)
+                    val aviso = r.aviso ?: mandar(a, r.archivos, r.respaldo)
+                    if (aviso != null) avisar(aviso) else r.copia?.let { flotante(a, it) }
                 }
             }, "GrabadoPaxCompartir").apply {
                 isDaemon = true
@@ -139,8 +154,20 @@ object GrabadoPaxNube {
         }
     }
 
-    /** Los archivos listos (con su Uri) o, si no se pudo, el aviso. */
-    private class Juntado(val archivos: List<Uri>, val aviso: String?)
+    /**
+     * Los archivos listos o, si no se pudo, el aviso. `archivos` son los que se comparten (la copia
+     * en Descargas o, sin ella, los de la caché); `respaldo`, los de la caché, por si el menú no
+     * abre con la copia; `copia`, el aviso flotante de la copia (null = Gala.COPIA_DESCARGAS apagado).
+     */
+    private class Juntado(
+        val archivos: List<Uri>,
+        val aviso: String?,
+        val respaldo: List<Uri> = emptyList(),
+        val copia: String? = null,
+    )
+
+    /** v540 · La copia en Descargas: sus Uri (null = no quedó) y el aviso para el gestor, que siempre dice algo. */
+    private class Copia(val uris: List<Uri>?, val aviso: String)
 
     /** Lee y escribe los archivos (en su hilo: espera cada lectura de Firebase, que contesta en el principal). */
     private fun juntar(ctx: Context): Juntado {
@@ -189,8 +216,67 @@ object GrabadoPaxNube {
             try { escritor?.close() } catch (e: Throwable) { Traza.anota("GrabadoPaxNube.cerrar", e) }
         }
         if (partes == 0) return Juntado(emptyList(), GrabadoraPax.AVISO_NADA)
-        val uris = archivos.map { FileProvider.getUriForFile(ctx, AUTORIDAD, it) }
-        return Juntado(uris, null)
+        val enCache = archivos.map { FileProvider.getUriForFile(ctx, AUTORIDAD, it) }
+        if (!Gala.COPIA_DESCARGAS) return Juntado(enCache, null)
+        val copia = aDescargas(ctx, archivos)
+        val enDescargas = copia.uris ?: return Juntado(enCache, null, emptyList(), copia.aviso)
+        return Juntado(enDescargas, null, enCache, copia.aviso)
+    }
+
+    /**
+     * v540 · Copia los archivos a Descargas › Convenios y da sus Uri de MediaStore: cualquier app
+     * las abre y un explorador de archivos encuentra dónde quedaron. Desde Android 10 la app escribe
+     * ahí lo suyo sin pedir permiso. Antes borra la copia anterior (Android solo le deja borrar las
+     * suyas). Si algo falla, borra lo que alcanzó a crear y se comparte desde la caché.
+     */
+    private fun aDescargas(ctx: Context, archivos: List<File>): Copia {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return Copia(null, GrabadoraPax.AVISO_SIN_COPIA_ANDROID)
+        val cr = ctx.contentResolver
+        val coleccion = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        val ruta = Environment.DIRECTORY_DOWNLOADS + "/" + GrabadoraPax.CARPETA_DESCARGAS + "/"
+        try {
+            cr.delete(
+                coleccion,
+                MediaStore.MediaColumns.RELATIVE_PATH + "=? AND " + MediaStore.MediaColumns.DISPLAY_NAME + " LIKE ?",
+                arrayOf(ruta, GrabadoraPax.PREFIJO_ARCHIVO + "%"),
+            )
+        } catch (e: Throwable) {
+            Traza.anota("GrabadoPaxNube.aDescargas", "no se borró la copia anterior: " + (e.message ?: e.javaClass.simpleName))
+        }
+        val hechas = ArrayList<Uri>()
+        var paso = "empezar"
+        try {
+            for ((i, f) in archivos.withIndex()) {
+                val n = i + 1
+                paso = "crear el $n"
+                val valores = ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, f.name)
+                    put(MediaStore.MediaColumns.MIME_TYPE, GrabadoraPax.TIPO_ARCHIVO)
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, ruta)
+                    put(MediaStore.MediaColumns.IS_PENDING, 1)
+                }
+                val uri = cr.insert(coleccion, valores) ?: throw IllegalStateException("Android no dio dónde guardarlo")
+                hechas.add(uri)
+                paso = "escribir el $n"
+                val salida = cr.openOutputStream(uri) ?: throw IllegalStateException("Android no lo dejó abrir")
+                salida.use { s -> f.inputStream().use { it.copyTo(s) } }
+                paso = "terminar el $n"
+                // Pendiente, ninguna otra app la ve: si no se suelta, no se comparte.
+                val listos = cr.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+                if (listos < 1) throw IllegalStateException("Android no la dejó lista")
+            }
+            return Copia(hechas, GrabadoraPax.avisoCopia(hechas.size))
+        } catch (e: Throwable) {
+            Traza.anota("GrabadoPaxNube.aDescargas", "(" + paso + ") " + e.javaClass.simpleName + ": " + (e.message ?: ""))
+            for (u in hechas) {
+                try {
+                    cr.delete(u, null, null)
+                } catch (x: Throwable) {
+                    Traza.anota("GrabadoPaxNube.aDescargas", "no se borró " + u + ": " + (x.message ?: x.javaClass.simpleName))
+                }
+            }
+            return Copia(null, GrabadoraPax.avisoSinCopia(paso, e.message ?: e.javaClass.simpleName))
+        }
     }
 
     /** Una lectura de Firebase esperada desde este hilo: (valor, error). */
@@ -216,7 +302,7 @@ object GrabadoPaxNube {
             try {
                 c.mkdirs()
                 FileProvider.getUriForFile(ctx, AUTORIDAD, File(c, "prueba.txt"))
-                c.listFiles()?.forEach { if (it.name.startsWith("registro-app-del-banco-")) it.delete() }
+                c.listFiles()?.forEach { if (it.name.startsWith(GrabadoraPax.PREFIJO_ARCHIVO)) it.delete() }
                 return c
             } catch (e: Throwable) {
                 Traza.anota("GrabadoPaxNube.carpeta", "descartada " + c.absolutePath + ": " + (e.message ?: e.javaClass.simpleName))
@@ -225,23 +311,46 @@ object GrabadoPaxNube {
         return null
     }
 
-    /** El menú de Android con los archivos. null = se abrió; si no, el aviso con el dato. */
-    private fun mandar(act: Activity, uris: List<Uri>): String? = try {
+    /**
+     * El menú de Android con los archivos. v540 · Si no abre con la copia en Descargas, prueba con
+     * los de la caché (`respaldo`). null = se abrió; si no, el aviso con el dato.
+     */
+    private fun mandar(act: Activity, uris: List<Uri>, respaldo: List<Uri>): String? {
+        val error = abrirMenu(act, uris) ?: return null
+        if (respaldo.isEmpty()) return "No se pudo abrir el menú de compartir: $error"
+        Traza.anota("GrabadoPaxNube.mandar", "con la copia en Descargas no abrió ($error): va desde la caché")
+        val otro = abrirMenu(act, respaldo) ?: return null
+        return "No se pudo abrir el menú de compartir: $otro"
+    }
+
+    /** Abre el menú de compartir con estos archivos. null = se abrió; si no, el dato del error. */
+    private fun abrirMenu(act: Activity, uris: List<Uri>): String? = try {
         val envio = if (uris.size == 1) {
             Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0])
         } else {
             Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
         }
-        envio.type = "text/plain"
+        envio.type = GrabadoraPax.TIPO_ARCHIVO
         envio.putExtra(Intent.EXTRA_SUBJECT, GrabadoraPax.ASUNTO)
         envio.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        envio.clipData = ClipData.newRawUri(GrabadoraPax.TITULO_FILA, uris[0]).apply {
+        // v540 · El ClipData lleva el mismo tipo que el intent. ClipData.newRawUri lo anunciaba
+        // como «text/uri-list» (una lista de direcciones, no un archivo de texto).
+        envio.clipData = ClipData(GrabadoraPax.TITULO_FILA, arrayOf(GrabadoraPax.TIPO_ARCHIVO), ClipData.Item(uris[0])).apply {
             for (u in uris.drop(1)) addItem(ClipData.Item(u))
         }
         act.startActivity(Intent.createChooser(envio, GrabadoraPax.BOTON))
         null
     } catch (e: Throwable) {
         Traza.anota("GrabadoPaxNube.mandar", e)
-        "No se pudo abrir el menú de compartir: " + (e.message ?: e.javaClass.simpleName)
+        e.message ?: e.javaClass.simpleName
+    }
+
+    /** v540 · El aviso que sale encima del menú de compartir (la barra de Ajustes queda detrás de él). */
+    private fun flotante(act: Activity, texto: String) {
+        try {
+            Toast.makeText(act.applicationContext, texto, Toast.LENGTH_LONG).show()
+        } catch (e: Throwable) {
+            Traza.anota("GrabadoPaxNube.flotante", e)
+        }
     }
 }

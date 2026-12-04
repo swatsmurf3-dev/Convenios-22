@@ -921,9 +921,38 @@ object GrabadoraPax {
     fun avisoNoSeJunto(paso: String, error: String): String =
         if (sinRegla(error)) REGLA_FALTA_LEER else "No se pudo juntar lo grabado ($paso): " + error.ifBlank { "sin detalle" } + "."
 
+    /** Con lo que empieza el nombre de cada archivo (así se reconocen los de la vez anterior para borrarlos). */
+    const val PREFIJO_ARCHIVO = "registro-app-del-banco-"
+
     /** El nombre de cada archivo: «registro-app-del-banco-2026-12-18-1.txt». */
     fun nombreArchivo(generadoMs: Long, desfaseMs: Int, numero: Int): String =
-        "registro-app-del-banco-" + diaDe(generadoMs, desfaseMs) + "-" + numero + ".txt"
+        PREFIJO_ARCHIVO + diaDe(generadoMs, desfaseMs) + "-" + numero + ".txt"
+
+    /**
+     * v540 · La carpeta dentro de Descargas donde queda la copia para mandarla (Android 10 en
+     * adelante). Cada «Compartir» deja solo la suya: la de la vez anterior se borra.
+     */
+    const val CARPETA_DESCARGAS = "Convenios"
+
+    /** v540 · Cómo se anuncia el archivo al compartirlo (y su copia en Descargas). */
+    const val TIPO_ARCHIVO = "text/plain"
+
+    /**
+     * v540 · El aviso sobre el menú de compartir cuando quedó la copia en Descargas (si una app no
+     * abre el archivo desde el menú, se adjunta desde esa carpeta). Corto a propósito: desde
+     * Android 12 un aviso flotante solo enseña dos renglones.
+     */
+    fun avisoCopia(archivos: Int): String {
+        val n = maxOf(1, archivos)
+        return "Quedó una copia en Descargas › " + CARPETA_DESCARGAS + " (" + n + (if (n == 1) " archivo)." else " archivos).")
+    }
+
+    /** v540 · El aviso sobre el menú cuando no quedó la copia (se comparte desde la app): en qué paso y el dato. */
+    fun avisoSinCopia(paso: String, error: String): String =
+        "No quedó copia en Descargas (" + paso.ifBlank { "sin paso" } + "): " + error.ifBlank { "sin detalle" } + "."
+
+    /** v540 · En Android 9 o antes la copia en Descargas pide un permiso que la app no pide: se comparte desde la app. */
+    const val AVISO_SIN_COPIA_ANDROID = "No quedó copia en Descargas: en Android 9 o anterior pide un permiso."
 
     /** El encabezado de cada archivo: de qué es y cómo se lee. */
     fun encabezado(numero: Int, generadoMs: Long, desfaseMs: Int, appVersion: String, gestor: String, info: Any?, dias: List<String>): String {
