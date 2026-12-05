@@ -102,7 +102,10 @@ class CarteraGala(private val act: CarteraSheet) {
     private val listaSub = act.findViewById<TextView>(R.id.crgListaSub)
     /** v509 · «12 de 30 actualizados», a la derecha de la cuenta (Gala.ACTUALIZADOS). */
     private val listaActualizados = act.findViewById<TextView>(R.id.crgListaActualizados)
-    /** v542 · «Campañas» en la lista de una zona (Gala.LISTA_CAMPANAS): la hoja CampanasGala. */
+    /**
+     * v542 · «Campañas» en la lista de una zona (Gala.LISTA_CAMPANAS): la hoja CampanasGala.
+     * v547 · Y en «Todos los clientes» (Gala.CAMPANAS_TODOS), con los de toda la cartera.
+     */
     private val campanas = act.findViewById<TextView>(R.id.crgCampanas)
     private val buscar = act.findViewById<EditText>(R.id.crgBuscar)
     private val borrar = act.findViewById<ImageButton>(R.id.crgBorrar)
@@ -576,29 +579,47 @@ class CarteraGala(private val act: CarteraSheet) {
     /**
      * v542 · «Campañas» (Gala.LISTA_CAMPANAS) solo en la lista de una zona, sin buscar y con el lector
      * del Bluebird (PaxBluebird.hayLector, como «Mandar a la PAX» de la ficha): sin Bluebird la hoja
-     * nunca se llenaría.
+     * nunca se llenaría. v547 · También en «Todos los clientes» (Gala.CAMPANAS_TODOS); nunca en
+     * «Por completar» (es una lista de tarea).
      */
     private fun pintarCampanas() {
         val va = try {
-            Gala.LISTA_CAMPANAS && tipoLista == ClientesGala.Lista.ZONA && busqueda.isBlank() &&
+            Gala.LISTA_CAMPANAS && listaConCampanas() && busqueda.isBlank() &&
                 Gala.LECTOR_BANCO && PaxBluebird.hayLector(LecturaPaxNube.lector())
         } catch (err: Throwable) {
             Traza.anota("CarteraGala.campanas", err)
             false
         }
         campanas.visibility = if (va) View.VISIBLE else View.GONE
+        // TalkBack dice de quiénes es la hoja que abre.
+        campanas.contentDescription =
+            if (tipoLista == ClientesGala.Lista.TODOS) CampanasZona.BOTON_LEER_TODOS else CampanasZona.BOTON_LEER
     }
 
-    /** v542 · La hoja de campañas de la zona abierta (CampanasGala); si ya está, se repinta (CLAUDE.md §7). */
+    /**
+     * v547 · Las listas con «Campañas»: la de una zona y, con Gala.CAMPANAS_TODOS, la de todos, ya con la
+     * cartera completa (sin ella, la hoja diría que nadie debe).
+     */
+    private fun listaConCampanas(): Boolean = when (tipoLista) {
+        ClientesGala.Lista.ZONA -> true
+        ClientesGala.Lista.TODOS -> Gala.CAMPANAS_TODOS && completos.isNotEmpty()
+        ClientesGala.Lista.COMPLETAR -> false
+    }
+
+    /**
+     * v542 · La hoja de campañas de la zona abierta (CampanasGala); si ya está, se repinta (CLAUDE.md §7).
+     * v547 · Desde «Todos los clientes», la de toda la cartera (CampanasZona.TODOS): sin búsqueda ni filtros.
+     */
     private fun abrirCampanas() {
         if (CampanasGala.yaEstaAbierta()) {
             CampanasGala.repintarSiEstaAbierta()
             return
         }
-        val zKey = zonaKey
-        if (tipoLista != ClientesGala.Lista.ZONA || zKey == null) return
+        if (!listaConCampanas()) return
+        val zKey = if (tipoLista == ClientesGala.Lista.TODOS) CampanasZona.TODOS else zonaKey ?: return
+        val zTitulo = if (tipoLista == ClientesGala.Lista.TODOS) CampanasZona.TITULO_TODOS else zonaTitulo ?: ""
         ocultarTeclado()
-        val hoja = CampanasGala.nueva(zKey, zonaTitulo ?: "", completosDeLaLista()) { id -> act.verFichaGala(id) }
+        val hoja = CampanasGala.nueva(zKey, zTitulo, completosDeLaLista()) { id -> act.verFichaGala(id) }
         val abrio = try {
             ShellNav.mostrarUnaSola(act.supportFragmentManager, CampanasGala.ETIQUETA, hoja)
         } catch (err: Throwable) {

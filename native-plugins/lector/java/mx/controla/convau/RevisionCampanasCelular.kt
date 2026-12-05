@@ -71,7 +71,7 @@ object RevisionCampanasCelular {
 
     /**
      * Empieza la vuelta de esta zona con estos clientes (CampanasZona.Hoja.porRevisar). null = empezó
-     * (o no había a quién); si no, por qué no.
+     * (o no había a quién); si no, por qué no. v547 · Con CampanasZona.TODOS, la de todos los clientes.
      */
     fun empezar(ctx: Context, zonaKey: String, items: List<RevisionCampanas.Item>): String? {
         if (!Gala.REVISAR_CAMPANAS) return RecorridoPax.APAGADA
