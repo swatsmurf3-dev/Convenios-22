@@ -42,9 +42,12 @@ nunca van al repo ni al servidor (CLAUDE.md §10).
 - **El caso lo decides tú con los chips:**
   - la campaña solo entra si la caja «Oferta autorizada en PAX» trae una de un solo pago;
   - el abono, solo con el chip «💵 Abono parcial» o con tu nota.
-- **Varias cosas todavía se escriben con el motor de la v509, que imita tus 60 mensajes:** justo lo que no quieres. Son la
-  liquidación, «regularizar o liquidar», los chips «📅 Plan de pago», «✅ Liquidación» y «🔄 Reestructura», el comprobante
-  («ya pagó»), «🗣️ Saber qué pasó», «📑 Notificación formal» y el cliente molesto.
+- **Varias cosas todavía se escriben con ejemplos tuyos:** justo lo que no quieres.
+  - Con tus 60 mensajes (el motor de la v509): la liquidación, «regularizar o liquidar», una oferta que no es campaña de un
+    solo pago, los chips «📅 Plan de pago», «✅ Liquidación» y «🔄 Reestructura», y el cliente molesto.
+  - Con ángulos y pedazos de tus ejemplos (el camino de la v459): el comprobante («ya pagó»), «🗣️ Saber qué pasó» y
+    «📑 Notificación formal».
+- **La señal del pago en partes (v530) la decide el modelo:** el código no la ve, no la prueba y no la enseña.
 - **No hay tope de largo:** con Detallado puede pasar de 768.
 - **Un error de hoy: la caja puede tomar una liquidación como si fuera regularización.**
   - Lo que lee el Bluebird llena la caja con el primer plan de un solo pago, sin mirar su nombre
@@ -53,6 +56,10 @@ nunca van al repo ni al servidor (CLAUDE.md §10).
     $<la liquidación>…». El mensaje la toma como campaña de regularización.
   - La lista de campañas sí lo distingue: ahí sale «Solo liquidación».
   - Se corrige en el paso 0 (§10).
+- **Lo que hoy se pierde sin avisar** (el motor lo corrige en el paso 1):
+  - tus «Líneas exactas»: el prompt maestro no las usa;
+  - «Incluir cifras» apagado: igual se cuelan el sugerido guardado y el último abono;
+  - el número libre no recuerda sus estrategias: las busca y las guarda en la memoria de la ficha.
 
 ## 2. El motor en una línea
 
@@ -143,8 +150,11 @@ La línea gris de la hoja dice siempre qué detectó y por qué, en un renglón.
 - «Un abono: en su chat del 2 de diciembre ofreció $400»
 
 Si no estás de acuerdo, cambias el chip y vuelves a escribir: tus chips mandan. «🤖 Automático» (la solución que ya viene
-escogida) quiere decir que decide el motor. Los demás siguen igual: presión, extensión, «Incluir cifras», la visita y tu
-nota. No hay chips nuevos ni menús.
+escogida) quiere decir que decide el motor. Los demás siguen igual: presión, extensión, la visita y tu nota. Además:
+- tus «Líneas exactas» van tal cual;
+- con «Incluir cifras» apagado no va ninguna cifra tuya ni del banco. Lo autorizado en la PAX (la campaña) sí va, como hoy.
+
+No hay chips nuevos ni menús.
 
 ## 4. El prompt
 
@@ -207,10 +217,11 @@ viajar: lo guardado de «Detalles a saber» (`sabes`) y las referencias.
 | Hoy | Con el motor |
 |---|---|
 | Cobro sin oferta o con campaña (el prompt maestro, v531) | El motor (paso 1) |
-| Liquidación y «regularizar o liquidar» (v509, imita tus 60) | El motor (paso 2) |
-| El comprobante, «Saber qué pasó», la notificación, «Plan de pago», «Reestructura» y el cliente molesto (v509) | El motor (paso 3) |
-| Tus 60 mensajes (`ejemplos-angel.mjs`) | Salen de todos los prompts de cobro en el paso 3 |
-| El banco (respaldo cuando la IA no contesta o falla algo de fondo) | Se queda como último respaldo. La línea gris dice que es el respaldo y por qué salió |
+| Liquidación y «regularizar o liquidar» (v509, con tus 60) | El motor (paso 2) |
+| «Plan de pago», «Reestructura» y el cliente molesto (v509, con tus 60) | El motor (paso 3) |
+| El comprobante, «Saber qué pasó» y la notificación (v459, ángulos con pedazos de tus ejemplos) | El motor (paso 3) |
+| Tus 60 mensajes (`ejemplos-angel.mjs`) y los ejemplos de los ángulos | Salen de todos los prompts de cobro en el paso 3 |
+| El banco (respaldo cuando la IA no contesta o falla algo de fondo) | Se queda como último respaldo, y la línea gris dice que es el respaldo y por qué salió. Hoy casi nunca aplica: solo sin nota, sin oferta, con Suave o Media y antes de las 19:00, entre otras condiciones |
 | El recado a referencias y lo legal | Fuera de este plan: no son cobro (§11) |
 | «Negociar» (lo que pegas de su respuesta), el número libre con «Negociar» y el Centro de envío | Fuera de este plan. Con el chat grabado, el cobro ya contesta a lo que él dijo. Se deciden después del paso 3, con lo medido |
 
@@ -228,7 +239,7 @@ Cada paso deja algo que se puede probar antes de seguir.
 | Paso | Qué entra | Necesita |
 |---|---|---|
 | 0 | La caja de la oferta solo toma una regularización, con el mismo criterio que la lista de campañas. Si solo se leyó la liquidación, no la toca. Con su prueba JUnit (solo liquidación, y la liquidación leída antes que la regularización) | APK chico, antes que todo: hoy puede salir un mensaje con la cifra equivocada |
-| 1 | El detector (§3.2, y §3.3 salvo «Ya pagó») y el prompt del motor con lo que ya recibe el servidor. La campaña sale de la caja de la oferta. Entran la forma (§5) y la línea gris con el caso | Servidor, sin APK |
+| 1 | El detector (§3.2, y §3.3 salvo «Ya pagó») y el prompt del motor con lo que ya recibe el servidor. La campaña sale de la caja de la oferta. Entran la forma (§5), la línea gris con el caso y lo que hoy se pierde sin avisar (§1) | Servidor, sin APK |
 | 2 | Viaja la lectura del Bluebird: la campaña solo de hoy, «sin campaña» seguro, la liquidación y «regularizar o liquidar» | APK |
 | 3 | Pasan al motor «dice que ya pagó», el comprobante, «Saber qué pasó», la notificación, «Plan de pago», «Reestructura» y el cliente molesto. Tus 60 salen de los prompts | Servidor |
 | 4 (solo si lo quieres) | Que la revisión automática del Bluebird también abra la liquidación (hoy solo abre la regularización) | APK. Cambia lo que puede tocar el Bluebird: va con su propia aprobación |
