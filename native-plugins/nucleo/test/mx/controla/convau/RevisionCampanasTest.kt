@@ -41,6 +41,10 @@ class RevisionCampanasTest {
         assertTrue(RevisionCampanas.cuenta(r1))
         assertTrue(RevisionCampanas.cuenta(r1.copy(clave = Fin.NO_PORTAFOLIO.clave)))
         assertTrue(RevisionCampanas.cuenta(r1.copy(clave = Fin.NO_ENCONTRADO.clave)))
+        // v546 · La PAX no calculó su oferta (el aviso de rango salió las 4 veces que se le pidió): no se vuelve a mandar hoy.
+        assertTrue(RevisionCampanas.cuenta(r1.copy(clave = Fin.SIN_OFERTA.clave)))
+        val so = Resultado(Fin.SIN_OFERTA.clave, false, RecorridoPax.fueraDeRango(RecorridoPax.FUERA_DE_RANGO_PAX), 4000L)
+        assertEquals(so, RevisionCampanas.leer(RevisionCampanas.anotar(g, "c3", so))["c3"])
         for (k in listOf(Fin.BLOQUEADO.clave, Fin.DETENIDO.clave, RevisionCampanas.NO_GUARDO, Fin.OFERTA.clave, Fin.SIN_PLANES.clave)) {
             assertFalse(k, RevisionCampanas.cuenta(r1.copy(clave = k)))
         }
@@ -70,6 +74,16 @@ class RevisionCampanasTest {
         assertEquals(RecorridoPax.APAGADA, RevisionCampanas.conPaso(RecorridoPax.APAGADA, RecorridoPax.ANTES))
         assertEquals(RecorridoPax.APAGADA, RevisionCampanas.conPaso(RecorridoPax.APAGADA, RecorridoPax.SIN_PASO))
         assertEquals(RecorridoPax.textoFin(Fin.DETENIDO, false), RevisionCampanas.conPaso(" ", ""))
+        // v546 · Sin oferta: lo que dijo la PAX, tal cual; y no detiene la vuelta.
+        val rango = RecorridoPax.fueraDeRango(RecorridoPax.FUERA_DE_RANGO_PAX)
+        val so = RevisionCampanas.resultado(resp(Fin.SIN_OFERTA, rango, paso = "regresar a Búsqueda de clientes"), null, false, null, 5L)
+        assertEquals(Resultado("sin_oferta", false, rango, 5L), so)
+        val v = RevisionCampanas.mandado(RevisionCampanas.empezar("z", listOf(RevisionCampanas.Item("c1", "ANA", "0101086240084952"),
+            RevisionCampanas.Item("c2", "BETO", "0101086240084953"))), "p1", 1L)
+        val v2 = RevisionCampanas.respondido(v, so)
+        assertNull(v2.detenida)
+        assertTrue(v2.sigue)
+        assertEquals("c2", RevisionCampanas.siguiente(v2)?.clienteId)
     }
 
     @Test fun loQueLlegoYDeQuienEs() {
@@ -95,6 +109,8 @@ class RevisionCampanasTest {
         assertEquals(RevisionCampanas.NO_DEJA_HOY.removeSuffix("."), d(Fin.BLOQUEADO.clave, RevisionCampanas.NO_DEJA_HOY))
         // Leyó y no quedó en el cliente: lo dice.
         assertEquals(RevisionCampanas.LEIDA_SIN_GUARDAR, d(Fin.OFERTA.clave, "Leí su oferta."))
+        assertEquals("La PAX no calculó su oferta: dijo «El pago semanal debe de estar dentro del rango permitido»",
+            d(Fin.SIN_OFERTA.clave, RecorridoPax.fueraDeRango(RecorridoPax.FUERA_DE_RANGO_PAX)))
         assertEquals(RevisionCampanas.SIN_PLANES_SIN_GUARDAR, d(Fin.SIN_PLANES.clave, "El banco no tiene planes para él."))
         // Dos oraciones: solo se quita el último punto.
         assertEquals("La PAX pidió la contraseña. Escríbela, deja abierta «Búsqueda de clientes» y toca «Seguir»",

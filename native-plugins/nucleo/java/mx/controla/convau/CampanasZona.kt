@@ -31,10 +31,10 @@ import java.util.TimeZone
  *
  * v543 · CON LA REVISIÓN (Gala.REVISAR_CAMPANAS, RevisionCampanas): lo que contestó
  * el Bluebird y no cabe en el cliente (ya tiene plan, no es de su portafolio, no lo
- * encontró, la PAX no deja abrirlo, se detuvo o no se pudo guardar) va a «No se pudo
- * revisar» con su motivo; los que no tienen número de cliente, también. Lo guardado
- * en el cliente manda. Si salió «Campaña especial», su línea lo dice. La hoja trae,
- * además, a quiénes manda la vuelta (porRevisar).
+ * encontró, la PAX no deja abrirlo, no calculó su oferta (v546), se detuvo o no se pudo
+ * guardar) va a «No se pudo revisar» con su motivo; los que no tienen número de cliente,
+ * también. Lo guardado en el cliente manda. Si salió «Campaña especial», su línea lo
+ * dice. La hoja trae, además, a quiénes manda la vuelta (porRevisar).
  *
  * Kotlin PURO (CLAUDE.md §1). Lo prueba CampanasZonaTest. Ningún texto sale
  * vacío (CLAUDE.md §8): lo que no va, en null.

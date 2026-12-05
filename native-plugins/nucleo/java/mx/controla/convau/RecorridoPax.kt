@@ -59,6 +59,24 @@ package mx.controla.convau
  * Si en un reintento sale «no pertenece a tu portafolio», es eso. REINTENTOS_BLOQUEO = 0
  * es el camino de la v544 (bloqueado al primer aviso).
  *
+ * v546 · LO QUE LA DETENÍA CON EL LECTOR v545 (grabación del 4-dic, app del banco 5090): cuatro
+ * pantallas que no conocía.
+ *  · «Pago Comprometido» (#tvMainTitle; el cliente tiene un compromiso de pago): sale en lugar de
+ *    Pago sugerido. Como Angel, se toca «Pago sugerido Cobra $…» (#tvPagoSugerido) y sigue como
+ *    siempre; nunca «Cobrar» ni «Pago para liquidar». De regreso, «atrás» también ahí.
+ *  · El aviso «No se cuenta con cobertura para realizar la operación» al abrirlo: como el de abonos,
+ *    «ACEPTAR» y otra vez su resultado, con los mismos REINTENTOS_BLOQUEO. Si sigue, regresa a
+ *    «Búsqueda de clientes» y se detiene con lo que dijo la PAX (sin cobertura, el que sigue tampoco
+ *    abriría).
+ *  · El aviso «El pago semanal debe de estar dentro del rango permitido» al calcular la oferta (las 4
+ *    veces que se le pidió a un cliente): «ACEPTAR», de regreso (por la oferta vacía: OFERTA_VACIA) y
+ *    termina «sin oferta» (Fin.SIN_OFERTA) con lo que dijo la PAX; la vuelta sigue con el siguiente.
+ *  · El aviso «No se puedieron consultar los plazos para el plan» al calcular la oferta: como Angel,
+ *    «ACEPTAR» y otra vez «Continuar» en la explicación del atraso, hasta REINTENTOS_BLOQUEO veces; si
+ *    sigue, regresa y se detiene con lo que dijo la PAX.
+ * Lo que se toca sigue siendo una lista cerrada: #tvPagoSugerido en «Pago Comprometido» y «ACEPTAR»
+ * de esos tres avisos.
+ *
  * Kotlin PURO (CLAUDE.md §1). Lo prueba RecorridoPaxTest con los ids y textos
  * de la grabación escritos a mano, sin datos de clientes. Ningún texto sale
  * vacío (CLAUDE.md §8).
@@ -72,9 +90,10 @@ object RecorridoPax {
      * Desde qué versión el lector del Bluebird sabe hacer el recorrido (LecturaPax.BUILD_LECTOR). v544: con
      * un lector v543 la revisión se detenía con todo cliente con planes; el celular pide el APK nuevo. v545:
      * los reintentos del aviso «no puedes recibir abonos» van en el Bluebird (el celular ya no lo deja para el
-     * final de la vuelta): con un lector v544 no se reintentaría.
+     * final de la vuelta): con un lector v544 no se reintentaría. v546: un lector v545 se detiene en «Pago
+     * Comprometido» y en los avisos de cobertura, de rango y de plazos.
      */
-    const val DESDE_VERSION = 545
+    const val DESDE_VERSION = 546
 
     /** Un pedido más viejo que esto contra el último latido del lector ya no se atiende (como PaxBluebird). */
     const val VIGENCIA_MS = 60_000L
@@ -102,7 +121,8 @@ object RecorridoPax {
 
     /**
      * v545 · Con el aviso «no puedes recibir abonos», cuántas veces más se abre al cliente (Angel, 4-dic: «que
-     * reintente unas 4 veces»). 0 = la v544: bloqueado al primer aviso.
+     * reintente unas 4 veces»). 0 = la v544: bloqueado al primer aviso. v546: el aviso de cobertura cuenta en
+     * los mismos (son intentos de abrirlo), y el de plazos se reintenta otras tantas veces, aparte.
      */
     const val REINTENTOS_BLOQUEO = 4
 
@@ -158,8 +178,15 @@ object RecorridoPax {
         BLOQUEO("el aviso «no puedes recibir abonos de este cliente»"),
         NO_ENCONTRADO("el aviso «No se encontró información»"),
         CU_INVALIDO("el aviso «Debes capturar un CU válido»"),
+        /** v546 · Al abrirlo (grabación del 4-dic, lector v545). */
+        SIN_COBERTURA("el aviso «No se cuenta con cobertura para realizar la operación»"),
+        /** v546 · Al calcular la oferta, tras «Continuar» en la explicación del atraso. */
+        FUERA_DE_RANGO("el aviso «El pago semanal debe de estar dentro del rango permitido»"),
+        SIN_PLAZOS("el aviso «No se puedieron consultar los plazos para el plan»"),
         NO_PORTAFOLIO("el aviso «no pertenece a tu portafolio»"),
         CAMPANA_ESPECIAL("Campaña especial"),
+        /** v546 · Tiene un compromiso de pago: sale en lugar de Pago sugerido. */
+        COMPROMETIDO("Pago Comprometido"),
         CON_PLAN("Plan de pago"),
         SUGERIDO("Pago sugerido"),
         REQUERIDO("Pago requerido"),
@@ -167,6 +194,8 @@ object RecorridoPax {
         PLANES("Planes de pago"),
         ATRASO("Explica el problema del atraso"),
         OFERTA("la oferta"),
+        /** v546 · «Planes de pago» con la calculadora y sin ningún plan (tras el aviso de rango). */
+        OFERTA_VACIA("la oferta sin calcular"),
         CONTRASENA("la contraseña"),
         TABLERO("Menú principal"),
         OTRA("una pantalla que no conozco"),
@@ -191,6 +220,10 @@ object RecorridoPax {
         if (aceptar && mensaje.contains("no puedes recibir abonos")) return Pantalla.BLOQUEO
         if (aceptar && mensaje.startsWith("no se encontro informacion")) return Pantalla.NO_ENCONTRADO
         if (aceptar && mensaje.startsWith("debes capturar un cu valido")) return Pantalla.CU_INVALIDO
+        // v546 · «puedieron», así lo escribe la PAX; también se acepta bien escrito.
+        if (aceptar && mensaje.startsWith("no se cuenta con cobertura")) return Pantalla.SIN_COBERTURA
+        if (aceptar && mensaje.contains("debe de estar dentro del rango permitido")) return Pantalla.FUERA_DE_RANGO
+        if (aceptar && mensaje.contains("consultar los plazos para el plan")) return Pantalla.SIN_PLAZOS
         val titulo = n(textoDeId(vs, "tvTitle"))
         if (titulo == "calculando la oferta") return Pantalla.CALCULANDO
         if (n(textoDeId(vs, "tvMsg")).contains("no pertenece a tu portafolio") && n(textoDeId(vs, "btnNegative")) == "cancelar") {
@@ -199,6 +232,7 @@ object RecorridoPax {
         return when (n(textoDeId(vs, "tvMainTitle"))) {
             "busqueda de clientes" -> if (vs.any { it.id == "tvBusqueda" && it.editable }) Pantalla.BUSQUEDA else Pantalla.OTRA
             "campana especial" -> Pantalla.CAMPANA_ESPECIAL
+            "pago comprometido" -> if (hay(vs, "tvPagoSugerido")) Pantalla.COMPROMETIDO else Pantalla.OTRA
             "plan de pago" -> Pantalla.CON_PLAN
             "pago sugerido" -> if (hay(vs, "tvSiguienteOpcion")) Pantalla.SUGERIDO else Pantalla.OTRA
             "pago requerido" -> if (hay(vs, "tvSiguienteOpcion")) Pantalla.REQUERIDO else Pantalla.OTRA
@@ -207,6 +241,7 @@ object RecorridoPax {
                 hay(vs, "tvExplicaProblema") -> Pantalla.ATRASO
                 hay(vs, "clOpcionPlan") -> Pantalla.PLANES
                 hay(vs, "tvInicialValor") || hay(vs, "btnFormalizar") -> Pantalla.OFERTA
+                hay(vs, "rvPlazos") || hay(vs, "clCalculadora") -> Pantalla.OFERTA_VACIA
                 else -> Pantalla.OTRA
             }
             else -> if (titulo == "menu principal") Pantalla.TABLERO else Pantalla.OTRA
@@ -216,7 +251,7 @@ object RecorridoPax {
     /** Títulos de la app del banco que se pueden nombrar (nunca el texto de un título cualquiera: puede ser un nombre). */
     private val CONOCIDAS = listOf(
         "Búsqueda de clientes", "Pago sugerido", "Pago requerido", "Pago de otra cantidad", "Planes de pago",
-        "Clientes de cobranza", "Resumen de operaciones", "Resumen del cliente", "Menú principal",
+        "Clientes de cobranza", "Resumen de operaciones", "Resumen del cliente", "Menú principal", "Pago Comprometido",
     )
 
     /** Cómo se le dice al gestor la pantalla en un mensaje. */
@@ -336,18 +371,21 @@ object RecorridoPax {
                 (planesDisponibles(listOf(Vista("tvMainTitle", "Pago de otra cantidad", -1), v)) ?: 0) >= 1
             Pantalla.PLANES -> v.id == "clOpcionPlan" || (v.id == "btnContinuar" && propio == "continuar")
             Pantalla.ATRASO -> v.id == "btnContinuar" && propio == "continuar"
-            Pantalla.BLOQUEO, Pantalla.NO_ENCONTRADO -> v.id == "button1" && propio == "aceptar"
+            Pantalla.BLOQUEO, Pantalla.NO_ENCONTRADO, Pantalla.SIN_COBERTURA, Pantalla.FUERA_DE_RANGO, Pantalla.SIN_PLAZOS ->
+                v.id == "button1" && propio == "aceptar"
             Pantalla.NO_PORTAFOLIO -> v.id == "btnNegative" && propio == "cancelar"
             Pantalla.CAMPANA_ESPECIAL -> v.id == "btnCancelar" && propio == "ir a pago sugerido"
-            Pantalla.CONSULTANDO, Pantalla.CALCULANDO, Pantalla.CON_PLAN, Pantalla.OFERTA, Pantalla.CONTRASENA,
-            Pantalla.CU_INVALIDO, Pantalla.TABLERO, Pantalla.OTRA -> false
+            // v546 · Como Angel: «Pago sugerido Cobra $…»; nunca «Cobrar» (#buttonPagar) ni «Pago para liquidar».
+            Pantalla.COMPROMETIDO -> v.id == "tvPagoSugerido" && propio.startsWith("pago sugerido")
+            Pantalla.CONSULTANDO, Pantalla.CALCULANDO, Pantalla.CON_PLAN, Pantalla.OFERTA, Pantalla.OFERTA_VACIA,
+            Pantalla.CONTRASENA, Pantalla.CU_INVALIDO, Pantalla.TABLERO, Pantalla.OTRA -> false
         }
     }
 
     /** En qué pantallas se puede dar «atrás» para regresar (nunca en Búsqueda de clientes ni en una que no conoce). */
     val SE_REGRESA = setOf(
         Pantalla.SUGERIDO, Pantalla.REQUERIDO, Pantalla.OTRA_CANTIDAD, Pantalla.PLANES, Pantalla.ATRASO,
-        Pantalla.OFERTA, Pantalla.CON_PLAN, Pantalla.CAMPANA_ESPECIAL,
+        Pantalla.OFERTA, Pantalla.CON_PLAN, Pantalla.CAMPANA_ESPECIAL, Pantalla.COMPROMETIDO, Pantalla.OFERTA_VACIA,
     )
 
     // ── El recorrido ─────────────────────────────────────────────────
@@ -373,6 +411,8 @@ object RecorridoPax {
         BLOQUEADO("bloqueado"),
         NO_PORTAFOLIO("no_portafolio"),
         NO_ENCONTRADO("no_encontrado"),
+        /** v546 · Tiene planes y la PAX no calculó su oferta (el aviso de rango); el mensaje dice lo que dijo. */
+        SIN_OFERTA("sin_oferta"),
         DETENIDO("detenido"),
     }
 
@@ -395,8 +435,15 @@ object RecorridoPax {
         val tocadoMs: Long = 0L,
         val tocadoEn: Pantalla? = null,
         val reintentos: Int = 0,
-        /** v545 · Cuántas veces salió el aviso «no puedes recibir abonos» con este cliente. */
+        /**
+         * v545 · Cuántas veces salió el aviso «no puedes recibir abonos» con este cliente. v546: también el de
+         * cobertura (cada uno es un intento de abrirlo que la PAX no dejó).
+         */
         val bloqueos: Int = 0,
+        /** v546 · Cuántas veces salió el aviso de plazos al calcular la oferta. */
+        val plazos: Int = 0,
+        /** v546 · Lo que se contesta al llegar a «Búsqueda de clientes» (vacío: textoFin). */
+        val mensaje: String = "",
         /** Salió «Campaña especial». */
         val esp: Boolean = false,
         /** Cómo terminó (ya va de regreso). */
@@ -511,12 +558,15 @@ object RecorridoPax {
     /** Lo que se espera en cada paso hacia adelante (además de «no pertenece», que puede salir en cualquiera). */
     private fun aceptables(paso: Paso): Set<Pantalla> {
         val base = when (paso) {
-            Paso.ABRIR -> setOf(Pantalla.SUGERIDO, Pantalla.CAMPANA_ESPECIAL, Pantalla.CON_PLAN, Pantalla.BLOQUEO, Pantalla.NO_ENCONTRADO)
+            Paso.ABRIR -> setOf(
+                Pantalla.SUGERIDO, Pantalla.CAMPANA_ESPECIAL, Pantalla.CON_PLAN, Pantalla.BLOQUEO, Pantalla.NO_ENCONTRADO,
+                Pantalla.COMPROMETIDO, Pantalla.SIN_COBERTURA,
+            )
             Paso.REQUERIDO -> setOf(Pantalla.REQUERIDO)
             Paso.OTRA_CANTIDAD -> setOf(Pantalla.OTRA_CANTIDAD)
             Paso.PLANES -> setOf(Pantalla.PLANES)
             Paso.ATRASO -> setOf(Pantalla.ATRASO)
-            Paso.OFERTA -> setOf(Pantalla.OFERTA)
+            Paso.OFERTA -> setOf(Pantalla.OFERTA, Pantalla.FUERA_DE_RANGO, Pantalla.SIN_PLAZOS)
             Paso.BUSCAR, Paso.RESULTADOS, Paso.ELEGIR, Paso.REGRESO, Paso.OTRA_VEZ -> emptySet()
         }
         return base + Pantalla.NO_PORTAFOLIO
@@ -540,7 +590,9 @@ object RecorridoPax {
         val r = if (reintento) 1 else 0
         fun hacia(paso: Paso, extra: Estado.() -> Estado = { this }): Estado =
             e.copy(paso = paso, pasoDesdeMs = ahoraMs, tocadoMs = ahoraMs, tocadoEn = p, reintentos = r).extra()
-        fun deRegreso(fin: Fin): Estado = e.copy(paso = Paso.REGRESO, fin = fin, pasoDesdeMs = ahoraMs, tocadoMs = ahoraMs, tocadoEn = p)
+        fun deRegreso(fin: Fin, mensaje: String = ""): Estado =
+            e.copy(paso = Paso.REGRESO, fin = fin, pasoDesdeMs = ahoraMs, tocadoMs = ahoraMs, tocadoEn = p, mensaje = mensaje)
+        val aceptar = indiceDe(vs, "button1")
         return when (p) {
             Pantalla.SUGERIDO -> tocar(hacia(Paso.REQUERIDO), vs, indiceDe(vs, "tvSiguienteOpcion"), true, nombreP, "Pago requerido")
             Pantalla.REQUERIDO -> tocar(hacia(Paso.OTRA_CANTIDAD), vs, indiceDe(vs, "tvSiguienteOpcion"), true, nombreP, "Ir a Pago de otra cantidad")
@@ -563,18 +615,41 @@ object RecorridoPax {
                 // «Ir a pago sugerido», como Angel; queda marcada para que la vea a mano. Nunca «Conocer el descuento».
                 tocar(hacia(Paso.ABRIR) { copy(esp = true) }, vs, indiceDe(vs, "btnCancelar"), false, nombreP, "Ir a pago sugerido")
             Pantalla.CON_PLAN -> deRegreso(Fin.CON_PLAN).copy(atras = 1) to Accion(Hacer.ATRAS)
-            Pantalla.BLOQUEO ->
+            // v546 · Como Angel: «Pago sugerido Cobra $…» y sigue como siempre (en Pago sugerido).
+            Pantalla.COMPROMETIDO -> tocar(hacia(Paso.ABRIR), vs, indiceDe(vs, "tvPagoSugerido"), false, nombreP, "Pago sugerido")
+            Pantalla.BLOQUEO, Pantalla.SIN_COBERTURA -> {
                 // v545 · «ACEPTAR» y, si quedan reintentos, otra vez su resultado (otraVez); si no, bloqueado.
-                if (e.bloqueos < REINTENTOS_BLOQUEO) {
-                    val e2 = e.copy(
-                        paso = Paso.OTRA_VEZ, pasoDesdeMs = ahoraMs, tocadoMs = ahoraMs, tocadoEn = p, reintentos = 0,
-                        bloqueos = e.bloqueos + 1,
-                    )
-                    tocar(e2, vs, indiceDe(vs, "button1"), false, nombreP, "ACEPTAR")
-                } else {
-                    tocar(deRegreso(Fin.BLOQUEADO).copy(bloqueos = e.bloqueos + 1), vs, indiceDe(vs, "button1"), false, nombreP, "ACEPTAR")
+                // v546 · El de cobertura igual; si es el último, se regresa y se detiene con lo que dijo la PAX.
+                val veces = e.bloqueos + 1
+                when {
+                    e.bloqueos < REINTENTOS_BLOQUEO -> {
+                        val e2 = e.copy(
+                            paso = Paso.OTRA_VEZ, pasoDesdeMs = ahoraMs, tocadoMs = ahoraMs, tocadoEn = p, reintentos = 0,
+                            bloqueos = veces,
+                        )
+                        tocar(e2, vs, aceptar, false, nombreP, "ACEPTAR")
+                    }
+                    p == Pantalla.BLOQUEO ->
+                        tocar(deRegreso(Fin.BLOQUEADO, textoBloqueado(veces)).copy(bloqueos = veces), vs, aceptar, false, nombreP, "ACEPTAR")
+                    else -> {
+                        val m = dijo(aviso(vs, SIN_COBERTURA_PAX), e.paso, veces)
+                        tocar(deRegreso(Fin.DETENIDO, m).copy(bloqueos = veces), vs, aceptar, false, nombreP, "ACEPTAR")
+                    }
                 }
-            Pantalla.NO_ENCONTRADO -> tocar(deRegreso(Fin.NO_ENCONTRADO), vs, indiceDe(vs, "button1"), false, nombreP, "ACEPTAR")
+            }
+            // v546 · El aviso de rango: la PAX no calcula su oferta (las 4 veces que se le pidió a un cliente). Sin oferta y sigue.
+            Pantalla.FUERA_DE_RANGO -> tocar(deRegreso(Fin.SIN_OFERTA, fueraDeRango(aviso(vs, FUERA_DE_RANGO_PAX))), vs, aceptar, false, nombreP, "ACEPTAR")
+            Pantalla.SIN_PLAZOS -> when {
+                // El mismo aviso, que no se cerró con «ACEPTAR»: otra vez, sin contarlo.
+                reintento -> tocar(e.copy(tocadoMs = ahoraMs, reintentos = 1), vs, aceptar, false, nombreP, "ACEPTAR")
+                // v546 · Como Angel: «ACEPTAR» y otra vez «Continuar» en la explicación del atraso.
+                e.plazos < REINTENTOS_BLOQUEO -> tocar(hacia(Paso.ATRASO) { copy(plazos = plazos + 1) }, vs, aceptar, false, nombreP, "ACEPTAR")
+                else -> {
+                    val m = dijo(aviso(vs, SIN_PLAZOS_PAX), e.paso, e.plazos + 1)
+                    tocar(deRegreso(Fin.DETENIDO, m).copy(plazos = e.plazos + 1), vs, aceptar, false, nombreP, "ACEPTAR")
+                }
+            }
+            Pantalla.NO_ENCONTRADO -> tocar(deRegreso(Fin.NO_ENCONTRADO), vs, aceptar, false, nombreP, "ACEPTAR")
             Pantalla.NO_PORTAFOLIO -> tocar(deRegreso(Fin.NO_PORTAFOLIO), vs, indiceDe(vs, "btnNegative"), false, nombreP, "Cancelar")
             Pantalla.BUSQUEDA -> {
                 // Tocar otra vez su resultado (el primer toque no lo abrió).
@@ -583,19 +658,20 @@ object RecorridoPax {
             }
             Pantalla.CONSULTANDO, Pantalla.CALCULANDO -> e to ESPERAR
             Pantalla.CONTRASENA -> detener(e, CONTRASENA)
-            Pantalla.CU_INVALIDO, Pantalla.TABLERO, Pantalla.OTRA -> rara(e, nombreP, ahoraMs)
+            Pantalla.CU_INVALIDO, Pantalla.TABLERO, Pantalla.OFERTA_VACIA, Pantalla.OTRA -> rara(e, nombreP, ahoraMs)
         }
     }
 
     /**
-     * v545 · Después de «ACEPTAR» en el aviso «no puedes recibir abonos»: en «Búsqueda de clientes», una pausa
-     * de PAUSA_OTRA_VEZ_MS y otra vez su resultado (el único con su C.U.). Si el aviso sigue (no tomó el
-     * toque), «ACEPTAR» otra vez a los REINTENTO_MS. Lo demás, como cualquier pantalla que no es la que sigue.
+     * v545 · Después de «ACEPTAR» en el aviso «no puedes recibir abonos» (v546: o en el de cobertura): en
+     * «Búsqueda de clientes», una pausa de PAUSA_OTRA_VEZ_MS y otra vez su resultado (el único con su C.U.). Si
+     * el aviso sigue (no tomó el toque), «ACEPTAR» otra vez a los REINTENTO_MS. Lo demás, como cualquier
+     * pantalla que no es la que sigue.
      */
     private fun otraVez(
         e: Estado, vs: List<Vista>, p: Pantalla, nombreP: String, ahoraMs: Long, quieta: Boolean, vencido: Boolean,
     ): Pair<Estado, Accion> = when (p) {
-        Pantalla.BLOQUEO -> when {
+        Pantalla.BLOQUEO, Pantalla.SIN_COBERTURA -> when {
             quieta && ahoraMs - e.tocadoMs >= REINTENTO_MS ->
                 tocar(e.copy(tocadoMs = ahoraMs, tocadoEn = p), vs, indiceDe(vs, "button1"), false, nombreP, "ACEPTAR")
             vencido -> detener(e, noPaso(nombreP, e.paso))
@@ -635,10 +711,11 @@ object RecorridoPax {
         // Se actúa en una pantalla nueva; en la misma que se tocó, solo si no tomó el toque (REINTENTO_MS).
         val toca = quieta && (p != e.tocadoEn || ahoraMs - e.tocadoMs >= REINTENTO_MS)
         return when (p) {
+            // v546 · Lo que se contesta lo dejó dicho actuar() (bloqueado, sin oferta, lo que dijo la PAX); si no, el de siempre.
             Pantalla.BUSQUEDA ->
                 if (!quieta) e to ESPERAR
-                else terminar(e, fin, if (fin == Fin.BLOQUEADO) textoBloqueado(e.bloqueos) else textoFin(fin, e.esp))
-            Pantalla.BLOQUEO, Pantalla.NO_ENCONTRADO ->
+                else terminar(e, fin, e.mensaje.ifBlank { textoFin(fin, e.esp) })
+            Pantalla.BLOQUEO, Pantalla.NO_ENCONTRADO, Pantalla.SIN_COBERTURA, Pantalla.FUERA_DE_RANGO, Pantalla.SIN_PLAZOS ->
                 if (toca) tocar(e.copy(tocadoMs = ahoraMs, tocadoEn = p), vs, indiceDe(vs, "button1"), false, nombreP, "ACEPTAR") else e to ESPERAR
             Pantalla.NO_PORTAFOLIO ->
                 if (toca) tocar(e.copy(tocadoMs = ahoraMs, tocadoEn = p), vs, indiceDe(vs, "btnNegative"), false, nombreP, "Cancelar") else e to ESPERAR
@@ -702,7 +779,7 @@ object RecorridoPax {
     /** ¿El pedido es de antes del último latido del lector por más de VIGENCIA_MS? */
     fun vencido(p: Pedido, lectorMs: Long?): Boolean = p.ms != null && lectorMs != null && p.ms + VIGENCIA_MS < lectorMs
 
-    /** ¿El lector del Bluebird sabe hacer el recorrido? (su latido dice v543 o más). */
+    /** ¿El lector del Bluebird sabe hacer el recorrido? (su latido dice DESDE_VERSION o más). */
     fun hayLector(l: LecturaPax.Lector?): Boolean = (PaxBluebird.version(l?.build) ?: 0) >= DESDE_VERSION
 
     // ── Los textos ───────────────────────────────────────────────────
@@ -721,6 +798,11 @@ object RecorridoPax {
     const val SIN_RESULTADO_OTRA_VEZ =
         "Iba a abrirlo otra vez por el aviso «no puedes recibir abonos» y no encontré su resultado (uno solo, con su C.U.) en «Búsqueda de clientes»: no toqué nada."
 
+    /** v546 · Lo que dicen los avisos (grabación del 4-dic, tal cual, con el «puedieron» de la PAX), si el suyo no trae texto. */
+    const val SIN_COBERTURA_PAX = "No se cuenta con cobertura para realizar la operación"
+    const val FUERA_DE_RANGO_PAX = "El pago semanal debe de estar dentro del rango permitido"
+    const val SIN_PLAZOS_PAX = "No se puedieron consultar los plazos para el plan. Valida tu conexion a internet"
+
     fun textoFin(fin: Fin, esp: Boolean): String = when (fin) {
         Fin.OFERTA -> if (esp) "Leí su oferta. Tenía «Campaña especial»: revísala a mano." else "Leí su oferta."
         Fin.SIN_PLANES -> "El banco no tiene planes para él."
@@ -728,7 +810,27 @@ object RecorridoPax {
         Fin.BLOQUEADO -> "La PAX no deja recibirle abonos por el momento."
         Fin.NO_PORTAFOLIO -> "La PAX dice que no pertenece a tu portafolio."
         Fin.NO_ENCONTRADO -> "La PAX no lo encontró por su número."
+        Fin.SIN_OFERTA -> "La PAX no calculó su oferta."
         Fin.DETENIDO -> "La revisión se detuvo."
+    }
+
+    /**
+     * v546 · El texto del aviso (#message) para citarlo: en un renglón, sin el punto final y con tope; si no trae,
+     * `siNo`. Los avisos de la PAX no traen datos del cliente (son los de la grabación, siempre iguales).
+     */
+    fun aviso(vs: List<Vista>, siNo: String): String =
+        textoDeId(vs, "message").replace(Regex("\\s+"), " ").trim().removeSuffix(".").trim().take(160).ifEmpty { siNo }
+
+    /** v546 · Sin oferta: «La PAX no calculó su oferta: dijo «El pago semanal…».». */
+    fun fueraDeRango(aviso: String): String = textoFin(Fin.SIN_OFERTA, false).removeSuffix(".") + ": dijo «" + aviso.trim().ifEmpty { FUERA_DE_RANGO_PAX } + "»."
+
+    /**
+     * v546 · Se detiene por un aviso que siguió después de los reintentos, con el paso en que salió (en el mensaje: al
+     * contestar, el paso ya es el del regreso) y cuántas veces lo intentó.
+     */
+    fun dijo(aviso: String, paso: Paso, veces: Int): String {
+        val cuantas = if (veces > 1) " (lo intenté $veces veces)" else ""
+        return "La PAX dijo «" + aviso.trim().ifEmpty { "un aviso sin texto" } + "» en el paso «${paso.nombre}»$cuantas. Toca «Seguir» para intentarlo otra vez."
     }
 
     /** v545 · Bloqueado, con cuántas veces salió el aviso (con 1, el de siempre). */
