@@ -21,9 +21,10 @@ qué cifra llena la caja de la oferta con lo que lee el Bluebird.
 
 **2. Con solo la liquidación, la caja no se toca.**
 - Se queda como estaba: vacía, la que escribiste a mano o la regularización de otra lectura.
-- **Una excepción:** si la caja tiene justo la cifra de esa liquidación, la dejó ahí la v546 por este error. Se quita
-  de la caja y de «Generar resumen» al volver a leer sus planes: con la revisión de su zona, o abriendo la liquidación
-  con «Leer de la PAX».
+- **Una excepción:** si la caja tiene justo la cifra de esa liquidación, se quita de la caja y de «Generar resumen» al
+  volver a leer sus planes: con la revisión de su zona, o abriendo la liquidación con «Leer de la PAX». Casi siempre la
+  dejó ahí la v546 por este error; si la escribiste tú, también se quita, porque en esa caja la liquidación es una
+  cifra equivocada.
 - Hasta que se le vuelva a leer, la de la v546 se queda en su caja; si su liquidación cambió desde entonces, ya no es
   la misma cifra y tampoco se quita sola. Si ves «Hoy regulariza con» y una cifra de liquidación, bórrala a mano. De
   todos modos la caja olvida su oferta a los 7 días de la última vez que se anotó (al leerla o al generar un mensaje).
@@ -31,7 +32,8 @@ qué cifra llena la caja de la oferta con lo que lee el Bluebird.
   regularización. La lista ya decía «Sin regularización de un solo pago».
 
 **3. Lo demás no cambia.**
-- «No tiene planes de pago» la sigue quitando, y el plan con el nombre de otro cliente sigue sin contar.
+- El aviso «El cliente no tiene planes de pago disponibles» la sigue quitando, y el plan con el nombre de otro cliente
+  sigue sin contar.
 - La caja se puede escribir a mano como siempre.
 - El servidor y el generador no cambian: el mensaje toma lo que diga la caja.
 - **Solo el celular necesita la v547.** El Bluebird lee igual: `BUILD_LECTOR` se queda en v546 y no pide actualizarse.
@@ -90,8 +92,14 @@ La lista y la caja ya no pueden decir cosas distintas: la caja usa las mismas do
   `calientes.py`, en verde (los avisos de `calientes.py` ya estaban y ninguno es de estos archivos);
 - `node --check` de `www/ia-mensajes.js` y `www/sw.js`.
 
-**`herramientas/compilar-local.py`:** corriendo cuando se hizo este commit; su resultado va en el siguiente, antes de
-abrir el PR.
+**`herramientas/compilar-local.py`:** todo en verde en 7.7 min.
+- Pasan las 791 pruebas de Kotlin en `testReleaseUnitTest`, sin fallas: las 786 de antes y 5 nuevas.
+- En el APK, `aapt2` confirma `versionName='v547'` sin `application-debuggable`.
+- `apksigner` da la misma huella SHA-256 que la v546 (`db692ae7…3b108`).
+- Los 304 archivos de código que compiló (271 de Kotlin, con sus pruebas, y 33 de `www/`) son idénticos, byte por
+  byte, a los del commit.
+- Maven Central le contestaba «429» (demasiadas peticiones) a este entorno: aquí Gradle bajó las librerías de su espejo
+  en Google, con un ajuste de esta máquina que no va en el repo. En GitHub no cambia nada.
 
 **Lo que no se pudo probar aquí:** la caja con el Bluebird y la PAX de verdad.
 
