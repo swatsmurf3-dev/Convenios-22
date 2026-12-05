@@ -220,13 +220,15 @@ Lo que trae:
   **Por confirmar:** por qué no se pueden recibir abonos de esos clientes.
 
   En el archivo de las 14:20, el aviso salió con 15 clientes en la mañana, casi siempre de 3 a
-  5 s después de tocar el resultado. Angel volvió a tocar el resultado 1 o 2 s después:
+  5 s después de tocar el resultado (29 avisos, de 2.9 a 5.1 s). Angel volvió a tocar el
+  resultado 1 o 2 s después (de 0.9 a 3 s):
   - con 2 de ellos, al tercer intento abrió el cobro y llegó a la oferta;
   - con otros 2, al cuarto o quinto intento salió «no pertenece a tu portafolio».
   - Una vez salió con un cliente que la revisión acababa de abrir dos veces en 3 min, cuya
     oferta se calculó las dos veces.
-  **Por confirmar:** si el aviso a veces es pasajero. La revisión ya vuelve a intentar a esos
-  clientes al final de la vuelta.
+  **Por confirmar:** si el aviso a veces es pasajero. Desde la v545 la revisión lo reintenta
+  como Angel, ahí mismo: «ACEPTAR», 1 s en «Búsqueda de clientes» y otra vez su resultado, hasta
+  4 veces (la v543 y la v544 lo intentaban una vez más, al final de la vuelta).
 
 ### El cobro · `views.nuevaexperiencia.host.views.CCHostActivity`
 
@@ -582,7 +584,10 @@ conseguir un abono y les mando mensaje».
   - Salieron bien:
     - uno que no se encontró (aviso «No se encontro información»);
     - tres de 0 planes: buscar, abrir, «Pago requerido», «Ir a Pago de otra cantidad» y de
-      regreso, en unos 12 s cada uno.
+      regreso, en unos 13 s cada uno (de 12.7 a 13.9 s; el que no se encontró, en 2 s).
+  - Entre uno y otro, el Bluebird se quedaba quieto en «Búsqueda de clientes» de 16 a 28 s: el
+    celular mandaba uno cada 30 s. Desde la v545 manda el siguiente en cuanto contesta el
+    anterior.
   - Con el primero que tenía planes, la revisión escogió «Regularizacion inmediata» y no tocó
     «Continuar»: es el botón «editable» de arriba. Angel siguió a mano hasta la oferta.
   - Con «Seguir» salió el mismo cliente, y su número ya estaba en la caja: «Debes capturar un CU

@@ -436,13 +436,14 @@ class RecorridoPaxTest {
     }
 
     @Test fun losAvisosYLasOtrasSalidas() {
-        // Bloqueo: ACEPTAR y de vuelta en Búsqueda.
+        // Bloqueo: ACEPTAR y otra vez su resultado (v545; elAvisoDeAbonosSeReintenta).
         var e = alAbrir()
         var a: Accion
         hasta(e, bloqueo()).let { e = it.first; a = it.second }
         tocar(a, bloqueo(), "button1")
+        assertEquals(RecorridoPax.Paso.OTRA_VEZ, e.paso)
         hasta(e, busqueda(listOf(suCU to "CLIENTE UNO"), digitos)).let { a = it.second }
-        assertEquals(Fin.BLOQUEADO, a.fin)
+        tocar(a, busqueda(listOf(suCU to "CLIENTE UNO"), digitos), "cvInfoCliente")
 
         // Ya tiene un plan: no se toca nada, «atrás».
         e = alAbrir()
@@ -469,6 +470,75 @@ class RecorridoPaxTest {
         hasta(e, busqueda(), max = 10).let { a = it.second }
         assertEquals(Fin.NO_PORTAFOLIO, a.fin)
         assertTrue(RecorridoPax.textoFin(Fin.OFERTA, true).contains("Campaña especial"))
+    }
+
+    /**
+     * v545 · El aviso «no puedes recibir abonos» (Angel, 4-dic: «que reintente unas 4 veces»): «ACEPTAR», una pausa en
+     * «Búsqueda de clientes» y otra vez su resultado, hasta REINTENTOS_BLOQUEO veces; luego, bloqueado con cuántas.
+     */
+    @Test fun elAvisoDeAbonosSeReintenta() {
+        val lista = busqueda(listOf(suCU to "CLIENTE UNO"), digitos)
+
+        /** Desde el aviso: «ACEPTAR», la pausa y su resultado otra vez; queda esperando lo que abra. */
+        fun otraVez(e0: Estado): Estado {
+            var (e, a) = hasta(e0, bloqueo())
+            tocar(a, bloqueo(), "button1")
+            assertEquals(RecorridoPax.Paso.OTRA_VEZ, e.paso)
+            val aceptado = t
+            hasta(e, lista).let { e = it.first; a = it.second }
+            tocar(a, lista, "cvInfoCliente")
+            assertTrue("la pausa antes de tocarlo otra vez", t - aceptado >= RecorridoPax.PAUSA_OTRA_VEZ_MS)
+            assertEquals(RecorridoPax.Paso.ABRIR, e.paso)
+            return hasta(e, consultando(), max = 3).first
+        }
+
+        // Abre al tercer intento: sigue como siempre.
+        var e = otraVez(otraVez(alAbrir()))
+        assertEquals(2, e.bloqueos)
+        var a: Accion
+        hasta(e, sugerido()).let { e = it.first; a = it.second }
+        tocar(a, sugerido(), "tvSiguienteOpcion", leer = true)
+
+        // Nunca abre: 4 reintentos y, al quinto aviso, bloqueado con cuántas veces.
+        assertEquals(4, RecorridoPax.REINTENTOS_BLOQUEO)
+        e = alAbrir()
+        repeat(RecorridoPax.REINTENTOS_BLOQUEO) { e = otraVez(e) }
+        assertEquals(4, e.bloqueos)
+        hasta(e, bloqueo()).let { e = it.first; a = it.second }
+        tocar(a, bloqueo(), "button1")
+        assertEquals(RecorridoPax.Paso.REGRESO, e.paso)
+        assertEquals(Fin.BLOQUEADO, e.fin)
+        hasta(e, lista).let { a = it.second }
+        assertEquals(Hacer.TERMINAR, a.hacer)
+        assertEquals(Fin.BLOQUEADO, a.fin)
+        assertEquals("La PAX no deja recibirle abonos por el momento: lo intenté 5 veces.", a.m)
+
+        // Al cuarto intento sale «no pertenece a tu portafolio»: es eso.
+        e = otraVez(otraVez(otraVez(alAbrir())))
+        hasta(e, noPortafolio()).let { e = it.first; a = it.second }
+        tocar(a, noPortafolio(), "btnNegative")
+        hasta(e, lista, max = 10).let { a = it.second }
+        assertEquals(Fin.NO_PORTAFOLIO, a.fin)
+
+        // El aviso no se cerró con «ACEPTAR»: otra vez «ACEPTAR», pero no antes de REINTENTO_MS.
+        hasta(alAbrir(), bloqueo()).let { e = it.first; a = it.second }
+        tocar(a, bloqueo(), "button1")
+        val aceptado = t
+        hasta(e, bloqueo()).let { e = it.first; a = it.second }
+        tocar(a, bloqueo(), "button1")
+        assertTrue(t - aceptado >= RecorridoPax.REINTENTO_MS)
+        assertEquals(RecorridoPax.Paso.OTRA_VEZ, e.paso)
+        assertEquals(1, e.bloqueos)
+
+        // Su resultado ya no está en la lista: se detiene sin tocar nada.
+        hasta(alAbrir(), bloqueo()).let { e = it.first; a = it.second }
+        tocar(a, bloqueo(), "button1")
+        hasta(e, busqueda()).let { a = it.second }
+        assertEquals(Hacer.DETENER, a.hacer)
+        assertEquals(RecorridoPax.SIN_RESULTADO_OTRA_VEZ, a.m)
+
+        // Con una sola vez (REINTENTOS_BLOQUEO = 0, la v544), el texto de siempre.
+        assertEquals(RecorridoPax.textoFin(Fin.BLOQUEADO, false), RecorridoPax.textoBloqueado(1))
     }
 
     @Test fun noEncontradoSinTocar() {
@@ -602,7 +672,9 @@ class RecorridoPaxTest {
         assertFalse(RecorridoPax.hayLector(lector("v542")))
         // v544: el lector v543 se detenía con todo cliente con planes; el celular pide el APK nuevo.
         assertFalse(RecorridoPax.hayLector(lector("v543")))
-        assertTrue(RecorridoPax.hayLector(lector("v544")))
+        // v545: los reintentos del aviso «no puedes recibir abonos» van en el Bluebird.
+        assertFalse(RecorridoPax.hayLector(lector("v544")))
+        assertTrue(RecorridoPax.hayLector(lector("v545")))
         assertTrue(RecorridoPax.hayLector(lector(LecturaPax.BUILD_LECTOR)))
         assertFalse(RecorridoPax.hayLector(null))
         assertEquals("revisar", RecorridoPax.PEDIDO)
@@ -613,7 +685,8 @@ class RecorridoPaxTest {
         val textos = listOf(
             RecorridoPax.CONTRASENA, RecorridoPax.APAGADA, RecorridoPax.OCUPADO, RecorridoPax.VARIOS_RESULTADOS,
             RecorridoPax.NO_SALIO, RecorridoPax.NO_BUSCO, RecorridoPax.SIN_CUANTOS, RecorridoPax.SIN_BUSCAR,
-            RecorridoPax.SIN_PANTALLA, RecorridoPax.CU_INVALIDO, RecorridoPax.noEscribio(""), RecorridoPax.noEncontre("x", "y"),
+            RecorridoPax.SIN_PANTALLA, RecorridoPax.CU_INVALIDO, RecorridoPax.SIN_RESULTADO_OTRA_VEZ, RecorridoPax.textoBloqueado(1),
+            RecorridoPax.textoBloqueado(5), RecorridoPax.noEscribio(""), RecorridoPax.noEncontre("x", "y"),
             RecorridoPax.noPermitido("x", "y"), RecorridoPax.sinRegreso("y"), RecorridoPax.noEsBusqueda("y"),
         ) + Fin.values().flatMap { listOf(RecorridoPax.textoFin(it, false), RecorridoPax.textoFin(it, true)) } +
             RecorridoPax.Paso.values().flatMap { listOf(it.nombre, RecorridoPax.quedoEn("y", it), RecorridoPax.noPaso("y", it), RecorridoPax.consultaLarga("y", it)) } +

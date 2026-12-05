@@ -3598,8 +3598,8 @@ precisó al hacerlo:
 - **Sin lector** (un gestor sin Bluebird), la hoja queda como la del paso 1: ni botón ni aviso.
 - **Si Android cierra la app**, la vuelta se pierde y la hoja vuelve a ofrecer «Revisar los N que faltan»: es lo mismo que
   «Seguir», porque lo revisado ya quedó guardado.
-- **Las esperas del celular** (30 s entre clientes, 2 min sin respuesta) cuentan con el reloj que se para cuando el
-  celular duerme: dormido no recibe nada y no es culpa del Bluebird.
+- **Las esperas del celular** (30 s entre clientes, 3 s desde la v545; 2 min sin respuesta) cuentan con el reloj que se
+  para cuando el celular duerme: dormido no recibe nada y no es culpa del Bluebird.
 - **«Mandar a la PAX» y «Pegar en la PAX» dicen «ocupado»** durante toda la vuelta (hasta 60 s después del último pedido),
   no solo mientras abre a un cliente: entre cliente y cliente la PAX tiene que seguir en «Búsqueda de clientes».
 - **Un toque que no está en la lista** se dice por el id de la vista, nunca por su texto (puede traer un nombre o una
@@ -3619,6 +3619,25 @@ precisó al hacerlo:
   `CajaPax`, también para «Mandar a la PAX»). Si aun así sale el aviso, la revisión se detiene y dice qué pasó
   (`RecorridoPax.CU_INVALIDO`); su «ACEPTAR» no está en la lista.
 - `BUILD_LECTOR` y `RecorridoPax.DESDE_VERSION` pasan a v544: con un Bluebird en la v543, la hoja pide el APK nuevo.
+
+**La v545 va más rápido y reintenta el aviso de abonos** (Angel, 4-dic: «Que sea mucho menos tiempo en la búsqueda entre
+cliente y cliente y si aparece el anuncio o texto de no se puede recibir abonos, que reintente unas 4 veces»;
+`CAMBIOS-v545.md`):
+- **El siguiente cliente sale en cuanto contesta el anterior** (`RevisionCampanas.MIN_POR_CLIENTE_MS`: de 30 s a 3 s, que
+  solo cuentan si el Bluebird acaba antes). En la grabación de la v543 el Bluebird acabó a los de 0 planes en unos 13 s y
+  se quedaba el resto del medio minuto en «Búsqueda de clientes». Cambia lo que Angel aceptó al aprobar (una consulta cada
+  30 s): ahora van seguidas, al paso del Bluebird.
+- **El aviso «Por el momento no puedes recibir abonos» se reintenta ahí mismo**, como lo hacía Angel: «ACEPTAR», 1 s en
+  «Búsqueda de clientes» y otra vez su resultado (`RecorridoPax.Paso.OTRA_VEZ`), hasta 4 veces
+  (`RecorridoPax.REINTENTOS_BLOQUEO`; 0 = la v544). Si abre, sigue hasta la oferta; si sale «no pertenece a tu
+  portafolio», es eso; si no, «La PAX no deja recibirle abonos por el momento: lo intenté 5 veces.». Ya no se manda otra
+  vez al final de la vuelta (`RevisionCampanas.BLOQUEADOS_AL_FINAL`: true = la v543). La lista de lo que se toca no cambia:
+  el «ACEPTAR» del aviso y el resultado con su C.U. ya estaban.
+- **La pantalla del Bluebird no se apaga con un cliente a medias:** la ventana que la deja prendida se quitaba 60 s
+  después del pedido, y con 5 intentos y luego sus planes un cliente se acerca al minuto (cada aviso salió de 2.9 a 5.1 s
+  después del toque).
+- `BUILD_LECTOR` y `RecorridoPax.DESDE_VERSION` pasan a v545: un Bluebird en la v544 no reintenta, y el celular ya no los
+  deja para el final; la hoja pide el APK nuevo.
 
 **El criterio.** La campaña es **buena** si el «Inicial» de su regularización (lo que paga con ella, Angel 4-dic) queda
 **abajo de su pago requerido**: con menos de lo que pagaría para ponerse al corriente, se pone al corriente.
@@ -3702,9 +3721,11 @@ de otra cantidad» con 0 y con 2 disponibles, con los textos de la grabación y 
   `no_portafolio` y `no_encontrado` cuentan como revisados hoy; los demás, no. Los que no tienen número de cliente no
   entran a la vuelta y van ahí con «Sin número de cliente».
 - Los `bloqueado` se intentan otra vez al final de la vuelta (Angel los volvía a intentar; uno abrió a la tercera). Si
-  sigue: «La PAX no deja cobrarle hoy».
+  sigue: «La PAX no deja cobrarle hoy». **v545:** el Bluebird los reintenta ahí mismo, hasta 4 veces, y ya no se mandan
+  al final; «La PAX no deja cobrarle hoy» queda para el que ya salió bloqueado en otra vuelta de ese día.
 - Un cliente cada 30 s como mínimo (`MIN_POR_CLIENTE_MS`), aunque el Bluebird acabe antes: más cerca del paso de una
   persona (Angel va a uno cada 1.5–2 min). Se calculan unos 20 s de toques por cliente: 30 clientes en unos 15 min.
+  **v545:** el siguiente sale en cuanto contesta el anterior (3 s como mínimo de un pedido al otro).
 - Sin respuesta en 2 min, se detiene: «El Bluebird no contestó en 2 min con <nombre> (lo último que supe de él: 9:12)».
 - **Mientras revisa, la ficha no empieza otra lectura:** «Mandar a la PAX» y «Leer de la PAX» dicen «El Bluebird está
   revisando campañas (7 de 18): detén la revisión en la hoja «Campañas»». Si no, la sesión de otro cliente se llevaría lo
@@ -3718,7 +3739,8 @@ grabadora; el recorrido los pide también con ella apagada) y, además, por su t
    Ninguno, o más de uno: `no_encontrado`, sin tocar. Así se sabe de quién es lo que sigue, y el nombre de la oferta no
    hace falta (en la grabación, las 16 ofertas con nombre eran del cliente tocado y 8 venían sin nombre).
 2. **«Consultando información»** (unos 3 s): espera. En vez del cobro puede salir:
-   - el aviso de bloqueo, o «No se encontro información…»: toca «ACEPTAR» → `bloqueado` o `no_encontrado`;
+   - el aviso de bloqueo, o «No se encontro información…»: toca «ACEPTAR» → `bloqueado` o `no_encontrado` (v545: tras
+     el «ACEPTAR» del bloqueo, 1 s en «Búsqueda de clientes» y otra vez su resultado, hasta 4 veces);
    - «no pertenece a tu portafolio»: toca «Cancelar» (nunca «Reintentar») → `no_portafolio`. En la grabación no salió
      aquí: salió al tocar «Planes de pago 0 disponibles», que el recorrido no toca (paso 5). Se reconoce en cualquier
      paso;
@@ -3761,9 +3783,9 @@ ciegas.
 
 **La pantalla del Bluebird, prendida** mientras revisa: una ventana de accesibilidad de 1 px que no se puede tocar, con
 `FLAG_KEEP_SCREEN_ON` (`TYPE_ACCESSIBILITY_OVERLAY`: sin permiso nuevo). Se quita al terminar, al detenerse o 60 s
-después del último pedido. Los toques de la accesibilidad no pasan por la pantalla táctil, y puede que la PAX no los
-cuente como actividad: si por eso pide la contraseña a media vuelta, se verá en la primera prueba y se detiene como
-arriba.
+después del último pedido (v545: nunca con un cliente a medias). Los toques de la accesibilidad no pasan por la pantalla
+táctil, y puede que la PAX no los cuente como actividad: si por eso pide la contraseña a media vuelta, se verá en la
+primera prueba y se detiene como arriba.
 
 **Solo con un lector que lo sabe hacer:** `BUILD_LECTOR` pasa a v543 (`RecorridoPax.DESDE_VERSION`). Con uno de antes, la
 hoja lo dice en lugar del botón: «Para que el Bluebird las revise solo, instálale el APK nuevo (tiene la v542)».
@@ -3790,7 +3812,8 @@ Angel desde la ficha), abrir la segunda página de la oferta ni decidir por él:
 
 **Lo que acepta Angel al aprobarla:**
 - Cada cliente abierto es una consulta a los servidores del banco («Consultando información», «Calculando la oferta»),
-  una cada 30 s. El 4-dic, unas 20 consultas de oferta no movieron los contadores del tablero (solo las visitas), pero el
+  una cada 30 s (v545: seguidas, al paso del Bluebird, como lo pidió Angel; con el aviso de abonos, hasta 5 veces el
+  mismo cliente). El 4-dic, unas 20 consultas de oferta no movieron los contadores del tablero (solo las visitas), pero el
   banco puede ver esas consultas.
 - La PAX es la herramienta de su empleador: si sus reglas no permiten automatizarla, eso lo decide él.
 - Una actualización de la app del banco puede cambiar sus ids o sus textos: la revisión se detiene y lo dice hasta que se

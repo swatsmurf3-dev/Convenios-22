@@ -34,7 +34,8 @@ import mx.controla.convau.RecorridoPax.Hacer
  * LA PANTALLA, PRENDIDA: mientras revisa, una ventana de accesibilidad de 1 px que
  * no se puede tocar, con FLAG_KEEP_SCREEN_ON (TYPE_ACCESSIBILITY_OVERLAY, sin permiso
  * nuevo). Se quita al detenerse, cuando el celular quita el pedido (terminó la vuelta
- * o «Detener») o VENTANA_MS después del último pedido.
+ * o «Detener») o VENTANA_MS después del último pedido; v545: nunca con un cliente a
+ * medias (con el aviso «no puedes recibir abonos» lleva hasta 5 intentos).
  *
  * «Detener» en el celular quita `revisar`: ya no toca nada y deja la PAX donde está,
  * sin contestar. Todo corre en el hilo principal. Nunca lanza.
@@ -48,7 +49,15 @@ class RecorridoBluebird(
 ) {
     private val manos = Handler(Looper.getMainLooper())
     private val tick = Runnable { paso() }
-    private val quitarVentana = Runnable { soltarVentana() }
+    /**
+     * VENTANA_MS después del último pedido. v545: con un cliente a medias (hasta 5 intentos por el aviso «no puedes
+     * recibir abonos» y luego sus planes: cerca del minuto), la pantalla sigue prendida otro tanto.
+     */
+    private val quitarVentana: Runnable = object : Runnable {
+        override fun run() {
+            if (pedido != null) manos.postDelayed(this, VENTANA_MS) else soltarVentana()
+        }
+    }
 
     private var pedido: RecorridoPax.Pedido? = null
     private var estado: RecorridoPax.Estado? = null
@@ -294,7 +303,10 @@ class RecorridoBluebird(
     }
 
     private companion object {
-        /** La pantalla se queda prendida hasta tanto después del último pedido (el siguiente llega a los 30 s). */
+        /**
+         * La pantalla se queda prendida hasta tanto después del último pedido (v545: el siguiente llega en cuanto
+         * contesta; la v543 lo mandaba a los 30 s). Con un cliente a medias, otro tanto (quitarVentana).
+         */
         const val VENTANA_MS = 60_000L
 
         /** Los nodos que se aplanan de una pantalla, como mucho (la del banco trae unos cientos). */
