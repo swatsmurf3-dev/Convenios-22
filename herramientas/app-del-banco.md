@@ -645,7 +645,8 @@ De los clientes que se abrieron en el cobro:
   - Con menos, `#tvMontoPago` dice «La cantidad debe ser igual o mayor a $…».
   - Una vez Angel tecleó el pago semanal del cliente, abajo de ese mínimo, y tuvo que subirlo.
 - **«Regularizacion Especial»:**
-  - «Inicial» más «Promoción» fue el sugerido en 38 de 52 ofertas;
+  - «Inicial» más «Promoción» fue el sugerido en 38 de 52 ofertas, y nunca quedó abajo de él en
+    las de un solo pago: lo que cubre la campaña llega por lo menos a su sugerido;
   - «Inicial» quedó abajo del requerido en 30 de 52 y arriba en 22.
 - **«Liquidacion Especial»:** «Inicial» fue de 49% a 96% de su «Pago para liquidar» (9 ofertas).
   «Promoción» no es esa diferencia.
