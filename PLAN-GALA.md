@@ -3677,6 +3677,21 @@ de todos y no solo de una zona»; `Gala.CAMPANAS_TODOS`, `CAMBIOS-v547.md`):
   detenerse.
 - Solo cambia el celular: el Bluebird sigue con el lector v546 (`BUILD_LECTOR` no sube).
 
+**La v548 ordena por el % abajo de su sugerido** (Angel, 5-dic: «me gustaría que se ordenaran o el criterio sea que el
+entre mayor % debajo del sugerido es mejor»; `CampanasZona.POR_PORCENTAJE`, `CAMBIOS-v548.md`):
+- **En «Abajo de su requerido» y en «Con campaña», primero el de mayor % abajo de su sugerido**, aunque otro baje más
+  pesos. Su línea dice ese %: «57 % abajo de su sugerido» (en lugar de «$350 abajo de su requerido» y de «Ahorra $1,150
+  de su sugerido»).
+- **El %, contra su sugerido** (lo que ahorra / su sugerido, como siempre: nunca contra el requerido), con el entero de
+  abajo: 57.5 % es «57 %», nunca más de lo que baja. Si baja algo, nunca «0 %»; nunca «100 %», siempre paga algo. Para
+  ordenar se usa sin redondear.
+- **Los grupos se quedan como estaban:** abajo de su requerido, el cliente paga menos de lo que pagaría para ponerse al
+  corriente, y eso sigue arriba. Uno de «Con campaña» paga al menos su requerido, así que su % no pasa de lo que su
+  sugerido le gana a su requerido: para llegar a 50 %, su sugerido tendría que ser el doble de su requerido.
+- **Sin su sugerido de hoy, o si la campaña no baja de él,** la línea de antes y al final de su grupo, en el orden de la
+  lista.
+- El resumen sigue contando los de abajo de su requerido. Solo cambia el celular.
+
 **El criterio.** La campaña es **buena** si el «Inicial» de su regularización (lo que paga con ella, Angel 4-dic) queda
 **abajo de su pago requerido**: con menos de lo que pagaría para ponerse al corriente, se pone al corriente.
 - Cuenta el plan «Regularizacion …» («Especial» o «Legendaria») de un solo pago: la primera página de la oferta, con
@@ -3703,10 +3718,11 @@ Todavía sin tocar nada en la PAX: la lista se llena con lo que el Bluebird ya l
 - **Abre una hoja** (`CampanasGala`, con `yaEstaAbierta()` como las demás): «Campañas · Centro», «12 de 30 revisados hoy ·
   4 abajo de su requerido» y los clientes de la zona que deben (sin liquidados ni repetidos), en grupos:
   1. **ABAJO DE SU REQUERIDO**, de la diferencia más grande a la más chica: el nombre; a la derecha, el «Inicial» (lo que
-     pagaría); debajo, «$350 abajo de su requerido».
+     pagaría); debajo, «$350 abajo de su requerido». (v548: del mayor % abajo de su sugerido al menor, con «57 % abajo de
+     su sugerido» debajo.)
   2. **CON CAMPAÑA**, de lo que ahorra más a lo que ahorra menos: el nombre; a la derecha, el «Inicial»; debajo, «Ahorra
      $1,100 de su sugerido» o, si no se puede saber, «Arriba de su requerido» («Solo liquidación» si no hay
-     regularización).
+     regularización). (v548: igual que el primero, por el %.)
   3. **SIN CAMPAÑA**: «El banco no tiene planes para él».
   4. **NO SE PUDO REVISAR** (llega con el paso 2): el motivo.
   5. **SIN REVISAR HOY**: «Falta abrir sus planes en la PAX».

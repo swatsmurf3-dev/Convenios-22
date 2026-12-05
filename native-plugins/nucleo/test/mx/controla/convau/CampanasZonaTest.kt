@@ -52,18 +52,28 @@ class CampanasZonaTest {
 
     @Test fun elCriterio() {
         val c = cli("1", "ANA LOPEZ")
-        // Abajo de su requerido: lo que paga con la campaña y cuánto menos que su requerido.
+        // Abajo de su requerido: lo que paga con la campaña y (v548) cuánto baja de su sugerido: 1,150 de 2,000,
+        // 57.5 %, que es «57 %» (nunca más de lo que baja).
         val abajo = CampanasZona.fila(c, crudo(planes = listOf(plan(regEsp, 850L), plan(liqEsp, 5000L))), hoy)
         assertEquals(CampanasZona.Grupo.ABAJO, abajo.grupo)
         assertEquals("$850", abajo.monto)
-        assertEquals("$350 abajo de su requerido", abajo.detalle)
-        assertEquals(350L, abajo.orden)
-        assertEquals("ANA LOPEZ. Campaña de $850. $350 abajo de su requerido.", abajo.leer)
-        // Igual al requerido: con campaña, no buena; lo que ahorra, contra su sugerido.
+        assertEquals("57 % abajo de su sugerido", abajo.detalle)
+        assertEquals(575_000L, abajo.orden)
+        assertEquals("ANA LOPEZ. Campaña de $850. 57 % abajo de su sugerido.", abajo.leer)
+        // Igual al requerido: con campaña, no buena; lo que baja, contra su sugerido (800 de 2,000).
         val igual = CampanasZona.fila(c, crudo(planes = listOf(plan(regEsp, 1200L))), hoy)
         assertEquals(CampanasZona.Grupo.CON, igual.grupo)
-        assertEquals("Ahorra $800 de su sugerido", igual.detalle)
-        assertEquals(800L, igual.orden)
+        assertEquals("40 % abajo de su sugerido", igual.detalle)
+        assertEquals(400_000L, igual.orden)
+        // Abajo de su requerido sin su sugerido de hoy: la línea de antes, al final de su grupo.
+        val sinSugerido = CampanasZona.fila(c, crudo(sugerido = null, planes = listOf(plan(regEsp, 850L))), hoy)
+        assertEquals(CampanasZona.Grupo.ABAJO, sinSugerido.grupo)
+        assertEquals("$350 abajo de su requerido", sinSugerido.detalle)
+        assertNull(sinSugerido.orden)
+        // Baja muy poco (5 de 2,000): «1 %», nunca «0 %».
+        val poquito = CampanasZona.fila(c, crudo(planes = listOf(plan(regEsp, 1995L))), hoy)
+        assertEquals("1 % abajo de su sugerido", poquito.detalle)
+        assertEquals(2_500L, poquito.orden)
         // Arriba del requerido y sin ahorro contra el sugerido.
         val arriba = CampanasZona.fila(c, crudo(sugerido = 1250L, planes = listOf(plan(regEsp, 1300L))), hoy)
         assertEquals(CampanasZona.Grupo.CON, arriba.grupo)
@@ -72,8 +82,57 @@ class CampanasZonaTest {
         // «Legendaria» también es regularización.
         assertEquals(CampanasZona.Grupo.ABAJO,
             CampanasZona.fila(c, crudo(planes = listOf(plan("Regularizacion Legendaria", 700L))), hoy).grupo)
-        // Las campañas se comparan con el requerido; el ahorro nunca se cuenta contra él.
-        assertFalse(abajo.detalle.contains("Ahorra"))
+        // El grupo sale del requerido; lo que baja, siempre contra su sugerido, nunca contra el requerido.
+        assertTrue(abajo.detalle.endsWith(CampanasZona.ABAJO_DEL_SUGERIDO))
+        assertFalse(abajo.detalle.contains("requerido"))
+    }
+
+    /**
+     * v548 · Angel (5-dic): «entre mayor % debajo del sugerido es mejor». En los dos grupos de campaña, primero el de
+     * mayor % abajo de su sugerido, aunque otro baje más pesos; lo que no se puede medir, al final, en el orden de la zona.
+     */
+    @Test fun elPorcentajeManda() {
+        val clientes = listOf(
+            cli("1", "ANA LOPEZ"),
+            cli("2", "BERTA RUIZ"),
+            cli("3", "CARLOS DIAZ"),
+            cli("4", "DORA GIL"),
+            cli("5", "ELSA MORA"),
+            cli("6", "FIDEL ROJAS"),
+        )
+        val crudos = mapOf(
+            // Abajo de su requerido: 1,000 abajo de él, pero solo 37.5 % de su sugerido (1,200 de 3,200).
+            "1" to crudo(requerido = 3000L, sugerido = 3200L, planes = listOf(plan(regEsp, 2000L))),
+            // Abajo de su requerido: solo 200 abajo de él, pero 50 % de su sugerido (1,000 de 2,000).
+            "2" to crudo(planes = listOf(plan(regEsp, 1000L))),
+            // Abajo de su requerido y sin su sugerido de hoy: no se puede medir.
+            "3" to crudo(sugerido = null, planes = listOf(plan(regEsp, 600L))),
+            // Con campaña: ahorra 1,200 de 6,000 (20 %).
+            "4" to crudo(requerido = 4000L, sugerido = 6000L, planes = listOf(plan(regEsp, 4800L))),
+            // Con campaña: ahorra 500 de 2,000 (25 %).
+            "5" to crudo(planes = listOf(plan(regEsp, 1500L))),
+            // Con campaña: solo liquidación.
+            "6" to crudo(planes = listOf(plan(liqEsp, 9000L))),
+        )
+        val h = CampanasZona.hoja("centro", "Centro", clientes, { crudos[it] }, ahora, utc)
+        fun filas(g: CampanasZona.Grupo) = h.secciones.first { it.grupo == g }.filas
+        assertEquals(listOf("2", "1", "3"), filas(CampanasZona.Grupo.ABAJO).map { it.clienteId })
+        assertEquals(listOf("50 % abajo de su sugerido", "37 % abajo de su sugerido", "$600 abajo de su requerido"),
+            filas(CampanasZona.Grupo.ABAJO).map { it.detalle })
+        assertEquals(listOf("5", "4", "6"), filas(CampanasZona.Grupo.CON).map { it.clienteId })
+        assertEquals(listOf("25 % abajo de su sugerido", "20 % abajo de su sugerido", CampanasZona.TEXTO_SOLO_LIQUIDACION),
+            filas(CampanasZona.Grupo.CON).map { it.detalle })
+        // El resumen sigue contando los de abajo de su requerido.
+        assertEquals("6 de 6 revisados hoy · 3 abajo de su requerido", h.resumen)
+
+        // Las cuentas: sin sugerido o sin bajar de él, null; el % nunca llega a 100 ni baja de 1.
+        assertNull(CampanasZona.abajoDelSugerido(850L, null))
+        assertNull(CampanasZona.abajoDelSugerido(2000L, 2000L))
+        assertNull(CampanasZona.abajoDelSugerido(2100L, 2000L))
+        assertEquals(999_500L, CampanasZona.abajoDelSugerido(1L, 2000L))
+        assertEquals("99 %", CampanasZona.porcentaje(999_500L))
+        assertEquals("1 %", CampanasZona.porcentaje(1L))
+        assertEquals("57 %", CampanasZona.porcentaje(579_999L))
     }
 
     @Test fun laLiquidacionYLasSemanasNoCuentan() {
@@ -143,10 +202,10 @@ class CampanasZonaTest {
             cli("8", "GABY NUÑEZ", estado = "activo"),
         )
         val crudos = mapOf(
-            "1" to crudo(planes = listOf(plan(regEsp, 1100L))), // abajo por 100
-            "2" to crudo(planes = listOf(plan(regEsp, 700L))), // abajo por 500
-            "3" to crudo(planes = listOf(plan(regEsp, 1500L))), // ahorra 500
-            "4" to crudo(planes = listOf(plan(regEsp, 1300L)), sugerido = 3000L), // ahorra 1,700
+            "1" to crudo(planes = listOf(plan(regEsp, 1100L))), // abajo por 100 · 45 % de su sugerido
+            "2" to crudo(planes = listOf(plan(regEsp, 700L))), // abajo por 500 · 65 % de su sugerido
+            "3" to crudo(planes = listOf(plan(regEsp, 1500L))), // ahorra 500 · 25 % de su sugerido
+            "4" to crudo(planes = listOf(plan(regEsp, 1300L)), sugerido = 3000L), // ahorra 1,700 · 56 % de su sugerido
             "6" to crudo(sin = true),
             "7" to crudo(planes = listOf(plan(liqEsp, 9000L))), // solo liquidación
         )
@@ -159,9 +218,9 @@ class CampanasZonaTest {
         assertEquals(listOf(CampanasZona.Grupo.ABAJO, CampanasZona.Grupo.CON, CampanasZona.Grupo.SIN, CampanasZona.Grupo.FALTA),
             h.secciones.map { it.grupo })
         fun ids(g: CampanasZona.Grupo) = h.secciones.first { it.grupo == g }.filas.map { it.clienteId }
-        // De la diferencia más grande a la más chica.
+        // v548 · Del mayor % abajo de su sugerido al menor (elPorcentajeManda: aunque otro baje más pesos).
         assertEquals(listOf("2", "1"), ids(CampanasZona.Grupo.ABAJO))
-        // Lo que ahorra, de más a menos; lo que no se puede saber, al final.
+        // Igual en «Con campaña»; lo que no se puede saber, al final.
         assertEquals(listOf("4", "3", "7"), ids(CampanasZona.Grupo.CON))
         assertEquals(listOf("6"), ids(CampanasZona.Grupo.SIN))
         assertEquals(listOf("8"), ids(CampanasZona.Grupo.FALTA))
@@ -221,7 +280,7 @@ class CampanasZonaTest {
         // «Campaña especial»: su línea lo dice; el monto, el grupo y TalkBack siguen con la campaña.
         assertEquals(CampanasZona.TEXTO_ESP, fila("1").detalle)
         assertEquals("$850", fila("1").monto)
-        assertEquals("ANA LOPEZ. Campaña de $850. $350 abajo de su requerido. " + CampanasZona.TEXTO_ESP + ".", fila("1").leer)
+        assertEquals("ANA LOPEZ. Campaña de $850. 57 % abajo de su sugerido. " + CampanasZona.TEXTO_ESP + ".", fila("1").leer)
         // No se pudo revisar, en el orden de la zona y con su motivo.
         assertEquals(listOf("2", "3", "4", "6", "7"), h.secciones.first { it.grupo == CampanasZona.Grupo.NO_SE_PUDO }.filas.map { it.clienteId })
         assertEquals("Ya tiene un plan de pago", fila("2").detalle)
@@ -325,7 +384,8 @@ class CampanasZonaTest {
         for (t in listOf(CampanasZona.BOTON, CampanasZona.BOTON_LEER, CampanasZona.TEXTO_SIN, CampanasZona.TEXTO_FALTA,
             CampanasZona.TEXTO_ARRIBA, CampanasZona.TEXTO_SIN_REQUERIDO, CampanasZona.TEXTO_SOLO_LIQUIDACION, CampanasZona.TEXTO_EN_SEMANAS,
             CampanasZona.TEXTO_SIN_REGULARIZACION, CampanasZona.AYUDA, CampanasZona.VACIO, CampanasZona.TEXTO_ESP,
-            CampanasZona.TITULO_TODOS, CampanasZona.BOTON_LEER_TODOS, CampanasZona.VACIO_TODOS) + CampanasZona.Grupo.values().map { it.rotulo }) {
+            CampanasZona.TITULO_TODOS, CampanasZona.BOTON_LEER_TODOS, CampanasZona.VACIO_TODOS, CampanasZona.ABAJO_DEL_SUGERIDO) +
+            CampanasZona.Grupo.values().map { it.rotulo }) {
             assertTrue(t.isNotBlank())
         }
     }
