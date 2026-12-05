@@ -253,6 +253,58 @@ class CampanasZonaTest {
         for (s in h.secciones) for (f in s.filas) assertTrue(f.detalle.isNotBlank() && f.leer.isNotBlank())
     }
 
+    /**
+     * v547 · La hoja de todos los clientes (CampanasZona.TODOS): los que deben de todas las zonas, una vez cada uno,
+     * con el mismo criterio; la vuelta, vencidos primero y de la A a la Z sin importar la zona, y lo que la PAX no
+     * dejaba abrir al final. Lo que contestó el Bluebird es por cliente: vale igual que en la hoja de su zona.
+     */
+    @Test fun todosLosClientes() {
+        fun c(id: String, nombre: String, zona: String, estado: String = "vencido", eco: Boolean = false) =
+            ClientesGala.Cli(id, nombre, "#01-01-08624-00" + id.padStart(5, '0'), "8341234567",
+                if (zona.isEmpty()) CarteraContrato.SIN_ZONA else zona.lowercase(), zona, estado, eco)
+        val clientes = listOf(
+            c("1", "ZOILA PEREZ", "Centro", "activo"),
+            c("2", "BERTA RUIZ", "Jaumave"),
+            c("3", "CARLOS DIAZ", "Centro"),
+            c("4", "ANA LOPEZ", ""),
+            c("5", "ELSA MORA", "Jaumave", "liquidado"),
+            // El «eco» de un No contactable en su zona original no se repite.
+            c("3", "CARLOS DIAZ", "Jaumave", eco = true),
+            c("6", "DORA GIL", "Jaumave", "activo"),
+            c("7", "FIDEL ROJAS", "Centro", "activo"),
+        )
+        val crudos = mapOf("2" to crudo(planes = listOf(plan(regEsp, 850L))))
+        val resultados = mapOf(
+            "6" to RevisionCampanas.Resultado(RecorridoPax.Fin.BLOQUEADO.clave, false, RecorridoPax.textoBloqueado(5), 1L),
+            "7" to RevisionCampanas.Resultado(RecorridoPax.Fin.CON_PLAN.clave, false, RecorridoPax.textoFin(RecorridoPax.Fin.CON_PLAN, false), 1L),
+        )
+        val h = CampanasZona.hoja(CampanasZona.TODOS, CampanasZona.TITULO_TODOS, clientes, { crudos[it] }, ahora, utc, resultados, conRevision = true)
+        assertEquals("Campañas · Todos los clientes", h.titulo)
+        // Seis que deben, de tres zonas (con «Sin zona»), sin el liquidado ni el eco: revisados, la campaña y el que ya tiene plan.
+        assertEquals("2 de 6 revisados hoy · 1 abajo de su requerido", h.resumen)
+        assertEquals(listOf(CampanasZona.Grupo.ABAJO, CampanasZona.Grupo.NO_SE_PUDO, CampanasZona.Grupo.FALTA), h.secciones.map { it.grupo })
+        assertEquals(listOf("2"), h.secciones[0].filas.map { it.clienteId })
+        assertEquals("$850", h.secciones[0].filas[0].monto)
+        // Vencidos primero y de la A a la Z, ya sin zonas.
+        assertEquals(listOf("4", "3", "1"), h.secciones[2].filas.map { it.clienteId })
+        // La vuelta: los que faltan, en ese orden; el que la PAX no dejaba abrir, al final; el que ya tiene plan, no.
+        assertEquals(listOf("4", "3", "1", "6"), h.porRevisar.map { it.clienteId })
+        assertEquals(RevisionCampanas.AYUDA, h.ayuda)
+        // Lo mismo, visto desde la hoja de su zona: el mismo renglón.
+        val centro = CampanasZona.hoja("centro", "Centro", clientes.filter { it.zonaKey == "centro" }, { crudos[it] }, ahora, utc,
+            resultados, conRevision = true)
+        fun fila(hh: CampanasZona.Hoja, id: String) = hh.secciones.flatMap { it.filas }.first { it.clienteId == id }
+        assertEquals(fila(centro, "7"), fila(h, "7"))
+        assertEquals(listOf("3", "1"), centro.porRevisar.map { it.clienteId })
+        // Nadie que deba. El título de todos lo pone la hoja, llegue el que llegue (no «Sin zona»).
+        val vacia = CampanasZona.hoja(CampanasZona.TODOS, "", listOf(c("5", "ELSA MORA", "Jaumave", "liquidado")),
+            { null }, ahora, utc)
+        assertEquals(CampanasZona.VACIO_TODOS, vacia.vacio)
+        assertEquals("Campañas · Todos los clientes", vacia.titulo)
+        // La clave de todos no es la de ninguna zona, ni la de «Sin zona».
+        assertFalse(CampanasZona.TODOS == CarteraContrato.SIN_ZONA)
+    }
+
     @Test fun losTextos() {
         assertEquals("0 de 3 revisados hoy", CampanasZona.resumen(0, 3, 0))
         assertEquals("1 de 1 revisado hoy · ninguno abajo de su requerido", CampanasZona.resumen(1, 1, 0))
@@ -272,7 +324,8 @@ class CampanasZonaTest {
             CampanasZona.hoja(CarteraContrato.SIN_ZONA, "", emptyList(), { null }, ahora, utc).titulo)
         for (t in listOf(CampanasZona.BOTON, CampanasZona.BOTON_LEER, CampanasZona.TEXTO_SIN, CampanasZona.TEXTO_FALTA,
             CampanasZona.TEXTO_ARRIBA, CampanasZona.TEXTO_SIN_REQUERIDO, CampanasZona.TEXTO_SOLO_LIQUIDACION, CampanasZona.TEXTO_EN_SEMANAS,
-            CampanasZona.TEXTO_SIN_REGULARIZACION, CampanasZona.AYUDA, CampanasZona.VACIO, CampanasZona.TEXTO_ESP) + CampanasZona.Grupo.values().map { it.rotulo }) {
+            CampanasZona.TEXTO_SIN_REGULARIZACION, CampanasZona.AYUDA, CampanasZona.VACIO, CampanasZona.TEXTO_ESP,
+            CampanasZona.TITULO_TODOS, CampanasZona.BOTON_LEER_TODOS, CampanasZona.VACIO_TODOS) + CampanasZona.Grupo.values().map { it.rotulo }) {
             assertTrue(t.isNotBlank())
         }
     }

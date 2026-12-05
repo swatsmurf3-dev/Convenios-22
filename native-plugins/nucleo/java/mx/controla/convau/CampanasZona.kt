@@ -36,6 +36,12 @@ import java.util.TimeZone
  * también. Lo guardado en el cliente manda. Si salió «Campaña especial», su línea lo
  * dice. La hoja trae, además, a quiénes manda la vuelta (porRevisar).
  *
+ * v547 · TODOS LOS CLIENTES (Angel, 4-dic: «que las campañas también pueda checarlas en general de
+ * todos y no solo de una zona»; Gala.CAMPANAS_TODOS): la misma hoja con la clave TODOS y los clientes
+ * de toda la cartera. Mismo criterio, mismos grupos y el mismo orden para la vuelta (vencidos primero y
+ * de la A a la Z, ya sin importar la zona; los que la PAX no dejaba abrir, al final). Lo revisado cuenta
+ * igual en la hoja de su zona y en la de todos: se guarda en el cliente y en GalaEstado, por cliente.
+ *
  * Kotlin PURO (CLAUDE.md §1). Lo prueba CampanasZonaTest. Ningún texto sale
  * vacío (CLAUDE.md §8): lo que no va, en null.
  */
@@ -43,6 +49,15 @@ object CampanasZona {
 
     const val BOTON = "Campañas"
     const val BOTON_LEER = "Campañas de la zona: lo que leyó el Bluebird hoy"
+
+    /**
+     * v547 · La clave de la hoja y de la vuelta de todos los clientes. Ninguna zona se llama así: la clave de
+     * una zona es su nombre, y la de «Sin zona», CarteraContrato.SIN_ZONA.
+     */
+    const val TODOS = "__todos__"
+    const val TITULO_TODOS = "Todos los clientes"
+    const val BOTON_LEER_TODOS = "Campañas de todos los clientes: lo que leyó el Bluebird hoy"
+    const val VACIO_TODOS = "No hay clientes que deban."
 
     const val TEXTO_SIN = "El banco no tiene planes para él"
     const val TEXTO_FALTA = "Falta abrir sus planes en la PAX"
@@ -212,7 +227,7 @@ object CampanasZona {
 
     /**
      * Los de la zona que deben (sin liquidados ni sus «eco»), en el orden de la lista de la zona:
-     * vencidos primero y de la A a la Z.
+     * vencidos primero y de la A a la Z. v547: con los de toda la cartera, igual, sin importar la zona.
      */
     fun deLaZona(clientes: List<ClientesGala.Cli>): List<ClientesGala.Cli> {
         val vistos = HashSet<String>()
@@ -256,7 +271,7 @@ object CampanasZona {
         val revisados = filas.count { it.revisado }
         val abajo = filas.count { it.grupo == Grupo.ABAJO }
         return Hoja(
-            titulo = BOTON + " · " + ClientesGala.zonaVisible(zonaKey, zonaTitulo),
+            titulo = BOTON + " · " + (if (zonaKey == TODOS) TITULO_TODOS else ClientesGala.zonaVisible(zonaKey, zonaTitulo)),
             resumen = resumen(revisados, total, abajo),
             ayuda = when {
                 filas.all { it.revisado } -> null
@@ -264,7 +279,7 @@ object CampanasZona {
                 else -> AYUDA
             },
             secciones = secciones,
-            vacio = if (total == 0) VACIO else null,
+            vacio = if (total == 0) (if (zonaKey == TODOS) VACIO_TODOS else VACIO) else null,
             porRevisar = porRevisar,
         )
     }

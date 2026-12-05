@@ -49,6 +49,10 @@ import java.util.TimeZone
  * «Revisando 7 de 18 · …» con «Detener», y los renglones se acomodan conforme llegan.
  * Detenida, su motivo con «Seguir». Con un lector de antes, lo dice en lugar del
  * botón; sin lector (otro gestor, sin Bluebird), la hoja queda como la del paso 1.
+ *
+ * v547 · TODOS LOS CLIENTES (Gala.CAMPANAS_TODOS): desde «Todos los clientes» la misma hoja llega
+ * con la clave CampanasZona.TODOS y los de toda la cartera; la vuelta lleva esa clave. Con cientos
+ * de renglones, la lista solo se rehace si la hoja cambió (hojaDibujada).
  */
 class CampanasGala : BottomSheetDialogFragment() {
 
@@ -97,6 +101,12 @@ class CampanasGala : BottomSheetDialogFragment() {
 
     /** v543 · Lo último que se pintó: a quiénes manda «Revisar» (los de ese momento). */
     private var ultimaHoja: CampanasZona.Hoja? = null
+
+    /**
+     * v547 · La hoja cuyos renglones están en la lista ahora. Si la nueva es igual, no se rehacen
+     * (con todos los clientes son cientos, y la cartera llega muchas veces durante la vuelta).
+     */
+    private var hojaDibujada: CampanasZona.Hoja? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -156,6 +166,7 @@ class CampanasGala : BottomSheetDialogFragment() {
 
     override fun onDestroyView() {
         raiz = null
+        hojaDibujada = null
         super.onDestroyView()
     }
 
@@ -187,10 +198,14 @@ class CampanasGala : BottomSheetDialogFragment() {
             val hoja = CampanasZona.hoja(zonaKey, zonaTitulo, cs, { crudos[it] }, System.currentTimeMillis(), TimeZone.getDefault(),
                 resultados, conRevision)
             ultimaHoja = hoja
-            dibujar(view, hoja)
+            if (hoja != hojaDibujada) {
+                dibujar(view, hoja)
+                hojaDibujada = hoja
+            }
             dibujarRevision(view, hoja, lector, conRevision)
         } catch (err: Throwable) {
             Traza.anota("CampanasGala.pintar", err)
+            hojaDibujada = null
             // CLAUDE.md §8: un silencio cuesta la tarde. Se dice qué pasó.
             view.findViewById<LinearLayout>(R.id.crcLista).removeAllViews()
             view.findViewById<TextView>(R.id.crcVacio).apply {
@@ -252,13 +267,15 @@ class CampanasGala : BottomSheetDialogFragment() {
         boton.background = GalaPiezas.vidrio(ctx, 24f, ContextCompat.getColor(ctx, R.color.gala_oro_velo_suave),
             ContextCompat.getColor(ctx, R.color.gala_oro_borde))
         val revisando = v != null && v.sigue
-        // Mientras revisa, la ayuda de antes de empezar sobra.
-        if (revisando) ayuda.visibility = View.GONE
+        // Mientras revisa, la ayuda de antes de empezar sobra. v547: se decide en cada pintada (la lista
+        // puede no rehacerse y la ayuda tiene que volver al detenerse).
+        ayuda.visibility = if (hoja.ayuda != null && !revisando) View.VISIBLE else View.GONE
         when {
             !Gala.REVISAR_CAMPANAS -> poner(null, false, null, null)
             v != null && v.sigue && v.zonaKey == zonaKey ->
                 poner(RevisionCampanas.revisando(v), false, RevisionCampanas.DETENER) { detenerRevision() }
-            v != null && v.sigue -> poner(RevisionCampanas.otraZona(v), false, RevisionCampanas.DETENER) { detenerRevision() }
+            v != null && v.sigue ->
+                poner(RevisionCampanas.otraZona(v, zonaKey == CampanasZona.TODOS), false, RevisionCampanas.DETENER) { detenerRevision() }
             // Sin lector (otro gestor, sin Bluebird): como la hoja del paso 1.
             lector == null -> poner(null, false, null, null)
             !conRevision -> poner(RevisionCampanas.lectorViejo(lector.build), true, null, null)

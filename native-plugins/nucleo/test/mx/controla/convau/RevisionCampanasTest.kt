@@ -212,6 +212,12 @@ class RevisionCampanasTest {
         val v = RevisionCampanas.empezar("centro", listOf(item(1, " ")))
         assertEquals("Revisando 1 de 1", RevisionCampanas.revisando(v))
         assertEquals("El Bluebird está revisando otra zona (1 de 1).", RevisionCampanas.otraZona(v))
+        // v547 · La vuelta de todos los clientes, vista desde una zona; y la de una zona, desde la hoja de todos.
+        val todos = RevisionCampanas.empezar(CampanasZona.TODOS, listOf(item(1, "ANA LOPEZ"), item(2, "BETO")))
+        assertEquals("El Bluebird está revisando a todos los clientes (1 de 2).", RevisionCampanas.otraZona(todos))
+        assertEquals("El Bluebird está revisando a todos los clientes (1 de 2).", RevisionCampanas.otraZona(todos, desdeTodos = true))
+        assertEquals("El Bluebird está revisando una zona (1 de 1).", RevisionCampanas.otraZona(v, desdeTodos = true))
+        assertEquals("Revisando 1 de 2 · ANA LOPEZ", RevisionCampanas.revisando(todos))
         assertEquals("No le pude mandar el cliente al Bluebird: sin sesión nativa.", RevisionCampanas.noSeMando("sin sesión nativa"))
         assertEquals("No le pude mandar el cliente al Bluebird: Firebase: Permission denied (-3).",
             RevisionCampanas.noSeMando(" Firebase: Permission denied (-3). "))

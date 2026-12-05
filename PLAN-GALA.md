@@ -3570,7 +3570,7 @@ cliente u otra ventana empieza otro chat, lo escrito seguido, el tope de los avi
 cuenta del día, la fila, ningún texto vacío y el encabezado; el del banco sale igual), de punta a punta con
 `registro-pax.py` y `compilar-local.py` completo con los dos paquetes en el `<queries>` del manifest.
 
-## 67. Revisar campañas de corrido · especificación aprobada (`Gala.LISTA_CAMPANAS`, `Gala.REVISAR_CAMPANAS`)
+## 67. Revisar campañas de corrido · especificación aprobada (`Gala.LISTA_CAMPANAS`, `Gala.REVISAR_CAMPANAS`, `Gala.CAMPANAS_TODOS`)
 
 Angel (4-dic): «voy checando de uno por uno si tienen campañas que sean beneficiosas y así puedo conseguir un abono y
 les mando mensaje». Lo hace a mano en la PAX: 7 toques y unos 12 s hasta la oferta, 4 o 5 «atrás» para volver, de 1.5 a
@@ -3655,6 +3655,27 @@ visitas a 77 clientes, 2–3 s entre uno y otro; `CAMBIOS-v546.md`):
 - La lista cerrada gana dos cosas: `#tvPagoSugerido` en «Pago Comprometido» y el «ACEPTAR» de esos tres avisos.
 - `BUILD_LECTOR` y `RecorridoPax.DESDE_VERSION` pasan a v546: un Bluebird en la v545 se detendría igual; la hoja pide el
   APK nuevo.
+
+**La v547 las revisa también de todos los clientes** (Angel, 4-dic: «que las campañas también pueda checarlas en general
+de todos y no solo de una zona»; `Gala.CAMPANAS_TODOS`, `CAMBIOS-v547.md`):
+- **«Campañas» también en «Todos los clientes»**, con las mismas condiciones que en una zona (sin buscar y con el lector del
+  Bluebird) y ya con la cartera completa: sin ella, la hoja diría que nadie debe. Nunca en «Por completar».
+- **La misma hoja, con los que deben de toda la cartera**: de cualquier zona, una vez cada uno (sin liquidados ni el eco
+  de un No contactable), con los mismos grupos, criterio y resumen. Título «Campañas · Todos los clientes»; sin nadie que
+  deba, «No hay clientes que deban.». La clave de la hoja y de su vuelta es `CampanasZona.TODOS`, que no es la de
+  ninguna zona ni la de «Sin zona».
+- **«Revisar los N que faltan»** manda a todos los que faltan, vencidos primero y de la A a la Z, ya sin zonas; los que la
+  PAX no dejaba abrir, al final, como en una zona. En la vuelta de la grabación del 4-dic, la mitad de los clientes tomó
+  menos de 24 s y abrió 89 en 54 min, con sus tres paradas: con 300 que falten, son de 2 a 3 horas. «Detener» y «Seguir»
+  funcionan igual, y lo revisado ese día ya no se vuelve a mandar.
+- **Lo que contestó el Bluebird es por cliente**: sale igual en la hoja de todos y en la de su zona.
+- **Una vuelta a la vez**, como antes. Mientras corre la de todos, la hoja de una zona dice «El Bluebird está revisando a
+  todos los clientes (7 de 287).» con «Detener»; mientras corre la de una zona, la de todos dice «El Bluebird está
+  revisando una zona (7 de 18).».
+- **La hoja no rehace sus renglones si nada cambió** (`CampanasGala.hojaDibujada`): con todos son cientos, y durante la
+  vuelta la cartera llega varias veces por cliente. La ayuda de arriba se decide en cada pintada, para que vuelva al
+  detenerse.
+- Solo cambia el celular: el Bluebird sigue con el lector v546 (`BUILD_LECTOR` no sube).
 
 **El criterio.** La campaña es **buena** si el «Inicial» de su regularización (lo que paga con ella, Angel 4-dic) queda
 **abajo de su pago requerido**: con menos de lo que pagaría para ponerse al corriente, se pone al corriente.
