@@ -10,9 +10,9 @@
 >   registradas como «Cliente no estuvo».
 >
 > Lo que se describe es lo que se vio en la grabación. Lo que confirmó Angel lleva su nombre y la
-> fecha; lo marcado «Por confirmar» es lo que se supone a partir de lo visto. Todavía no se ha
-> grabado un abono, un plan formalizado ni un compromiso de pago: se confirman o se corrigen con la
-> grabación de un día en que los haya. Hasta entonces no se programa nada sobre esto.
+> fecha; lo marcado «Por confirmar» es lo que se supone a partir de lo visto. El archivo de las 19:38
+> (todo el 4-dic) ya trae dos abonos y una campaña formalizada: van en «El día completo». Todavía no
+> se ha grabado cómo se crea un compromiso de pago. Hasta que se vea, no se programa nada sobre eso.
 
 Lo que se aprende de la app del banco con «Lo que grabó el Bluebird» (v538, `registroPax`). Aquí
 solo van pantallas, ids, textos fijos y cómo se comporta la app. **Ningún dato de clientes:** los
@@ -33,6 +33,9 @@ archivos de la grabación no van al repo (CLAUDE.md §10). Se abren con `herrami
 - El de las 14:20 (lectores v539, v542 desde las 11:57 y v543 desde las 14:08) trae todo el día:
   231 partes, 2342 pantallas, 3273 eventos y 384 formas. Al final, de 14:13 a 14:18, la primera
   vuelta de la revisión automática (abajo, en «Para qué serviría»).
+- El de las 19:38 trae todo el día, de 3:36 a 19:38: 428 partes, 5718 pantallas, 8178 eventos y
+  692 formas. Lectores v539, v542 desde las 11:57, v543 desde las 14:08, v544 desde las 17:42 y v545
+  desde las 18:38. Con los cobros, va aparte en «El día completo».
 
 ## Las pantallas que se vieron
 
@@ -619,17 +622,166 @@ Lo que ya se sabe que pesa en su diseño:
 Cada especificación se escribe aparte, cuando Angel la pida (CLAUDE.md §3). La de anotar visitas,
 además, después de ver un abono y un compromiso.
 
+## El día completo (archivo de las 19:38)
+
+Trae todo el 4-dic, de 3:36 a 19:38: 428 partes, 5718 pantallas, 8178 eventos y 692 formas de
+pantalla, con los lectores de la v539 a la v545 (arriba, en «De dónde sale»). En la tarde, la app del
+banco pasó de la versión 5088 a la 5090: el acceso ya decía «Versión 5090» a las 16:18.
+
+### El día en cifras
+
+Del tablero al final del día:
+- 39 visitas de cobranza. En 35 no había nadie («Cliente no estuvo»).
+- 3 en «Abonos» (uno, con campaña), 1 en «Planes de pago», 0 compromisos y 0 negativas.
+- «Efectivo por rendir» terminó en la suma de los tres cobros. «Te falta $… para ir a rendir» cuenta
+  hasta $10,000.
+
+De los clientes que se abrieron en el cobro:
+- **El requerido** es «Atraso» más «Moratorios», en las 137 lecturas.
+- **El sugerido** es el requerido más el pago semanal, con 51 de 53 clientes. Con los otros 2, menos.
+- 40 de 136 tenían el requerido en $0.
+- **Lo menos que acepta «Pago de otra cantidad»** («Informa que la cantidad debe ser igual o mayor
+  $…») es el 20% del requerido, redondeado hacia arriba, y nunca menos de $50, en las 92 lecturas.
+  - Con menos, `#tvMontoPago` dice «La cantidad debe ser igual o mayor a $…».
+  - Una vez Angel tecleó el pago semanal del cliente, abajo de ese mínimo, y tuvo que subirlo.
+- **«Regularizacion Especial»:**
+  - «Inicial» más «Promoción» fue el sugerido en 38 de 52 ofertas;
+  - «Inicial» quedó abajo del requerido en 30 de 52 y arriba en 22.
+- **«Liquidacion Especial»:** «Inicial» fue de 49% a 96% de su «Pago para liquidar» (9 ofertas).
+  «Promoción» no es esa diferencia.
+- **«El mejor plan»:** primero la regularización con 39 clientes, primero la liquidación con 20.
+- La oferta del plan que no va primero dice «Plan para diferir el atraso en pagos» en vez de «El
+  mejor plan para …», aunque sea la liquidación.
+- La segunda página de la oferta es la misma regularización en semanas: se vio una, en 16 semanas.
+
+### Cobrar · el abono
+
+Se vio dos veces: una desde la misión y una desde «Cobrar a otro cliente». Desde «Pago de otra
+cantidad», con la cifra en `#etMontoAbono`, «Cobrar» lleva a:
+1. **«Forma de pago»:**
+   - «Cantidad a pagar» (`#tvTotalAbonoFormaPago`);
+   - «Pago en efectivo» (`#rbPagoEfectivo`) o «Pago con tarjeta» (`#rbPagoTarjeta`);
+   - «Persona que realiza el pago»: «Cliente», «Obligado Solidario (os)» o «Responsable De Pagos
+     (tercero)»;
+   - «Ver acuerdo de recolección» (`#tvDocumento`) y «Cobrar» (`#btnCobrar`).
+
+   Con el cliente de fuera de la ruta, al tocar «Cobrar» salió la leyenda «Yo … Autorizo a la
+   empresa Asesores Controla MX SA de CV a realizar la recolección de mi pago por $… para que sea
+   trasladado a la sucursal de Banco Azteca.» (`#tvwLeyendaAbnTerceros`), con los términos
+   (`#tvwTerminos`), «Cancelar» y «Continuar». Luego, la firma del cliente.
+2. **«Firma del cliente»** (`views.nuevacobranza.firma.views.CCNuevaFirmaActivity`): «Limpiar» y
+   «Aceptar». En el abono solo salió con el cliente de fuera de la ruta; desde la misión, «Cobrar»
+   pasó directo a la confirmación.
+3. **«Confirmación de pago»:** «Asegura el cobro · Ingresa los últimos cuatro dígitos de tu número de
+   empleado:», en cuatro cajas (`#etDigito1` a `#etDigito4`), con «Borrar» y «Continuar».
+4. **«Confirmación del abono»:**
+   - «Por favor, confirma que la información del cliente y monto por cobrar sean correctos antes de
+     continuar con el grabado del abono:»;
+   - el nombre, el número con guiones y todos sus ceros (`#tvCU`) y «Monto a cobrar»;
+   - «Grabar abono».
+5. **El ticket** (`views.nuevacobranza.ticketabono.CCTicketAbonoActivity`):
+   - «Cobro realizado» (`#tvTitlePagoConfirmado`);
+   - «Dile a … que también puede realizar un abono a sus pedidos credimax»;
+   - «Imprimir ticket» y «Continuar».
+6. **Los canales:** «Dile los canales de pago para estar al día fácil y rápido.»: «1. App Banco
+   Azteca» (con el QR del ticket), «2. Sucursales Banco Azteca» y «3. Tiendas de autoservicio».
+7. **«Gestión guardada · La gestión se guardó correctamente»**, con «Grabar reseña»: el bloc de notas
+   de la misión, y «¡Gracias por el apoyo!». El audio «debe durar de 5 a 60 seg.».
+
+### Formalizar la campaña
+
+Se vio una vez, con «Regularizacion Especial», desde la misión:
+1. «Formalizar plan» → «Firma del cliente».
+2. «Confirmación de pago»:
+   - «Para activar el plan cobra el pago inicial en efectivo.»;
+   - «Pago inicial $…», «Plan» y el nombre del plan (`#tvTipoCartera`, `#tvTipoPago`);
+   - el cliente y su número;
+   - «Validación del cobro» con los cuatro dígitos, y «Cobrar».
+3. «Confirmación del abono» y «Grabar abono», como el abono.
+4. «Regularizacion Especial activado» (`#tvTitlePagoConfirmado`). Lo demás, como el abono.
+
+Lo que dejó:
+- En «Relación de operaciones», «ABONO» con su importe y, en el mismo minuto, «CLIENTE NO PUEDE
+  PAGAR» con $0. Es el par que contó Angel (arriba, en «Lo que se vio»), ahora visto con la campaña.
+- En el tablero, 1 en «Abonos» y 1 en «Planes de pago».
+- El abono de fuera de la ruta quedó como «ABONO FUERA DE RUTA».
+
+La tarjeta de la liquidación también trae «Formalizar plan». No se vio cobrar una.
+
+### Pantallas que no se habían visto
+
+- **«Logra el Pago sugerido.»** Sale al aceptar la misión, antes de «Contacto con …»:
+  - «Saluda asi:"Buen día, vengo a darte una mano con el atraso en tus pagos"»;
+  - «Beneficios para …»: «Recupera el control de su cuenta.», «Gana un descuento de $…» (de $5 a
+    $47 el 4-dic) y «Cubre el atraso y el siguiente pago.»;
+  - con un cliente, en vez del descuento: «Regresa a su pago semanal normal» y «Mantiene un buen
+    historial crediticio».
+
+  **Por confirmar:** de dónde sale el descuento. No es el moratorio.
+- **«Valida la huella en tu visita»**, después de «Sí, estoy con el cliente»:
+  - «Solo al obtenerla se activan todas las alternativas de cobro»;
+  - «También: • Certificas el lugar de visita. • Desbloqueas el compromiso»;
+  - un diálogo para convencer al cliente, con su nombre (`#tvConsejos`);
+  - «Continuar» y «Continuar sin huella» (`#btnSinHuella`).
+- **«Guía de Liquidación»**, al tocar «Pago para liquidar»:
+  - «Lee las recomendaciones para cobrar la liquidación.»;
+  - «● Solo puedes cobrar $14,500 en efectivo», «● Si no es posible, crea un Compromiso de pago» y
+    «● Comparte los canales de pago»;
+  - «Ir a liquidación» y «Regresar a la cobranza».
+- **«Pago Comprometido»**, en vez de «Pago sugerido», con un cliente que tiene compromiso:
+  - «Di: Te visito por el compromiso que acordamos hoy.»;
+  - «Pago:», «Fecha», «Hora», «Cobrar», «Pago sugerido · Cobra $…» y «Pago para liquidar».
+
+  Salió 12 veces con «Pago: $0», y a veces con «Fecha: Hoy · Hora: 12:00 AM». **Por confirmar:** de
+  dónde sale ese compromiso. El tablero decía 0 compromisos.
+- **«Misión especial: Riesgo de pase»:** la tarjeta de la misión en el tablero, con «En riesgo de
+  pase» (`#tvAlertaClienteRiesgo`). El 4-dic, un cliente con 43 días de atraso.
+  - La tarjeta trae el nombre, no el número.
+  - En la tarde, el aviso de la ruta pasó a «Tienes 2 clientes en riesgo de pase».
+- **«Agregar domicilio alterno»**, desde «Ubicación incorrecta»:
+  - la dirección ya viene llena (calle, número, código postal, colonia, municipio y estado), con un
+    tipo como «Domicilio de recreación», referencias y audio;
+  - luego, «¡Domicilio agregado!» y «Confirmación de domicilio».
+
+  Así se cobró la campaña: la clienta no estaba en su casa en la mañana.
+- **«Detalle de la visita»**, desde «Tus visitas realizadas hoy»:
+  - el número sin ceros (`#tvCuCliente`), el resultado y «Acción» («Nadie»);
+  - «Gestor», «Comentarios» y «Visita hecha el … a las …»;
+  - «Iniciar cobranza», que vuelve a abrir la misión.
+
+  Los comentarios salieron así: «No Hubo Atención Durante La Visita Domiciliaria. Posteriormente Se
+  Intentó Establecer Contacto Por Llamada, Pero No Se Obtuvo Respuesta.» **Por confirmar:** si es lo
+  que la app saca del audio del bloc de notas.
+- **«Campaña especial»** salió con 3 clientes:
+  - su `#tvNombrePlan` dice «Informa el gran descuento»;
+  - los tres tenían una regularización de 23% a 28% abajo de su requerido;
+  - «Conocer el descuento» no se tocó.
+- **«Plan de pago»** (4 clientes): «Pago requerido plan» igual a «Pago Semanal Plan», y «Atraso plan»
+  en $0.
+- **Sin internet** (9 avisos «No tienes conexión a internet», desde las 16:50), la lista de planes
+  dice «Regularización Especial Offline» y «Liquidación Especial Offline», con acento.
+  `LecturaPax.normal` quita los acentos, así que la revisión las reconoce.
+
+### «Por el momento no puedes recibir abonos de este cliente»
+
+Salió 191 veces, con 76 clientes. 51 de ellos se abrieron bien a otra hora: casi siempre es
+pasajero.
+
+### Para el lector
+
+- **Quedaron grabados los cuatro dígitos del número de empleado** de «Confirmación de pago»: sus
+  cajas no son de contraseña. Sirven para confirmar el cobro, como un NIP.
+  - **Por decidir (Angel):** que el lector no los grabe, como las contraseñas.
+  - Mientras tanto, el archivo de la grabación los trae.
+
 ## Lo que falta ver en un día de trabajo
 
-- El abono normal («Cobrar») y el abono con campaña («Formalizar plan»), con su ticket.
-- El compromiso de pago y la negativa de pago.
-- «Sí, estoy con el cliente», «El cliente solicita una aclaracion» y «Agregar domicilio alterno».
+- Formalizar una liquidación, y lo que imprime el ticket (la grabación no ve el PDF).
+- Crear un compromiso de pago, y la negativa de pago.
+- «El cliente solicita una aclaracion» y «Continuar sin huella».
 - «Conocer el descuento» de «Campaña especial».
-- «Siguiente opción», el botón flotante del cobro (`#ivCorresponsalias`) y «Pago para liquidar».
-- En «Relación de operaciones», durante el día:
-  - si enseña las tareas de hoy desde la primera;
-  - si existe «ABONO» a secas, en ruta.
-- En qué renglón del tablero cae cada uno de los demás resultados, y la pestaña «INVESTIGACIÓN».
+- «Siguiente opción» y el botón flotante del cobro (`#ivCorresponsalias`).
+- En qué renglón del tablero caen los demás resultados, y la pestaña «INVESTIGACIÓN».
 - «Cobro a cliente».
 
 ## Para leer las grabaciones
