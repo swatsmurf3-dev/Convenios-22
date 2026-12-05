@@ -105,9 +105,10 @@ object LecturaPax {
      * a reconocerla (GrabadoraPax.PAQUETE_BANCO). v542: «Planes de pago 0 disponibles» es sin campaña
      * (Gala.LISTA_CAMPANAS). v543: revisa las campañas solo, un cliente a la vez (RecorridoPax,
      * Gala.REVISAR_CAMPANAS). v544: toca los botones de la PAX aunque Android los dé «editables» y no
-     * busca un número sin guiones (RecorridoPax.esCaja, PaxBluebird.aEscribir).
+     * busca un número sin guiones (RecorridoPax.esCaja, PaxBluebird.aEscribir). v545: con el aviso «no puedes
+     * recibir abonos», vuelve a abrir al cliente hasta 4 veces (RecorridoPax.REINTENTOS_BLOQUEO).
      */
-    const val BUILD_LECTOR = "v544"
+    const val BUILD_LECTOR = "v545"
 
     /** Topes al recorrer una pantalla: textos que se toman y nodos que se visitan. */
     const val MAX_TEXTOS = 300

@@ -16,11 +16,12 @@ import java.util.TimeZone
  *
  *  · QUIÉNES ENTRAN y en qué orden: los de la zona sin revisar hoy, en el orden de la
  *    lista (vencidos primero); los que la PAX no dejaba abrir, al final (CampanasZona).
- *  · CUÁNDO SE MANDA EL SIGUIENTE: un cliente cada MIN_POR_CLIENTE_MS como mínimo,
- *    aunque el Bluebird acabe antes (más cerca del paso de una persona).
- *  · QUÉ PASA CON CADA RESPUESTA: los «bloqueado» se intentan otra vez al final de la
- *    vuelta (Angel los volvía a intentar; uno abrió a la tercera) y, si sigue, «La PAX no
- *    deja cobrarle hoy»; un «detenido» detiene la vuelta; sin respuesta en
+ *  · CUÁNDO SE MANDA EL SIGUIENTE: en cuanto contesta el anterior, con MIN_POR_CLIENTE_MS
+ *    entre uno y otro como mínimo (v545; la v543 iba a 30 s, al paso de una persona).
+ *  · QUÉ PASA CON CADA RESPUESTA: un «bloqueado» ya lo reintentó el Bluebird ahí mismo
+ *    (v545, RecorridoPax.REINTENTOS_BLOQUEO); si ya lo estaba en otra vuelta de hoy, «La PAX
+ *    no deja cobrarle hoy». Con BLOQUEADOS_AL_FINAL (la v543) también se vuelve a mandar al
+ *    final de la vuelta, una vez. Un «detenido» detiene la vuelta; sin respuesta en
  *    SIN_RESPUESTA_MS, se detiene.
  *  · LO QUE QUEDA DEL DÍA (GalaEstado, solo ese día): lo que no cabe en el cliente, para
  *    «No se pudo revisar». La oferta y «sin campaña» se guardan en el cliente, como hoy
@@ -32,8 +33,20 @@ import java.util.TimeZone
  */
 object RevisionCampanas {
 
-    /** Un cliente cada tanto como mínimo, aunque el Bluebird acabe antes. */
-    const val MIN_POR_CLIENTE_MS = 30_000L
+    /**
+     * Entre un cliente y el siguiente, como mínimo (de un pedido al otro). v545 (Angel, 4-dic: «Que sea mucho
+     * menos tiempo en la búsqueda entre cliente y cliente»): era 30 s; en la grabación de la v543 el Bluebird
+     * acabó uno sin planes en unos 13 s (el que no se encontró, en 2 s) y el resto esperaba en «Búsqueda de
+     * clientes». Ahora el siguiente sale en cuanto contesta; los 3 s solo cuentan si contesta en menos.
+     */
+    const val MIN_POR_CLIENTE_MS = 3_000L
+
+    /**
+     * v545 · false: un «bloqueado» no se vuelve a mandar al final de la vuelta; ya lo reintentó el Bluebird ahí
+     * mismo (RecorridoPax.REINTENTOS_BLOQUEO, Angel: «que reintente unas 4 veces»). true = la v543: también
+     * al final, una vez.
+     */
+    const val BLOQUEADOS_AL_FINAL = false
 
     /** Sin respuesta del Bluebird en esto, la vuelta se detiene. */
     const val SIN_RESPUESTA_MS = 120_000L
@@ -195,15 +208,15 @@ object RevisionCampanas {
     fun yaReintentado(v: Vuelta): Boolean = v.actual?.clienteId?.let { it in v.reintentados } == true
 
     /**
-     * Contestó el actual con este resultado. Un «bloqueado» que no lo estaba se vuelve a mandar al final
-     * (una vez); un «detenido» detiene la vuelta; sin nadie más, termina.
+     * Contestó el actual con este resultado. Con BLOQUEADOS_AL_FINAL, un «bloqueado» que no lo estaba se vuelve
+     * a mandar al final (una vez); un «detenido» detiene la vuelta; sin nadie más, termina.
      */
     fun respondido(v: Vuelta, r: Resultado): Vuelta {
         val item = v.actual ?: return v
         var cola = v.cola
         var total = v.total
         var reintentados = v.reintentados
-        if (r.clave == Fin.BLOQUEADO.clave && r.m != NO_DEJA_HOY && item.clienteId !in v.reintentados) {
+        if (BLOQUEADOS_AL_FINAL && r.clave == Fin.BLOQUEADO.clave && r.m != NO_DEJA_HOY && item.clienteId !in v.reintentados) {
             cola = cola + item
             total++
             reintentados = reintentados + item.clienteId

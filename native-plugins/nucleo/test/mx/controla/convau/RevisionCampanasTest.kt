@@ -12,7 +12,8 @@ import java.util.TimeZone
 
 /**
  * v543 · La vuelta del celular (RevisionCampanas, PLAN-GALA.md §67 paso 2): lo que queda del día, el
- * orden, el ritmo, los reintentos y los textos. Los nombres y los números son inventados.
+ * orden, el ritmo, los reintentos y los textos. v545: el ritmo y los «bloqueado». Los nombres y los
+ * números son inventados.
  */
 class RevisionCampanasTest {
 
@@ -112,7 +113,11 @@ class RevisionCampanasTest {
         assertNull(RevisionCampanas.numero(cli("01-01-08624-001")))
     }
 
-    /** La vuelta de tres, uno bloqueado que abre al reintento, al paso de 30 s. */
+    /**
+     * La vuelta de tres. v545 (Angel, 4-dic): el siguiente sale en cuanto contesta el anterior (la v543 esperaba 30 s
+     * entre uno y otro) y un «bloqueado» ya no se vuelve a mandar al final: el Bluebird lo reintentó ahí mismo
+     * (RecorridoPax.REINTENTOS_BLOQUEO).
+     */
     @Test fun laVuelta() {
         var v = RevisionCampanas.empezar("centro", listOf(item(1), item(2), item(2), item(3), Item("x", "SIN NUMERO", "123")))
         assertEquals(3, v.total)
@@ -127,30 +132,32 @@ class RevisionCampanasTest {
         assertTrue(RevisionCampanas.sinRespuesta(v, 1_000L + RevisionCampanas.SIN_RESPUESTA_MS))
         assertEquals("El Bluebird está revisando campañas (1 de 3): detén la revisión en la hoja «Campañas».", RevisionCampanas.ocupada(v))
 
-        // Bloqueado: se vuelve a mandar al final, una vez.
-        assertFalse(RevisionCampanas.yaReintentado(v))
-        v = RevisionCampanas.respondido(v, RevisionCampanas.resultado(resp(Fin.BLOQUEADO), null, false, null, 20_000L))
-        assertEquals(listOf("c2", "c3", "c1"), v.cola.map { it.clienteId })
-        assertEquals(4, v.total)
+        // Bloqueado (el Bluebird ya lo intentó 5 veces): queda así y no se vuelve a mandar.
+        assertFalse(RevisionCampanas.BLOQUEADOS_AL_FINAL)
+        val b = RevisionCampanas.resultado(
+            resp(Fin.BLOQUEADO, RecorridoPax.textoBloqueado(5)), null, RevisionCampanas.yaReintentado(v), null, 13_000L,
+        )
+        assertEquals(RecorridoPax.textoBloqueado(5), b.m)
+        v = RevisionCampanas.respondido(v, b)
+        assertEquals(listOf("c2", "c3"), v.cola.map { it.clienteId })
+        assertEquals(3, v.total)
         assertEquals(1, v.hechos)
-        // El siguiente, hasta 30 s después del anterior.
-        assertEquals(1_000L + RevisionCampanas.MIN_POR_CLIENTE_MS, RevisionCampanas.cuandoMandar(v))
+        // El Bluebird tardó 12 s con él: el siguiente sale ya (la v543 esperaba hasta los 31 s).
+        assertTrue(RevisionCampanas.cuandoMandar(v) <= 13_000L)
         assertEquals("c2", RevisionCampanas.siguiente(v)?.clienteId)
-        assertEquals("Revisando 2 de 4 · CLIENTE 2", RevisionCampanas.revisando(v))
+        assertEquals("Revisando 2 de 3 · CLIENTE 2", RevisionCampanas.revisando(v))
 
-        v = RevisionCampanas.mandado(v, "b", 31_000L)
-        v = RevisionCampanas.respondido(v, Resultado(Fin.OFERTA.clave, false, "Leí su oferta.", 50_000L))
-        v = RevisionCampanas.mandado(v, "c", 61_000L)
-        v = RevisionCampanas.respondido(v, Resultado(Fin.SIN_PLANES.clave, false, "x", 70_000L))
-        v = RevisionCampanas.mandado(v, "d", 91_000L)
-        assertTrue(RevisionCampanas.yaReintentado(v))
-        // Al reintento sigue bloqueado: «no deja cobrarle hoy» y no se manda otra vez.
-        val r = RevisionCampanas.resultado(resp(Fin.BLOQUEADO), null, RevisionCampanas.yaReintentado(v), null, 99_000L)
-        assertEquals(RevisionCampanas.NO_DEJA_HOY, r.m)
-        v = RevisionCampanas.respondido(v, r)
+        v = RevisionCampanas.mandado(v, "b", 13_000L)
+        // Si contesta casi al instante (un aviso de la PAX), el siguiente espera MIN_POR_CLIENTE_MS desde el anterior.
+        v = RevisionCampanas.respondido(v, Resultado(Fin.NO_ENCONTRADO.clave, false, "x", 14_000L))
+        assertEquals(13_000L + RevisionCampanas.MIN_POR_CLIENTE_MS, RevisionCampanas.cuandoMandar(v))
+        assertTrue(RevisionCampanas.cuandoMandar(v) > 14_000L)
+        v = RevisionCampanas.mandado(v, "c", 16_000L)
+        assertFalse(RevisionCampanas.yaReintentado(v))
+        v = RevisionCampanas.respondido(v, Resultado(Fin.SIN_PLANES.clave, false, "x", 28_000L))
         assertTrue(v.terminada)
         assertFalse(v.sigue)
-        assertEquals(4, v.hechos)
+        assertEquals(3, v.hechos)
         assertNull(RevisionCampanas.siguiente(v))
     }
 
