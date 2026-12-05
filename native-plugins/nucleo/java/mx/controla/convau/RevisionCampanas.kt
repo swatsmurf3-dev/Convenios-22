@@ -25,7 +25,8 @@ import java.util.TimeZone
  *    SIN_RESPUESTA_MS, se detiene.
  *  · LO QUE QUEDA DEL DÍA (GalaEstado, solo ese día): lo que no cabe en el cliente, para
  *    «No se pudo revisar». La oferta y «sin campaña» se guardan en el cliente, como hoy
- *    (GuardarLectura); con_plan, no_portafolio y no_encontrado cuentan como revisados.
+ *    (GuardarLectura); con_plan, no_portafolio, no_encontrado y (v546) sin_oferta cuentan como
+ *    revisados.
  *  · LOS TEXTOS del renglón de la revisión y de la ficha mientras revisa.
  *
  * Kotlin PURO (CLAUDE.md §1). Lo prueba RevisionCampanasTest. Ningún texto sale vacío
@@ -54,8 +55,11 @@ object RevisionCampanas {
     /** Lo que se le dice al guardar el resultado de un cliente cuya lectura no se pudo guardar en él. */
     const val NO_GUARDO = "no_guardo"
 
-    /** Los que cuentan como revisados hoy aunque no traigan campaña guardada en el cliente. */
-    private val CUENTAN = setOf(Fin.CON_PLAN.clave, Fin.NO_PORTAFOLIO.clave, Fin.NO_ENCONTRADO.clave)
+    /**
+     * Los que cuentan como revisados hoy aunque no traigan campaña guardada en el cliente. v546: también «sin
+     * oferta» (la PAX no calculó su oferta: en la grabación del 4-dic salió las 4 veces que se le pidió).
+     */
+    private val CUENTAN = setOf(Fin.CON_PLAN.clave, Fin.NO_PORTAFOLIO.clave, Fin.NO_ENCONTRADO.clave, Fin.SIN_OFERTA.clave)
 
     /** Lo que quedó de un cliente hoy: cómo terminó (Fin.clave o NO_GUARDO), si salió «Campaña especial» y qué se le dice. */
     data class Resultado(val clave: String, val esp: Boolean, val m: String, val ms: Long)
@@ -91,7 +95,7 @@ object RevisionCampanas {
         return JsonJs.stringify(o)
     }
 
-    /** ¿Cuenta como revisado hoy sin campaña en el cliente? (ya tiene plan, no es de su portafolio o no lo encontró). */
+    /** ¿Cuenta como revisado hoy sin campaña en el cliente? (ya tiene plan, no es de su portafolio, no lo encontró o sin oferta). */
     fun cuenta(r: Resultado?): Boolean = r != null && r.clave in CUENTAN
 
     /** ¿La PAX no dejaba abrirlo? (va al final de la vuelta). */

@@ -21,7 +21,8 @@ archivos de la grabación no van al repo (CLAUDE.md §10). Se abren con `herrami
 ## De dónde sale
 
 - App `com.bancoazteca.cobranzamovil`, versión `5088.0 NuevaExperiencia (1)`. El acceso dice
-  «Versión 5088».
+  «Versión 5088». Desde las 17:36 del 4-dic, `5090.0 NuevaExperiencia (1)` (abajo, en «Cargar la
+  ruta»): la revisión de la v545 corrió en la 5090 con los mismos ids.
 - Sus pantallas se anuncian con el título «SMIC».
 - Lo grabó el lector v539 en el Bluebird. Hubo tres envíos el mismo día:
   - las pruebas de la madrugada, de 3:37 a 5:11: 6 partes, 76 pantallas, 124 eventos y 29 formas
@@ -33,6 +34,9 @@ archivos de la grabación no van al repo (CLAUDE.md §10). Se abren con `herrami
 - El de las 14:20 (lectores v539, v542 desde las 11:57 y v543 desde las 14:08) trae todo el día:
   231 partes, 2342 pantallas, 3273 eventos y 384 formas. Al final, de 14:13 a 14:18, la primera
   vuelta de la revisión automática (abajo, en «Para qué serviría»).
+- El de la noche (lectores v539 a v545: v544 desde las 17:42 y v545 desde las 18:38) trae todo el
+  día, de 3:36 a 19:34: 428 partes, 5718 pantallas, 8178 eventos y 692 formas. De 18:38 a 19:20, la
+  vuelta de la revisión con el lector v545 (abajo, en «Para qué serviría»).
 
 ## Las pantallas que se vieron
 
@@ -140,6 +144,10 @@ Lo que hizo Angel con ellas en la mañana va aparte, en «Una mañana de trabajo
 - **A las 7:34 sí bajó**, en unos 2.5 min: «Ruta descargada · Estás listo para iniciar ruta.» con
   «Aceptar».
   - Angel (4-dic): estuvo fallando y se lo solucionaron desde la empresa.
+- **«Hay una nueva versión disponible · Versión: 5090»** (`AlertDialog`, con «ACEPTAR») salió tres
+  veces de 16:12 a 16:16, al tocar «Solicitar tareas» o «Cargar Ruta» en el tablero, después de 1
+  min o más de «Consultando información». Angel tocó «ACEPTAR» cada vez. A las 17:36 la PAX ya era
+  la 5090.
 - Los avisos nuevos son `androidx.activity.ComponentDialog`, con `#tvTitle`, `#tvMsg` y
   `#btnPositive`. Así salen:
   - el error de la ruta y «Ruta descargada»;
@@ -213,9 +221,16 @@ Lo que trae:
   |---|---|
   | «Por el momento no puedes recibir abonos de este cliente» | 11, con 6 clientes, ninguno de la ruta de hoy. Sale de 3 a 5 s después de tocar el resultado. Angel los volvió a intentar: a uno, 4 veces |
   | «No se encontro información con los datos porporcionados» (así escrito) | 1 |
+  | «No se cuenta con cobertura para realizar la operación» (archivo de la noche) | 4: tres seguidas con un cliente, a mano (15:14), y una en la revisión (18:59), con un cliente al que antes le salió dos veces el de los abonos. Sale de 1 a 7 s después de tocar el resultado. Con el de la revisión, al seguir, abrió |
 
   «Lo sentimos! El cliente no pertenece a tu portafolio.» salió una vez, pero no al tocar un resultado: salió al tocar
   «Planes de pago 0 disponibles» (abajo, «Pago de otra cantidad»).
+
+  El de la cobertura tiene la misma forma que los demás (`AlertDialog` «Atención», `#message` y
+  `#button1` «ACEPTAR»). La revisión de la v545 no lo conocía y se detuvo. **Desde la v546** lo
+  reintenta como el de los abonos (abajo), y los dos cuentan juntos para los 4 reintentos; si no
+  abre, se detiene con lo que dijo la PAX en vez de pasar al siguiente, que fallaría igual.
+  **Por confirmar:** si es la señal del Bluebird.
 
   **Por confirmar:** por qué no se pueden recibir abonos de esos clientes.
 
@@ -226,9 +241,15 @@ Lo que trae:
   - con otros 2, al cuarto o quinto intento salió «no pertenece a tu portafolio».
   - Una vez salió con un cliente que la revisión acababa de abrir dos veces en 3 min, cuya
     oferta se calculó las dos veces.
-  **Por confirmar:** si el aviso a veces es pasajero. Desde la v545 la revisión lo reintenta
-  como Angel, ahí mismo: «ACEPTAR», 1 s en «Búsqueda de clientes» y otra vez su resultado, hasta
-  4 veces (la v543 y la v544 lo intentaban una vez más, al final de la vuelta).
+  Desde la v545 la revisión lo reintenta como Angel, ahí mismo: «ACEPTAR», 1 s en «Búsqueda de
+  clientes» y otra vez su resultado, hasta 4 veces (la v543 y la v544 lo intentaban una vez más,
+  al final de la vuelta).
+
+  **Casi siempre es pasajero** (vuelta de la v545, archivo de la noche, 18:38 a 19:20): de 89
+  visitas, a 53 les salió el aviso; 34 abrieron al reintentarlo ahí mismo, casi todas después de
+  1 a 4 avisos, y 19 no abrieron en los 5 intentos. A 12 de esos 19 la revisión los volvió a mandar
+  al final de la vuelta que siguió a «Seguir» (los que la PAX no dejaba abrir van al final), de 22
+  a 36 min después: abrieron 9.
 
 ### El cobro · `views.nuevaexperiencia.host.views.CCHostActivity`
 
@@ -243,7 +264,7 @@ avisos ni los renglones (`#clOpcionPlan`, `#tvSiguienteOpcion`, `#cvInfoCliente`
 verdad son de la clase EditText: `#tvBusqueda`, `#etMontoAbono`, `#etPagoInicial` y `#etContrasena`.
 Por eso la revisión de la v543 no tocaba «Continuar» (abajo).
 
-Al abrir un cliente, en vez del pago sugerido pueden salir otras dos pantallas:
+Al abrir un cliente, en vez del pago sugerido pueden salir otras tres pantallas:
 - **«Campaña especial»** (se vio con un cliente):
   - «Súper descuento · Informa el gran descuento»;
   - «Tenemos una oferta por tiempo limitado para pagar mucho menos y liberarse del atraso.
@@ -253,6 +274,19 @@ Al abrir un cliente, en vez del pago sugerido pueden salir otras dos pantallas:
 - **«Plan de pago»**, con un cliente que ya tiene un plan: «Pago requerido plan», «Atraso plan»,
   «Pago Semanal Plan», «Cobrar», «Ir a Pago de otra cantidad» y «Pago para liquidar». Angel
   regresó a la búsqueda de inmediato.
+- **«Pago Comprometido»** (archivo de la noche, un cliente: a mano a las 16:39 y en la revisión de
+  las 19:01), con un cliente que tiene un compromiso de pago para hoy:
+  - `#tvInstrucciones` «Di: Te visito por el compromiso que acordamos hoy.»;
+  - `#tvTitle` «Pago Comprometido» con su cifra (`#tvMontoPago`), «Fecha» «Hoy» y «Hora» con la
+    hora del compromiso (`#tvFecha`, `#tvHora`);
+  - «Cobrar» (`#buttonPagar`);
+  - abajo, `#tvPagoSugerido` «Pago sugerido · Cobra $…» y `#tvFinalizarCredito` «Pago para
+    liquidar $…».
+  - A las 16:39 Angel regresó. A las 19:06 tocó «Pago sugerido», que abrió el «Pago sugerido» de
+    siempre, y luego «Pago requerido · Cobra $…». De regreso, con «atrás», «Pago sugerido» volvió a
+    «Pago Comprometido» y este a la búsqueda.
+  - La revisión de la v545 no la conocía y se detuvo. **Desde la v546** toca «Pago sugerido»,
+    como Angel, y sigue.
 
 1. **«Pago sugerido»** (`#includeSugerido`):
    - la cifra (`#tvMontoPago`) y, debajo, «Atraso» y «Moratorios» (`#tvAtraso`, `#tvMoratorios`);
@@ -306,6 +340,18 @@ Al abrir un cliente, en vez del pago sugerido pueden salir otras dos pantallas:
    - `#tvMensajeSituacionCliente` «Para que la deuda no siga creciendo, hoy necesita cubrir $… en un
      solo pago.»;
    - «Continuar». Luego sale el aviso «Calculando la oferta · Espera un momento.», como 1 s.
+   - **En vez de la oferta pueden salir dos avisos** (archivo de la noche), con la forma de siempre
+     (`AlertDialog` «Atención», `#message` y `#button1` «ACEPTAR»):
+     - «No se puedieron consultar los plazos para el plan. Valida tu conexion a internet.» (así
+       escrito). Salió una vez, a mano (16:30): con «ACEPTAR» quedó otra vez el atraso, y otro
+       «Continuar» sí calculó la oferta. **Desde la v546** la revisión hace lo mismo, hasta 4
+       veces; si no sale, se detiene con lo que dijo la PAX.
+     - «El pago semanal debe de estar dentro del rango permitido». Salió con un cliente las 4
+       veces que se le pidió la oferta (19:20 a 19:29; la ventana se anunció 5 veces). Con
+       «ACEPTAR» queda la oferta vacía (abajo). **Desde la v546** la revisión regresa y lo anota
+       «sin oferta» con lo que dijo la PAX (cuenta como revisado) y sigue con el siguiente.
+       **Por confirmar:** si es por la cifra que propone la PAX: la calculadora de la oferta vacía
+       trae los dos rangos.
 6. **«Planes de pago», la oferta** (`#flContentPlanes`): una tarjeta por página en `#rvPlazos`
    (`#clInfoPlan`).
    - «El mejor plan para …» con el nombre del cliente (`#tvMejorPLan`), y el plan (`#tvNombrePlan`).
@@ -325,6 +371,13 @@ Al abrir un cliente, en vez del pago sugerido pueden salir otras dos pantallas:
        hasta $…» (`#tvRangoInicial`, `#tvRangoSemanal`);
      - «Calcular» (`#btnCalcular`), «Plazo» y «Total a pagar con el plan».
    - Con Regularización estaba también «Siguiente opción» (`#btnSiguienteOpcion`).
+   - **La oferta vacía**, después del aviso del rango permitido: «Planes de pago» con `#rvPlazos`
+     sin ninguna tarjeta (ni `#clInfoPlan`, ni «Inicial», ni «Formalizar plan»), `#layoutDots`,
+     «Calcular otra oferta», «Siguiente opción» y la calculadora (`#clCalculadora`,
+     `#bsCalculadora`, «Calcular otra oferta» en `#tvHeaderCalculadora`): «Pago inicial» y «Pago
+     semanal» con sus cajas y «De $… hasta $…», y «Calcular». Angel regresó con «atrás» al atraso.
+     La calculadora también viene en la oferta de siempre: la revisión reconoce la vacía porque no
+     trae «Inicial» ni «Formalizar plan» (`RecorridoPax`, `OFERTA_VACIA`).
 
 **Angel (4-dic):**
 - «Regularizacion Especial» es la campaña que él copia de la PAX (CLAUDE.md §11).
@@ -595,6 +648,20 @@ conseguir un abono y les mando mensaje».
   - Al escoger el plan no cambia nada en la pantalla, ni con el toque de Angel: en la mañana tocó
     «Continuar» de 0.1 a 0.9 s después, 36 veces.
   - Las dos fallas se corrigen en la v544.
+- **La vuelta de la v545 (archivo de la noche, 18:38 a 19:20, PAX 5090)**:
+  - 89 visitas a 77 clientes: 54 sin planes, 13 con su oferta, 1 con plan, 19 que la PAX no dejó
+    abrir en 5 intentos y 2 en los que se detuvo.
+  - Entre un cliente y el siguiente, de 2 a 3 s (con la v543, de 16 a 28 s). Uno sin planes que
+    abrió al primer toque tardó de 10.7 a 14.7 s; uno con oferta, de 20.6 a 24.3 s. Con los
+    reintentos del aviso de los abonos, hasta 35 s.
+  - A las 18:45 Angel dejó la vuelta a medio cliente para registrar una visita en la PAX; al volver
+    al tablero, la vuelta buscó otra vez a ese cliente y siguió.
+  - La PAX pidió la contraseña dos veces, las dos con Angel en el tablero: a las 18:45, en esa
+    visita, y a las 19:05, con la vuelta detenida. Mientras la vuelta corría sola no la pidió.
+  - Los reintentos del aviso de los abonos están arriba, en «Búsqueda de clientes».
+  - Se detuvo 3 veces, las 3 en pantallas que no conocía: el aviso de la cobertura (18:59),
+    «Pago Comprometido» (19:01) y el aviso del rango permitido (19:20). Con el de los plazos, que
+    salió a mano a las 16:30, son las cuatro que atiende la v546 (arriba, cada una en su pantalla).
 
 **Anotar sola la visita que se registra en la PAX.** La misión trae el número del cliente:
 - «Contacto con …» (`#tvClienteUnico`) y «Resumen del cliente» (`#tvCU`);

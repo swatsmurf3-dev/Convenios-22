@@ -16,7 +16,9 @@ import org.junit.Test
  * v543 · El recorrido del Bluebird (RecorridoPax). Las pantallas son las de la grabación del 4-dic
  * (app del banco 5088): sus ids, sus textos fijos y su forma, escritos a mano. Los nombres, los C.U. y
  * las cifras son inventados. v544: con la clase de cada vista, y los botones de la PAX «editables»
- * como los da Android (grabación del 4-dic con el lector v543).
+ * como los da Android (grabación del 4-dic con el lector v543). v546: «Pago Comprometido», la oferta
+ * vacía y los avisos de cobertura, de rango y de plazos (grabación del 4-dic con el lector v545, app del
+ * banco 5090).
  */
 class RecorridoPaxTest {
 
@@ -138,6 +140,31 @@ class RecorridoPaxTest {
         .n(6, "clBeneficios").n(7, "tvNombrePlan", "Regularización especial").n(7, "tvInstruccionesBeneficios", "Ofrece al cliente la campaña.")
         .boton(6, "btnContinuar", "Conocer el descuento").boton(6, "btnCancelar", "Ir a pago sugerido").vs
 
+    /** v546 · Tiene un compromiso de pago: sale en lugar de Pago sugerido (grabación del 4-dic, lector v545). */
+    private fun comprometido(conSugerido: Boolean = true): List<Vista> {
+        val a = cabecera("Pago Comprometido").n(5, "", tocable = true).n(6, "clInstrucciones").n(7, "appCompatImageView9")
+            .n(7, "tvInstrucciones", "Di: Te visito por el compromiso que acordamos hoy.")
+            .n(6, "", tocable = true).n(7, "llHeader").n(7, "tvTitle", "Pago Comprometido").n(7, "tvMontoPago", "$500")
+            .n(7, "divider").n(7, "tvFechaTitle", "Fecha").n(7, "tvHoraTitle", "Hora").n(7, "tvFecha", "Hoy")
+            .n(7, "tvHora", "10:30 AM").boton(7, "buttonPagar", "Cobrar")
+        if (conSugerido) a.n(6, "tvPagoSugerido", "Pago sugerido\nCobra $1,000", tocable = true)
+        return a.n(6, "tvFinalizarCredito", "Pago para liquidar  $12,345", tocable = true).vs
+    }
+
+    /** v546 · Los avisos nuevos, tal cual (con el «puedieron» de la PAX). */
+    private fun sinCobertura() = aviso("No se cuenta con cobertura para realizar la operación")
+    private fun fueraDeRango() = aviso("El pago semanal debe de estar dentro del rango permitido")
+    private fun sinPlazos() = aviso("No se puedieron consultar los plazos para el plan. Valida tu conexion a internet.")
+
+    /** v546 · «Planes de pago» tras el aviso de rango: la calculadora, sin ningún plan. */
+    private fun ofertaVacia() = cabecera("Planes de pago").n(5, "flContentPlanes").n(6, "rvPlazos").n(6, "layoutDots")
+        .n(6, "tvCalcularOferta", "Calcular otra oferta", tocable = true).boton(6, "btnSiguienteOpcion", "Siguiente opción")
+        .n(5, "clCalculadora").n(6, "bsCalculadora").n(7, "clHeaderBSB").n(8, "tvHeaderCalculadora", "Calcular otra oferta")
+        .n(7, "tvPagoInicial", "Pago inicial").n(7, "tvPagoSemanal", "Pago semanal")
+        .caja(7, "etPagoInicial", "$700").caja(7, "etPagoSemanal", "$100")
+        .n(7, "tvRangoInicial", "De $500 hasta $900").n(7, "tvRangoSemanal", "De $50 hasta $150")
+        .boton(7, "btnCalcular", "Calcular").vs
+
     private fun tablero() = Arbol().n(0, "action_bar_root").n(1, "content").n(2, "drawerLayout").n(3, "constraintLayout15")
         .n(4, "ivMenu", tocable = true).n(4, "tvTitle", "Menú principal").boton(3, "btnContinuar", "Ver ruta").vs
 
@@ -196,8 +223,19 @@ class RecorridoPaxTest {
         assertEquals(Pantalla.CAMPANA_ESPECIAL, RecorridoPax.pantalla(campanaEspecial()))
         assertEquals(Pantalla.TABLERO, RecorridoPax.pantalla(tablero()))
         assertEquals(Pantalla.CONTRASENA, RecorridoPax.pantalla(login()))
-        // Otro aviso con ACEPTAR (el de la ruta) no es ninguno de los dos.
+        // v546 · Grabación del 4-dic con el lector v545 (app del banco 5090).
+        assertEquals(Pantalla.COMPROMETIDO, RecorridoPax.pantalla(comprometido()))
+        assertEquals(Pantalla.OTRA, RecorridoPax.pantalla(comprometido(conSugerido = false)))
+        assertEquals("Pago Comprometido", RecorridoPax.nombre(comprometido(conSugerido = false)))
+        assertEquals(Pantalla.SIN_COBERTURA, RecorridoPax.pantalla(sinCobertura()))
+        assertEquals(Pantalla.FUERA_DE_RANGO, RecorridoPax.pantalla(fueraDeRango()))
+        assertEquals(Pantalla.FUERA_DE_RANGO, RecorridoPax.pantalla(aviso("El pago inicial debe de estar dentro del rango permitido")))
+        assertEquals(Pantalla.SIN_PLAZOS, RecorridoPax.pantalla(sinPlazos()))
+        assertEquals(Pantalla.SIN_PLAZOS, RecorridoPax.pantalla(aviso("No se pudieron consultar los plazos para el plan.")))
+        assertEquals(Pantalla.OFERTA_VACIA, RecorridoPax.pantalla(ofertaVacia()))
+        // Otro aviso con ACEPTAR (el de la ruta, el de la versión nueva) no es ninguno de los de la lista.
         assertEquals(Pantalla.OTRA, RecorridoPax.pantalla(aviso("Se actualizó correctamente el orden de visita.")))
+        assertEquals(Pantalla.OTRA, RecorridoPax.pantalla(aviso("Hay una nueva versión disponible\n Versión: 5091")))
         assertEquals(Pantalla.OTRA, RecorridoPax.pantalla(emptyList()))
         // Los nombres: de la lista de títulos conocidos, nunca un título cualquiera (puede ser un nombre).
         assertEquals("Menú principal", RecorridoPax.nombre(tablero()))
@@ -290,6 +328,20 @@ class RecorridoPaxTest {
         val tarjetaFormalizar = busqueda(listOf(suCU to "CLIENTE UNO"), digitos).toMutableList()
         tarjetaFormalizar.add(Vista("btnFormalizar", "Formalizar plan", tarjetaFormalizar.indexOfFirst { it.id == "cvInfoCliente" }, tocable = true))
         assertFalse(p(tarjetaFormalizar, "cvInfoCliente", null))
+
+        // v546 · «Pago Comprometido»: solo «Pago sugerido Cobra $…»; nunca «Cobrar», «Pago para liquidar» ni el atrás de la app.
+        val co = comprometido()
+        assertTrue(p(co, "tvPagoSugerido", null))
+        assertFalse("Cobrar en Pago Comprometido", p(co, "buttonPagar", null))
+        assertFalse("Pago para liquidar", p(co, "tvFinalizarCredito", null))
+        assertFalse("nunca el atrás de la app", p(co, "ivAtras", null))
+        assertEquals(listOf(i(co, "tvPagoSugerido")), co.indices.filter { RecorridoPax.permitido(co, it, digitos) })
+        val trampaComprometido = co.map { if (it.id == "tvPagoSugerido") it.copy(texto = "Pago sugerido · Cobrar") else it }
+        assertFalse(p(trampaComprometido, "tvPagoSugerido", null))
+        // Los tres avisos: su «ACEPTAR»; la oferta vacía, nada (la calculadora tampoco).
+        for (a in listOf(sinCobertura(), fueraDeRango(), sinPlazos())) assertTrue(p(a, "button1", null))
+        val ov = ofertaVacia()
+        assertFalse("la oferta vacía no se toca", ov.indices.any { RecorridoPax.permitido(ov, it, digitos) })
     }
 
     /**
@@ -541,6 +593,225 @@ class RecorridoPaxTest {
         assertEquals(RecorridoPax.textoFin(Fin.BLOQUEADO, false), RecorridoPax.textoBloqueado(1))
     }
 
+    /** v546 · Abre al cliente y llega hasta tocar «Continuar» en la explicación del atraso: queda esperando la oferta. */
+    private fun alCalcular(): Estado {
+        var e = alAbrir()
+        var a: Accion
+        e = hasta(e, sugerido()).first
+        e = hasta(e, requerido()).first
+        hasta(e, otraCantidad(2)).let { e = it.first; a = it.second }
+        tocar(a, otraCantidad(2), "tvSiguienteOpcion")
+        val pl = planes("Regularizacion Especial", "Liquidacion Especial")
+        e = hasta(e, pl).first
+        hasta(e, pl).let { e = it.first; a = it.second }
+        tocar(a, pl, "btnContinuar")
+        hasta(e, atraso()).let { e = it.first; a = it.second }
+        tocar(a, atraso(), "btnContinuar", leer = true)
+        assertEquals(RecorridoPax.Paso.OFERTA, e.paso)
+        return e
+    }
+
+    /**
+     * v546 · «Pago Comprometido» sale en lugar de Pago sugerido (el cliente tiene un compromiso de pago; grabación del
+     * 4-dic, se detenía ahí cada vez): como Angel, «Pago sugerido Cobra $…» y sigue como siempre; de regreso, «atrás»
+     * también ahí.
+     */
+    @Test fun elPagoComprometido() {
+        var e = alAbrir()
+        var a: Accion
+        hasta(e, comprometido()).let { e = it.first; a = it.second }
+        tocar(a, comprometido(), "tvPagoSugerido")
+        assertEquals(RecorridoPax.Paso.ABRIR, e.paso)
+        hasta(e, consultando(), max = 3).let { e = it.first }
+        hasta(e, sugerido()).let { e = it.first; a = it.second }
+        tocar(a, sugerido(), "tvSiguienteOpcion", leer = true)
+        hasta(e, requerido()).let { e = it.first; a = it.second }
+        tocar(a, requerido(), "tvSiguienteOpcion", leer = true)
+        hasta(e, otraCantidad(0)).let { e = it.first; a = it.second }
+        assertEquals(Hacer.ATRAS, a.hacer)
+        assertEquals(Fin.SIN_PLANES, e.fin)
+        // De regreso, como lo hizo Angel: Pago sugerido, «Pago Comprometido» y Búsqueda de clientes.
+        for (vs in listOf(sugerido(), comprometido())) {
+            hasta(e, vs).let { e = it.first; a = it.second }
+            assertEquals(Hacer.ATRAS, a.hacer)
+        }
+        hasta(e, busqueda(listOf(suCU to "CLIENTE UNO"), digitos)).let { a = it.second }
+        assertEquals(Hacer.TERMINAR, a.hacer)
+        assertEquals(Fin.SIN_PLANES, a.fin)
+
+        // No tomó el toque: otra vez a los REINTENTO_MS, una sola.
+        hasta(alAbrir(), comprometido()).let { e = it.first; a = it.second }
+        val tocado = t
+        hasta(e, comprometido()).let { e = it.first; a = it.second }
+        tocar(a, comprometido(), "tvPagoSugerido")
+        assertTrue(t - tocado >= RecorridoPax.REINTENTO_MS)
+        a = hasta(e, comprometido()).second
+        assertEquals(Hacer.DETENER, a.hacer)
+        assertTrue(a.m, a.m.startsWith("La PAX no pasó de «Pago Comprometido» en 15 s"))
+
+        // Sin «Pago sugerido» no es la que conoce: se detiene sin tocar nada.
+        a = hasta(alAbrir(), comprometido(conSugerido = false)).second
+        assertEquals(Hacer.DETENER, a.hacer)
+        assertEquals("La PAX quedó en «Pago Comprometido» en el paso «abrir al cliente».", a.m)
+    }
+
+    /**
+     * v546 · «No se cuenta con cobertura para realizar la operación» al abrirlo (grabación del 4-dic: tras dos avisos de
+     * abonos; a los 90 s abrió): como el de abonos, en los mismos REINTENTOS_BLOQUEO. Si es el último, de regreso y se
+     * detiene en «Búsqueda de clientes» con lo que dijo la PAX (sin cobertura, el siguiente tampoco abriría).
+     */
+    @Test fun elAvisoDeCobertura() {
+        val lista = busqueda(listOf(suCU to "CLIENTE UNO"), digitos)
+        var e = alAbrir()
+        var a: Accion
+        // Una vez: «ACEPTAR», la pausa y otra vez su resultado; abre y sigue como siempre.
+        hasta(e, sinCobertura()).let { e = it.first; a = it.second }
+        tocar(a, sinCobertura(), "button1")
+        assertEquals(RecorridoPax.Paso.OTRA_VEZ, e.paso)
+        assertEquals(1, e.bloqueos)
+        val aceptado = t
+        hasta(e, lista).let { e = it.first; a = it.second }
+        tocar(a, lista, "cvInfoCliente")
+        assertTrue(t - aceptado >= RecorridoPax.PAUSA_OTRA_VEZ_MS)
+        hasta(e, consultando(), max = 3).let { e = it.first }
+        hasta(e, sugerido()).let { e = it.first; a = it.second }
+        tocar(a, sugerido(), "tvSiguienteOpcion", leer = true)
+
+        // Los de abonos y los de cobertura cuentan en los mismos 4 reintentos.
+        e = alAbrir()
+        for (vs in listOf(bloqueo(), bloqueo(), sinCobertura(), bloqueo())) {
+            hasta(e, vs).let { e = it.first; a = it.second }
+            tocar(a, vs, "button1")
+            assertEquals(RecorridoPax.Paso.OTRA_VEZ, e.paso)
+            hasta(e, lista).let { e = it.first; a = it.second }
+            tocar(a, lista, "cvInfoCliente")
+            e = hasta(e, consultando(), max = 3).first
+        }
+        assertEquals(4, e.bloqueos)
+        // El quinto es el de cobertura: «ACEPTAR», de regreso, y se detiene en Búsqueda con lo que dijo la PAX.
+        hasta(e, sinCobertura()).let { e = it.first; a = it.second }
+        tocar(a, sinCobertura(), "button1")
+        assertEquals(RecorridoPax.Paso.REGRESO, e.paso)
+        hasta(e, lista).let { a = it.second }
+        assertEquals(Hacer.TERMINAR, a.hacer)
+        assertEquals(Fin.DETENIDO, a.fin)
+        assertEquals(
+            "La PAX dijo «No se cuenta con cobertura para realizar la operación» en el paso «abrir al cliente» (lo intenté 5 veces). " +
+                "Toca «Seguir» para intentarlo otra vez.",
+            a.m,
+        )
+        // El celular no le agrega «Iba en el paso «regresar…»»: ya dice en cuál salió.
+        assertEquals(a.m, RevisionCampanas.conPaso(a.m, RecorridoPax.Paso.REGRESO.nombre))
+
+        // El aviso no se cerró con «ACEPTAR»: otra vez, pero no antes de REINTENTO_MS, y sin contarlo.
+        hasta(alAbrir(), sinCobertura()).let { e = it.first; a = it.second }
+        tocar(a, sinCobertura(), "button1")
+        val primero = t
+        hasta(e, sinCobertura()).let { e = it.first; a = it.second }
+        tocar(a, sinCobertura(), "button1")
+        assertTrue(t - primero >= RecorridoPax.REINTENTO_MS)
+        assertEquals(RecorridoPax.Paso.OTRA_VEZ, e.paso)
+        assertEquals(1, e.bloqueos)
+    }
+
+    /**
+     * v546 · «El pago semanal debe de estar dentro del rango permitido» al calcular la oferta (grabación del 4-dic:
+     * las 4 veces que se le pidió a un cliente): «ACEPTAR», de regreso por la oferta vacía y termina «sin oferta»
+     * con lo que dijo la PAX; la vuelta sigue con el siguiente.
+     */
+    @Test fun laOfertaQueLaPaxNoCalcula() {
+        var e = alCalcular()
+        var a: Accion
+        hasta(e, calculando(), max = 4).let { e = it.first; assertEquals(Hacer.ESPERAR, it.second.hacer) }
+        hasta(e, fueraDeRango()).let { e = it.first; a = it.second }
+        tocar(a, fueraDeRango(), "button1")
+        assertEquals(RecorridoPax.Paso.REGRESO, e.paso)
+        assertEquals(Fin.SIN_OFERTA, e.fin)
+        // De regreso: la oferta vacía, el atraso, la lista (tras «Consultando»), otra cantidad y sugerido.
+        for (vs in listOf(ofertaVacia(), atraso(), planes("Regularizacion Especial"), otraCantidad(2), sugerido())) {
+            hasta(e, consultando(), max = 2).let { e = it.first }
+            hasta(e, vs).let { e = it.first; a = it.second }
+            assertEquals(Hacer.ATRAS, a.hacer)
+            assertFalse(a.leer)
+        }
+        hasta(e, busqueda(listOf(suCU to "CLIENTE UNO"), digitos)).let { a = it.second }
+        assertEquals(Hacer.TERMINAR, a.hacer)
+        assertEquals(Fin.SIN_OFERTA, a.fin)
+        assertEquals("La PAX no calculó su oferta: dijo «El pago semanal debe de estar dentro del rango permitido».", a.m)
+
+        // Con otras palabras («El pago inicial…»), lo que dijo, tal cual; sin texto, el de la grabación.
+        val inicial = aviso("El pago inicial debe de estar dentro del rango permitido.")
+        hasta(hasta(alCalcular(), calculando(), max = 4).first, inicial).let { e = it.first; a = it.second }
+        tocar(a, inicial, "button1")
+        a = hasta(e, busqueda()).second
+        assertEquals("La PAX no calculó su oferta: dijo «El pago inicial debe de estar dentro del rango permitido».", a.m)
+        assertEquals(RecorridoPax.fueraDeRango(RecorridoPax.FUERA_DE_RANGO_PAX), RecorridoPax.fueraDeRango(" "))
+
+        // La oferta vacía en el camino de ida no es la oferta: no se lee ni se da por leída.
+        a = hasta(alCalcular(), ofertaVacia()).second
+        assertEquals(Hacer.DETENER, a.hacer)
+        assertEquals("La PAX quedó en «la oferta sin calcular» en el paso «abrir la oferta».", a.m)
+    }
+
+    /**
+     * v546 · «No se puedieron consultar los plazos para el plan» al calcular la oferta (grabación del 4-dic: Angel tocó
+     * «ACEPTAR» y otra vez «Continuar», y salió la oferta): eso mismo, hasta REINTENTOS_BLOQUEO veces; si sigue, de
+     * regreso y se detiene con lo que dijo la PAX.
+     */
+    @Test fun elAvisoDePlazos() {
+        var e = alCalcular()
+        var a: Accion
+        hasta(e, calculando(), max = 4).let { e = it.first }
+        hasta(e, sinPlazos()).let { e = it.first; a = it.second }
+        tocar(a, sinPlazos(), "button1")
+        assertEquals(RecorridoPax.Paso.ATRASO, e.paso)
+        assertEquals(1, e.plazos)
+        hasta(e, atraso()).let { e = it.first; a = it.second }
+        tocar(a, atraso(), "btnContinuar", leer = true)
+        hasta(e, calculando(), max = 4).let { e = it.first }
+        hasta(e, oferta()).let { e = it.first; a = it.second }
+        assertEquals(Hacer.ATRAS, a.hacer)
+        assertTrue(a.leer)
+        assertEquals(Fin.OFERTA, e.fin)
+
+        // Siempre el mismo aviso: 4 veces más «Continuar» y, al quinto, de regreso y se detiene en Búsqueda.
+        e = alCalcular()
+        repeat(RecorridoPax.REINTENTOS_BLOQUEO) {
+            e = hasta(e, calculando(), max = 4).first
+            hasta(e, sinPlazos()).let { e = it.first; a = it.second }
+            tocar(a, sinPlazos(), "button1")
+            hasta(e, atraso()).let { e = it.first; a = it.second }
+            tocar(a, atraso(), "btnContinuar", leer = true)
+        }
+        assertEquals(4, e.plazos)
+        hasta(e, sinPlazos()).let { e = it.first; a = it.second }
+        tocar(a, sinPlazos(), "button1")
+        assertEquals(RecorridoPax.Paso.REGRESO, e.paso)
+        for (vs in listOf(atraso(), planes("Regularizacion Especial"), otraCantidad(2), sugerido())) {
+            hasta(e, vs).let { e = it.first; a = it.second }
+            assertEquals(Hacer.ATRAS, a.hacer)
+        }
+        hasta(e, busqueda(listOf(suCU to "CLIENTE UNO"), digitos)).let { a = it.second }
+        assertEquals(Hacer.TERMINAR, a.hacer)
+        assertEquals(Fin.DETENIDO, a.fin)
+        assertEquals(
+            "La PAX dijo «No se puedieron consultar los plazos para el plan. Valida tu conexion a internet» en el paso «abrir la oferta» " +
+                "(lo intenté 5 veces). Toca «Seguir» para intentarlo otra vez.",
+            a.m,
+        )
+
+        // El aviso no se cerró con «ACEPTAR»: otra vez a los REINTENTO_MS, sin contarlo.
+        e = hasta(alCalcular(), calculando(), max = 4).first
+        hasta(e, sinPlazos()).let { e = it.first; a = it.second }
+        tocar(a, sinPlazos(), "button1")
+        val aceptado = t
+        hasta(e, sinPlazos()).let { e = it.first; a = it.second }
+        tocar(a, sinPlazos(), "button1")
+        assertTrue(t - aceptado >= RecorridoPax.REINTENTO_MS)
+        assertEquals(1, e.plazos)
+        assertEquals(RecorridoPax.Paso.ATRASO, e.paso)
+    }
+
     @Test fun noEncontradoSinTocar() {
         // El aviso de la PAX: ACEPTAR.
         var e = RecorridoPax.empezar(digitos, t)
@@ -659,6 +930,11 @@ class RecorridoPaxTest {
 
         val r = RecorridoPax.Respuesta("a1b2", Fin.OFERTA, true, "abrir la oferta", "Leí su oferta.")
         assertEquals(r, RecorridoPax.respuesta(mapOf("revisado" to (RecorridoPax.aRespuesta(r) + ("ms" to 6000L)))))
+        // v546 · «sin oferta», de ida y vuelta.
+        val so = RecorridoPax.Respuesta("c3d4", Fin.SIN_OFERTA, false, "regresar a Búsqueda de clientes",
+            RecorridoPax.fueraDeRango(RecorridoPax.FUERA_DE_RANGO_PAX))
+        assertEquals(so, RecorridoPax.respuesta(mapOf("revisado" to RecorridoPax.aRespuesta(so))))
+        assertEquals("sin_oferta", RecorridoPax.aRespuesta(so)["fin"])
         val sinTexto = RecorridoPax.respuesta(mapOf("revisado" to mapOf("id" to "x", "fin" to "detenido")))!!
         assertEquals(RecorridoPax.textoFin(Fin.DETENIDO, false), sinTexto.m)
         assertEquals("sin paso", sinTexto.paso)
@@ -674,7 +950,9 @@ class RecorridoPaxTest {
         assertFalse(RecorridoPax.hayLector(lector("v543")))
         // v545: los reintentos del aviso «no puedes recibir abonos» van en el Bluebird.
         assertFalse(RecorridoPax.hayLector(lector("v544")))
-        assertTrue(RecorridoPax.hayLector(lector("v545")))
+        // v546: el lector v545 se detiene en «Pago Comprometido» y en los avisos de cobertura, de rango y de plazos.
+        assertFalse(RecorridoPax.hayLector(lector("v545")))
+        assertTrue(RecorridoPax.hayLector(lector("v546")))
         assertTrue(RecorridoPax.hayLector(lector(LecturaPax.BUILD_LECTOR)))
         assertFalse(RecorridoPax.hayLector(null))
         assertEquals("revisar", RecorridoPax.PEDIDO)
@@ -688,6 +966,10 @@ class RecorridoPaxTest {
             RecorridoPax.SIN_PANTALLA, RecorridoPax.CU_INVALIDO, RecorridoPax.SIN_RESULTADO_OTRA_VEZ, RecorridoPax.textoBloqueado(1),
             RecorridoPax.textoBloqueado(5), RecorridoPax.noEscribio(""), RecorridoPax.noEncontre("x", "y"),
             RecorridoPax.noPermitido("x", "y"), RecorridoPax.sinRegreso("y"), RecorridoPax.noEsBusqueda("y"),
+            RecorridoPax.SIN_COBERTURA_PAX, RecorridoPax.FUERA_DE_RANGO_PAX, RecorridoPax.SIN_PLAZOS_PAX,
+            RecorridoPax.fueraDeRango(""), RecorridoPax.dijo("", RecorridoPax.Paso.ABRIR, 1),
+            RecorridoPax.dijo(RecorridoPax.aviso(emptyList(), ""), RecorridoPax.Paso.OFERTA, 5),
+            RecorridoPax.aviso(emptyList(), RecorridoPax.SIN_COBERTURA_PAX),
         ) + Fin.values().flatMap { listOf(RecorridoPax.textoFin(it, false), RecorridoPax.textoFin(it, true)) } +
             RecorridoPax.Paso.values().flatMap { listOf(it.nombre, RecorridoPax.quedoEn("y", it), RecorridoPax.noPaso("y", it), RecorridoPax.consultaLarga("y", it)) } +
             Pantalla.values().map { it.nombre }
