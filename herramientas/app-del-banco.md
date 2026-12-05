@@ -622,6 +622,8 @@ conseguir un abono y les mando mensaje».
 - Para decir cuál es beneficiosa hay un dato: el «Inicial» de «Regularizacion Especial» quedó abajo
   del requerido en 11 de 16 ofertas. **Angel aprobó el criterio** (abajo de su requerido): es la
   especificación de PLAN-GALA §67, y su paso 1 (la lista de campañas de la zona) salió en la v542.
+  Desde la v548, dentro de cada grupo manda el % abajo de su sugerido (Angel: «entre mayor % debajo
+  del sugerido es mejor»).
 - Con el siguiente cliente ya escogido, no pasaría el minuto sin tocar el Bluebird en el que la PAX
   pide la contraseña.
 - **Desde la v543 el Bluebird las revisa solo** (paso 2 de §67, `RecorridoPax`). Reconoce cada
