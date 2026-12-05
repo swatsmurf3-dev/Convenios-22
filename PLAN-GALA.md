@@ -3639,6 +3639,23 @@ cliente y cliente y si aparece el anuncio o texto de no se puede recibir abonos,
 - `BUILD_LECTOR` y `RecorridoPax.DESDE_VERSION` pasan a v545: un Bluebird en la v544 no reintenta, y el celular ya no los
   deja para el final; la hoja pide el APK nuevo.
 
+**La v546 sigue por cuatro pantallas que la detenían** (grabación del 4-dic con el lector v545, app del banco 5090: 89
+visitas a 77 clientes, 2–3 s entre uno y otro; `CAMBIOS-v546.md`):
+- **«Pago Comprometido»** (el cliente tiene un compromiso de pago): sale en lugar de Pago sugerido. La revisión se detuvo
+  ahí, y a mano salió igual cada vez que se abrió a ese cliente. Ahora toca «Pago sugerido Cobra $…» (`#tvPagoSugerido`),
+  como Angel, y sigue como siempre; nunca «Cobrar» ni «Pago para liquidar». De regreso, «atrás» también ahí.
+- **«No se cuenta con cobertura para realizar la operación»** al abrirlo: como el aviso de abonos, «ACEPTAR» y otra vez su
+  resultado, en los mismos 4 reintentos. Si el último es este, regresa a «Búsqueda de clientes» y se detiene con lo que
+  dijo la PAX: si es la señal, el siguiente tampoco abriría. En la grabación, a los 90 s abrió con «Seguir».
+- **«El pago semanal debe de estar dentro del rango permitido»** al calcular la oferta (las 4 veces que se le pidió a un
+  cliente: una la revisión y tres a mano): «ACEPTAR», regresa (por la oferta vacía que deja la PAX, `OFERTA_VACIA`) y
+  termina `sin_oferta` con lo que dijo la PAX. Va a «No se pudo revisar», cuenta como revisado ese día y la vuelta sigue.
+- **«No se puedieron consultar los plazos para el plan»** al calcular la oferta (una vez, a mano): como Angel, «ACEPTAR» y
+  otra vez «Continuar», hasta 4 veces; si sigue, regresa y se detiene con lo que dijo la PAX.
+- La lista cerrada gana dos cosas: `#tvPagoSugerido` en «Pago Comprometido» y el «ACEPTAR» de esos tres avisos.
+- `BUILD_LECTOR` y `RecorridoPax.DESDE_VERSION` pasan a v546: un Bluebird en la v545 se detendría igual; la hoja pide el
+  APK nuevo.
+
 **El criterio.** La campaña es **buena** si el «Inicial» de su regularización (lo que paga con ella, Angel 4-dic) queda
 **abajo de su pago requerido**: con menos de lo que pagaría para ponerse al corriente, se pone al corriente.
 - Cuenta el plan «Regularizacion …» («Especial» o «Legendaria») de un solo pago: la primera página de la oferta, con
@@ -3717,9 +3734,9 @@ de otra cantidad» con 0 y con 2 disponibles, con los textos de la grabación y 
   con lo mismo de hoy (`LecturaPax.juntarEnFondo` → `GuardarLectura.guardar` y `anotarCampana`): el Bluebird nunca
   escribe en el cliente. Luego manda el siguiente.
 - Lo que no cabe en el cliente se queda en el celular, solo ese día (`GalaEstado`), para «No se pudo revisar»: `con_plan`,
-  `bloqueado`, `no_portafolio`, `no_encontrado`, `detenido` y lo que no se pudo guardar (con su motivo). `con_plan`,
-  `no_portafolio` y `no_encontrado` cuentan como revisados hoy; los demás, no. Los que no tienen número de cliente no
-  entran a la vuelta y van ahí con «Sin número de cliente».
+  `bloqueado`, `no_portafolio`, `no_encontrado`, `sin_oferta` (v546), `detenido` y lo que no se pudo guardar (con su
+  motivo). `con_plan`, `no_portafolio`, `no_encontrado` y `sin_oferta` cuentan como revisados hoy; los demás, no. Los que
+  no tienen número de cliente no entran a la vuelta y van ahí con «Sin número de cliente».
 - Los `bloqueado` se intentan otra vez al final de la vuelta (Angel los volvía a intentar; uno abrió a la tercera). Si
   sigue: «La PAX no deja cobrarle hoy». **v545:** el Bluebird los reintenta ahí mismo, hasta 4 veces, y ya no se mandan
   al final; «La PAX no deja cobrarle hoy» queda para el que ya salió bloqueado en otra vuelta de ese día.
@@ -3746,7 +3763,9 @@ grabadora; el recorrido los pide también con ella apagada) y, además, por su t
      paso;
    - «Campaña especial»: toca «Ir a pago sugerido» (`#btnCancelar`, lo que hizo Angel) y sigue, nunca «Conocer el
      descuento». Queda marcado (`esp`) para que Angel la vea a mano;
-   - «Plan de pago» (ya tiene un plan): `con_plan`.
+   - «Plan de pago» (ya tiene un plan): `con_plan`;
+   - v546 · «Pago Comprometido»: toca «Pago sugerido Cobra $…» (`#tvPagoSugerido`) y sigue en Pago sugerido;
+   - v546 · «No se cuenta con cobertura…»: como el de bloqueo, en los mismos reintentos; si sigue, se detiene.
 3. **Pago sugerido:** lo lee y toca «Pago requerido · Cobra $…» (`#tvSiguienteOpcion`).
 4. **Pago requerido:** lo lee y toca «Ir a Pago de otra cantidad» (`#tvSiguienteOpcion`).
 5. **Pago de otra cantidad:** lee «Planes de pago · N disponibles». Con 0: `sin_planes` (lo guarda el paso 1). Si no, toca
@@ -3754,7 +3773,8 @@ grabadora; el recorrido los pide también con ella apagada) y, además, por su t
 6. **Planes de pago, la lista:** toca el plan «Regularizacion …» (`#clOpcionPlan` con su `#tvNombrePlan`); si no hay, el
    primero. Luego «Continuar» (`#btnContinuar`).
 7. **Explica el problema del atraso:** lo lee y toca «Continuar».
-8. **«Calculando la oferta»** (como 1 s): espera. **La oferta:** la lee, espera a que se suba y queda `oferta`.
+8. **«Calculando la oferta»** (como 1 s): espera. **La oferta:** la lee, espera a que se suba y queda `oferta`. v546: con
+   el aviso de rango, «ACEPTAR» y `sin_oferta`; con el de plazos, «ACEPTAR» y otra vez «Continuar» (hasta 4 veces).
 9. **De regreso:** el «atrás» de Android (`GLOBAL_ACTION_BACK`), uno por pantalla y esperando a que cambie, hasta
    «Búsqueda de clientes» (8 como máximo; nunca en «Búsqueda de clientes»). Ahí contesta.
 - Cada pantalla con cifras se lee antes de tocar la siguiente (el mismo `leer()` de siempre), sin depender de la espera de

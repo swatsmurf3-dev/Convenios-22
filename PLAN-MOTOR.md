@@ -75,7 +75,7 @@ Todo se hizo en el borrador de la sesión: los chats nunca van al repo ni al ser
 
 ### Lo que grabó el Bluebird de la PAX el 4-dic (todo el día)
 
-Salen de la grabación de la app del banco de 3:36 a 19:38, abierta en el borrador de la sesión. Las pantallas y sus
+Salen de la grabación de la app del banco de 3:36 a 19:34, abierta en el borrador de la sesión. Las pantallas y sus
 textos están en `herramientas/app-del-banco.md`.
 
 | Qué | Cuántos |
