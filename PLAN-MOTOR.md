@@ -115,7 +115,7 @@ Va la primera fila que aplique:
     autorizada.
 - **El sugerido** solo se pide si lo escoges tú.
 
-### 3.3 Dónde va la conversación (del chat grabado)
+### 3.3 Dónde va con él (su chat, tus compromisos y sus pagos)
 
 JS calcula los hechos. Lo que significan lo razona el modelo en su ESTRATEGIA.
 
@@ -128,7 +128,7 @@ JS calcula los hechos. Lo que significan lo razona el modelo en su ESTRATEGIA.
   le pide el pago para hoy. Hoy el generador solo ve los compromisos que ya no se cumplieron.
 - **Ya pagó** (paso 3). Cualquiera de estas señales:
   - después de tu último mensaje, en su chat dijo que ya pagó o mandó una foto;
-  - tu nota lo dice (hoy ya pasa);
+  - tu nota lo dice (eso ya funciona hoy);
   - tiene «Sin deuda» vigente (la pones tú, o el Bluebird cuando lee su requerido y su atraso en $0);
   - hay un cobro registrado, o un abono del banco, después de su último día de pago.
 
@@ -212,6 +212,7 @@ viajar: lo guardado de «Detalles a saber» (`sabes`) y las referencias.
 | Tus 60 mensajes (`ejemplos-angel.mjs`) | Salen de todos los prompts de cobro en el paso 3 |
 | El banco (respaldo cuando la IA no contesta o falla algo de fondo) | Se queda como último respaldo. La línea gris dice que es el respaldo y por qué salió |
 | El recado a referencias y lo legal | Fuera de este plan: no son cobro (§11) |
+| «Negociar» (lo que pegas de su respuesta), el número libre con «Negociar» y el Centro de envío | Fuera de este plan. Con el chat grabado, el cobro ya contesta a lo que él dijo. Se deciden después del paso 3, con lo medido |
 
 ## 9. Interruptores
 
@@ -227,7 +228,7 @@ Cada paso deja algo que se puede probar antes de seguir.
 | Paso | Qué entra | Necesita |
 |---|---|---|
 | 0 | La caja de la oferta solo toma una regularización, con el mismo criterio que la lista de campañas. Si solo se leyó la liquidación, no la toca. Con su prueba JUnit (solo liquidación, y la liquidación leída antes que la regularización) | APK chico, antes que todo: hoy puede salir un mensaje con la cifra equivocada |
-| 1 | El detector (§3.2 y §3.3) y el prompt del motor con lo que ya recibe el servidor. La campaña sale de la caja de la oferta. Entran la forma (§5) y la línea gris con el caso | Servidor, sin APK |
+| 1 | El detector (§3.2, y §3.3 salvo «Ya pagó») y el prompt del motor con lo que ya recibe el servidor. La campaña sale de la caja de la oferta. Entran la forma (§5) y la línea gris con el caso | Servidor, sin APK |
 | 2 | Viaja la lectura del Bluebird: la campaña solo de hoy, «sin campaña» seguro, la liquidación y «regularizar o liquidar» | APK |
 | 3 | Pasan al motor «dice que ya pagó», el comprobante, «Saber qué pasó», la notificación, «Plan de pago», «Reestructura» y el cliente molesto. Tus 60 salen de los prompts | Servidor |
 | 4 (solo si lo quieres) | Que la revisión automática del Bluebird también abra la liquidación (hoy solo abre la regularización) | APK. Cambia lo que puede tocar el Bluebird: va con su propia aprobación |
