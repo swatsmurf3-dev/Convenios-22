@@ -129,13 +129,13 @@ Lo que eso le cambia al plan está en §3, §4, §6, §7 y §10.
   - Con ángulos y pedazos de tus ejemplos (el camino de la v459): el comprobante («ya pagó»), «🗣️ Saber qué pasó» y
     «📑 Notificación formal».
 - **La señal del pago en partes (v530) la decide el modelo:** el código no la ve, no la prueba y no la enseña.
-- **Un error de hoy: la caja puede tomar una liquidación como si fuera regularización.**
-  - Lo que lee el Bluebird llena la caja con el primer plan de un solo pago, sin mirar su nombre
+- **Un error hasta la v546: la caja podía tomar una liquidación como si fuera regularización.**
+  - Lo que lee el Bluebird llenaba la caja con el primer plan de un solo pago, sin mirar su nombre
     (`LecturaPax.ofertaDeLaCampana`).
-  - Con un cliente que solo tiene liquidación, la revisión automática abre ese plan, y la caja dice «Hoy regulariza con
-    $<la liquidación>…». El mensaje la toma como campaña de regularización.
+  - Con un cliente que solo tiene liquidación, la revisión automática abre ese plan, y la caja decía «Hoy regulariza con
+    $<la liquidación>…». El mensaje la tomaba como campaña de regularización.
   - La lista de campañas sí lo distingue: ahí sale «Solo liquidación».
-  - Se corrige en el paso 0 (§10).
+  - Lo corrigió la v547 (el paso 0, §10).
 - **Lo que hoy se pierde sin avisar** (el motor lo corrige en el paso 1):
   - tus «Líneas exactas»: el prompt maestro no las usa;
   - «Incluir cifras» apagado: igual se cuelan el sugerido guardado y el último abono;
@@ -425,7 +425,7 @@ Cada paso deja algo que se puede probar antes de seguir.
 
 | Paso | Qué entra | Necesita |
 |---|---|---|
-| 0 | La caja de la oferta solo toma una regularización, con el mismo criterio que la lista de campañas. Si solo se leyó la liquidación, no la toca. Con su prueba JUnit: solo liquidación; la liquidación leída antes que la regularización; y los nombres sin internet («Regularización Especial Offline», con acento, que salieron el 4-dic) | APK chico, antes que todo: hoy puede salir un mensaje con la cifra equivocada |
+| 0 (hecho: v547) | La caja de la oferta solo toma una regularización, con el mismo criterio que la lista de campañas. Si solo se leyó la liquidación, no la toca, salvo que tenga justo esa cifra: la dejó la v546 y se quita. Con su prueba JUnit: solo liquidación; la liquidación leída antes que la regularización; y los nombres sin internet («Regularización Especial Offline», con acento, que salieron el 4-dic) | APK chico, antes que todo: podía salir un mensaje con la cifra equivocada |
 | 1 | El detector (§3.2, y §3.3 salvo «Ya pagó» y «Va al corriente») y el prompt del motor (§4) con lo que ya recibe el servidor. La campaña sale de la caja de la oferta, con el corte de la sexta parte. Lo menos que acepta la PAX, calculado. Entran la forma (§5), la línea gris con el caso y lo que hoy se pierde sin avisar (§1) | Servidor, sin APK |
 | 2 | Viaja la lectura del Bluebird: la campaña solo de hoy, «sin campaña» seguro, «regularizar o liquidar» con el corte de 15%, lo menos que acepta la PAX y el pago del plan | APK |
 | 3 | Pasan al motor «dice que ya pagó», «va al corriente», el comprobante, «Saber qué pasó», la notificación, «Plan de pago», «Reestructura» y el cliente molesto. Tus 60 salen de los prompts | Servidor |
@@ -480,7 +480,7 @@ está.
 
 Todo sale de tus mensajes; no queda nada por preguntarte. En orden:
 
-1. **El paso 0:** corregir ya la caja de la oferta, que hoy puede tomar una liquidación como regularización.
+1. **El paso 0:** que la caja de la oferta solo tome una regularización. Hecho en la v547.
 2. **La campaña:** abajo de su requerido, siempre; arriba, hasta una sexta parte.
 3. **La liquidación:** junto a la regularización, como segunda opción, si ahorra 15% o más. Nunca sola, nunca primero y
    nunca de más de $14,500.

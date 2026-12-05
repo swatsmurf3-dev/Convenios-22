@@ -875,15 +875,48 @@ object LecturaPax {
     }
 
     /**
-     * v514 · El monto de la campaña para la caja «Oferta autorizada en PAX» de la hoja Mensaje
-     * (Angel, 14-nov: «el precio de la campaña que se escanea… no se rellena automáticamente»).
-     * Solo un plan de UN SOLO PAGO (semanal y plazo en 0 o sin leer: los planes en semanas no le
-     * interesan) que no diga el nombre de otro cliente; su «Total a pagar con el plan» (o el
-     * inicial, si el total no se leyó). Los dígitos, o:
+     * v547 · El monto de la campaña para la caja «Oferta autorizada en PAX» de la hoja Mensaje
+     * (v514; Angel, 14-nov: «el precio de la campaña que se escanea… no se rellena automáticamente»).
+     * La caja dice «Hoy regulariza con…»: solo una REGULARIZACIÓN de un solo pago, con el mismo
+     * criterio y el mismo monto que la lista de campañas (CampanasZona.regularizacion y pago: el
+     * nombre empieza con «Regularizacion», sin importar acentos ni mayúsculas, como «Regularizacion
+     * Especial», «Legendaria» o, sin internet, «Regularización Especial Offline»), de los planes que
+     * no dicen el nombre de otro cliente. Una liquidación ahí era una cifra equivocada en el mensaje
+     * (PLAN-MOTOR.md §10, paso 0). Los dígitos, o:
+     *   · "" si el banco dijo que no tiene planes de pago (la oferta recordada se quita);
+     *   · null si no hay nada que poner y la caja se queda como estaba: sin planes leídos, solo la
+     *     liquidación, solo en semanas, un plan sin nombre o el de otro cliente (y ofertaAQuitar).
+     * Gala.OFERTA_SOLO_REGULARIZACION en false = ofertaDelPrimerPlan, como en la v546.
+     */
+    fun ofertaDeLaCampana(j: Juntada, nombreCliente: String?): String? {
+        val reg = CampanasZona.regularizacion(j.planes.filter { nombreCoincide(it.para, nombreCliente) != false })
+        if (reg != null) CampanasZona.pago(reg)?.let { return it.toString() }
+        return if (j.planes.isEmpty() && Pantalla.SIN_PLANES in j.pantallas) "" else null
+    }
+
+    /**
+     * v547 · ¿La oferta recordada de este cliente es la que dejó la v546 con un plan que no es
+     * regularización (la liquidación)? Sí, si con esta lectura la caja no se llena
+     * (ofertaDeLaCampana da null) y la recordada es justo la cifra que habría puesto la v546 con lo
+     * mismo (ofertaDelPrimerPlan). Entonces se quita, para que la hoja Mensaje y el resumen no digan
+     * «regulariza con» la liquidación. Una regularización recordada de otra lectura se queda: su
+     * cifra no es esa. `recordada`: los dígitos de la oferta recordada, o null si no hay.
+     */
+    fun ofertaAQuitar(j: Juntada, nombreCliente: String?, recordada: String?): Boolean {
+        val r = OfertaRapida.digitos(recordada)
+        if (r.isEmpty() || ofertaDeLaCampana(j, nombreCliente) != null) return false
+        return ofertaDelPrimerPlan(j, nombreCliente) == r
+    }
+
+    /**
+     * v514 a v546 · El camino de antes, vivo para Gala.OFERTA_SOLO_REGULARIZACION en false: el
+     * PRIMER plan de un solo pago (semanal y plazo en 0 o sin leer: los planes en semanas no le
+     * interesan), sin mirar su nombre (también una liquidación), que no diga el nombre de otro
+     * cliente; su «Total a pagar con el plan» (o el inicial, si el total no se leyó). Los dígitos, o:
      *   · "" si el banco dijo que no tiene planes de pago (la oferta recordada se quita);
      *   · null si no hay nada que poner (sin planes leídos, solo en semanas, o de otro cliente).
      */
-    fun ofertaDeLaCampana(j: Juntada, nombreCliente: String?): String? {
+    fun ofertaDelPrimerPlan(j: Juntada, nombreCliente: String?): String? {
         fun plazoEnCero(p: Plan): Boolean {
             val d = p.plazo?.filter { it in '0'..'9' }.orEmpty()
             return d.isEmpty() || d.trimStart('0').isEmpty()
