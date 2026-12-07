@@ -121,12 +121,21 @@ object GuardarLectura {
     /**
      * v514 · La campaña de un solo pago que leyó el Bluebird, a la oferta recordada de este cliente
      * (la que llena la caja de la hoja Mensaje). Solo cuando cambia lo leído: si después el gestor
-     * escribe otra en la hoja, un repintado no se la pisa.
+     * escribe otra en la hoja, un repintado no se la pisa. v549: solo una regularización, y la
+     * liquidación que quedó de antes se quita (Gala.OFERTA_SOLO_REGULARIZACION; en false, como en la v548).
      */
     fun anotarCampana(ctx: Context, clienteId: String, nombreCliente: String, j: LecturaPax.Juntada) {
         if (!Gala.OFERTA_DE_LECTURA || clienteId.isBlank()) return
         try {
-            val monto = LecturaPax.ofertaDeLaCampana(j, nombreCliente) ?: return
+            val leida = if (Gala.OFERTA_SOLO_REGULARIZACION) {
+                // La regularización, "" con «sin planes de pago» o null; con null, "" (se quita) si la
+                // recordada es la liquidación que quedó de antes.
+                LecturaPax.ofertaDeLaCampana(j, nombreCliente)
+                    ?: if (LecturaPax.ofertaAQuitar(j, nombreCliente, GalaEstado.ofertaRecordada(ctx, clienteId)?.monto)) "" else null
+            } else {
+                LecturaPax.ofertaDelPrimerPlan(j, nombreCliente)
+            }
+            val monto = leida ?: return
             val clave = clienteId + ":" + monto
             if (clave == campanaAnotada) return
             campanaAnotada = clave

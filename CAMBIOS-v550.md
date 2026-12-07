@@ -7,6 +7,9 @@ el mensaje», para pegarlo en ChatGPT cliente por cliente. Probó su prompt con 
 lo que salió fue «mucho mejor, más visual más atractivo». Después lo comparó con un prompt más largo y se quedó con el
 suyo.
 
+Se hizo como v549, pero mientras se compilaba entró a `main` la v549 (la caja de la oferta solo toma la regularización,
+#124): sale como v550, con lo de la v549.
+
 ## Qué cambia para el gestor
 
 **1. «Generar resumen» copia tu prompt y, abajo, la ficha del cliente.**
@@ -49,7 +52,8 @@ diciendo «Generar resumen».
 **5. Solo en tus cuentas** (la tuya y la de pruebas), porque el prompt dice «Ángel». Los demás gestores siguen
 copiando solo la ficha, como antes.
 
-**6. Solo hay que instalarla en el celular.** El Bluebird sigue con el lector v546.
+**6. Solo hay que instalarla en el celular.** Trae también la v549, que tampoco pide nada del Bluebird: sigue con el
+lector v546.
 
 ## Interruptor
 
@@ -94,6 +98,6 @@ copiando solo la ficha, como antes.
 | `native-plugins/gala/java/…/Gala.kt` | `RESUMEN_CON_PROMPT` |
 | `www/ia-mensajes.js` · `www/sw.js` | `BUILD_IA` y `CACHE` a v550 |
 | `PLAN-GALA.md` | §51: la v550 |
-| `MAPA-DE-LA-APP.md` | La fila de «Generar resumen» y el interruptor |
+| `MAPA-DE-LA-APP.md` | La fila de «Generar resumen» y el interruptor, con lo que hace en `false` |
 | `CLAUDE.md` | §11: el prompt de «Generar resumen» es el de Angel y va tal cual |
 | `CAMBIOS-v550.md` | Este archivo |
