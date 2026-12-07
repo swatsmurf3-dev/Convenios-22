@@ -60,7 +60,9 @@ La lista y la caja ya no pueden decir cosas distintas: la caja usa las mismas do
 
 ## Cómo se comprobó
 
-**JUnit** (nucleo, 791 pruebas sin fallas; 5 nuevas, en `LecturaPaxTest`):
+Todo se volvió a correr después de mezclar `main` (la v547 y la v548), sobre el código que va en este PR.
+
+**JUnit** (nucleo, 793 pruebas sin fallas; 5 nuevas, en `LecturaPaxTest`):
 - `conSoloLaLiquidacionLaCajaNoSeToca` (nueva): «Liquidacion Especial», «Legendaria» e «Inmediata» solas no llenan la
   caja; tampoco con la regularización en semanas leída antes, ni un plan de un solo pago sin nombre o «Plan Diferido».
   El camino de antes (`ofertaDelPrimerPlan`) sí las tomaba.
@@ -95,10 +97,10 @@ La lista y la caja ya no pueden decir cosas distintas: la caja usa las mismas do
   `calientes.py`, en verde (los avisos de `calientes.py` ya estaban y ninguno es de estos archivos);
 - `node --check` de `www/ia-mensajes.js` y `www/sw.js`.
 
-**`herramientas/compilar-local.py`:** todo en verde en 7.7 min.
-- Pasan las 791 pruebas de Kotlin en `testReleaseUnitTest`, sin fallas: las 786 de antes y 5 nuevas.
-- En el APK, `aapt2` confirma `versionName='v547'` sin `application-debuggable`.
-- `apksigner` da la misma huella SHA-256 que la v546 (`db692ae7…3b108`).
+**`herramientas/compilar-local.py`:** todo en verde en 8.2 min.
+- Pasan las 793 pruebas de Kotlin en `testReleaseUnitTest`, sin fallas: las 788 de `main` (v548) y 5 nuevas.
+- En el APK, `aapt2` confirma `versionName='v549'` sin `application-debuggable`.
+- `apksigner` da la huella SHA-256 de siempre, la del keystore del repo (`db692ae7…3b108`).
 - Los 304 archivos de código que compiló (271 de Kotlin, con sus pruebas, y 33 de `www/`) son idénticos, byte por
   byte, a los del commit.
 - Maven Central le contestaba «429» (demasiadas peticiones) a este entorno: aquí Gradle bajó las librerías de su espejo
