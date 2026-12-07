@@ -539,12 +539,12 @@ object Gala {
     const val OFERTA_DE_LECTURA = true
 
     /**
-     * v547 · Con OFERTA_DE_LECTURA, la caja de la oferta solo toma una regularización de un solo pago,
+     * v549 · Con OFERTA_DE_LECTURA, la caja de la oferta solo toma una regularización de un solo pago,
      * con el mismo criterio y el mismo monto que la lista de campañas (LecturaPax.ofertaDeLaCampana,
      * CampanasZona.regularizacion): la caja dice «Hoy regulariza con…» y una liquidación ahí era una
      * cifra equivocada en el mensaje. Si solo se leyó la liquidación, la caja no se toca, salvo que
-     * tenga justo esa cifra, que la dejó la v546: esa se quita (LecturaPax.ofertaAQuitar).
-     * PLAN-MOTOR.md §10, paso 0. false = como en la v546: el primer plan de un solo pago que se leyó,
+     * tenga justo esa cifra, que la dejó una versión anterior: esa se quita (LecturaPax.ofertaAQuitar).
+     * PLAN-MOTOR.md §10, paso 0. false = como en la v548: el primer plan de un solo pago que se leyó,
      * sin mirar su nombre (LecturaPax.ofertaDelPrimerPlan).
      */
     const val OFERTA_SOLO_REGULARIZACION = true

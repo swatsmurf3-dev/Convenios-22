@@ -617,7 +617,7 @@ class LecturaPaxTest {
             LecturaPax.Juntada(1000L, emptyMap(), planes, p.toList().ifEmpty { listOf(LecturaPax.Pantalla.PLAN) }, 2000L, "")
         val unPago = LecturaPax.Plan("Regularizacion Legendaria", 339L, 0L, 339L, "0 semanas", "Ramon Alberto")
         assertEquals("339", LecturaPax.ofertaDeLaCampana(j(listOf(unPago)), "RAMON ALBERTO CRUZ PEÑA"))
-        // Sin el total leído, el inicial (v547: el inicial primero, como la lista; sin él, el total);
+        // Sin el total leído, el inicial (v549: el inicial primero, como la lista; sin él, el total);
         // sin plazo ni semanal leídos, cuenta como un solo pago.
         assertEquals("339", LecturaPax.ofertaDeLaCampana(j(listOf(unPago.copy(total = null))), "RAMON ALBERTO CRUZ PEÑA"))
         assertEquals("339", LecturaPax.ofertaDeLaCampana(j(listOf(unPago.copy(inicial = null))), "RAMON ALBERTO CRUZ PEÑA"))
@@ -640,7 +640,7 @@ class LecturaPaxTest {
         assertNull(LecturaPax.ofertaDeLaCampana(j(emptyList(), LecturaPax.Pantalla.SUGERIDO), null))
     }
 
-    // ── v547 · La caja de la oferta solo toma una regularización (PLAN-MOTOR.md §10, paso 0) ──
+    // ── v549 · La caja de la oferta solo toma una regularización (PLAN-MOTOR.md §10, paso 0) ──
     // Los nombres de los planes, como los escribe la PAX (sin acentos; sin internet, con acento y
     // «Offline»); el cliente y las cifras, inventados.
 
@@ -665,7 +665,7 @@ class LecturaPaxTest {
         // Un plan de un solo pago sin nombre o con otro nombre: no se sabe que sea regularización.
         assertNull(LecturaPax.ofertaDeLaCampana(lectura(listOf(unPago(null, 850L))), ramon))
         assertNull(LecturaPax.ofertaDeLaCampana(lectura(listOf(unPago("Plan Diferido", 850L))), ramon))
-        // La v546 sí la tomaba: es el camino de Gala.OFERTA_SOLO_REGULARIZACION en false.
+        // El camino de antes sí la tomaba: es el camino de Gala.OFERTA_SOLO_REGULARIZACION en false.
         assertEquals("4100", LecturaPax.ofertaDelPrimerPlan(lectura(listOf(liq)), ramon))
         assertEquals("850", LecturaPax.ofertaDelPrimerPlan(lectura(listOf(unPago(null, 850L))), ramon))
     }
@@ -684,7 +684,7 @@ class LecturaPaxTest {
         assertEquals("850", LecturaPax.ofertaDeLaCampana(lectura(listOf(liq, regEnSemanas, reg)), ramon))
         // La regularización de otro cliente no cuenta: la liquidación tampoco entra en su lugar.
         assertNull(LecturaPax.ofertaDeLaCampana(lectura(listOf(liq, reg.copy(para = "Maria Elena"))), ramon))
-        // La v546 tomaba la primera que se leyó.
+        // El camino de antes tomaba la primera que se leyó.
         assertEquals("4100", LecturaPax.ofertaDelPrimerPlan(lectura(listOf(liq, reg)), ramon))
     }
 
@@ -700,10 +700,10 @@ class LecturaPaxTest {
         assertEquals("850", LecturaPax.ofertaDeLaCampana(lectura(listOf(reg.copy(nombre = "  REGULARIZACIÓN  ESPECIAL OFFLINE"))), ramon))
     }
 
-    @Test fun laLiquidacionQueDejoLaV546SeQuita() {
+    @Test fun laLiquidacionQueQuedoDeAntesSeQuita() {
         val liq = unPago("Liquidacion Especial", 4100L)
         val reg = unPago("Regularizacion Especial", 850L)
-        // La caja tiene justo la liquidación que se acaba de leer: la dejó la v546, se quita.
+        // La caja tiene justo la liquidación que se acaba de leer: quedó de antes, se quita.
         assertTrue(LecturaPax.ofertaAQuitar(lectura(listOf(liq)), ramon, "4100"))
         assertTrue(LecturaPax.ofertaAQuitar(lectura(listOf(unPago("Liquidación Especial Offline", 4100L))), ramon, "4100"))
         assertTrue(LecturaPax.ofertaAQuitar(lectura(listOf(regEnSemanas, liq)), ramon, "4100"))

@@ -331,7 +331,7 @@ Al abrir un cliente, en vez del pago sugerido pueden salir otras tres pantallas:
        haya). A las 14:15 tocó «Regularizacion inmediata», que estaba segunda.
      - La lista de campañas tampoco depende del lugar (`CampanasZona`): con solo la liquidación,
        dice «Solo liquidación».
-     - La caja de la oferta tampoco, desde la v547 (`LecturaPax.ofertaDeLaCampana`): toma la
+     - La caja de la oferta tampoco, desde la v549 (`LecturaPax.ofertaDeLaCampana`): toma la
        regularización con el criterio de la lista; con solo la liquidación, no se llena.
      - A mano, algunas veces también se abrió la liquidación después de la regularización. La
        revisión lee solo la regularización.
@@ -828,7 +828,7 @@ La tarjeta de la liquidación también trae «Formalizar plan». No se vio cobra
   en $0.
 - **Sin internet** (9 avisos «No tienes conexión a internet», desde las 16:50), la lista de planes
   dice «Regularización Especial Offline» y «Liquidación Especial Offline», con acento.
-  `LecturaPax.normal` quita los acentos, así que la revisión las reconoce (y, desde la v547, la caja de
+  `LecturaPax.normal` quita los acentos, así que la revisión las reconoce (y, desde la v549, la caja de
   la oferta).
 
 ### «Por el momento no puedes recibir abonos de este cliente»
