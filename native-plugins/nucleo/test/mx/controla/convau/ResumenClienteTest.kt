@@ -97,10 +97,66 @@ class ResumenClienteTest {
         assertTrue(ResumenCliente.texto(cliente, null, null, ahora, utc).contains("\nDías de atraso: 23\n"))
     }
 
+    /**
+     * v549 · Angel (7-dic): su prompt para ChatGPT, «Mejor este, haz merge cuando acabes». Arriba su prompt tal cual,
+     * un renglón en blanco, «Ficha del cliente:» y el resumen sin cambiarle un renglón: lo que probó.
+     */
+    @Test fun conElPromptParaChatGpt() {
+        val resumen = ResumenCliente.texto(cliente, lectura(emptyMap(), listOf(plan)), null, ahora, utc)
+        val t = ResumenCliente.paraChatGpt(resumen)
+        assertEquals(ResumenCliente.PROMPT + "\n\nFicha del cliente:\n" + resumen, t)
+        // Su prompt, tal cual lo escribió: el principio, sus 11 reglas en su orden y el final.
+        assertTrue(t.startsWith(
+            "Actúa como Ángel, gestor de cobranza de Banco Azteca en México. Redacta mensajes de WhatsApp que busquen " +
+                "despertar interés y avanzar hacia una decisión de pago.\n\nAl recibir una ficha de cliente:\n\n" +
+                "1. Identifícate desde el inicio como gestor de cobranza de Banco Azteca.\n"
+        ))
+        val renglones = ResumenCliente.PROMPT.split("\n")
+        assertEquals(17, renglones.size)
+        val reglas = renglones.filter { Regex("^\\d+\\. ").containsMatchIn(it) }
+        assertEquals((1..11).map { "$it." }, reglas.map { it.substringBefore(" ") })
+        assertEquals("4. Si existe una campaña, calcula exactamente la diferencia entre el pago requerido y el importe de campaña.", reglas[3])
+        assertEquals("8. No menciones los días de atraso ni el número de cliente.", reglas[7])
+        assertEquals(
+            "Entrega exclusivamente el mensaje terminado, listo para copiar y pegar en WhatsApp. Evita las plantillas " +
+                "repetitivas y adapta el argumento a cada cuenta.",
+            renglones.last(),
+        )
+        // Abajo, la ficha de siempre: empieza por el nombre y termina con la campaña.
+        assertTrue(t.endsWith("\n\nFicha del cliente:\nJUAN CARLOS MENDEZ ORTIZ\nNúmero de cliente: #01-00-01234-0000001\n" +
+            "Días de atraso: 23\nPago sugerido: $1,250\nPago requerido: $900\n" +
+            "Campaña: Regularizacion Legendaria · Total $1,033 · Inicial $1,033 · 0 semanas"))
+        // El teléfono tampoco va con el prompt.
+        assertFalse(t.contains("8341234567"))
+    }
+
+    /** v549 · El prompt dice «Ángel»: solo en sus cuentas. Los demás copian el resumen de la v504 tal cual. */
+    @Test fun elPromptSoloEnLasCuentasDeAngel() {
+        assertTrue(ResumenCliente.conPrompt("angel"))
+        assertTrue(ResumenCliente.conPrompt(" Angel "))
+        assertTrue(ResumenCliente.conPrompt("angeldos"))
+        assertFalse(ResumenCliente.conPrompt("garcia"))
+        assertFalse(ResumenCliente.conPrompt("romero"))
+        assertFalse(ResumenCliente.conPrompt("camacho"))
+        assertFalse(ResumenCliente.conPrompt(""))
+        assertFalse(ResumenCliente.conPrompt(null))
+        val resumen = ResumenCliente.texto(cliente, null, null, ahora, utc)
+        assertEquals(resumen, ResumenCliente.aCopiar(resumen, false))
+        assertEquals(ResumenCliente.paraChatGpt(resumen), ResumenCliente.aCopiar(resumen, true))
+        assertEquals(ResumenCliente.COPIADO, ResumenCliente.copiado(false))
+        assertEquals(ResumenCliente.COPIADO_CON_PROMPT, ResumenCliente.copiado(true))
+        assertEquals(ResumenCliente.LEER_BOTON, ResumenCliente.leerBoton(false))
+        assertEquals(ResumenCliente.LEER_BOTON_CON_PROMPT, ResumenCliente.leerBoton(true))
+    }
+
     @Test fun losTextos() {
         assertEquals("No se pudo generar el resumen (sin cartera nativa).", ResumenCliente.noSalio("sin cartera nativa"))
         assertEquals("No se pudo generar el resumen (sin detalle).", ResumenCliente.noSalio(null))
-        for (s in listOf(ResumenCliente.BOTON, ResumenCliente.LEER_BOTON, ResumenCliente.COPIADO, ResumenCliente.SIN_DATO)) {
+        for (s in listOf(
+            ResumenCliente.BOTON, ResumenCliente.LEER_BOTON, ResumenCliente.COPIADO, ResumenCliente.SIN_DATO,
+            ResumenCliente.LEER_BOTON_CON_PROMPT, ResumenCliente.COPIADO_CON_PROMPT, ResumenCliente.ENCABEZADO_FICHA,
+            ResumenCliente.PROMPT,
+        )) {
             assertTrue("vacío: «$s»", s.isNotBlank())
         }
         assertTrue(ResumenCliente.texto(emptyMap(), null, null, ahora, utc).isNotBlank())

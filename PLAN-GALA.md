@@ -2911,6 +2911,30 @@ Campaña: Regularizacion Legendaria · Total $1,033 · Inicial $1,033 · 0 seman
 sí es un dato; lo del Bluebird manda sobre lo del cliente; la campaña solo si hay, la del Bluebird antes que la
 oferta, el plan con otro nombre no entra); `compilar-local.py` completo.
 
+**v549 · Con el prompt de Angel para ChatGPT (`Gala.RESUMEN_CON_PROMPT`).** Angel quería «una opción como la de generar
+resumen, que mande todos esos datos … y un prompt o instrucciones para el mensaje»: pegarlo en un chat nuevo de ChatGPT
+por cliente, y que el siguiente cliente reemplace al anterior. Probó dos prompts con la ficha de arriba. Con el suyo,
+lo que salió fue «mucho mejor, más visual más atractivo». Contra un prompt más largo dijo: «Mejor este, haz merge cuando
+acabes» (7-dic). Desde la v549, en sus cuentas, el botón copia:
+
+```
+<su prompt, tal cual: ResumenCliente.PROMPT>
+
+Ficha del cliente:
+<el resumen de arriba, sin cambiarle un renglón>
+```
+
+- **Es su texto:** no se corrige con las reglas del generador de la app (CLAUDE.md §11). Su regla 4 le pide a ChatGPT
+  hacer la resta entre el requerido y la campaña; se le dijo dos veces que en la app las cifras las calcula la app, y
+  lo dejó así. ChatGPT no pasa por la revisión de la app: las cifras se revisan antes de mandar el mensaje.
+- **Solo en sus cuentas** (`angel` y `angeldos`, `ResumenCliente.GESTORES_CON_PROMPT`), porque el prompt dice «Ángel».
+  Los demás gestores copian el resumen de la v504, como antes.
+- Al copiar avisa «Resumen copiado con tu prompt: pégalo en un chat nuevo de ChatGPT.» y TalkBack lee que el botón
+  copia el prompt. El botón sigue diciendo «Generar resumen».
+- **Interruptor:** `Gala.RESUMEN_CON_PROMPT` en false = el resumen de la v504 para todos.
+- **Cómo se comprueba:** `ResumenClienteTest.conElPromptParaChatGpt` (el prompt letra por letra, sus 11 reglas en orden,
+  el renglón en blanco, «Ficha del cliente:» y el resumen igual que sin prompt) y `elPromptSoloEnLasCuentasDeAngel`.
+
 ## 52. v505 · El lector dice qué ve el Bluebird (`Gala.LECTOR_BANCO`)
 
 Angel (13-nov), con la v503 y la v504 instaladas en los dos equipos: en el celular «presione leer pax Pero no sucede
