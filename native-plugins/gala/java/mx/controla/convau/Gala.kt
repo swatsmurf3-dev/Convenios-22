@@ -522,6 +522,16 @@ object Gala {
     const val RESUMEN_FICHA = true
 
     /**
+     * v550 · «Generar resumen» con el prompt de Angel para ChatGPT: arriba su
+     * prompt tal cual, un renglón en blanco, «Ficha del cliente:» y el resumen
+     * de siempre (ResumenCliente.paraChatGpt). Solo en sus cuentas, angel y
+     * angeldos (ResumenCliente.GESTORES_CON_PROMPT); los demás gestores copian
+     * el resumen de la v504. false = el resumen de la v504 para todos.
+     * PLAN-GALA §51.
+     */
+    const val RESUMEN_CON_PROMPT = true
+
+    /**
      * v506 · Lo que lee el Bluebird se guarda en el cliente: el requerido, el
      * sugerido y la fecha de hoy (`pagoFecha`), y los días de atraso en 0 si el
      * banco dice Atraso $0 (LecturaPax.aGuardar, FichaLecturaGala). «Del banco» se
