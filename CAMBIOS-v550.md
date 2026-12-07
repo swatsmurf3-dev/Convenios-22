@@ -87,7 +87,31 @@ v549.
 `vistas-de-textura.py`, `prestamos-kotlin.py`, `conexiones-mensaje.py` y `calientes.py`, en verde; `node --check` de
 `www/ia-mensajes.js` y `www/sw.js`.
 
-**`herramientas/compilar-local.py`:** en curso.
+**`herramientas/compilar-local.py`:** todo en verde en 7.6 min, sobre `main` con la v549 ya integrada.
+- Pasan las 795 pruebas de Kotlin en `testReleaseUnitTest`, sin fallas: las 793 de `main` (v549) y 2 nuevas.
+- En el APK, `aapt2` confirma `versionName='v550'` sin `application-debuggable`.
+- `apksigner` da la huella SHA-256 de siempre, la del keystore del repo (`db692ae7…3b108`).
+- En el dex van el prompt («No confundas regularización con liquidación.»), «Ficha del cliente:», el aviso al copiar
+  y `angeldos`.
+- Los 300 archivos de código que compiló (271 de Kotlin, con sus pruebas, y 29 de `www/`) son idénticos, byte por
+  byte, a los del commit.
+- Maven Central le contestaba «429» (demasiadas peticiones) a este entorno: aquí Gradle bajó las librerías de su espejo
+  en Google, con un ajuste de esta máquina que no va en el repo. En GitHub no cambia nada.
+
+**Pruebas negativas:** cada cambio roto por separado, sobre la copia de la compilación, con `ResumenClienteTest`.
+
+| Cambio roto | Qué pasa |
+|---|---|
+| Ninguno | Pasan las 8 |
+| La regla 4 dice «usa la diferencia» en vez de «calcula exactamente la diferencia» | Falla `conElPromptParaChatGpt` |
+| Sin `angeldos` | Falla `elPromptSoloEnLasCuentasDeAngel` |
+| Sin el renglón en blanco antes de «Ficha del cliente:» | Falla `conElPromptParaChatGpt` |
+| El prompt para todos los gestores | Falla `elPromptSoloEnLasCuentasDeAngel` |
+
+**Lo que no se pudo probar aquí:** el portapapeles del celular y ChatGPT de verdad. Con la v550 en el celular:
+1. abre la ficha de un cliente y toca «Generar resumen»: avisa «Resumen copiado con tu prompt…»;
+2. pégalo en un chat nuevo de ChatGPT: arriba tu prompt, abajo «Ficha del cliente:» con sus renglones;
+3. antes de mandar el mensaje, revisa sus cifras (la resta de la regla 4 la hace ChatGPT).
 
 ## Qué cambió
 
