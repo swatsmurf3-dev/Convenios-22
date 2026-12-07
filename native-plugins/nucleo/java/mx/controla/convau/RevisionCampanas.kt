@@ -275,9 +275,18 @@ object RevisionCampanas {
     /** Lo que dice el renglón cuando se detuvo. */
     fun detenidaTexto(v: Vuelta): String = "La revisión se detuvo. " + (v.detenida?.trim()?.takeIf { it.isNotEmpty() } ?: DETENIDA_POR_TI)
 
-    /** La hoja de otra zona mientras revisa (con «Detener»). */
-    fun otraZona(v: Vuelta): String =
-        "El Bluebird está revisando otra zona (" + ClientesGala.miles(va(v)) + " de " + ClientesGala.miles(v.total) + ")."
+    /**
+     * La hoja de otra zona mientras revisa (con «Detener»). v547: si la vuelta es la de todos los clientes, lo
+     * dice; desde la hoja de todos, la vuelta de una zona es «una zona».
+     */
+    fun otraZona(v: Vuelta, desdeTodos: Boolean = false): String {
+        val cuenta = " (" + ClientesGala.miles(va(v)) + " de " + ClientesGala.miles(v.total) + ")."
+        return when {
+            v.zonaKey == CampanasZona.TODOS -> "El Bluebird está revisando a todos los clientes$cuenta"
+            desdeTodos -> "El Bluebird está revisando una zona$cuenta"
+            else -> "El Bluebird está revisando otra zona$cuenta"
+        }
+    }
 
     /** La ficha mientras revisa: «Mandar a la PAX» y «Leer de la PAX» no empiezan otra lectura. */
     fun ocupada(v: Vuelta): String =

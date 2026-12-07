@@ -29,12 +29,26 @@ import java.util.TimeZone
  * pudo revisar (v543) y sin revisar hoy (en el orden de la zona: vencidos primero
  * y de la A a la Z). Tres datos por renglón: el nombre, el monto y una línea.
  *
+ * v548 · EL % ABAJO DE SU SUGERIDO (Angel, 5-dic: «me gustaría que se ordenaran o el
+ * criterio sea que el entre mayor % debajo del sugerido es mejor»; POR_PORCENTAJE):
+ * en «Abajo de su requerido» y en «Con campaña», primero el de mayor % abajo de su
+ * sugerido, y su línea dice ese %: «57 % abajo de su sugerido». Los grupos no
+ * cambian: abajo de su requerido, el cliente paga menos de lo que pagaría para
+ * ponerse al corriente. Sin su sugerido de hoy, o si la campaña no baja de él, la
+ * línea de antes y al final de su grupo.
+ *
  * v543 · CON LA REVISIÓN (Gala.REVISAR_CAMPANAS, RevisionCampanas): lo que contestó
  * el Bluebird y no cabe en el cliente (ya tiene plan, no es de su portafolio, no lo
  * encontró, la PAX no deja abrirlo, no calculó su oferta (v546), se detuvo o no se pudo
  * guardar) va a «No se pudo revisar» con su motivo; los que no tienen número de cliente,
  * también. Lo guardado en el cliente manda. Si salió «Campaña especial», su línea lo
  * dice. La hoja trae, además, a quiénes manda la vuelta (porRevisar).
+ *
+ * v547 · TODOS LOS CLIENTES (Angel, 4-dic: «que las campañas también pueda checarlas en general de
+ * todos y no solo de una zona»; Gala.CAMPANAS_TODOS): la misma hoja con la clave TODOS y los clientes
+ * de toda la cartera. Mismo criterio, mismos grupos y el mismo orden para la vuelta (vencidos primero y
+ * de la A a la Z, ya sin importar la zona; los que la PAX no dejaba abrir, al final). Lo revisado cuenta
+ * igual en la hoja de su zona y en la de todos: se guarda en el cliente y en GalaEstado, por cliente.
  *
  * Kotlin PURO (CLAUDE.md §1). Lo prueba CampanasZonaTest. Ningún texto sale
  * vacío (CLAUDE.md §8): lo que no va, en null.
@@ -44,6 +58,15 @@ object CampanasZona {
     const val BOTON = "Campañas"
     const val BOTON_LEER = "Campañas de la zona: lo que leyó el Bluebird hoy"
 
+    /**
+     * v547 · La clave de la hoja y de la vuelta de todos los clientes. Ninguna zona se llama así: la clave de
+     * una zona es su nombre, y la de «Sin zona», CarteraContrato.SIN_ZONA.
+     */
+    const val TODOS = "__todos__"
+    const val TITULO_TODOS = "Todos los clientes"
+    const val BOTON_LEER_TODOS = "Campañas de todos los clientes: lo que leyó el Bluebird hoy"
+    const val VACIO_TODOS = "No hay clientes que deban."
+
     const val TEXTO_SIN = "El banco no tiene planes para él"
     const val TEXTO_FALTA = "Falta abrir sus planes en la PAX"
     const val TEXTO_ARRIBA = "Arriba de su requerido"
@@ -52,6 +75,16 @@ object CampanasZona {
     const val TEXTO_EN_SEMANAS = "Su regularización se leyó en semanas"
     const val TEXTO_SIN_REGULARIZACION = "Sin regularización de un solo pago"
     const val AYUDA = "Se llena sola cuando abres en la PAX los planes de cada cliente con «Mandar a la PAX»."
+
+    /**
+     * v548 · Interruptor: true = dentro de «Abajo de su requerido» y de «Con campaña», del mayor % abajo de su
+     * sugerido al menor, con ese % en la línea. false = la v547: la diferencia con su requerido y lo que ahorra
+     * de su sugerido, en pesos.
+     */
+    const val POR_PORCENTAJE = true
+
+    /** v548 · Lo que va después del %: «57 % abajo de su sugerido». */
+    const val ABAJO_DEL_SUGERIDO = " abajo de su sugerido"
 
     /** v543 · La línea de quien tenía «Campaña especial» (el Bluebird tocó «Ir a pago sugerido»). */
     const val TEXTO_ESP = "Revisa a mano su «Campaña especial»"
@@ -86,7 +119,10 @@ object CampanasZona {
         val detalle: String,
         /** Para TalkBack. */
         val leer: String,
-        /** Para ordenar dentro de su grupo, de mayor a menor (la diferencia o lo que ahorra); null al final. */
+        /**
+         * Para ordenar dentro de su grupo, de mayor a menor (la diferencia o lo que ahorra); null al final.
+         * v548 · Con POR_PORCENTAJE, lo que baja de su sugerido en millonésimas (abajoDelSugerido).
+         */
         val orden: Long?,
         /** v543 · ¿Cuenta como revisado hoy? (si no, entra a la vuelta, si tiene número). */
         val revisado: Boolean,
@@ -162,6 +198,21 @@ object CampanasZona {
 
     private fun pesos(n: Long): String = "$" + ClientesGala.miles(n.toInt())
 
+    /**
+     * v548 · Cuánto baja lo que paga con la campaña de su sugerido, en millonésimas del sugerido (575 000 = 57.5 %),
+     * para ordenar sin redondear. null si no hay sugerido o la campaña no baja de él.
+     */
+    fun abajoDelSugerido(pago: Long, sugerido: Long?): Long? {
+        if (sugerido == null || pago <= 0L || sugerido <= pago) return null
+        return (sugerido - pago) * 1_000_000L / sugerido
+    }
+
+    /**
+     * v548 · «57 %»: el entero de abajo (57.5 % es «57 %»: nunca más de lo que baja). Si baja algo, nunca «0 %»;
+     * y nunca «100 %»: siempre paga algo.
+     */
+    fun porcentaje(millonesimas: Long): String = (millonesimas / 10_000L).coerceIn(1L, 99L).toString() + " %"
+
     // ── El renglón ───────────────────────────────────────────────────
 
     /**
@@ -194,8 +245,14 @@ object CampanasZona {
         val sug = l.sugerido
         if (reg != null) {
             val p = pago(reg)!!
-            if (req != null && p < req) return f(Grupo.ABAJO, p, pesos(req - p) + " abajo de su requerido", req - p)
+            // v548 · El % abajo de su sugerido ordena y va en la línea; sin él, la línea de antes y al final.
+            val bajo = if (POR_PORCENTAJE) abajoDelSugerido(p, sug) else null
+            if (req != null && p < req) {
+                if (bajo != null) return f(Grupo.ABAJO, p, porcentaje(bajo) + ABAJO_DEL_SUGERIDO, bajo)
+                return f(Grupo.ABAJO, p, pesos(req - p) + " abajo de su requerido", if (POR_PORCENTAJE) null else req - p)
+            }
             return when {
+                bajo != null -> f(Grupo.CON, p, porcentaje(bajo) + ABAJO_DEL_SUGERIDO, bajo)
                 sug != null && sug > p -> f(Grupo.CON, p, "Ahorra " + pesos(sug - p) + " de su sugerido", sug - p)
                 req != null -> f(Grupo.CON, p, TEXTO_ARRIBA)
                 else -> f(Grupo.CON, p, TEXTO_SIN_REQUERIDO)
@@ -212,7 +269,7 @@ object CampanasZona {
 
     /**
      * Los de la zona que deben (sin liquidados ni sus «eco»), en el orden de la lista de la zona:
-     * vencidos primero y de la A a la Z.
+     * vencidos primero y de la A a la Z. v547: con los de toda la cartera, igual, sin importar la zona.
      */
     fun deLaZona(clientes: List<ClientesGala.Cli>): List<ClientesGala.Cli> {
         val vistos = HashSet<String>()
@@ -256,7 +313,7 @@ object CampanasZona {
         val revisados = filas.count { it.revisado }
         val abajo = filas.count { it.grupo == Grupo.ABAJO }
         return Hoja(
-            titulo = BOTON + " · " + ClientesGala.zonaVisible(zonaKey, zonaTitulo),
+            titulo = BOTON + " · " + (if (zonaKey == TODOS) TITULO_TODOS else ClientesGala.zonaVisible(zonaKey, zonaTitulo)),
             resumen = resumen(revisados, total, abajo),
             ayuda = when {
                 filas.all { it.revisado } -> null
@@ -264,7 +321,7 @@ object CampanasZona {
                 else -> AYUDA
             },
             secciones = secciones,
-            vacio = if (total == 0) VACIO else null,
+            vacio = if (total == 0) (if (zonaKey == TODOS) VACIO_TODOS else VACIO) else null,
             porRevisar = porRevisar,
         )
     }

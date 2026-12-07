@@ -772,6 +772,17 @@ object Gala {
      */
     const val REVISAR_CAMPANAS = true
 
+    /**
+     * v547 · «Campañas» también en «Todos los clientes» (Angel, 4-dic: «que las campañas también pueda
+     * checarlas en general de todos y no solo de una zona»): el mismo botón abre la hoja con los que deben
+     * de toda la cartera, de cualquier zona (CampanasZona.TODOS), con los mismos grupos, y «Revisar los N
+     * que faltan» le manda al Bluebird a todos los que faltan, vencidos primero y de la A a la Z. Lo que
+     * contestó el Bluebird es por cliente: sale igual en la hoja de todos y en la de su zona. Necesita
+     * LISTA_CAMPANAS (y REVISAR_CAMPANAS para la vuelta). false = solo en la lista de una zona, como la
+     * v546. PLAN-GALA §67.
+     */
+    const val CAMPANAS_TODOS = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */
