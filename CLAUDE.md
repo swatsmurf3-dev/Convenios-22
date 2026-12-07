@@ -491,7 +491,7 @@ nuevos y su zona: `herramientas/archivos-del-banco.md`.**
   salidas (comprobante si ya pagó, su pago si no), el monto dentro de una oración larga y
   palabras como «realizar» se quedan («sector» ya no: v466). La IA escribe imitándolos; no se
   «corrigen».
-- **El prompt de «Generar resumen» (Angel, v549)** es el suyo para ChatGPT y va tal cual
+- **El prompt de «Generar resumen» (Angel, v550)** es el suyo para ChatGPT y va tal cual
   (`ResumenCliente.PROMPT`, solo en sus cuentas): arriba del resumen, para pegarlo en un chat nuevo
   por cliente. No se corrige con las reglas de esta sección (su regla 4 le pide a ChatGPT la resta, y
   así lo decidió) y ChatGPT no pasa por la revisión de la app.

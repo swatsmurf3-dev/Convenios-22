@@ -1,4 +1,4 @@
-# v549 · «Generar resumen» con tu prompt para ChatGPT
+# v550 · «Generar resumen» con tu prompt para ChatGPT
 
 Angel (7-dic), con su prompt: «Mejor este, haz merge cuando acabes».
 
@@ -67,7 +67,8 @@ copiando solo la ficha, como antes.
 **El prompt, letra por letra:** el `PROMPT` de Kotlin, armado renglón por renglón, es idéntico al texto que mandó Angel
 (17 renglones, 1,194 caracteres).
 
-**JUnit** (`ResumenClienteTest`, 2 nuevas):
+**JUnit:** 790 pruebas en 63 clases, sin fallas (`testReleaseUnitTest`, el paso del CI, en 158 s).
+`ResumenClienteTest` corre 8, 2 de ellas nuevas:
 - `conElPromptParaChatGpt`: el texto es el prompt, un renglón en blanco, «Ficha del cliente:» y el resumen igual que sin
   prompt. Revisa el principio del prompt, sus 11 reglas en su orden (la 4 y la 8 completas), el último renglón, la ficha
   completa abajo y que el teléfono no va.
@@ -91,8 +92,8 @@ copiando solo la ficha, como antes.
 | `native-plugins/nucleo/test/…/ResumenClienteTest.kt` | `conElPromptParaChatGpt` y `elPromptSoloEnLasCuentasDeAngel` (nuevas); `losTextos` con los textos nuevos |
 | `native-plugins/nativesheet/java/…/FichaLecturaGala.kt` | Copia con el prompt en las cuentas de Angel; el aviso y lo que lee TalkBack |
 | `native-plugins/gala/java/…/Gala.kt` | `RESUMEN_CON_PROMPT` |
-| `www/ia-mensajes.js` · `www/sw.js` | `BUILD_IA` y `CACHE` a v549 |
-| `PLAN-GALA.md` | §51: la v549 |
+| `www/ia-mensajes.js` · `www/sw.js` | `BUILD_IA` y `CACHE` a v550 |
+| `PLAN-GALA.md` | §51: la v550 |
 | `MAPA-DE-LA-APP.md` | La fila de «Generar resumen» y el interruptor |
 | `CLAUDE.md` | §11: el prompt de «Generar resumen» es el de Angel y va tal cual |
-| `CAMBIOS-v549.md` | Este archivo |
+| `CAMBIOS-v550.md` | Este archivo |

@@ -522,7 +522,7 @@ object Gala {
     const val RESUMEN_FICHA = true
 
     /**
-     * v549 · «Generar resumen» con el prompt de Angel para ChatGPT: arriba su
+     * v550 · «Generar resumen» con el prompt de Angel para ChatGPT: arriba su
      * prompt tal cual, un renglón en blanco, «Ficha del cliente:» y el resumen
      * de siempre (ResumenCliente.paraChatGpt). Solo en sus cuentas, angel y
      * angeldos (ResumenCliente.GESTORES_CON_PROMPT); los demás gestores copian

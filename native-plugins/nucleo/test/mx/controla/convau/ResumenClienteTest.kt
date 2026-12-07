@@ -98,7 +98,7 @@ class ResumenClienteTest {
     }
 
     /**
-     * v549 · Angel (7-dic): su prompt para ChatGPT, «Mejor este, haz merge cuando acabes». Arriba su prompt tal cual,
+     * v550 · Angel (7-dic): su prompt para ChatGPT, «Mejor este, haz merge cuando acabes». Arriba su prompt tal cual,
      * un renglón en blanco, «Ficha del cliente:» y el resumen sin cambiarle un renglón: lo que probó.
      */
     @Test fun conElPromptParaChatGpt() {
@@ -130,7 +130,7 @@ class ResumenClienteTest {
         assertFalse(t.contains("8341234567"))
     }
 
-    /** v549 · El prompt dice «Ángel»: solo en sus cuentas. Los demás copian el resumen de la v504 tal cual. */
+    /** v550 · El prompt dice «Ángel»: solo en sus cuentas. Los demás copian el resumen de la v504 tal cual. */
     @Test fun elPromptSoloEnLasCuentasDeAngel() {
         assertTrue(ResumenCliente.conPrompt("angel"))
         assertTrue(ResumenCliente.conPrompt(" Angel "))

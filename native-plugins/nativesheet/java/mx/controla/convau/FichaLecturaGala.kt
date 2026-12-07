@@ -41,7 +41,7 @@ import java.util.TimeZone
  * portapapeles el nombre, el número de cliente, los días de atraso, el
  * sugerido, el requerido y la campaña si la hay. Lo de este cliente que acaba
  * de leer el Bluebird manda; si no, lo del cliente. El texto: ResumenCliente
- * (nucleo, JUnit). PLAN-GALA.md §51. v549 (Gala.RESUMEN_CON_PROMPT): en las
+ * (nucleo, JUnit). PLAN-GALA.md §51. v550 (Gala.RESUMEN_CON_PROMPT): en las
  * cuentas de Angel, arriba va su prompt para ChatGPT y luego «Ficha del
  * cliente:» con el resumen (ResumenCliente.aCopiar).
  *
@@ -383,11 +383,11 @@ class FichaLecturaGala(
         campana.visibility = View.VISIBLE
     }
 
-    /** v549 · ¿El resumen lleva el prompt de Angel para ChatGPT? Solo en sus cuentas (ResumenCliente). */
+    /** v550 · ¿El resumen lleva el prompt de Angel para ChatGPT? Solo en sus cuentas (ResumenCliente). */
     private fun conPrompt(): Boolean =
         Gala.RESUMEN_CON_PROMPT && ResumenCliente.conPrompt(FirebaseNativeBridge.gestorActivo())
 
-    /** v504 · El resumen de este cliente, al portapapeles (v549: con el prompt, en las cuentas de Angel). */
+    /** v504 · El resumen de este cliente, al portapapeles (v550: con el prompt, en las cuentas de Angel). */
     private fun generarResumen() {
         if (!Gala.RESUMEN_FICHA || clienteId.isBlank()) return
         try {

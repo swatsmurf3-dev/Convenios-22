@@ -35,7 +35,7 @@ import java.util.TimeZone
  * Lo que falta de los otros datos dice «sin dato»: el renglón no desaparece
  * (CLAUDE.md §8: un silencio cuesta la tarde). La promoción no va (§11).
  *
- * v549 · CON EL PROMPT DE ANGEL PARA CHATGPT (Gala.RESUMEN_CON_PROMPT). Angel
+ * v550 · CON EL PROMPT DE ANGEL PARA CHATGPT (Gala.RESUMEN_CON_PROMPT). Angel
  * quería «una opción como la de generar resumen, que mande todos esos datos … y
  * un prompt o instrucciones para el mensaje»: pegarlo en un chat nuevo de
  * ChatGPT por cliente. Probó su prompt con esta misma ficha (lo que salió:
@@ -60,18 +60,18 @@ object ResumenCliente {
     const val COPIADO = "Resumen copiado: pégalo donde lo necesites."
     const val SIN_DATO = "sin dato"
 
-    /** v549 · Con el prompt: lo que lee TalkBack en el botón y el aviso al copiar. */
+    /** v550 · Con el prompt: lo que lee TalkBack en el botón y el aviso al copiar. */
     const val LEER_BOTON_CON_PROMPT = "Generar resumen: copia tu prompt para ChatGPT y, abajo, el nombre, el número de cliente, los días de atraso, el sugerido, el requerido y la campaña"
     const val COPIADO_CON_PROMPT = "Resumen copiado con tu prompt: pégalo en un chat nuevo de ChatGPT."
 
-    /** v549 · El renglón que separa el prompt de la ficha (con él probó Angel). */
+    /** v550 · El renglón que separa el prompt de la ficha (con él probó Angel). */
     const val ENCABEZADO_FICHA = "Ficha del cliente:"
 
-    /** v549 · Quién copia el prompt: Angel, su cuenta y la de pruebas (el prompt dice «Ángel»). */
+    /** v550 · Quién copia el prompt: Angel, su cuenta y la de pruebas (el prompt dice «Ángel»). */
     val GESTORES_CON_PROMPT = setOf("angel", "angeldos")
 
     /**
-     * v549 · El prompt de Angel para ChatGPT, tal cual lo escribió (7-dic): un renglón por
+     * v550 · El prompt de Angel para ChatGPT, tal cual lo escribió (7-dic): un renglón por
      * elemento. No se corrige ni se le agrega nada (arriba, la cabecera).
      */
     val PROMPT: String = listOf(
@@ -94,19 +94,19 @@ object ResumenCliente {
         "Entrega exclusivamente el mensaje terminado, listo para copiar y pegar en WhatsApp. Evita las plantillas repetitivas y adapta el argumento a cada cuenta.",
     ).joinToString("\n")
 
-    /** v549 · ¿Este gestor copia el prompt? Por su id, sin importar mayúsculas ni espacios. */
+    /** v550 · ¿Este gestor copia el prompt? Por su id, sin importar mayúsculas ni espacios. */
     fun conPrompt(gestor: String?): Boolean = gestor?.trim()?.lowercase(Locale.ROOT) in GESTORES_CON_PROMPT
 
-    /** v549 · Lo que se copia para ChatGPT: su prompt, un renglón en blanco, «Ficha del cliente:» y el resumen. */
+    /** v550 · Lo que se copia para ChatGPT: su prompt, un renglón en blanco, «Ficha del cliente:» y el resumen. */
     fun paraChatGpt(resumen: String): String = PROMPT + "\n\n" + ENCABEZADO_FICHA + "\n" + resumen
 
-    /** v549 · Lo que va al portapapeles: con el prompt o el resumen de la v504 tal cual. */
+    /** v550 · Lo que va al portapapeles: con el prompt o el resumen de la v504 tal cual. */
     fun aCopiar(resumen: String, conPrompt: Boolean): String = if (conPrompt) paraChatGpt(resumen) else resumen
 
-    /** v549 · El aviso al copiar. */
+    /** v550 · El aviso al copiar. */
     fun copiado(conPrompt: Boolean): String = if (conPrompt) COPIADO_CON_PROMPT else COPIADO
 
-    /** v549 · Lo que lee TalkBack en el botón. */
+    /** v550 · Lo que lee TalkBack en el botón. */
     fun leerBoton(conPrompt: Boolean): String = if (conPrompt) LEER_BOTON_CON_PROMPT else LEER_BOTON
 
     private fun numero(v: Any?): Double? = when (v) {

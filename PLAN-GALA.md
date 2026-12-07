@@ -2911,11 +2911,11 @@ Campaña: Regularizacion Legendaria · Total $1,033 · Inicial $1,033 · 0 seman
 sí es un dato; lo del Bluebird manda sobre lo del cliente; la campaña solo si hay, la del Bluebird antes que la
 oferta, el plan con otro nombre no entra); `compilar-local.py` completo.
 
-**v549 · Con el prompt de Angel para ChatGPT (`Gala.RESUMEN_CON_PROMPT`).** Angel quería «una opción como la de generar
+**v550 · Con el prompt de Angel para ChatGPT (`Gala.RESUMEN_CON_PROMPT`).** Angel quería «una opción como la de generar
 resumen, que mande todos esos datos … y un prompt o instrucciones para el mensaje»: pegarlo en un chat nuevo de ChatGPT
 por cliente, y que el siguiente cliente reemplace al anterior. Probó dos prompts con la ficha de arriba. Con el suyo,
 lo que salió fue «mucho mejor, más visual más atractivo». Contra un prompt más largo dijo: «Mejor este, haz merge cuando
-acabes» (7-dic). Desde la v549, en sus cuentas, el botón copia:
+acabes» (7-dic). Desde la v550, en sus cuentas, el botón copia:
 
 ```
 <su prompt, tal cual: ResumenCliente.PROMPT>
