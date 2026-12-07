@@ -71,7 +71,8 @@ lector v546.
 **El prompt, letra por letra:** el `PROMPT` de Kotlin, armado renglón por renglón, es idéntico al texto que mandó Angel
 (17 renglones, 1,194 caracteres).
 
-**JUnit:** 790 pruebas en 63 clases, sin fallas (`testReleaseUnitTest`, el paso del CI, en 158 s).
+**JUnit:** 795 pruebas en 63 clases, sin fallas (`testReleaseUnitTest`, el paso del CI, en 117 s), ya con las de la
+v549.
 `ResumenClienteTest` corre 8, 2 de ellas nuevas:
 - `conElPromptParaChatGpt`: el texto es el prompt, un renglón en blanco, «Ficha del cliente:» y el resumen igual que sin
   prompt. Revisa el principio del prompt, sus 11 reglas en su orden (la 4 y la 8 completas), el último renglón, la ficha
