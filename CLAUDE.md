@@ -486,6 +486,16 @@ nuevos y su zona: `herramientas/archivos-del-banco.md`.**
   Encendido, esto manda en el cobro al deudor
   sobre las reglas de la v464 a la v483 que siguen; esas valen para el motor de la v509 (las demás
   formas, lo que no aplica y el interruptor apagado).
+- **Los chats grabados no son ejemplos (Angel, 4-dic):** «no quiero que se tomen solo de ejemplos,
+  quiero un prompt, un motor, un generador». Lo que graba el celular (§10, `registro-whatsapp`) no
+  entra a ningún prompt como modelo de cómo escribir, ni copiado ni resumido: sirve para ver qué
+  falla y medir qué contesta, y lo aprendido entra al motor como regla o como cálculo. La
+  conversación de ESE cliente (v524) sí va al prompt, como contexto de él, no como ejemplo. El
+  rediseño del generador, por aprobar: `PLAN-MOTOR.md`. **Sus mensajes son la especificación
+  (Angel, 5-dic):** «Todo lo que necesitas saber y los enfoques que busco y quiero están en los
+  mensajes que envié». Cuándo ofreció qué el 4-dic (con la PAX abierta) y cómo lo escribió es lo
+  que hace el motor (`PLAN-MOTOR.md` §1, §3 y §4); no se le pregunta lo que esos mensajes ya
+  contestan.
 - **Excepción (Angel, v432 y v460):** sus 60 mensajes (desde la v466,
   `herramientas/banco-angel-ejemplos-v466.md`) y los 31 recados son el modelo de su voz: dos
   salidas (comprobante si ya pagó, su pago si no), el monto dentro de una oración larga y
