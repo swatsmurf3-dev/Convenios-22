@@ -234,7 +234,8 @@ coordenadas (un punto imposible es peor que ninguno). Nunca `0.0`.
 El 9-oct: 2 corregidas con las del banco y 12 borradas, con el OK de Angel.
 
 **De dónde sale la ubicación: `MultiDomicilios` (AdnPock7), no la ficha.** El Backup del 7-dic
-también la trae, con toda la cartera (412 domicilios de 193 clientes).
+también la trae, con toda la cartera asignada (412 domicilios de 193 clientes; 110 con origen 15).
+Los 69 domicilios de los clientes de la ruta eran iguales en los dos archivos (coordenada y origen).
 El banco guarda varios domicilios por cliente (`fcCalle`, `fcNumeroExt`,
 `fcColonia`, `fcReferencias`, `fcLatitud`/`fcLongitud`, `fiOrigenUbicacion`,
 `fdFechaInsert`, calles de los lados `fcCalleFrontal`/`Izquierda`/`Derecha`).
@@ -243,7 +244,7 @@ archivo a otro, incluidos registros de prueba, así que no sirve para decidir.
 - Se toma el de **`fiOrigenUbicacion` = 15**: es el que trae referencias y
   calles de los lados (se ve levantado en campo; el significado oficial de
   los códigos no se conoce). Si hay varios, el de `fdFechaInsert` más reciente.
-- **Nunca uno con `fcReferencias` = «TESTPUSH»** (orígenes 19, 22 y 23):
+- **Nunca uno con `fcReferencias` = «TESTPUSH»** (orígenes 19, 22 y 23; el 7-dic, también 9 y 20):
   son de prueba y a veces traen otra calle («Calle Alvaro PErez y PErez 179»
   contra el real «Alfonso Pérez 483, casa azul enfrente del kínder»).
 - Sin domicilio de origen 15, la coordenada no se toca.

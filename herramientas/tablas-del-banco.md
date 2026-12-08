@@ -222,8 +222,15 @@ El del 7-dic traía 213 clientes, 199 con créditos, con datos del 2 al 7-dic se
       demás dicen NINGUNO o nada.
     - Por el nombre; no se ha comparado con campo.
 - **`MultiDomicilios`** (412, de 193 clientes): los domicilios del cliente. **También viene en el
-  Backup**, con toda la cartera, y no solo en el AdnPock7.
+  Backup**, con toda la cartera asignada, y no solo en el AdnPock7.
   - Las reglas (el origen 15, los TESTPUSH) están en `archivos-del-banco.md`.
+  - El 7-dic: de 1 a 8 domicilios por cliente (63 con uno, 82 con dos). 110 de los 199 traían uno de
+    origen 15, nunca más de uno, con referencias (114 de 115) y calles de los lados (90).
+  - Los TESTPUSH eran los orígenes 19, 22, 9, 20 y 23 (67 domicilios), todos.
+  - Los 69 de los clientes de la ruta eran iguales en el AdnPock7: la misma coordenada y el mismo
+    origen.
+  - La coordenada de `Cliente_CreditoCU` caía, a menos de 30 m, en el de origen 15 en 91 de 110; en
+    un TESTPUSH en 6, y en otro domicilio en 13.
   - Además trae `fiZonaGeo`, `fiIdCuadrilla`, `fiIdLugar`, `fiStatus` (mitad en 0, mitad en 1) y
     `fiTipoDato`.
   - `fcH3`, por el nombre: la celda hexagonal H3 del mapa.
@@ -231,11 +238,24 @@ El del 7-dic traía 213 clientes, 199 con créditos, con datos del 2 al 7-dic se
 - **`DomiciliosFrecuentes`** (1): un domicilio frecuente, con su prioridad.
 - **`TARutaDinamica`** (200): **los clusters de toda la cartera**, no solo la ruta del día.
   - `fiClusterId` es el cluster; `fiOrden` y `fiOrdenCustom`, el orden dentro de él.
-  - `fcEmpNumVirtual`: 9 rutas virtuales. `fcEmpNumRutas`: el gestor, que no se imprime.
+  - `fcEmpNumVirtual`: 9 «rutas virtuales» que mezclan clusters; no se sabe qué son.
+    `fcEmpNumRutas`: el gestor, que no se imprime.
+  - **Cada cluster es la ruta de un día**, a veces con parte de otro:
+    - el MIC da el 9 el 2-dic, el 16 el 3-dic y el 8 el 4-dic, con partes del 2 y del 13;
+    - el AdnPock7 del 7-dic es el 0 y el 1 del Backup, con el mismo orden (31 de 32). El otro es el
+      cluster 999, una tarea dinámica que se pone al final.
   - El 7-dic había 10 clusters:
-    - el 0 y el 1 eran la ruta del día, los mismos del AdnPock7;
-    - el 2 tenía 48 clientes con orden;
+    - el 0 y el 1, Jaumave (14 y 17);
+    - el 2, 48 clientes con dos órdenes de 1 a 24: dos recorridos de 24, con los centros a 1 km;
     - los demás, de 1 a 31 clientes.
+  - Los de Victoria eran compactos: en cada uno, la mitad de los clientes estaba a menos de 0.5 km del
+    centro (en el 13, a 1.1 km).
+  - Van por distancia, no por colonia: 5 colonias de Victoria quedaban partidas entre dos o tres
+    clusters.
+  - El orden del banco, contra ir siempre al más cercano:
+    - en los compactos es casi igual: el 13, 5.4 km contra 4.7; el 14, 4.1 contra 3.9;
+    - en el 1 de Jaumave no: 63 km contra 36, por un cliente a unos 18 km del pueblo que el orden pone
+      a la mitad.
   - Con el MIC: el cluster de la gestión (`GestionesHist.clusterId`) es el de esta tabla en 91 de
     122 gestiones.
   - `fiStatus` 1 (89): no se sabe del todo. Los clusters 8, 9 y 16, gestionados del 2 al 4-dic, están
