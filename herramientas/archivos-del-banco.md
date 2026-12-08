@@ -5,7 +5,8 @@ cliente sale de cada columna. La app no los lee (el importador se retiró en
 la v415): los procesa quien trabaja en el repo y escribe en Firebase **solo
 con el OK de Angel**. Las reglas generales siguen en CLAUDE.md §10; esto es
 el mapeo de columnas, comprobado el 6-oct-2026 contra lo que ya estaba en
-`angel-2-94735` (no se dedujo de los nombres).
+`angel-2-94735` (no se dedujo de los nombres). Qué es cada tabla y cada columna, aunque no vaya a
+Firebase: `tablas-del-banco.md` (8-dic, con las cifras cotejadas contra la PAX).
 
 ## Los tres archivos
 
@@ -232,7 +233,8 @@ dentro de la región (la del domicilio de origen 15, ver abajo), se pone esa; si
 coordenadas (un punto imposible es peor que ninguno). Nunca `0.0`.
 El 9-oct: 2 corregidas con las del banco y 12 borradas, con el OK de Angel.
 
-**De dónde sale la ubicación: `MultiDomicilios` (AdnPock7), no la ficha.**
+**De dónde sale la ubicación: `MultiDomicilios` (AdnPock7), no la ficha.** El Backup del 7-dic
+también la trae, con toda la cartera (412 domicilios de 193 clientes).
 El banco guarda varios domicilios por cliente (`fcCalle`, `fcNumeroExt`,
 `fcColonia`, `fcReferencias`, `fcLatitud`/`fcLongitud`, `fiOrigenUbicacion`,
 `fdFechaInsert`, calles de los lados `fcCalleFrontal`/`Izquierda`/`Derecha`).
@@ -301,6 +303,8 @@ viaja al servidor de mensajes (CLAUDE.md §11).
   aplicó**, no las que tiene disponibles (Angel, 23-oct). Solo trae clientes de la
   ruta. El 13-oct: 17 filas de 29 clientes de la ruta, 5 con regularización y 4 con
   liquidación (esos 4 también con regularización). La app no las lee.
+  `planesDisponibles` es el número que la PAX enseña en «Planes de pago N disponibles»: casó en 13
+  de 14 clientes el 7-dic. Dice cuántos planes hay, no cuáles ni sus montos.
 - **Los planes ya registrados están en `Backup.DetallePlanPago`**, una fila por cliente
   (en el `AdnPock7`, el de la ruta). `fcDescripcion` `REGULARIZACION` (`fiTipoPlan` 2)
   o `LIQUIDACION` (5). Por `fiStatus` hay dos clases:
@@ -327,8 +331,10 @@ viaja al servidor de mensajes (CLAUDE.md §11).
   regularización del handheld: por qué no ha podido pagar, si puede pagar el
   requerido en 1 o 2 exhibiciones, dónde y cuánto por semana. Las respuestas no
   vienen.
-- No se sabe qué indican `IndicadoresSimpliRoute.fitipocampania` (0/1) ni
-  `Movtos_Cobranza.fnBonificacion`: no coinciden ni con las marcas ni con los planes.
+- `IndicadoresSimpliRoute.fitipocampania` (0/1) **no dice quién tiene campaña**: el 7-dic la
+  traían en 1 el 68 % de los que la PAX enseñó con campaña y el 68 % de los que no.
+- `Movtos_Cobranza.fnBonificacion` no es de campaña: es el descuento por liquidar en ese momento
+  (`fnPagando` + `fnBonificacion` = `fiSaldoActual`, 41 de 41), como en `PedidoRefCU`.
 
 ## Antes de escribir
 

@@ -116,5 +116,7 @@ JUnit 4.13.2.
 | `native-plugins/cartera/res/layout/cr_gala_fila.xml` | `crgfCampana` |
 | `www/ia-mensajes.js` · `www/sw.js` | `BUILD_IA` y `CACHE` a v551 |
 | `PLAN-GALA.md` | §67: la v551 |
-| `MAPA-DE-LA-APP.md` | Las filas de `cartera/`, de `CampanasZona` y de los interruptores de `Gala` |
+| `MAPA-DE-LA-APP.md` | Las filas de `cartera/`, de `CampanasZona` y de los interruptores de `Gala`; la liga a `tablas-del-banco.md` |
+| `herramientas/tablas-del-banco.md` | Nuevo (8-dic, sin cambio en la app): qué es cada tabla de los tres archivos del banco `_23`, con las cifras cotejadas contra la PAX. Sin datos de clientes |
+| `herramientas/archivos-del-banco.md` | La liga al catálogo. `planesDisponibles` es el número de planes que enseña la PAX. `fitipocampania` no dice quién tiene campaña. `fnBonificacion` es el descuento por liquidar. `MultiDomicilios` también viene en el Backup |
 | `CAMBIOS-v551.md` | Este archivo |

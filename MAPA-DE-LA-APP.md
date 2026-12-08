@@ -101,7 +101,8 @@ banderas de foto, y la capa del banco (MIC): `pagoRequerido`, `pagoSugerido`,
 la hoja Mensaje al enviar) y `referencias` ([{nombre, telefono}]; NO lo escribe
 la app: llega con los archivos del banco, `herramientas/referencias-banco.py`).
 La capa del banco, `ordenRuta`/`rutaBloque` y los clientes de ruta nuevos
-tampoco: columna por columna en `herramientas/archivos-del-banco.md`.
+tampoco: columna por columna en `herramientas/archivos-del-banco.md`. Qué es cada tabla de los
+tres archivos del banco: `herramientas/tablas-del-banco.md`.
 **v536:** `cifrasPax` ({f, r, atraso, moratorios, liquidar, semanal}: las demás cifras que leyó
 el Bluebird, de la fecha `f` y el requerido `r`) y `campanaPax` ({f, planes: [{n, t, i, s, p}]} o
 {f, sin: true}); los escribe `LecturaPax.aGuardar` y los enseña la tarjeta «Del banco»
