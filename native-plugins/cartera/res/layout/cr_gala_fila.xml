@@ -13,6 +13,11 @@
   no cabe) y pinta crgfCifras a la derecha (lo del banco, nunca se recorta);
   el número queda solo en su línea. El renglón crece a unos 78 dp; sin
   tercera línea, 64 dp como antes.
+  v551 (Gala.CAMPANA_EN_LISTA): crgfCampana, el % de su campaña en oro
+  debajo de todo, solo en la lista de una zona y si el Bluebird la leyó
+  hoy: «Campaña: 57 % abajo de su sugerido» (o la forma corta, si no
+  cabe). Lo escribe el adaptador; sin campaña, gone y el renglón como
+  antes. Con ella, unos 19 dp más.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
@@ -156,6 +161,23 @@
                 android:visibility="gone"
                 tools:text="$1,250 · 23 días" />
         </LinearLayout>
+
+        <!-- v551 · El % de su campaña (el texto lo pone el adaptador; TalkBack lo lee con el renglón). -->
+        <TextView
+            android:id="@+id/crgfCampana"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:ellipsize="end"
+            android:importantForAccessibility="no"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textAppearance="@style/TextAppearance.Gala.Nota"
+            android:textColor="@color/gala_oro_claro"
+            android:textSize="12sp"
+            android:visibility="gone"
+            tools:text="Campaña: 57 % abajo de su sugerido"
+            tools:visibility="visible" />
     </LinearLayout>
 
     <FrameLayout

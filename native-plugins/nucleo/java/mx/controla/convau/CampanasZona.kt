@@ -50,6 +50,12 @@ import java.util.TimeZone
  * de la A a la Z, ya sin importar la zona; los que la PAX no dejaba abrir, al final). Lo revisado cuenta
  * igual en la hoja de su zona y en la de todos: se guarda en el cliente y en GalaEstado, por cliente.
  *
+ * v551 · EL % EN LA LISTA DE LA ZONA (Angel, 7-dic: «también cuando los revise por zona, debajo diga
+ * cuánto % de descuento es que tienen» y «la lista normal de la zona»; Gala.CAMPANA_EN_LISTA): enLista()
+ * da la línea del renglón de Clientes, «Campaña: 57 % abajo de su sugerido», con la misma cuenta que la
+ * línea de la hoja. Solo cuando la hoja diría un %: lo demás (sin campaña, solo liquidación, sin revisar
+ * hoy…) no va en la lista.
+ *
  * Kotlin PURO (CLAUDE.md §1). Lo prueba CampanasZonaTest. Ningún texto sale
  * vacío (CLAUDE.md §8): lo que no va, en null.
  */
@@ -85,6 +91,12 @@ object CampanasZona {
 
     /** v548 · Lo que va después del %: «57 % abajo de su sugerido». */
     const val ABAJO_DEL_SUGERIDO = " abajo de su sugerido"
+
+    /** v551 · Lo que va antes del % en la lista de una zona: «Campaña: 57 % abajo de su sugerido». */
+    const val EN_LISTA = "Campaña: "
+
+    /** v551 · Lo que va después del % en la forma corta de la lista, si la larga no cabe: «Campaña: 57 % abajo». */
+    const val ABAJO_CORTO = " abajo"
 
     /** v543 · La línea de quien tenía «Campaña especial» (el Bluebird tocó «Ir a pago sugerido»). */
     const val TEXTO_ESP = "Revisa a mano su «Campaña especial»"
@@ -263,6 +275,43 @@ object CampanasZona {
         if (liquidacion != null) return f(Grupo.CON, pago(liquidacion), TEXTO_SOLO_LIQUIDACION)
         if (l.planes.any { empiezaCon(it, "regularizacion") }) return f(Grupo.CON, null, TEXTO_EN_SEMANAS)
         return f(Grupo.CON, l.planes.firstOrNull { unSoloPago(it) }?.let { pago(it) }, TEXTO_SIN_REGULARIZACION)
+    }
+
+    // ── La lista de la zona (v551) ───────────────────────────────────
+
+    /**
+     * v551 · Las listas de Clientes con el % en el renglón: solo la de una zona («la lista normal de la zona»).
+     * En «Todos los clientes» y en «Por completar», el renglón queda como estaba.
+     */
+    fun conPorcentaje(lista: ClientesGala.Lista): Boolean = when (lista) {
+        ClientesGala.Lista.ZONA -> true
+        ClientesGala.Lista.TODOS, ClientesGala.Lista.COMPLETAR -> false
+    }
+
+    /** v551 · La línea del % en el renglón de la lista de una zona (enLista). */
+    data class EnLista(
+        /** «Campaña: 57 % abajo de su sugerido». */
+        val texto: String,
+        /** «Campaña: 57 % abajo»: para un teléfono angosto (la forma que quepa la escoge quien dibuja). */
+        val corto: String,
+        /** Para TalkBack: «campaña 57 % abajo de su sugerido». */
+        val leer: String,
+    )
+
+    /**
+     * v551 · El % de su campaña en el renglón de la lista de una zona (Gala.CAMPANA_EN_LISTA). La misma cuenta que
+     * la línea de la hoja (fila): su regularización de un solo pago, si el Bluebird la leyó hoy, contra su sugerido
+     * de hoy (vigentes: nunca el de la carga del banco ni el que escribió el gestor), con el entero de abajo. null si
+     * la hoja no diría un %: sin lectura de hoy, sin campaña, sin regularización de un solo pago, sin su sugerido de
+     * hoy o si la campaña no baja de él. No mira la revisión: con «Campaña especial», la hoja dice que la revises a
+     * mano y aquí va el % de la regularización, que sí se leyó.
+     */
+    fun enLista(c: Map<String, Any?>?, hoyISO: String): EnLista? {
+        val l = leido(c, hoyISO)
+        val reg = regularizacion(l.planes) ?: return null
+        val bajo = abajoDelSugerido(pago(reg) ?: return null, l.sugerido) ?: return null
+        val pct = porcentaje(bajo)
+        return EnLista(EN_LISTA + pct + ABAJO_DEL_SUGERIDO, EN_LISTA + pct + ABAJO_CORTO, "campaña " + pct + ABAJO_DEL_SUGERIDO)
     }
 
     // ── La hoja ──────────────────────────────────────────────────────

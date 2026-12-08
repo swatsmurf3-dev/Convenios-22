@@ -222,6 +222,7 @@ class CarteraGala(private val act: CarteraSheet) {
         cifras = { c -> cifrasDe(c) },
         actualizado = { c -> actualizadoDe(c) },
         sinWhatsApp = { c -> AgendaContactos.sinWhatsApp(ctx, c.clienteId, c.telefono) },
+        campana = { c -> campanaDe(c) },
     )
 
     /** v520 · La pregunta de Android del permiso de contactos (Gala.AGENDA_WHATSAPP); se registra al montar. */
@@ -246,6 +247,22 @@ class CarteraGala(private val act: CarteraSheet) {
             FichaConsulta.renglon(crudo, relojFijo ?: System.currentTimeMillis(), zonaHoraria)
         } catch (err: Throwable) {
             Traza.anota("CarteraGala.cifras", err)
+            null
+        }
+    }
+
+    /**
+     * v551 · El % de su campaña en el renglón (Gala.CAMPANA_EN_LISTA): solo en la lista de una zona
+     * (CampanasZona.conPorcentaje) y con la misma cuenta que la hoja «Campañas» (CampanasZona.enLista),
+     * de la misma cartera cruda que lo del banco.
+     */
+    private fun campanaDe(c: ClientesGala.Cli): CampanasZona.EnLista? {
+        if (!Gala.CAMPANA_EN_LISTA || !CampanasZona.conPorcentaje(tipoLista)) return null
+        return try {
+            val crudo = crudoDe(c) ?: return null
+            CampanasZona.enLista(crudo, LecturaPax.hoyISO(relojFijo ?: System.currentTimeMillis(), zonaHoraria))
+        } catch (err: Throwable) {
+            Traza.anota("CarteraGala.campana", err)
             null
         }
     }
