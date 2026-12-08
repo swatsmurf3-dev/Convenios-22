@@ -3594,7 +3594,7 @@ cliente u otra ventana empieza otro chat, lo escrito seguido, el tope de los avi
 cuenta del día, la fila, ningún texto vacío y el encabezado; el del banco sale igual), de punta a punta con
 `registro-pax.py` y `compilar-local.py` completo con los dos paquetes en el `<queries>` del manifest.
 
-## 67. Revisar campañas de corrido · especificación aprobada (`Gala.LISTA_CAMPANAS`, `Gala.REVISAR_CAMPANAS`, `Gala.CAMPANAS_TODOS`)
+## 67. Revisar campañas de corrido · especificación aprobada (`Gala.LISTA_CAMPANAS`, `Gala.REVISAR_CAMPANAS`, `Gala.CAMPANAS_TODOS`, `Gala.CAMPANA_EN_LISTA`)
 
 Angel (4-dic): «voy checando de uno por uno si tienen campañas que sean beneficiosas y así puedo conseguir un abono y
 les mando mensaje». Lo hace a mano en la PAX: 7 toques y unos 12 s hasta la oferta, 4 o 5 «atrás» para volver, de 1.5 a
@@ -3715,6 +3715,21 @@ entre mayor % debajo del sugerido es mejor»; `CampanasZona.POR_PORCENTAJE`, `CA
 - **Sin su sugerido de hoy, o si la campaña no baja de él,** la línea de antes y al final de su grupo, en el orden de la
   lista.
 - El resumen sigue contando los de abajo de su requerido. Solo cambia el celular.
+
+**La v551 pone el % en la lista normal de la zona** (Angel, 7-dic, con la captura de la hoja de todos: «también cuando
+los revise por zona, debajo diga cuánto % de descuento es que tienen»; la hoja de una zona ya lo decía desde la v548, y
+aclaró «la lista normal de la zona»; `Gala.CAMPANA_EN_LISTA`, `CAMBIOS-v551.md`):
+- **Una línea más en el renglón de la lista de una zona**, debajo de todo y en oro: «Campaña: 57 % abajo de su
+  sugerido». El nombre, el número y la línea de la marca y lo del banco no se mueven. Si no cabe (teléfono angosto o
+  letra grande), «Campaña: 57 % abajo»: el % nunca se recorta. TalkBack la lee después de lo del banco.
+- **La misma cuenta que la hoja** (`CampanasZona.enLista`, con `leido`, `regularizacion`, `abajoDelSugerido` y
+  `porcentaje`), y solo cuando la hoja diría un %: su regularización de un solo pago leída hoy, contra su sugerido de
+  hoy, que baja de él. Sin eso, el renglón como antes; mañana la línea se va hasta que se revise otra vez. Lleva
+  «Campaña:» porque fuera de la hoja el % podría leerse como el de su requerido.
+- **Solo en la lista de una zona** (`CampanasZona.conPorcentaje`): en «Todos los clientes» y «Por completar», el renglón
+  queda igual. Como lo del banco, sin «Sin deuda» vigente ni liquidados. Con «Campaña especial» va el % de la
+  regularización, que sí se leyó; la hoja sigue diciendo que la revises a mano.
+- Solo cambia el celular.
 
 **El criterio.** La campaña es **buena** si el «Inicial» de su regularización (lo que paga con ella, Angel 4-dic) queda
 **abajo de su pago requerido**: con menos de lo que pagaría para ponerse al corriente, se pone al corriente.

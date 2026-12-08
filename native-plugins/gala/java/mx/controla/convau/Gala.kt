@@ -793,6 +793,17 @@ object Gala {
      */
     const val CAMPANAS_TODOS = true
 
+    /**
+     * v551 · El % de su campaña en el renglón de la lista de una zona (Angel, 7-dic: «también cuando los revise
+     * por zona, debajo diga cuánto % de descuento es que tienen» y «la lista normal de la zona»): una línea en
+     * oro debajo de las demás, «Campaña: 57 % abajo de su sugerido», con la misma cuenta que la hoja «Campañas»
+     * (CampanasZona.enLista: la regularización de un solo pago que leyó el Bluebird hoy, contra su sugerido de
+     * hoy). Sin un % que decir, el renglón queda como estaba. Si no cabe, «Campaña: 57 % abajo». Solo en la
+     * lista de una zona (CampanasZona.conPorcentaje) y, como lo del banco, sin «Sin deuda» vigente ni
+     * liquidados. false = el renglón de la v550. PLAN-GALA §67.
+     */
+    const val CAMPANA_EN_LISTA = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */

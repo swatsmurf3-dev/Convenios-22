@@ -49,6 +49,11 @@ class CarteraGalaAdapter(
     private val actualizado: (ClientesGala.Cli) -> Actualizado.Marca? = { null },
     /** v520 · No tiene WhatsApp (Gala.AGENDA_WHATSAPP, AgendaWhatsApp): el renglón en rojo con «SIN WHATSAPP». */
     private val sinWhatsApp: (ClientesGala.Cli) -> Boolean = { false },
+    /**
+     * v551 · El % de su campaña, en su línea (Gala.CAMPANA_EN_LISTA, CampanasZona.enLista); null = sin línea.
+     * En qué lista va lo decide CarteraGala (solo en la de una zona).
+     */
+    private val campana: (ClientesGala.Cli) -> CampanasZona.EnLista? = { null },
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     private companion object {
@@ -249,6 +254,8 @@ class CarteraGalaAdapter(
         /** v499 · La tercera línea: la marca a la izquierda y lo del banco a la derecha. */
         private val tercera = v.findViewById<View>(R.id.crgfTercera)
         private val cifrasVista = v.findViewById<TextView>(R.id.crgfCifras)
+        /** v551 · El % de su campaña, debajo de todo (Gala.CAMPANA_EN_LISTA). */
+        private val campanaVista = v.findViewById<TextView>(R.id.crgfCampana)
 
         init {
             // v499 · La marca baja a la tercera línea y el número queda solo, completo
@@ -345,6 +352,9 @@ class CarteraGalaAdapter(
             // v499 · Lo del banco a la derecha de la tercera línea. Con «Sin deuda» vigente
             // o liquidado no: lo del banco ya no es lo que debe.
             val cf = if (Gala.CIFRAS_EN_RENGLON && sd == null && c.estado != "liquidado") cifras(c) else null
+            // v551 · El % de su campaña (Gala.CAMPANA_EN_LISTA). Como lo del banco: con «Sin deuda» vigente o
+            // liquidado, no.
+            val cz = if (Gala.CAMPANA_EN_LISTA && sd == null && c.estado != "liquidado") campana(c) else null
             if (sw) {
                 // v520 · «SIN WHATSAPP» manda sobre todo lo de la tercera línea: el rojo nunca va solo.
                 puntos.visibility = View.GONE
@@ -389,11 +399,13 @@ class CarteraGalaAdapter(
             if (Gala.CIFRAS_EN_RENGLON) {
                 tercera.visibility = if (mensaje.visibility == View.VISIBLE || cf != null) View.VISIBLE else View.GONE
             }
+            pintarCampana(cz)
             // v509 · «actualizado hasta el miércoles 18» aunque la etiqueta no salga (va la marca de hoy).
+            // v551 · Y el % de su campaña, después de lo del banco.
             fila.contentDescription = listOf(
                 if (aqui) "Aquí ibas" else "", r.nombre, "número " + r.numero, r.zona, r.etiqueta.lowercase(),
                 if (sw) AgendaWhatsApp.LEER else "",
-                sd?.lowercase() ?: textoHoy ?: notaDe?.leer ?: "", act?.leer ?: "", cf?.leer ?: "", texto
+                sd?.lowercase() ?: textoHoy ?: notaDe?.leer ?: "", act?.leer ?: "", cf?.leer ?: "", cz?.leer ?: "", texto
             ).filter { it.isNotBlank() }.joinToString(", ")
             fila.setOnClickListener {
                 it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
@@ -452,6 +464,19 @@ class CarteraGalaAdapter(
             s.setSpan(android.text.style.ForegroundColorSpan(ContextCompat.getColor(cifrasVista.context, R.color.gala_ambar)),
                 cf.cifras.length, s.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             cifrasVista.text = s
+        }
+
+        /**
+         * v551 · «Campaña: 57 % abajo de su sugerido» en oro, debajo de todo. Si no cabe (un teléfono angosto o la
+         * letra grande), «Campaña: 57 % abajo», como «ACTUALIZADO» sin su día: así el % nunca se recorta.
+         */
+        private fun pintarCampana(e: CampanasZona.EnLista?) {
+            if (e == null) {
+                campanaVista.visibility = View.GONE
+                return
+            }
+            campanaVista.visibility = View.VISIBLE
+            campanaVista.text = if (campanaVista.paint.measureText(e.texto) <= anchoTercera()) e.texto else e.corto
         }
 
         /** v442 · El botón de WhatsApp (GalaWhatsApp), en el mismo lugar en todos los renglones. */
