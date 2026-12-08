@@ -119,4 +119,5 @@ JUnit 4.13.2.
 | `MAPA-DE-LA-APP.md` | Las filas de `cartera/`, de `CampanasZona` y de los interruptores de `Gala`; la liga a `tablas-del-banco.md` |
 | `herramientas/tablas-del-banco.md` | Nuevo (8-dic, sin cambio en la app): qué es cada tabla de los tres archivos del banco `_23`, con las cifras cotejadas contra la PAX. Sin datos de clientes |
 | `herramientas/archivos-del-banco.md` | La liga al catálogo. `planesDisponibles` es el número de planes que enseña la PAX. `fitipocampania` no dice quién tiene campaña. `fnBonificacion` es el descuento por liquidar. `MultiDomicilios` también viene en el Backup |
+| `herramientas/app-del-banco.md` | «Cuándo cambian las cifras» (8-dic, sin cambio en la app): qué cambia del requerido la víspera, el día de pago y el día siguiente, medido en las lecturas repetidas del Bluebird; en qué día de la semana pagan los asignados; la lista de la ruta y la «Próxima fecha de pago» del expediente. Sin datos de clientes |
 | `CAMBIOS-v551.md` | Este archivo |
