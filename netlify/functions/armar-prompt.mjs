@@ -1740,9 +1740,10 @@ async function responderFinal(entrada, prompts, apiKey, t0, delCrudo, banco = nu
   if (esMaestroIA(g)) {
     sc.extras.memoriaEscrita = variedadSinNombreBanco(sc.extras.memoriaEscrita, g.nombreSaludo);
     // v554 · El motor no tiene PLAN: guarda su estrategia, en la clave de su pantalla (el número libre, 'iaVar:dir'), y su
-    // apertura sin el saludo ni la presentación (aperturaDelMotor).
+    // apertura sin el saludo ni la presentación (aperturaDelMotor). v555 · Y el mensaje entero, sin el nombre del cliente
+    // ni sus cifras (textoParaMemoriaMotor): con él la revisión mide si el siguiente repite (parecidoMotor).
     if (final.texto && !final.pendiente) sc.extras.memoriaEscrita = g.maestro && g.maestro.motor
-      ? variedadDelMotor(sc.extras.memoriaEscrita, g.maestro.claveVariedad, g.maestro.estrategia, !!g.maestro.conCampana, final.texto)
+      ? variedadDelMotor(sc.extras.memoriaEscrita, g.maestro.claveVariedad, g.maestro.estrategia, !!g.maestro.conCampana, final.texto, g.nombreSaludo)
       : variedadConPlan(sc.extras.memoriaEscrita, g.plan, g.maestro && g.maestro.estrategia, !!(g.maestro && g.maestro.conCampana));
   }
   if (g && g.forma === 'angel') {

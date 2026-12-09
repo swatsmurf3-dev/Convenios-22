@@ -9,8 +9,12 @@
 // las campañas, visuales y debía ser un prompt para diferentes mensajes. Pero solo es una plantilla».
 //
 // EL MOTOR EN UNA LÍNEA (PLAN-MOTOR §2): JS lee el caso y decide qué se pide (detectarCaso, §3); el modelo decide cómo
-// negociarlo y lo escribe con UN prompt sin ejemplos (sistemaMotor, §4), en el orden y la forma de sus mensajes del
-// 4-dic; el código revisa los hechos y la forma (vGestorMaestro con g.maestro.motor, en www/ia-guardrail.js, §6).
+// negociarlo y cómo armarlo, y lo escribe con UN prompt sin ejemplos ni plantilla (sistemaMotor, §4); el código revisa
+// los hechos y la forma (vGestorMaestro con g.maestro.motor, en www/ia-guardrail.js, §6).
+//
+// v555 · Angel, 9-dic, con los mensajes de la v554: «Todos los mensajes son iguales, pedí que no quería una plantilla».
+// El prompt de la v554 le daba el orden de sus mensajes como pasos numerados («Lo que no cambia es el orden») y el emoji
+// de cada paso; el modelo lo seguía al pie de la letra (§4 y §5 de PLAN-MOTOR, v555).
 //
 // Este archivo es puro: recibe números y textos ya leídos y no importa nada del servidor (prompt-maestro.mjs lo usa).
 // Las cifras y los cortes salen de los mensajes de Angel del 4-dic y de lo que leyó el Bluebird ese día (§1 y §3):
@@ -156,14 +160,18 @@ export function seguidosSinRespuesta(conversacion, hoyFecha = '') {
  *   requerido, sugerido (el de la PAX: su requerido más su semanal), campana ({ total, nombre } de la caja de la oferta
  *   o null), dias, solucion ('auto' | 'abono'), chipSugerido (la cifra del chip «Sugerido», 0 sin él), nota,
  *   conversacion, hoyFecha, compromiso (compromisoPendiente), sinCifras (sin cifras tuyas ni del banco), avisoSinCifras (la
- *   línea gris lo dice: «Incluir cifras» apagado en la ficha; en el número libre es no haber escrito el monto)
+ *   línea gris lo dice: «Incluir cifras» apagado en la ficha; en el número libre es no haber escrito el monto),
+ *   cuandoManana (el pago es mañana: el «Por qué» de la campaña va sin «hoy»)
  * }
  * @returns { tipo: 'campana' | 'compromiso' | 'su-pago' | 'con-puerta' | 'abono' | 'sugerido', pide (0 = sin cifra),
  *   campana, descartada, puerta, abono, compromiso, semanal, porque (el «Por qué» de EL CASO), linea (la línea gris) }
  */
-const CAMPANA_PORQUE = 'su cuenta tiene hoy una campaña de regularización autorizada en la PAX';
+// v555 · Sin «en la PAX»: el modelo lo copiaba al cliente («autorizada hoy en la PAX»), y la PAX es tu sistema, no el suyo.
+// Y para mañana, sin «hoy»: lo pegaba al pago («la campaña autorizada hoy es de $1,483», la ronda real del 9-dic).
+const campanaPorque = manana => `su cuenta tiene${manana ? '' : ' hoy'} una campaña de regularización autorizada`;
 export function detectarCaso(o = {}) {
   const sinCifras = !!o.sinCifras;
+  const CAMPANA_PORQUE = campanaPorque(!!o.cuandoManana);
   const R = sinCifras ? 0 : entero(o.requerido);
   const S = sinCifras ? 0 : entero(o.sugerido);
   const semanal = R > 0 && S > R ? S - R : 0;
@@ -260,21 +268,35 @@ export function detectarCaso(o = {}) {
 }
 
 // ═════════════════════════════════════════════════════════════════
-// EL PROMPT (PLAN-MOTOR §4 y §5): uno solo, sin ejemplos ni frases para copiar
+// EL PROMPT (PLAN-MOTOR §4 y §5): uno solo, sin ejemplos, sin frases para copiar y sin plantilla
 // ═════════════════════════════════════════════════════════════════
-// Lo que hacen los mensajes de Angel del 4-dic, como reglas y hechos: el saludo con su nombre y 👋, quién eres y por qué
-// le escribes; lo que pides solo en su línea, en negritas, con 💰; con campaña, la diferencia con su requerido, lo que
-// consigue con ✅ y por qué le conviene con 📌 o 🎯; cómo se aplica y la visita con 🏠; tu recomendación; y la pregunta de
-// su decisión con su nombre y 🤝. LOS HECHOS van solo los del caso (con los de dos casos juntos, el modelo los mezclaba:
-// v531). Lo que la revisión caza no se escribe aquí, ni para prohibirlo (la lección de la v384: escribirlo sube su
-// probabilidad); se dice lo que sí va.
+// Lo que hacen los mensajes de Angel del 4-dic, como hechos y como recursos, no como pasos. En la v554 iban en el orden
+// de sus mensajes, con el emoji de cada paso: cada mensaje de campaña repetía, en la mediana, del 35% al 42% de los
+// grupos de cuatro palabras de los tres anteriores (hasta 52%), y los suyos del 4-dic, 21%. Desde la v555:
+//   · LO QUE TIENE QUE QUEDAR CLARO, por caso y sin orden: solo el saludo con su presentación va al principio, y la
+//     cifra arriba (WhatsApp esconde lo demás tras «Leer más»);
+//   · CÓMO SE VE: lo visual de sus mensajes (el renglón que destaca la cifra, los subtítulos en negritas, la comparación
+//     en renglones, ✅, las MAYÚSCULAS, la pregunta en negritas) como recursos que el modelo escoge para cada cliente,
+//     con una paleta de emojis sin lugar fijo para ninguno;
+//   · la ESTRATEGIA planea también la «forma:» del mensaje, para este cliente;
+//   · el modelo no ve los mensajes que ya escribió a otros: a la vista eran ejemplos y los copiaba (la ronda real del
+//     9-dic, CAMBIOS-v555.md). Los recuerda la memoria `mt` (prompt-maestro.mjs) y la revisión marca, de forma, el que
+//     repite demasiado de uno de ellos y le cita sus renglones (parecidoMotor, www/ia-guardrail.js). Así escribía el
+//     ChatGPT del gestor: cada mensaje en un chat nuevo, sin ver los anteriores.
+// LOS HECHOS van solo los del caso (con los de dos casos juntos, el modelo los mezclaba: v531). Lo que la revisión caza
+// no se escribe aquí, ni para prohibirlo (la lección de la v384: escribirlo sube su probabilidad); se dice lo que sí va.
 
-/** Lo que busca el mensaje, por caso. */
+/** El día del pago, como lo dice el mensaje. */
+const diaDe = d => (d && d.cuandoManana ? 'mañana' : 'hoy');
+/**
+ * Lo que busca el mensaje, por caso. v555 · La puerta con el día del CUÁNDO: con «si hoy no puede» escrito, el mensaje
+ * para mañana decía «hoy» (la ronda real del 9-dic: en 6 de 8 de noche; la revisión lo rechaza).
+ */
 const BUSCAS = {
   campana: 'que aproveche la campaña de regularización que tiene autorizada su cuenta',
   'su-pago': 'que haga su pago',
   sugerido: 'que haga su pago sugerido',
-  'con-puerta': 'que haga su pago completo o, si hoy no puede, que te proponga un abono para revisarlo',
+  'con-puerta': dia => `que haga su pago completo o, si ${dia} no puede, que te proponga un abono para revisarlo`,
   abono: 'que dé un abono',
   compromiso: 'que te confirme que su compromiso de pago sigue en pie',
 };
@@ -283,14 +305,16 @@ const BUSCAS = {
 function hechosDelCaso(caso, d) {
   const t = caso.tipo;
   if (t === 'campana') {
+    // (v555 · Para mañana, sin «hoy»: el modelo lo pegaba al pago, «Monto a pagar hoy: $1,483», en 4 de 5 de noche.)
+    const hoy = d.cuandoManana ? '' : ' hoy';
     return [
-      '- La campaña está autorizada hoy en la PAX para su cuenta. Lo que paga con ella es el MONTO A PEDIR, en un solo pago, sin parcialidades.',
+      `- La campaña: autorizada${hoy} para su cuenta. Lo que paga con ella es el MONTO A PEDIR, en un solo pago (sin parcialidades).`,
       caso.campana && caso.campana.signo
-        ? '- La DIFERENCIA con su pago requerido viene calculada en los DATOS: dila tal cual, con su cifra (cuánto menos paga, o cuánto adicional).'
+        ? '- La DIFERENCIA con su pago requerido viene calculada en los DATOS y va con su cifra: cuánto menos paga, o cuánto adicional.'
         : '- Sin su pago requerido en los DATOS no hay diferencia que decir: la propuesta se sostiene con lo que consigue.',
-      '- Lo que consigue: su cuenta queda al corriente y su siguiente pago semanal queda cubierto por adelantado. No hay otro descuento, plan ni beneficio.',
-      '- Cómo se aplica: tú seleccionas la campaña y registras su pago desde tu dispositivo de cobranza. Por eso el pago con la campaña lo recibes tú, en persona.',
-      '- La campaña es un hecho de hoy: sin condiciones, plazos ni fechas. No expliques por qué cuesta lo que cuesta ni de qué se compone lo que debe: lo que le conviene se ve en la diferencia y en lo que consigue.',
+      '- Lo que consigue con ella, y nada más: su cuenta al corriente y su siguiente pago semanal cubierto por adelantado. No hay otro descuento, plan ni beneficio.',
+      '- Cómo se aplica: tú seleccionas la campaña y registras su pago desde tu dispositivo de cobranza; por eso ese pago lo recibes tú, en persona.',
+      `- La campaña es un hecho${hoy ? ' de hoy' : ''}: sin condiciones, plazos ni fechas. No expliques por qué cuesta lo que cuesta ni de qué se compone lo que debe: lo que le conviene se ve en la diferencia y en lo que consigue.`,
       '- No le pidas comprobante ni le sugieras que quizá ya pagó: con un pago normal la campaña ya no se aplica.',
     ];
   }
@@ -313,7 +337,7 @@ function hechosDelCaso(caso, d) {
     ].filter(Boolean);
   }
   if (t === 'sugerido') {
-    return ['- Lo que pides es su pago sugerido (lo escogió el gestor), para el CUÁNDO: con él su cuenta queda al corriente y su siguiente pago semanal queda cubierto.'];
+    return ['- Lo que pides es su pago sugerido (lo escogió el gestor), para el CUÁNDO. Con él: su cuenta al corriente y su siguiente pago semanal cubierto.'];
   }
   // v554 · Sin frase que copiar: con «no necesita tomarlo como referencia» (las palabras de Angel en 1 de sus 3 mensajes
   // sin campaña), el modelo la ponía en casi todos (la ronda real del 9-dic). Nombrarlo es opcional.
@@ -323,56 +347,75 @@ function hechosDelCaso(caso, d) {
     return [
       '- Debe más de un pago (para tu razonamiento: no le dices cuántos debe ni cuánto tiempo lleva). Lo que pides es su pago requerido, para el CUÁNDO: es lo que realmente necesita cubrir para ponerse al corriente.',
       sug,
-      '- La puerta: si hoy no puede el completo, le dejas abierto que te proponga una cantidad, para revisarla. No es una oferta ni un arreglo aprobado: no le prometas nada que no esté autorizado.',
+      `- La puerta: si ${diaDe(d)} no puede el completo, le dejas abierto que te proponga una cantidad, para revisarla. No es una oferta ni un arreglo aprobado: no le prometas nada que no esté autorizado.`,
     ].filter(Boolean);
   }
   return [
-    '- Debe un solo pago (para tu razonamiento). Lo que pides es su pago requerido, para el CUÁNDO: con él su cuenta queda al corriente y no se le acumula con el siguiente.',
+    '- Debe un solo pago (para tu razonamiento). Lo que pides es su pago requerido, para el CUÁNDO. Con él: su cuenta al corriente, sin que se le junte con el siguiente.',
     sug,
   ].filter(Boolean);
 }
 
-/** CÓMO LO ESCRIBES, en el orden de los mensajes de Angel (§4.5). */
-function comoLoEscribes(caso, d) {
+/** v555 · LO QUE TIENE QUE QUEDAR CLARO, por caso: lo que se entiende al leerlo, no en qué orden va (PLAN-MOTOR §4.5). */
+function loQueQuedaClaro(caso, d, quien) {
   const t = caso.tipo;
-  const conCifra = caso.pide > 0;
-  // v554 · Sin campaña la razón no se le da escrita: con «quieres ayudarle a resolver su cuenta con lo que realmente
-  // necesita cubrir», el modelo la copiaba tal cual en 11 de 16 mensajes (la ronda real del 9-dic).
-  const porQueEscribe = t === 'campana' ? ': encontraste una campaña para su cuenta'
-    : t === 'compromiso' ? ': por el compromiso de pago que tiene contigo'
-    : ', con tus palabras y desde su caso (EL CASO y su CONTEXTO): cada mensaje la dice distinto';
-  const tres = {
-    campana: '3. La diferencia con su pago requerido; lo que consigue, con ✅ al principio de cada renglón (un renglón por cosa); y por qué le conviene a él, en una oración que empiece con 📌 o 🎯.',
-    'su-pago': '3. Por qué le conviene cubrirlo en el CUÁNDO, dicho para su caso, en una oración que empiece con 📌.',
-    sugerido: '3. Lo que consigue con su pago sugerido, con ✅ al principio de cada renglón; y por qué le conviene, en una oración que empiece con 📌.',
-    'con-puerta': '3. Por qué es lo que necesita cubrir, dicho para su caso; y la puerta, en una oración que empiece con 📌.',
-    abono: '3. Su pago requerido como dato y por qué el abono le sirve en el CUÁNDO, dicho para su caso, en una oración que empiece con 📌.',
-    compromiso: '3. Lo que quedó (la fecha y, si viene, el monto de su compromiso), en una oración que empiece con 📌.',
-  }[t];
-  const cuatro = t === 'compromiso'
-    ? (d.visita ? '4. Si le sirve, tu visita: puedes acudir a su domicilio a recibirlo ese día, en una línea que empiece con 🏠.' : '4. Sin visita ni domicilio: la NOTA dice que no quiere que pases.')
-    : '4. Cómo se aplica: tú ' + (t === 'campana' ? 'seleccionas la campaña y registras' : 'registras') + ' su pago desde tu dispositivo de cobranza'
-      + (d.visita ? '. Y tu visita: puedes acudir a su domicilio a recibirlo, en una línea que empiece con 🏠.' : '. Sin visita ni domicilio: la NOTA dice que no quiere que pases.');
-  const L = [
-    'CÓMO LO ESCRIBES (en este orden: es el de los mensajes del gestor)',
-    d.segundo
-      ? '1. Es el segundo mensaje de hoy: un saludo breve con su nombre, sin volver a presentarte, y retomas la propuesta.'
-      : `1. El SALUDO de los DATOS con su nombre y 👋 al final, en su propia línea. Luego quién eres y por qué le escribes hoy, en una oración${porQueEscribe}.`,
-    // (Sin «Lo que pides» al principio del paso: el modelo lo copió una vez como texto, de tú, en la ronda real del 9-dic.)
-    conCifra
-      ? '2. Una línea para la cifra: ' + (t === 'campana' ? '💰 o 🔥' : '💰') + ' al principio y la cifra en negritas (un asterisco de cada lado); si lleva palabras, pocas.'
-      : '2. Lo que le pides, en una oración corta y clara que empiece con 💰.',
-    tres,
-    cuatro,
-    // (Sin frases que copiar: «lo que tú harías en su lugar» y «la pregunta de su decisión» salían tal cual.)
-    '5. Tu recomendación para él, si la tienes, en una oración.',
-    '6. Al final, una sola pregunta sobre lo que pides, que pueda contestar ya, con su nombre y 🤝 al final de la línea. No le preguntes la hora ni el día: eso se acuerda cuando conteste. Que no se parezca a la de FRASES YA USADAS ni a la de TU MENSAJE ANTERIOR.',
-    '',
-    'Las palabras son tuyas y cambian con cada cliente: la entrada, la razón, si la diferencia o lo que consigue va en una lista o en una oración, qué va en MAYÚSCULAS y qué en negritas. Lo que no cambia es el orden. Cada parte una vez: más desarrollo, no relleno.',
-  ];
-  // (Sin nombrar lo que no hay: la lección de la v384, escribirlo sube su probabilidad.)
+  const L = ['LO QUE TIENE QUE QUEDAR CLARO (no es un orden: el orden lo decides tú)'];
+  L.push(d.segundo
+    ? '- Es el segundo mensaje de hoy: lo abres breve, con su nombre, sin volver a presentarte, y retomas la propuesta.'
+    // (v555 · Con «con qué palabras, cada vez distinto», el modelo cambiaba también el puesto: «soy su gestor Angel Ubaldo»,
+    // sin «de cobranza», en 6 de 48 de la ronda real; la revisión lo pide. El puesto va completo; la oración, distinta.)
+    : `- Al principio lo saludas con su nombre (el SALUDO va con la hora) y te presentas: ${quien}, con esas palabras. La oración que las lleva, y si van en uno o en dos renglones, cada vez distinta.`);
+  // (v555 · Sin «Lo que pides» al principio del renglón, como en la v554: el modelo lo copió como rótulo, de tú, «lo que
+  // pides es: *$1,483*», en 2 de 144 de la ronda real.)
+  const pides = caso.pide > 0 ? '- En los primeros renglones, la cifra del MONTO A PEDIR en negritas: es lo que le propones.' : '- En los primeros renglones, lo que le propones, dicho claro.';
+  if (t === 'campana') {
+    L.push('- Que su cuenta tiene una campaña de regularización autorizada, de un solo pago.');
+    L.push(pides);
+    if (caso.campana && caso.campana.signo) L.push('- La DIFERENCIA con su pago requerido, con su cifra.');
+    L.push('- Lo que consigue: su cuenta al corriente y su siguiente pago semanal cubierto por adelantado.');
+    L.push('- Cómo se aplica: tú seleccionas la campaña y registras su pago desde tu dispositivo de cobranza.');
+  } else if (t === 'compromiso') {
+    L.push('- Lo que quedó: la fecha y, si viene, el monto de su compromiso. Le pides que te confirme que sigue en pie.');
+  } else {
+    L.push(pides);
+    if (t === 'con-puerta') L.push(`- Que es lo que realmente necesita cubrir; y la puerta: si ${diaDe(d)} no puede el completo, que te proponga una cantidad para revisarla.`);
+    else if (t === 'abono') L.push(d.requerido > 0 ? '- Su pago requerido, como dato: la meta sigue siendo ponerse al corriente.' : '- Que el abono es para empezar: la meta sigue siendo ponerse al corriente.');
+    else if (t === 'sugerido') L.push('- Lo que consigue con él: su cuenta al corriente y su siguiente pago semanal cubierto.');
+    else L.push('- Lo que consigue con él: su cuenta al corriente, sin que se le junte con el siguiente.');
+    L.push('- Que tú registras su pago desde tu dispositivo de cobranza.');
+  }
+  if (d.situacion === 'no sé si ya pagó' && t !== 'campana' && t !== 'compromiso') L.push('- Si ya realizó su pago, que te mande su comprobante.');
+  // (v555 · Sin visita, nada aquí: esta lista es lo que él tiene que entender, y con «Sin visita ni domicilio» en ella el
+  // modelo se lo decía, «sin necesidad de visitas a su domicilio», en 2 de 4 de la ronda real. Lo dicen los DATOS y LOS CHIPS.)
+  if (d.visita) L.push('- Tu visita: le ofreces acudir a su domicilio a recibirlo.');
+  L.push('- Por qué le conviene a él, dicho desde su caso; y tu recomendación, si la tienes.');
+  L.push('- Una sola petición: la decisión que buscas, que pueda contestar ya. No le preguntes la hora ni el día: eso se acuerda cuando conteste.');
   if (t !== 'campana') L.push('No es un anuncio: sin exclamaciones ni palabras de promoción. Es una propuesta seria entre dos personas.');
+  L.push('Cada parte una vez: más desarrollo, no relleno.');
   return L;
+}
+
+/**
+ * v555 · La paleta de emojis del motor: los de los mensajes de Angel del 4-dic (👋 🌷 💰 🔥 📊 🔹 🟢 ✅ ✨ 📌 🎯 🏠 🤝) y
+ * algunos de su tipo. Ninguno tiene lugar fijo; la limpieza quita los que no son de aquí (prompt-maestro.mjs).
+ */
+export const PALETA_MOTOR = Object.freeze(['👋', '🌷', '☀️', '💰', '💵', '🔥', '📊', '🔹', '🟢', '✅', '✨', '📌', '🎯', '💡', '🏠', '📲', '🗓️', '🤝', '🙌']);
+
+/** v555 · CÓMO SE VE: lo visual de los mensajes del 4-dic como recursos que se escogen, no como plantilla (§5). */
+function comoSeVe(caso) {
+  const campana = caso.tipo === 'campana';
+  return [
+    'CÓMO SE VE (lo armas tú, para este cliente)',
+    'Es un mensaje de WhatsApp que se lee en el celular: visual, en bloques cortos con una línea en blanco entre ellos, bien explicado y fácil de leer de un vistazo. Tienes estos recursos; escoge los que le sirvan a este mensaje, no todos ni siempre los mismos:',
+    '- un renglón que destaque la cifra o la propuesta, en negritas, solo o con pocas palabras (puede ir en MAYÚSCULAS);',
+    '- un subtítulo corto en negritas que abra un bloque: un rótulo o una pregunta tuya;',
+    ...(campana ? ['- la comparación en renglones cortos, cada uno con su viñeta o su emoji (lo que pagaría, lo que paga y la diferencia), o en una sola oración;'] : []),
+    '- renglones con ✅ para lo que consigue, o una oración que lo diga, con las palabras clave en MAYÚSCULAS o en negritas;',
+    '- un renglón que resuma o recomiende;',
+    '- la pregunta en negritas, con su nombre al principio o al final.',
+    `Emojis: los que lo hagan visual (de 4 a 9), de estos: ${PALETA_MOTOR.join(' ')}. Cada uno al principio o al final de su renglón, nunca a media oración ni dos juntos.`,
+    'De un cliente a otro cambian: cómo abres, el orden de las partes después de tu presentación, cómo muestras la cifra, qué va en lista y qué en párrafo, qué emojis y dónde, cómo es la pregunta y con qué cierras. No hay un formato fijo: cada mensaje se arma para su caso.',
+  ];
 }
 
 /** LOS CHIPS (§4.6). */
@@ -385,7 +428,7 @@ function losChips(caso, d) {
       + '; segundo mensaje de hoy = corto, sin presentarte, retoma la propuesta' + (caso.pide > 0 ? ' con su cifra.' : '.'),
     '- CUÁNDO: ' + (d.cuandoManana ? 'es mañana: hoy queda dicho, y el pago y la visita son mañana.' : 'el pago es hoy.'),
     '- PRESIÓN: suave = cordial y cercano, sin dejar de proponer; media = directo y seguro, con calidez; alta = firme: que quede claro que es importante resolverlo en el CUÁNDO, sin amenazar.',
-    '- EXTENSIÓN: detallado = unos 900 caracteres, con todas las partes desarrolladas; normal = las mismas partes, más cortas (unos 600 caracteres); corto = lo que pides, lo que consigue y la pregunta (unos 350 caracteres).',
+    '- EXTENSIÓN: detallado = unos 900 caracteres, bien explicado (los mensajes del gestor miden de 700 a 1,140); normal = unos 600, lo esencial y visual; corto = unos 350: lo que pides, lo que consigue y la pregunta.',
     ...(d.lineas > 0 ? ['- LÍNEAS: el mensaje lleva justo las líneas de texto que dicen los DATOS (sin contar las líneas en blanco). Mandan sobre la Extensión.'] : []),
     '- VISITA: «sí» = le ofreces acudir a su domicilio a recibirlo, sin pedirle hora; «no» = ni visita ni domicilio.',
   ];
@@ -393,11 +436,12 @@ function losChips(caso, d) {
 
 const FORMA_MOTOR = [
   'LA FORMA (WhatsApp, en el celular)',
-  '- Renglones cortos y párrafos breves separados por una línea en blanco: que se lea de un vistazo.',
-  '- Negritas con un asterisco de cada lado (*así*): lo que pides siempre; lo demás, poco.',
-  '- Los emojis van donde dice CÓMO LO ESCRIBES, al principio de su línea (👋 y 🤝 al final de la suya), y ningún otro.',
-  '- Hasta 1,200 caracteres. Lo que pides y su cifra van arriba, en los primeros renglones.',
-  '- Sin títulos, sin firma, sin etiquetas ni código.',
+  '- Negritas con un asterisco de cada lado (*así*); lo que pides, siempre en negritas.',
+  '- Hasta 1,200 caracteres. La cifra que pides va en los primeros renglones: WhatsApp esconde lo que pasa de unos 700 caracteres tras «Leer más».',
+  // (v555 · Sin «o con un guion»: la revisión general marca las viñetas como formato de documento; la limpieza las
+  // cambia por 🔹.)
+  '- Una lista va con ✅ o con un emoji de la paleta al principio de cada renglón.',
+  '- Sin encabezado de documento, sin firma, sin etiquetas ni código.',
 ];
 
 const CONVERSACION_MOTOR = [
@@ -407,20 +451,24 @@ const CONVERSACION_MOTOR = [
 
 /**
  * El prompt del motor para este mensaje. `d` es lo que calculó datosMaestro con el motor: `caso` (detectarCaso),
- * requerido, normal (su sugerido de la PAX), visita, segundo, cuandoManana, lineas y conversacion.
+ * requerido, normal (su sugerido de la PAX), visita, segundo, situacion, cuandoManana, lineas y conversacion.
  */
 export function sistemaMotor(d, gestor = '') {
   const caso = d.caso;
   const quien = gestor ? `${gestor}, gestor de cobranza de Banco Azteca` : 'gestor de cobranza de Banco Azteca';
-  const buscas = BUSCAS[caso.tipo] + (caso.tipo === 'abono' && !(caso.pide > 0) ? ' y te diga con cuánto puede comenzar' : '');
+  const busca = BUSCAS[caso.tipo];
+  const buscas = (typeof busca === 'function' ? busca(diaDe(d)) : busca) + (caso.tipo === 'abono' && !(caso.pide > 0) ? ' y te diga con cuánto puede comenzar' : '');
   const L = [
-    `Eres ${gestor ? quien : 'el ' + quien}. Le escribes por WhatsApp, desde tu teléfono, a un cliente con su crédito atrasado. Negocias como un gestor con experiencia: seguro, claro y cercano, siempre de usted y en español de México. Tu mensaje busca una decisión: ${buscas}.`,
+    // (v555 · Sin «desde tu teléfono»: el modelo lo copiaba, «Le escribo desde mi teléfono», en 10 de 160 de la ronda real.)
+    `Eres ${gestor ? quien : 'el ' + quien}. Le escribes por WhatsApp a un cliente con su crédito atrasado. Negocias como un gestor con experiencia: seguro, claro y cercano, siempre de usted y en español de México. Tu mensaje busca una decisión: ${buscas}.`,
     '',
     'LOS HECHOS (el código los revisa; no se negocian)',
     '- Cada cifra sale de los DATOS y se escribe igual, con $ y comas. No calcules, no redondees y no agregues ninguna: lo que no está en los DATOS no existe.',
     ...hechosDelCaso(caso, d),
     '- Él realiza el pago; tú lo recibes y lo registras.' + (d.visita ? ' Tu visita se la ofreces: no está acordada.' : ''),
-    `- Te presentas como ${quien}, aunque ya hayan hablado otro día (en el segundo mensaje de hoy, ya no).`,
+    `- Quién eres: ${quien}. Lo dices al principio, aunque ya hayan hablado otro día (en el segundo mensaje de hoy, ya no).`,
+    // v555 · En la ronda real del 9-dic el modelo le supuso cosas («como sé que anda ocupada»): de él, solo lo que se le dio.
+    '- De él dices solo lo que sale de los DATOS, su CONTEXTO, la NOTA o lo que él te dijo: nada supuesto de su vida.',
     '- Nada de cuánto tiempo o cuántos pagos lleva atrasado, de qué se compone lo que debe, su salud o su ánimo, su familia o sus referencias, ni por dónde andas tú (salvo que la NOTA lo diga). Nada de amenazas, consecuencias ni urgencias inventadas.',
     '',
     'EL CASO',
@@ -428,11 +476,12 @@ export function sistemaMotor(d, gestor = '') {
     '',
     'PIENSA ANTES DE ESCRIBIR',
     'Escribe primero una línea que empiece con «ESTRATEGIA:» (el cliente no la ve: el código la quita antes de enviar), breve y sin repetir las cifras, con sus partes separadas por « | »:',
-    'cliente: lo que sabes de él que importa para esta propuesta (lo que dijo, si contesta, cómo ha pagado) | objeción: lo que él dijo o lo que su caso respalda que lo detendría, y cómo se lo respondes; si nada lo respalda, «ninguna conocida» | razón: por qué a él le conviene decir que sí, dicho para su caso | respuesta: qué decisión le pides.',
-    'Con EXTENSIÓN detallado, en la misma línea, una parte más: párrafos: lo que hará cada párrafo, con lo concreto que lleva (1) … / 2) … / 3) …).',
-    'Luego escribe el mensaje que desarrolla esa estrategia.',
+    'cliente: lo que sabes de él que importa para esta propuesta (lo que dijo, si contesta, cómo ha pagado) | objeción: lo que él dijo o lo que su caso respalda que lo detendría, y cómo se lo respondes; si nada lo respalda, «ninguna conocida» | razón: por qué a él le conviene decir que sí, dicho para su caso | respuesta: qué decisión le pides | forma: cómo vas a armar este mensaje (cómo abres, en qué orden van las partes, cómo muestras la cifra, qué va en lista y qué emojis).',
+    'Luego escribe el mensaje que desarrolla esa estrategia, con esa forma.',
     '',
-    ...comoLoEscribes(caso, d),
+    ...loQueQuedaClaro(caso, d, quien),
+    '',
+    ...comoSeVe(caso),
     '',
     ...losChips(caso, d),
     '',
@@ -440,7 +489,8 @@ export function sistemaMotor(d, gestor = '') {
     '',
     ...(Array.isArray(d.conversacion) && d.conversacion.length ? [...CONVERSACION_MOTOR, ''] : []),
     'LO YA USADO',
-    'FRASES YA USADAS, ESTRATEGIAS QUE YA USASTE y TU MENSAJE ANTERIOR son para que no suenes igual: no copies sus frases, su entrada, su razón ni su cierre. No cambies de estrategia solo por variar: escoge la que le sirve a este cliente.',
+    'Cada mensaje se escribe nuevo, para su cliente: el código lo compara con los que ya escribiste a otros clientes y, si repite sus frases o su forma, te pide otro. Los hechos se repiten; las palabras y la forma, no.',
+    'ESTRATEGIAS QUE YA USASTE son las razones que ya diste a otros: no cambies de estrategia solo por variar; escoge la que le sirve a este cliente. TU MENSAJE ANTERIOR A ESTE CLIENTE es lo último que le dijiste: no se lo repitas.',
     '',
     'LA NOTA DEL GESTOR',
     'Manda sobre todo lo demás, menos LOS HECHOS.',
@@ -482,21 +532,21 @@ export function bloqueDatosMotor(d) {
   const t = caso.tipo;
   const L = ['DATOS'];
   L.push('Cliente: ' + (d.cliente || '(sin nombre seguro: salúdelo sin nombre)'));
-  L.push('Saludo: ' + d.saludo);
+  // v555 · El saludo es el de la hora; cómo saluda (y con qué emoji, si lleva) lo decide el modelo.
+  L.push('Saludo (va con la hora): ' + d.saludo);
   const comprobante = d.situacion === 'no sé si ya pagó' && t !== 'campana' && t !== 'compromiso';
   L.push('Situación: ' + d.situacion + (comprobante ? ' (va una oración: si ya realizó su pago, que te mande su comprobante)' : ''));
   L.push('Cuándo: ' + d.cuando);
   const R = d.requerido > 0 ? d.requerido : 0;
   if (t === 'campana') {
     const c = caso.campana;
-    L.push('Campaña: ' + (c.nombre || 'de regularización') + ', autorizada hoy en la PAX para su cuenta');
+    L.push('Campaña: ' + (c.nombre || 'de regularización') + ', autorizada' + (d.cuandoManana ? '' : ' hoy') + ' para su cuenta');
     L.push('Lo que paga con la campaña, en un solo pago: ' + pesos(c.total));
     if (R) L.push('Su pago requerido: ' + pesos(R));
     if (c.signo === 'menos') L.push(`Diferencia: ${pesos(c.diferencia)} menos que su pago requerido`);
     else if (c.signo === 'mas') L.push(`Diferencia: ${pesos(c.diferencia)} adicionales a su pago requerido`);
     else if (c.signo === 'igual') L.push('Diferencia: lo mismo que su pago requerido');
-    L.push('Lo que consigue: su cuenta queda al corriente y su siguiente pago semanal queda cubierto por adelantado');
-    L.push('Cómo se aplica: tú seleccionas la campaña y registras su pago desde tu dispositivo de cobranza');
+    // (v555 · Lo que consigue y cómo se aplica ya están en LOS HECHOS: repetidos aquí como oraciones, salían copiados.)
   } else if (t === 'compromiso') {
     const c = caso.compromiso;
     L.push(`Su compromiso: quedó de pagar ${c.hoy ? 'hoy' : 'el ' + c.fechaTxt}${c.monto ? ' ' + pesos(c.monto) : ''} (lo registró el gestor)`);
@@ -508,7 +558,7 @@ export function bloqueDatosMotor(d) {
     if (a.minimo > 0) L.push(`Lo menos que puedes registrar: ${pesos(a.minimo)} (lo que ofreció es menos: pídele por lo menos eso, como dato)`);
   } else if (t === 'sugerido') {
     L.push('Su pago sugerido (lo escogió el gestor): ' + pesos(caso.pide));
-    if (d.semanal > 0) L.push('Con él: su cuenta queda al corriente y su siguiente pago semanal (' + pesos(d.semanal) + ') queda cubierto');
+    if (d.semanal > 0) L.push('Su siguiente pago semanal (lo deja cubierto): ' + pesos(d.semanal));
     if (R) L.push('Su pago requerido (dato): ' + pesos(R));
   } else {
     if (R) L.push('Su pago requerido (con él queda al corriente): ' + pesos(R));
