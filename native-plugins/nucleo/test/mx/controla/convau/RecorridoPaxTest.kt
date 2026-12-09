@@ -19,7 +19,8 @@ import org.junit.Test
  * como los da Android (grabación del 4-dic con el lector v543). v546: «Pago Comprometido», la oferta
  * vacía y los avisos de cobertura, de rango y de plazos (grabación del 4-dic con el lector v545, app del
  * banco 5090). v552: «Planes de pago 0 disponibles» también se toca, el aviso de que no tiene planes y el
- * atraso en $0 (Angel, 9-dic).
+ * atraso en $0 (Angel, 9-dic). v553: «Planes de pago» con la lista vacía (grabación del 8-dic con el lector
+ * v552, app del banco 5090), donde se trababa.
  */
 class RecorridoPaxTest {
 
@@ -83,7 +84,10 @@ class RecorridoPaxTest {
         .n(2, "tvMsg", "Lo sentimos! El cliente no pertenece a tu portafolio.").n(2, "clBotones")
         .boton(3, "btnNegative", "Cancelar").boton(3, "btnPositive", "Reintentar").vs
 
-    /** v552 · El aviso de que no tiene planes: los textos que vio el lector el 13-nov, en el diálogo de «no pertenece». */
+    /**
+     * v552 · El aviso de que no tiene planes: los textos que vio el lector el 13-nov, en el diálogo de «no pertenece». v553:
+     * así salió en la grabación del 8-dic (el mismo diálogo, #tvMsg, #btnNegative «Cancelar» y #btnPositive «Reintentar»).
+     */
     private fun sinPlanesAviso() = Arbol().n(0, "content").n(1, "", tocable = true).n(2, "ivIcn").n(2, "tvTitle", "Atención")
         .n(2, "tvMsg", "Lo sentimos! El cliente no tiene planes de pago disponibles").n(2, "clBotones")
         .boton(3, "btnNegative", "Cancelar").boton(3, "btnPositive", "Reintentar").vs
@@ -131,6 +135,12 @@ class RecorridoPaxTest {
         }
         return a.boton(5, "btnContinuar", "Continuar", activo = continuarActivo).vs
     }
+
+    /**
+     * v553 · «Planes de pago» con la lista vacía (grabación del 8-dic, app del banco 5090): la misma pantalla que la lista,
+     * con #rvOpcionesPlanes sin ningún renglón y «Continuar» apagado.
+     */
+    private fun planesVacia() = planes(continuarActivo = false)
 
     private fun atraso() = cabecera("Planes de pago").n(5, "", tocable = true).n(6, "ivSadSqueare")
         .n(6, "tvExplicaProblema", "Explica el problema del atraso").n(6, "tvSaldoAtrasado", "Saldo atrasado")
@@ -248,6 +258,13 @@ class RecorridoPaxTest {
         assertEquals(Pantalla.SIN_PLAZOS, RecorridoPax.pantalla(sinPlazos()))
         assertEquals(Pantalla.SIN_PLAZOS, RecorridoPax.pantalla(aviso("No se pudieron consultar los plazos para el plan.")))
         assertEquals(Pantalla.OFERTA_VACIA, RecorridoPax.pantalla(ofertaVacia()))
+        // v553 · La lista vacía (grabación del 8-dic), con su nombre; sin la lista, no se sabe qué es.
+        assertEquals(Pantalla.PLANES_VACIA, RecorridoPax.pantalla(planesVacia()))
+        assertEquals(Pantalla.PLANES_VACIA, RecorridoPax.pantalla(planes()))
+        assertEquals("Planes de pago sin ningún plan", RecorridoPax.nombre(planesVacia()))
+        val sinLista = planesVacia().filter { it.id != "rvOpcionesPlanes" }
+        assertEquals(Pantalla.OTRA, RecorridoPax.pantalla(sinLista))
+        assertEquals("Planes de pago", RecorridoPax.nombre(sinLista))
         // Otro aviso con ACEPTAR (el de la ruta, el de la versión nueva) no es ninguno de los de la lista.
         assertEquals(Pantalla.OTRA, RecorridoPax.pantalla(aviso("Se actualizó correctamente el orden de visita.")))
         assertEquals(Pantalla.OTRA, RecorridoPax.pantalla(aviso("Hay una nueva versión disponible\n Versión: 5091")))
@@ -365,6 +382,10 @@ class RecorridoPaxTest {
         for (a in listOf(sinCobertura(), fueraDeRango(), sinPlazos())) assertTrue(p(a, "button1", null))
         val ov = ofertaVacia()
         assertFalse("la oferta vacía no se toca", ov.indices.any { RecorridoPax.permitido(ov, it, digitos) })
+        // v553 · La lista vacía: nada, ni su «Continuar» (viene apagado; prendido, tampoco).
+        for (pv in listOf(planesVacia(), planes())) {
+            assertFalse("la lista vacía no se toca", pv.indices.any { RecorridoPax.permitido(pv, it, digitos) })
+        }
     }
 
     /**
@@ -577,6 +598,101 @@ class RecorridoPaxTest {
         a = hasta(alTocarCero(), tablero()).second
         assertEquals(Hacer.DETENER, a.hacer)
         assertEquals("La PAX quedó en «Menú principal» en el paso «abrir los planes».", a.m)
+    }
+
+    /**
+     * v553 · Angel (9-dic): «No funciona, se traba» (grabación del 8-dic con el lector v552, app del banco 5090). Tras tocar
+     * «Planes de pago 0 disponibles», la PAX abrió «Planes de pago» con la lista vacía, sin ningún aviso, y la revisión se
+     * detuvo ahí (no conocía esa pantalla); con el mismo cliente, al cerrar «no pertenece» con «Cancelar» salió la misma, y
+     * se detuvo de regreso (sin borrarlo). Ahora: tras tocar el 0, si se queda ESTABLE_MS, sin campaña y de regreso; de
+     * regreso, «atrás» también ahí. Con planes y la lista vacía se sigue deteniendo, con su nombre.
+     */
+    @Test fun laListaVaciaNoLaTraba() {
+        val lista = busqueda(listOf(suCU to "CLIENTE UNO"), digitos)
+        assertTrue(RecorridoPax.RECONOCER_PLANES_VACIA)
+        var e: Estado
+        var a: Accion
+
+        // Tras tocar el 0, «Consultando información» y la lista vacía, sin aviso: espera ESTABLE_MS y «atrás», sin tocar nada
+        // ni leerla (el 0 ya se leyó al tocarlo). Sin campaña, de regreso como siempre.
+        e = alTocarCero()
+        hasta(e, consultando(), max = 6).let { e = it.first; assertEquals(Hacer.ESPERAR, it.second.hacer) }
+        val llego = t + RecorridoPax.TICK_MS
+        hasta(e, planesVacia()).let { e = it.first; a = it.second }
+        assertEquals(Hacer.ATRAS, a.hacer)
+        assertFalse(a.leer)
+        assertTrue(t - llego >= RecorridoPax.ESTABLE_MS)
+        assertEquals(RecorridoPax.Paso.REGRESO, e.paso)
+        assertEquals(Fin.SIN_PLANES, e.fin)
+        for (vs in listOf(otraCantidad(0), requerido(), sugerido())) {
+            hasta(e, vs).let { e = it.first; a = it.second }
+            assertEquals(Hacer.ATRAS, a.hacer)
+            assertFalse(a.leer)
+        }
+        hasta(e, lista).let { a = it.second }
+        assertEquals(Hacer.TERMINAR, a.hacer)
+        assertEquals(Fin.SIN_PLANES, a.fin)
+        assertEquals(RecorridoPax.textoFin(Fin.SIN_PLANES, false), a.m)
+
+        // El «atrás» no se tomó: otra vez, no antes de REINTENTO_MS.
+        e = hasta(alTocarCero(), planesVacia()).let { assertEquals(Hacer.ATRAS, it.second.hacer); it.first }
+        val primero = t
+        hasta(e, planesVacia()).let { e = it.first; a = it.second }
+        assertEquals(Hacer.ATRAS, a.hacer)
+        assertTrue(t - primero >= RecorridoPax.REINTENTO_MS)
+        assertEquals(2, e.atras)
+
+        // La lista o un aviso llegan antes de ESTABLE_MS: mandan ellos.
+        val pl = planes("Regularizacion Especial", "Liquidacion Especial")
+        e = hasta(alTocarCero(), planesVacia(), max = 2).let { assertEquals(Hacer.ESPERAR, it.second.hacer); it.first }
+        hasta(e, pl).let { e = it.first; a = it.second }
+        tocar(a, pl, "clOpcionPlan")
+        assertEquals(RecorridoPax.Paso.ELEGIR, e.paso)
+        e = hasta(alTocarCero(), planesVacia(), max = 2).first
+        hasta(e, noPortafolio()).let { e = it.first; a = it.second }
+        tocar(a, noPortafolio(), "btnNegative")
+        assertEquals(Fin.NO_PORTAFOLIO, e.fin)
+
+        // «no pertenece», «Cancelar» y la lista vacía (como el 8-dic): «atrás» también ahí, y termina «no pertenece» (el
+        // celular lo borra).
+        e = alTocarCero()
+        hasta(e, consultando(), max = 6).let { e = it.first }
+        hasta(e, noPortafolio()).let { e = it.first; a = it.second }
+        tocar(a, noPortafolio(), "btnNegative")
+        for (vs in listOf(planesVacia(), otraCantidad(0), requerido(), sugerido())) {
+            hasta(e, vs).let { e = it.first; a = it.second }
+            assertEquals(Hacer.ATRAS, a.hacer)
+            assertFalse(a.leer)
+        }
+        hasta(e, lista).let { a = it.second }
+        assertEquals(Hacer.TERMINAR, a.hacer)
+        assertEquals(Fin.NO_PORTAFOLIO, a.fin)
+        assertEquals(RecorridoPax.textoFin(Fin.NO_PORTAFOLIO, false), a.m)
+
+        // El aviso de que no tiene planes, «Cancelar» y la lista vacía (así salió a mano el 8-dic): igual, sin campaña.
+        e = alTocarCero()
+        hasta(e, sinPlanesAviso()).let { e = it.first; a = it.second }
+        tocar(a, sinPlanesAviso(), "btnNegative", leer = true)
+        for (vs in listOf(planesVacia(), otraCantidad(0), requerido(), sugerido())) {
+            hasta(e, vs).let { e = it.first; a = it.second }
+            assertEquals(Hacer.ATRAS, a.hacer)
+        }
+        hasta(e, lista).let { a = it.second }
+        assertEquals(Hacer.TERMINAR, a.hacer)
+        assertEquals(Fin.SIN_PLANES, a.fin)
+
+        // Con planes y la lista vacía (la PAX dijo que tenía): se detiene sin tocar nada, ahora con su nombre.
+        e = alAbrir()
+        e = hasta(e, sugerido()).first
+        e = hasta(e, requerido()).first
+        hasta(e, otraCantidad(2)).let { e = it.first; a = it.second }
+        tocar(a, otraCantidad(2), "tvSiguienteOpcion")
+        assertFalse(e.ceroPlanes)
+        val antes = t + RecorridoPax.TICK_MS
+        a = hasta(e, planesVacia()).second
+        assertEquals(Hacer.DETENER, a.hacer)
+        assertTrue(t - antes >= RecorridoPax.ESTABLE_MS)
+        assertEquals("La PAX quedó en «Planes de pago sin ningún plan» en el paso «abrir los planes».", a.m)
     }
 
     /**
@@ -1125,8 +1241,10 @@ class RecorridoPaxTest {
         // v552: el lector v551 no toca «Planes de pago 0 disponibles» y abre los planes con el atraso en $0.
         assertFalse(RecorridoPax.hayLector(lector("v546")))
         assertFalse(RecorridoPax.hayLector(lector("v551")))
-        assertTrue(RecorridoPax.hayLector(lector("v552")))
-        assertEquals("v552", LecturaPax.BUILD_LECTOR)
+        // v553: el lector v552 se detiene en «Planes de pago» vacía (tras tocar el 0, o al cerrar el aviso con «Cancelar»).
+        assertFalse(RecorridoPax.hayLector(lector("v552")))
+        assertTrue(RecorridoPax.hayLector(lector("v553")))
+        assertEquals("v553", LecturaPax.BUILD_LECTOR)
         assertTrue(RecorridoPax.hayLector(lector(LecturaPax.BUILD_LECTOR)))
         assertFalse(RecorridoPax.hayLector(null))
         assertEquals("revisar", RecorridoPax.PEDIDO)
