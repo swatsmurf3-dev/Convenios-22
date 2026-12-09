@@ -92,6 +92,15 @@ package mx.controla.convau
  * Lo que se toca sigue siendo una lista cerrada: #tvSiguienteOpcion con 0 planes y «Cancelar» del aviso de
  * «no tiene planes». «Reintentar», nunca.
  *
+ * v553 · LO QUE LA TRABABA CON EL LECTOR v552 (Angel, 9-dic: «No funciona, se traba», con la grabación del 8-dic, app
+ * del banco 5090): «Planes de pago» con la lista vacía (#rvOpcionesPlanes sin ningún #clOpcionPlan y «Continuar»
+ * apagado) era una pantalla que no conocía, y se detenía en ella. La PAX la abre de dos formas: tras tocar «Planes de
+ * pago 0 disponibles» sin ningún aviso (1 de 15 veces en la grabación; se quedó así 20 s), y al cerrar con «Cancelar»
+ * cualquiera de los dos avisos (6 de las 14 veces con aviso). Ahora tiene nombre (PLANES_VACIA, RECONOCER_PLANES_VACIA):
+ * tras tocar el 0, si se queda ESTABLE_MS (la lista o un aviso pueden llegar tarde), es «sin campaña» y de regreso; de
+ * regreso, «atrás» también ahí. Con 1 o más planes y la lista vacía se sigue deteniendo (la PAX dijo que tenía): ahora
+ * con su nombre. En ella no se toca nada.
+ *
  * Kotlin PURO (CLAUDE.md §1). Lo prueba RecorridoPaxTest con los ids y textos
  * de la grabación escritos a mano, sin datos de clientes. Ningún texto sale
  * vacío (CLAUDE.md §8).
@@ -107,9 +116,10 @@ object RecorridoPax {
      * los reintentos del aviso «no puedes recibir abonos» van en el Bluebird (el celular ya no lo deja para el
      * final de la vuelta): con un lector v544 no se reintentaría. v546: un lector v545 se detiene en «Pago
      * Comprometido» y en los avisos de cobertura, de rango y de plazos. v552: un lector v551 no toca
-     * «Planes de pago 0 disponibles» y abre los planes de los que tienen el atraso en $0.
+     * «Planes de pago 0 disponibles» y abre los planes de los que tienen el atraso en $0. v553: un lector v552 se
+     * detiene en «Planes de pago» vacía (tras tocar el 0, o al cerrar el aviso con «Cancelar»).
      */
-    const val DESDE_VERSION = 552
+    const val DESDE_VERSION = 553
 
     /**
      * v552 · Interruptor (Angel, 9-dic: «si dice 0 campañas necesito que aún así presione el botón»): true = con
@@ -124,6 +134,13 @@ object RecorridoPax {
      * sigue hasta los planes como todos.
      */
     const val AL_CORRIENTE_SIN_PLANES = true
+
+    /**
+     * v553 · Interruptor (Angel, 9-dic: «No funciona, se traba»): true = «Planes de pago» con la lista vacía se reconoce
+     * (PLANES_VACIA): tras tocar «Planes de pago 0 disponibles» es «sin campaña» y de regreso se le da «atrás». false = la
+     * v552: es una pantalla que no conoce y ahí se detiene.
+     */
+    const val RECONOCER_PLANES_VACIA = true
 
     /** Un pedido más viejo que esto contra el último latido del lector ya no se atiende (como PaxBluebird). */
     const val VIGENCIA_MS = 60_000L
@@ -224,6 +241,11 @@ object RecorridoPax {
         REQUERIDO("Pago requerido"),
         OTRA_CANTIDAD("Pago de otra cantidad"),
         PLANES("Planes de pago"),
+        /**
+         * v553 · «Planes de pago» con la lista vacía (#rvOpcionesPlanes sin ningún #clOpcionPlan, «Continuar» apagado): tras
+         * tocar «Planes de pago 0 disponibles» sin ningún aviso, o al cerrar el aviso con «Cancelar» (grabación del 8-dic).
+         */
+        PLANES_VACIA("Planes de pago sin ningún plan"),
         ATRASO("Explica el problema del atraso"),
         OFERTA("la oferta"),
         /** v546 · «Planes de pago» con la calculadora y sin ningún plan (tras el aviso de rango). */
@@ -262,7 +284,8 @@ object RecorridoPax {
         val cancelar = n(textoDeId(vs, "btnNegative")) == "cancelar"
         if (cancelar && dialogo.contains("no pertenece a tu portafolio")) return Pantalla.NO_PORTAFOLIO
         // v552 · «Lo sentimos! El cliente no tiene planes de pago disponibles»: los mismos textos que vio el lector el 13-nov
-        // («Atención», el mensaje, «Cancelar» y «Reintentar»), como «no pertenece». Por confirmar sus ids con una grabación.
+        // («Atención», el mensaje, «Cancelar» y «Reintentar»), como «no pertenece». v553: sus ids, confirmados con la grabación
+        // del 8-dic (app del banco 5090): el mismo diálogo, #tvMsg y #btnNegative.
         if (cancelar && dialogo.contains("no tiene planes de pago")) return Pantalla.SIN_PLANES_AVISO
         return when (n(textoDeId(vs, "tvMainTitle"))) {
             "busqueda de clientes" -> if (vs.any { it.id == "tvBusqueda" && it.editable }) Pantalla.BUSQUEDA else Pantalla.OTRA
@@ -277,6 +300,8 @@ object RecorridoPax {
                 hay(vs, "clOpcionPlan") -> Pantalla.PLANES
                 hay(vs, "tvInicialValor") || hay(vs, "btnFormalizar") -> Pantalla.OFERTA
                 hay(vs, "rvPlazos") || hay(vs, "clCalculadora") -> Pantalla.OFERTA_VACIA
+                // v553 · La lista, sin ningún plan (el #clOpcionPlan ya se buscó arriba).
+                RECONOCER_PLANES_VACIA && hay(vs, "rvOpcionesPlanes") -> Pantalla.PLANES_VACIA
                 else -> Pantalla.OTRA
             }
             else -> if (titulo == "menu principal") Pantalla.TABLERO else Pantalla.OTRA
@@ -422,15 +447,20 @@ object RecorridoPax {
             Pantalla.CAMPANA_ESPECIAL -> v.id == "btnCancelar" && propio == "ir a pago sugerido"
             // v546 · Como Angel: «Pago sugerido Cobra $…»; nunca «Cobrar» (#buttonPagar) ni «Pago para liquidar».
             Pantalla.COMPROMETIDO -> v.id == "tvPagoSugerido" && propio.startsWith("pago sugerido")
+            // v553 · En «Planes de pago» vacía no se toca nada (su «Continuar» viene apagado): de regreso, «atrás».
             Pantalla.CONSULTANDO, Pantalla.CALCULANDO, Pantalla.CON_PLAN, Pantalla.OFERTA, Pantalla.OFERTA_VACIA,
-            Pantalla.CONTRASENA, Pantalla.CU_INVALIDO, Pantalla.TABLERO, Pantalla.OTRA -> false
+            Pantalla.PLANES_VACIA, Pantalla.CONTRASENA, Pantalla.CU_INVALIDO, Pantalla.TABLERO, Pantalla.OTRA -> false
         }
     }
 
-    /** En qué pantallas se puede dar «atrás» para regresar (nunca en Búsqueda de clientes ni en una que no conoce). */
+    /**
+     * En qué pantallas se puede dar «atrás» para regresar (nunca en Búsqueda de clientes ni en una que no conoce). v553:
+     * también en «Planes de pago» vacía (sale al cerrar el aviso con «Cancelar»; Angel le daba «atrás»).
+     */
     val SE_REGRESA = setOf(
         Pantalla.SUGERIDO, Pantalla.REQUERIDO, Pantalla.OTRA_CANTIDAD, Pantalla.PLANES, Pantalla.ATRASO,
         Pantalla.OFERTA, Pantalla.CON_PLAN, Pantalla.CAMPANA_ESPECIAL, Pantalla.COMPROMETIDO, Pantalla.OFERTA_VACIA,
+        Pantalla.PLANES_VACIA,
     )
 
     // ── El recorrido ─────────────────────────────────────────────────
@@ -614,7 +644,8 @@ object RecorridoPax {
             Paso.REQUERIDO -> setOf(Pantalla.REQUERIDO)
             Paso.OTRA_CANTIDAD -> setOf(Pantalla.OTRA_CANTIDAD)
             // v552 · Tras tocar el renglón de los planes (con 0, o con unos que ya no están), el aviso de que no tiene.
-            Paso.PLANES -> setOf(Pantalla.PLANES, Pantalla.SIN_PLANES_AVISO)
+            // v553 · Y la lista vacía (actuar: con 0, «sin campaña»; con planes, se detiene).
+            Paso.PLANES -> setOf(Pantalla.PLANES, Pantalla.SIN_PLANES_AVISO, Pantalla.PLANES_VACIA)
             Paso.ATRASO -> setOf(Pantalla.ATRASO)
             Paso.OFERTA -> setOf(Pantalla.OFERTA, Pantalla.FUERA_DE_RANGO, Pantalla.SIN_PLAZOS)
             Paso.BUSCAR, Paso.RESULTADOS, Paso.ELEGIR, Paso.REGRESO, Paso.OTRA_VEZ -> emptySet()
@@ -671,6 +702,14 @@ object RecorridoPax {
             // v552 · El banco dice que no tiene planes de pago: se lee (es «sin campaña»), «Cancelar» y de regreso.
             Pantalla.SIN_PLANES_AVISO -> tocar(deRegreso(Fin.SIN_PLANES), vs, indiceDe(vs, "btnNegative"), true, nombreP, "Cancelar")
             Pantalla.PLANES -> tocar(hacia(Paso.ELEGIR), vs, planAElegir(vs), false, nombreP, "un plan")
+            // v553 · La lista vacía tras tocar «Planes de pago 0 disponibles» (ya se leyó): si se queda ESTABLE_MS (la lista o
+            // un aviso pueden llegar tarde), «sin campaña» y de regreso, sin tocar nada. Con planes, la PAX dijo que tenía y no
+            // hay ninguno: se detiene y lo dice, como con cualquier pantalla que no es la que sigue.
+            Pantalla.PLANES_VACIA -> when {
+                !e.ceroPlanes -> rara(e, nombreP, ahoraMs)
+                ahoraMs - e.vistaDesdeMs < ESTABLE_MS -> e to ESPERAR
+                else -> deRegreso(Fin.SIN_PLANES).copy(atras = 1) to Accion(Hacer.ATRAS)
+            }
             Pantalla.ATRASO -> tocar(hacia(Paso.OFERTA), vs, indiceDe(vs, "btnContinuar"), true, nombreP, "Continuar")
             Pantalla.OFERTA -> {
                 val lista = ofertaCompleta(vs) || ahoraMs - e.vistaDesdeMs >= OFERTA_MS

@@ -1023,7 +1023,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 09-dic-A · v552 · la revisión toca 0 planes, borra los que no son tuyos y salta el atraso en $0';
+const BUILD_IA = 'build 09-dic-B · v553 · la revisión ya no se traba en «Planes de pago» vacía';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
