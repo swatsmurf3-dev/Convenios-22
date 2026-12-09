@@ -1,6 +1,7 @@
 # Plan del motor · el cobro que lee el caso y negocia
 
-> Especificación cerrada, **por aprobar**. Todavía no hay nada programado.
+> Especificación cerrada. Programados: el paso 0 (v549) y el paso 1 (v554, `CAMBIOS-v554.md`). Los pasos 2 y 3 siguen
+> por hacer (§10).
 >
 > Angel, 4-dic-2026: «no quiero que se tomen solo de ejemplos, quiero un prompt, un motor, un generador». 5-dic: «Quiero
 > rediseñar todo, quiero que sea inteligente, que detecte cuando puede ser el requerido o un abono, que detecte cuando
@@ -426,7 +427,7 @@ Cada paso deja algo que se puede probar antes de seguir.
 | Paso | Qué entra | Necesita |
 |---|---|---|
 | 0 (hecho: v549) | La caja de la oferta solo toma una regularización, con el mismo criterio que la lista de campañas. Si solo se leyó la liquidación, no la toca, salvo que tenga justo esa cifra: la dejó una versión anterior y se quita. Con su prueba JUnit: solo liquidación; la liquidación leída antes que la regularización; y los nombres sin internet («Regularización Especial Offline», con acento, que salieron el 4-dic) | APK chico, antes que todo: podía salir un mensaje con la cifra equivocada |
-| 1 | El detector (§3.2, y §3.3 salvo «Ya pagó» y «Va al corriente») y el prompt del motor (§4) con lo que ya recibe el servidor. La campaña sale de la caja de la oferta, con el corte de la sexta parte. Lo menos que acepta la PAX, calculado. Entran la forma (§5), la línea gris con el caso y lo que hoy se pierde sin avisar (§1) | Servidor, sin APK |
+| 1 (hecho: v554) | El detector (§3.2, y §3.3 salvo «Ya pagó» y «Va al corriente») y el prompt del motor (§4) con lo que ya recibe el servidor. La campaña sale de la caja de la oferta, con el corte de la sexta parte. Lo menos que acepta la PAX, calculado. Entran la forma (§5), la línea gris con el caso y lo que hoy se pierde sin avisar (§1) | Servidor, sin APK |
 | 2 | Viaja la lectura del Bluebird: la campaña solo de hoy, «sin campaña» seguro, «regularizar o liquidar» con el corte de 15%, lo menos que acepta la PAX y el pago del plan | APK |
 | 3 | Pasan al motor «dice que ya pagó», «va al corriente», el comprobante, «Saber qué pasó», la notificación, «Plan de pago», «Reestructura» y el cliente molesto. Tus 60 salen de los prompts | Servidor |
 | 4 (solo si lo quieres) | Que la revisión automática del Bluebird también abra la liquidación (hoy solo abre la regularización) | APK. Cambia lo que puede tocar el Bluebird: va con su propia aprobación |

@@ -43,7 +43,7 @@
 # Angel en el prompt del cobro; el banco queda de respaldo). Si faltara, la
 # función no cargaría y la hoja de Kotlin se quedaría sin mensaje.
 [functions]
-  included_files = ["www/ia-nucleo.js", "www/ia-guardrail.js", "www/ia-entrada.js", "www/ia-salida.js", "www/ia-nucleo-neg.js", "www/ia-nucleo-dir.js", "www/ia-nucleo-legal.js", "www/ia-nucleo-escaneo.js", "netlify/lib/prompt-gestor.mjs", "netlify/lib/banco-angel.mjs", "netlify/lib/recados-banco.mjs", "netlify/lib/ejemplos-angel.mjs", "netlify/lib/prompt-maestro.mjs", "netlify/lib/openai.mjs"]
+  included_files = ["www/ia-nucleo.js", "www/ia-guardrail.js", "www/ia-entrada.js", "www/ia-salida.js", "www/ia-nucleo-neg.js", "www/ia-nucleo-dir.js", "www/ia-nucleo-legal.js", "www/ia-nucleo-escaneo.js", "netlify/lib/prompt-gestor.mjs", "netlify/lib/banco-angel.mjs", "netlify/lib/recados-banco.mjs", "netlify/lib/ejemplos-angel.mjs", "netlify/lib/prompt-maestro.mjs", "netlify/lib/motor.mjs", "netlify/lib/openai.mjs"]
 
 # ── AVISO AUTOMÁTICO POR WHATSAPP (retirado en la v526) ─────────────
 # El reloj de cada hora (aviso-pendientes), el timbre (aviso-ahora) y la

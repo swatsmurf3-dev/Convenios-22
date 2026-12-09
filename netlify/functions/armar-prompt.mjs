@@ -322,7 +322,7 @@ import { IA_CON_EJEMPLOS, armarGestorConEjemplos, PALANCA_ANGEL_EJ, seguimientoD
 // memoria de TODOS ('iaVar:ficha', `pm`).
 // INTERRUPTOR: PROMPT_MAESTRO en prompt-maestro.mjs (CONVAU_MAESTRO=apagado lo
 // apaga, también para las herramientas): apagado, la v509 idéntica.
-import { PROMPT_MAESTRO, armarMaestro, variedadConPlan, limpiarMaestro, repararMaestroIA } from '../lib/prompt-maestro.mjs';
+import { PROMPT_MAESTRO, armarMaestro, variedadConPlan, variedadDelMotor, limpiarMaestro, repararMaestroIA } from '../lib/prompt-maestro.mjs';
 const esMaestroIA = g => !!g && typeof g === 'object' && Number(g.v) >= 4 && g.forma === 'maestro';
 // v511 · OpenAI escribe el cobro del prompt maestro si está prendido en Netlify
 // (OPENAI_API_KEY, CONVAU_OPENAI_MODELO y CONVAU_MODELO=openai); si falla, Gemini
@@ -1739,7 +1739,11 @@ async function responderFinal(entrada, prompts, apiKey, t0, delCrudo, banco = nu
   else if (esMaestroIA(g) && !configOpenAI().activo && openaiAMedias()) sc.extras.diagnostico = (sc.extras.diagnostico ? sc.extras.diagnostico + '\n\n' : '') + 'OPENAI\n  apagado: ' + configOpenAI().motivo + ' · escribió Gemini';
   if (esMaestroIA(g)) {
     sc.extras.memoriaEscrita = variedadSinNombreBanco(sc.extras.memoriaEscrita, g.nombreSaludo);
-    if (final.texto && !final.pendiente) sc.extras.memoriaEscrita = variedadConPlan(sc.extras.memoriaEscrita, g.plan, g.maestro && g.maestro.estrategia, !!(g.maestro && g.maestro.conCampana));
+    // v554 · El motor no tiene PLAN: guarda su estrategia, en la clave de su pantalla (el número libre, 'iaVar:dir'), y su
+    // apertura sin el saludo ni la presentación (aperturaDelMotor).
+    if (final.texto && !final.pendiente) sc.extras.memoriaEscrita = g.maestro && g.maestro.motor
+      ? variedadDelMotor(sc.extras.memoriaEscrita, g.maestro.claveVariedad, g.maestro.estrategia, !!g.maestro.conCampana, final.texto)
+      : variedadConPlan(sc.extras.memoriaEscrita, g.plan, g.maestro && g.maestro.estrategia, !!(g.maestro && g.maestro.conCampana));
   }
   if (g && g.forma === 'angel') {
     sc.extras.memoriaEscrita = variedadSinNombreBanco(sc.extras.memoriaEscrita, g.nombreSaludo);

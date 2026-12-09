@@ -280,7 +280,8 @@ Fallos preexistentes conocidos, fuera del CI: `frases-dictadas`,
   servidor; las llaves van en los secretos de GitHub y `CONVAU_OPENAI_MODELO` en sus variables
   (`CONVAU_MODELO=openai`, `CONVAU_OPENAI_SOLO=angel` y `CONVAU_OPENAI_ESFUERZO=none` vienen por omisión
   en el workflow; una variable de GitHub las cambia). Netlify sigue con las suyas para el respaldo. Cambiar una variable = cambiarla en GitHub y
-  correr ese workflow a mano. En Firebase el diagnóstico termina con «servidor: Firebase».
+  correr ese workflow a mano. En Firebase el diagnóstico termina con «servidor: Firebase». El motor del cobro (v554, §11)
+  se apaga con `CONVAU_MOTOR=apagado`, en las variables de GitHub (Firebase) y en las de Netlify.
   **Firebase solo con OpenAI (Angel, v527):** «No usaré Gemini, aquí usaré OpenAI». Sin `GEMINI_API_KEY` en
   Firebase: el cobro que escribe OpenAI (prompt maestro, gestores de `CONVAU_OPENAI_SOLO`) se queda ahí (si
   OpenAI falla, el banco); todo lo demás (los otros gestores, recados, comprobante, notificación, fotos) contesta
@@ -483,6 +484,19 @@ nuevos y su zona: `herramientas/archivos-del-banco.md`.**
   y perdona la mayor parte de los intereses; por lo mismo, con campaña el pago lo recibe él: nunca en tienda, sucursal
   ni depósito (obligatoria de la revisión). El ahorro va siempre (contra el sugerido); lo de menos o de más que su
   requerido, opcional. Las estrategias de campaña y de sin campaña no se mezclan en la memoria (`MARCA_CAMPANA`).
+  **El motor (Angel, 9-dic, v554):** «debería ser los mensajes como en mis conversaciones que analizaste, bien
+  detallados, explicados las campañas, visuales y debía ser un prompt para diferentes mensajes. Pero solo es una
+  plantilla». Es el paso 1 de `PLAN-MOTOR.md` (`netlify/lib/motor.mjs`, interruptor `MOTOR`: `CONVAU_MOTOR=apagado` =
+  la v531 y la v530 tal cual, sin APK). JS detecta el caso y lo que se pide (`detectarCaso`): un compromiso de pago
+  pendiente (lo confirma), la campaña de la caja de la oferta (abajo de su requerido, siempre; arriba, hasta una sexta
+  parte), su sugerido (chip), un abono (chip, nota o lo que dijo en su chat; nunca abajo del 20% de su requerido ni de
+  $50), su pago con puerta (más de 1.5 veces su semanal) o su pago. El modelo lo negocia con UN prompt sin ejemplos ni
+  frases para copiar, en el orden y la forma de sus mensajes del 4-dic (👋; la cifra en su línea con 💰 o 🔥; ✅ lo
+  que consigue; 📌 o 🎯; 🏠; la pregunta con su nombre y 🤝); la revisión comprueba los hechos del caso y el caso sale
+  en la línea gris. Lo que el motor cambia de las reglas de esta sección es lo de `PLAN-MOTOR.md` §12 que entra en el
+  paso 1 (la campaña contra su requerido; sin «mientras siga disponible» ni por qué sale en menos; la pregunta de su
+  decisión, sin hora; su forma; el abono lo decide el motor). Con «Incluir cifras» apagado no va ninguna cifra del gestor ni
+  del banco; las «Líneas exactas» mandan; el número libre recuerda sus estrategias (`iaVar:dir`).
   Encendido, esto manda en el cobro al deudor
   sobre las reglas de la v464 a la v483 que siguen; esas valen para el motor de la v509 (las demás
   formas, lo que no aplica y el interruptor apagado).
@@ -491,7 +505,7 @@ nuevos y su zona: `herramientas/archivos-del-banco.md`.**
   entra a ningún prompt como modelo de cómo escribir, ni copiado ni resumido: sirve para ver qué
   falla y medir qué contesta, y lo aprendido entra al motor como regla o como cálculo. La
   conversación de ESE cliente (v524) sí va al prompt, como contexto de él, no como ejemplo. El
-  rediseño del generador, por aprobar: `PLAN-MOTOR.md`. **Sus mensajes son la especificación
+  rediseño del generador: `PLAN-MOTOR.md` (paso 0 en la v549, paso 1 en la v554). **Sus mensajes son la especificación
   (Angel, 5-dic):** «Todo lo que necesitas saber y los enfoques que busco y quiero están en los
   mensajes que envié». Cuándo ofreció qué el 4-dic (con la PAX abierta) y cómo lo escribió es lo
   que hace el motor (`PLAN-MOTOR.md` §1, §3 y §4); no se le pregunta lo que esos mensajes ya

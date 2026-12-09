@@ -42,6 +42,9 @@
 import { casoGestorIA, ahoraLocal, esCampanaV478, anterioresDesdeIA } from './prompt-gestor.mjs';
 import { memoriaDeEjemplos } from './ejemplos-angel.mjs';
 import { aislarContenidoNoConfiable, validarSalidaIA } from '../../www/ia-guardrail.js';
+import { variedadNormalizarIA, VAR_VENTANA_IA } from '../../www/ia-entrada.js';
+// v554 · El motor (PLAN-MOTOR.md, paso 1): el detector del caso y su prompt. Interruptor: MOTOR (CONVAU_MOTOR=apagado).
+import { MOTOR, detectarCaso, compromisoPendiente, seguidosSinRespuesta, sistemaMotor, bloqueDatosMotor, cifrasMotor, otrasMotor } from './motor.mjs';
 
 export const PROMPT_MAESTRO = true && process.env.CONVAU_MAESTRO !== 'apagado';
 
@@ -317,6 +320,8 @@ La línea ESTRATEGIA, una línea en blanco y el mensaje listo para WhatsApp: sin
  * «lo activo desde mi equipo, siempre que la campaña siga disponible».
  */
 export function sistemaMaestro(d, gestor = '') {
+  // v554 · Con el motor, su prompt (uno solo, con los hechos del caso que detectó JS).
+  if (d && d.motor && d.caso) return sistemaMotor(d, gestor);
   // v529 · Sin campaña, el negociador (aparte; la v528 sigue abajo con el interruptor apagado).
   // v531 · Con campaña, el mismo esquema (aparte; la v530 sigue abajo con el interruptor apagado).
   const negocia = d && d.conCampana ? (CAMPANA_NEGOCIADA ? SISTEMA_CAMPANA : null) : (NEGOCIADOR ? SISTEMA_NEGOCIADOR : null);
@@ -576,9 +581,9 @@ export function lineaPlan(partes, d = {}) {
 /** v522 · Cuántas estrategias recientes (de todos los clientes) ve el modelo para no repetirlas. */
 export const VENTANA_ESTRATEGIAS = 8;
 /** Las estrategias que escribió el modelo hace poco con cualquier cliente (la más reciente primero). */
-export function estrategiasRecientesDe(crudo) {
+export function estrategiasRecientesDe(crudo, clave = 'iaVar:ficha') {
   try {
-    const raw = crudo && crudo.memoria && crudo.memoria['iaVar:ficha'];
+    const raw = crudo && crudo.memoria && crudo.memoria[clave];
     const v = typeof raw === 'string' ? JSON.parse(raw) : null;
     return v && Array.isArray(v.es) ? v.es.filter(x => typeof x === 'string' && x.trim()).map(x => x.slice(0, 200)).slice(0, VENTANA_ESTRATEGIAS) : [];
   } catch (e) { return []; }
@@ -619,6 +624,41 @@ export function variedadConPlan(memoriaEscrita, codigo, estrategia = '', conCamp
     if (e) nuevo.es = [e, ...(Array.isArray(v.es) ? v.es.filter(x => typeof x === 'string') : [])].slice(0, VENTANA_ESTRATEGIAS);
     return { ...memoriaEscrita, [k]: JSON.stringify(nuevo) };
   } catch (e) { return memoriaEscrita; }
+}
+
+/**
+ * v554 · La memoria del motor: la estrategia que escribió el modelo al frente de `es`, en la clave de su pantalla
+ * ('iaVar:ficha' en la ficha, 'iaVar:dir' en el número libre: hasta la v552 el número libre buscaba y guardaba en la
+ * de la ficha, que ahí no viaja, y no recordaba ninguna). El motor no tiene PLAN de JS: `pm` no se toca.
+ */
+export function variedadDelMotor(memoriaEscrita, clave = 'iaVar:ficha', estrategia = '', conCampana = false, texto = '') {
+  const k = clave === 'iaVar:dir' ? 'iaVar:dir' : 'iaVar:ficha';
+  const e = estrategiaParaMemoria(estrategia, conCampana);
+  const ap = aperturaDelMotor(texto);
+  if ((!e && !ap) || !memoriaEscrita || typeof memoriaEscrita[k] !== 'string') return memoriaEscrita;
+  try {
+    const v = JSON.parse(memoriaEscrita[k]);
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return memoriaEscrita;
+    const nueva = { ...v };
+    if (e) nueva.es = [e, ...(Array.isArray(v.es) ? v.es.filter(x => typeof x === 'string') : [])].slice(0, VENTANA_ESTRATEGIAS);
+    // La apertura que acaba de guardar la memoria de siempre (a[0]) es la de este mensaje: va la del motor en su lugar.
+    if (ap && Array.isArray(v.a) && v.a.length) nueva.a = [ap, ...v.a.slice(1).filter(x => x !== ap)].slice(0, VAR_VENTANA_IA);
+    return { ...memoriaEscrita, [k]: JSON.stringify(nueva) };
+  } catch (err) { return memoriaEscrita; }
+}
+
+/**
+ * v554 · La apertura del motor para la memoria (FRASES YA USADAS): sin el saludo ni la presentación. Esos son fijos (los
+ * 34 mensajes de Angel del 4-dic los llevan) y con ellos los 110 caracteres de la apertura se acababan antes de la razón
+ * para escribir, que es lo que cambia de un cliente a otro: el modelo no veía las razones que ya usó (la ronda real del
+ * 9-dic: «le escribo para revisar el estado de su crédito» en 7 de 10 mensajes sin campaña). '' si no queda nada.
+ */
+export function aperturaDelMotor(texto) {
+  const lineas = String(texto || '').split('\n').map(x => x.trim()).filter(Boolean);
+  if (lineas.length > 1 && /\u{1F44B}/u.test(lineas[0])) lineas.shift();   // el saludo, en su propia línea (👋)
+  const resto = lineas.join(' ').replace(/^[^.!?]*?\bgestora?\s+de\s+cobranza(?:\s+de\s+banco\s+azteca)?\s*[,.]?\s*/i, '');
+  const primera = (resto.split(/(?<=[.!?])\s+/)[0] || '').trim();
+  return primera.length > 12 ? variedadNormalizarIA(primera).slice(0, 110) : '';
 }
 
 // ═════════════════════════════════════════════════════════════════
@@ -841,7 +881,7 @@ export function datosMaestro(c, { entrada, crudo = null, ahora } = {}) {
   const extension = String(c.extension || 'normal');
   const cliTxt = c.saludo ? [c.trato, c.saludo].filter(Boolean).join(' ') : '';
 
-  return {
+  const d = {
     saludo, noche, hoy: t.dia, manana, hoyFecha,
     cliente: cliTxt, situacion, segundo, razon,
     requerido, normal, semanal, conCampana, campana, ahorro, menosQueRequerido, masQueRequerido, pedir,
@@ -857,6 +897,55 @@ export function datosMaestro(c, { entrada, crudo = null, ahora } = {}) {
     conversacion: conversacionDe(crudo),
     diaPago: String(c.diaPago || '').trim().toLowerCase(),
   };
+  return MOTOR ? datosDelMotor(d, c, { entrada, crudo }) : d;
+}
+
+/**
+ * v554 · Lo que el motor le cambia a los DATOS (PLAN-MOTOR §3): el caso que detecta JS, lo que pide y sus cifras.
+ * «Incluir cifras» apagado (en el número libre: sin el monto escrito) = ninguna cifra tuya ni del banco, tampoco el
+ * sugerido guardado ni el último abono, que hasta la v552 se colaban; la campaña de la PAX sí va (§3.4).
+ */
+function datosDelMotor(d, c, { entrada, crudo }) {
+  const o = (entrada && entrada.opciones) || {};
+  const sinCifras = !o.incluirMonto;
+  const normal = sinCifras ? 0 : d.normal;
+  const compromiso = compromisoPendiente(crudo && crudo.compromisos, crudo && crudo.clave, d.hoyFecha);
+  const caso = detectarCaso({
+    requerido: d.requerido, sugerido: normal, campana: d.campana, dias: d.dias, solucion: c.solucion,
+    chipSugerido: c.sugerido > 0 ? c.sugerido : 0, nota: d.nota, conversacion: d.conversacion, hoyFecha: d.hoyFecha,
+    compromiso, sinCifras, avisoSinCifras: c.origen === 'ficha',
+  });
+  const ctx = d.contexto || { lineas: [], cifras: [] };
+  // Sin cifras, tampoco los pagos ni el avance en números: el modelo deducía el monto multiplicando pagos × cuota
+  // (la regla de obtenerBloqueAvanceIA en el teléfono). Del último abono queda la fecha.
+  const contexto = sinCifras ? {
+    lineas: ctx.lineas.filter(x => !/^(?:Avance de su crédito|Pagos que te ha entregado)\b/.test(x))
+      .map(x => x.replace(/^(Su último abono: )\$[\d,]+, /, '$1')),
+    cifras: [] } : ctx;
+  return {
+    ...d, motor: true, caso, sinCifras, normal, semanal: caso.semanal,
+    conCampana: caso.tipo === 'campana',
+    campana: caso.tipo === 'campana' ? { total: caso.campana.total, nombre: caso.campana.nombre } : null,
+    ahorro: 0, menosQueRequerido: 0, masQueRequerido: 0, porQue: false, razon: '',
+    pedir: caso.pide, contexto,
+    lineas: Number(c.frases) > 0 ? Math.round(Number(c.frases)) : 0,
+    acuerdo: sinCifras && d.acuerdo ? { ...d.acuerdo, montoTxt: '' } : d.acuerdo,
+    noContesta: c.tipo === 'noContesta',
+  };
+}
+
+/** v554 · DÓNDE VA CON ÉL (PLAN-MOTOR §3.3): lo calcula JS; lo que significa lo razona el modelo. */
+function dondeVaMotor(d, anteriores = []) {
+  const conv = Array.isArray(d.conversacion) ? d.conversacion : [];
+  let t;
+  if (d.segundo) t = 'segundo mensaje de hoy: ya le escribiste hace un rato';
+  else if (conv.length) {
+    const s = seguidosSinRespuesta(conv, d.hoyFecha);
+    t = s && s.n >= 2 ? `no ha contestado tus últimos ${s.n} mensajes${s.desde ? ', ' + s.desde : ''}` : suRespuesta(conv, d.hoyFecha);
+  } else if (anteriores.length) t = 'ya le escribiste antes (TU MENSAJE ANTERIOR); no se sabe si contestó';
+  else t = 'primer contacto: no hay chat ni mensajes tuyos guardados';
+  if (d.noContesta && !/no ha contestado/.test(t)) t += '; la nota dice que no contesta';
+  return t;
 }
 
 /** Las cifras que el mensaje puede llevar (la revisión tumba cualquier otra). */
@@ -942,8 +1031,8 @@ export function armarMaestro(entrada, { crudo = null, ahora, porque = {} } = {})
   const gestor = String(o.nombreGestor || '').trim();
   const sistema = sistemaMaestro(d, gestor);
 
-  const recientes = planesRecientesDe(crudo);
-  const plan = elegirPlan(d, recientes, (c.semilla || '') + '|' + d.hoyFecha);
+  // v554 · El motor no tiene PLAN de JS: lo que varía lo decide el modelo con LO YA USADO.
+  const plan = d.motor ? { codigo: '', partes: [] } : elegirPlan(d, planesRecientesDe(crudo), (c.semilla || '') + '|' + d.hoyFecha);
 
   // Las aperturas y cierres recientes de TODOS (normalizados: NOMBRE y $monto son huecos).
   let usadas = [];
@@ -958,14 +1047,17 @@ export function armarMaestro(entrada, { crudo = null, ahora, porque = {} } = {})
 
   // v531 · La campaña negociada no sigue el PLAN de JS (orden, gancho, petición, visita, lista, emojis, cierre).
   const campanaNegociada = !!(d.conCampana && CAMPANA_NEGOCIADA);
-  const planTexto = campanaNegociada ? '- Formato: solo párrafos, sin lista' : lineaPlan(plan.partes, d);
-  const partes = [bloqueDatos(d), '', 'PLAN', planTexto, '',
+  // v554 · El motor: sus DATOS con EL CASO, sin PLAN; la memoria del número libre es la suya ('iaVar:dir').
+  if (d.motor) d.dondeVa = dondeVaMotor(d, anteriores);
+  const claveVariedad = d.motor && crudo && crudo.tipo === 'libre' ? 'iaVar:dir' : 'iaVar:ficha';
+  const planTexto = d.motor ? '' : campanaNegociada ? '- Formato: solo párrafos, sin lista' : lineaPlan(plan.partes, d);
+  const partes = [...(d.motor ? [bloqueDatosMotor(d), ''] : [bloqueDatos(d), '', 'PLAN', planTexto, '']),
     'FRASES YA USADAS (aperturas y peticiones de los últimos mensajes a otros clientes; NOMBRE y $monto son huecos)',
     ...(usadas.length ? usadas.map(x => '· «' + x + '»') : ['(ninguna)']), '',
     'TU MENSAJE ANTERIOR A ESTE CLIENTE', anterior || '(ninguno)'];
-  if (!d.conCampana || campanaNegociada) {
+  if (!d.conCampana || campanaNegociada || d.motor) {
     // v531 · Las de campaña y las de sin campaña no se mezclan (una razón «el ahorro» no le sirve al que no tiene campaña).
-    const es = estrategiasRecientesDe(crudo).filter(x => d.conCampana === x.startsWith(MARCA_CAMPANA))
+    const es = estrategiasRecientesDe(crudo, claveVariedad).filter(x => d.conCampana === x.startsWith(MARCA_CAMPANA))
       .map(x => x.startsWith(MARCA_CAMPANA) ? x.slice(MARCA_CAMPANA.length).trim() : x);
     partes.splice(partes.indexOf('TU MENSAJE ANTERIOR A ESTE CLIENTE'), 0,
       'ESTRATEGIAS QUE YA USASTE (con otros clientes, la más reciente primero: escoge otra)', ...(es.length ? es.map(x => '· ' + x) : ['(ninguna)']), '');
@@ -978,26 +1070,31 @@ export function armarMaestro(entrada, { crudo = null, ahora, porque = {} } = {})
   const user = partes.join('\n');
 
   const telGrupos = d.telefono ? [d.telefono, ...d.telefono.split(/\D+/).filter(Boolean)] : [];
+  const caso = d.motor ? d.caso : null;
   return {
     systemPrompt: sistema, userPrompt: user,
     palancas: [],
     gestor: {
-      v: 4, forma: 'maestro', angulo: 'maestro ' + plan.codigo, plan: plan.codigo, nombreSaludo: c.saludo || '',
+      v: 4, forma: 'maestro', angulo: caso ? 'motor ' + caso.tipo : 'maestro ' + plan.codigo, plan: plan.codigo, nombreSaludo: c.saludo || '',
       fijas: [], cierre: '', clave: '', claveFlags: '', claveTxt: '', tipo: c.tipo,
       montoEnTexto: d.pedir > 0 ? d.pedir : 0,
-      cifrasExtra: [...cifrasPermitidas(d), ...telGrupos],
+      cifrasExtra: [...(caso ? cifrasMotor(d) : cifrasPermitidas(d)), ...telGrupos],
       maestro: {
         gestor, pedir: d.pedir, conCampana: d.conCampana, ahorro: d.ahorro, porQue: d.porQue, cuandoManana: d.cuandoManana,
-        otras: [d.requerido, d.normal, d.conCampana ? d.campana.total : 0].filter(n => n > 0 && n !== d.pedir),
-        segundo: d.segundo, comprobante: !d.conCampana && d.situacion === 'no sé si ya pagó',
-        negociada: campanaNegociada,   // v531 · la campaña con su ESTRATEGIA (la calidad la revisa como la del negociador)
+        otras: caso ? otrasMotor(d) : [d.requerido, d.normal, d.conCampana ? d.campana.total : 0].filter(n => n > 0 && n !== d.pedir),
+        segundo: d.segundo,
+        comprobante: !d.conCampana && d.situacion === 'no sé si ya pagó' && !(caso && caso.tipo === 'compromiso'),
+        negociada: campanaNegociada || !!caso,   // v531 · la campaña con su ESTRATEGIA (la calidad la revisa como la del negociador)
         // v529 · Para la revisión obligatoria: si hay de dónde salga un acuerdo, y si el pago en partes está autorizado.
-        hayConversacion: !!(d.conversacion && d.conversacion.length), hayAcuerdo: !!d.acuerdo, hayNota: !!d.nota,
+        hayConversacion: !!(d.conversacion && d.conversacion.length), hayAcuerdo: !!d.acuerdo || !!(caso && caso.compromiso), hayNota: !!d.nota,
         // v529 · Para la calidad («usa el contexto»): la nota y lo que escribió el cliente.
         notaTexto: String(d.nota || '').slice(0, 400),
         dijoCliente: (d.conversacion || []).filter(x => x.cliente && x.texto).map(x => x.texto).join(' ').slice(-400),
-        parcialAutorizado: d.solucion === 'abono' || /\bparcial\w*\b|\buna\s+parte\b|\bla\s+mitad\b|\bel\s+resto\b|\ben\s+partes\b/i.test(d.nota),
-        enJuego: enJuegoMaestro(d),   // v530 · si el riesgo vino en el CONTEXTO (si no, nombrarlo es de calidad)
+        // v554 · Con el motor, el pago en partes solo si la nota ya lo trae acordado: el chip y «una parte» piden un
+        // abono, no aprueban el resto (PLAN-MOTOR §3.2: sin confirmación no hay facilidad autorizada).
+        parcialAutorizado: caso ? /\bel\s+resto\b|\ben\s+partes\b|\bla\s+mitad\b/i.test(d.nota)
+          : d.solucion === 'abono' || /\bparcial\w*\b|\buna\s+parte\b|\bla\s+mitad\b|\bel\s+resto\b|\ben\s+partes\b/i.test(d.nota),
+        enJuego: caso ? false : enJuegoMaestro(d),   // v530 · si el riesgo vino en el CONTEXTO (el motor nunca lo da: §14)
         visita: d.visita, notaDondeAndas: /\b(sector|zona|colonia|recorrido|ruta|cerca|por\s+(?:su|la)\s+(?:casa|zona|calle))\b/i.test(d.nota),
         extension: d.segundo ? 'corto' : d.extension, emojis: null,   // v528: sin cuántos emojis
         anteriores,
@@ -1005,7 +1102,16 @@ export function armarMaestro(entrada, { crudo = null, ahora, porque = {} } = {})
         // limpiarMaestro; el contexto, el que se le dio.
         estrategia: '', planTexto,
         contexto: [...((d.contexto && d.contexto.lineas) || []),
-          ...(d.conversacion && d.conversacion.length ? [`Conversación: ${d.conversacion.length} mensajes · ${suRespuesta(d.conversacion, d.hoyFecha)}`] : [])],
+          ...(caso ? ['Dónde va con él: ' + d.dondeVa]
+            : d.conversacion && d.conversacion.length ? [`Conversación: ${d.conversacion.length} mensajes · ${suRespuesta(d.conversacion, d.hoyFecha)}`] : [])],
+        // v554 · El motor: el caso que detectó JS (la línea gris) y lo que revisa de él (www/ia-guardrail.js).
+        ...(caso ? {
+          motor: true, caso: caso.linea, tipoCaso: caso.tipo, claveVariedad,
+          requerido: d.requerido > 0 ? d.requerido : 0, sugerido: d.normal > 0 ? d.normal : 0,
+          diferencia: caso.campana ? caso.campana.diferencia : 0, signo: caso.campana ? caso.campana.signo : null,
+          minimo: caso.abono ? caso.abono.minimo : 0, ofrecio: caso.abono ? caso.abono.ofrecio : 0,
+          lineas: d.lineas,
+        } : {}),
       },
     },
   };
@@ -1072,16 +1178,17 @@ const ETIQUETA_PLAN_RX = /^(\s*(?:\p{Extended_Pictographic}️?\s*)*)\b[IHEAGPVL
 // detrás de una coma o de una «y». Lo que no se reconoce aquí lo corrige la vuelta.
 const A_SUS_ORDENES = String.raw`(?:siempre\s+)?(?:quedo\s+|estoy\s+|me\s+pongo\s+|me\s+encuentro\s+)?a\s+sus\s+[oó]rdenes\b`;
 const INICIO_ORACION = String.raw`((?:^|\n)[ \t]*(?:\p{Extended_Pictographic}\uFE0F?[ \t]*)?|[.!?][ \t]+)`;
-export function sinFormulasMaestro(texto) {
-  return String(texto || '')
+export function sinFormulasMaestro(texto, { motor = false } = {}) {
+  const t = String(texto || '')
     .replace(new RegExp(String.raw`\b(q)uedo\s+a\s+sus\s+[oó]rdenes\s+y\s+`, 'gi'), (x, q) => q + 'uedo ')
     .replace(new RegExp(INICIO_ORACION + A_SUS_ORDENES + String.raw`[^.!?\n]*[.!?]?[ \t]*`, 'giu'), '$1')
     .replace(new RegExp(String.raw`[ \t]*(?:[,;][ \t]*(?:y[ \t]+)?|[ \t]+y[ \t]+)` + A_SUS_ORDENES + String.raw`[^.!?\n]*`, 'gi'), '')
     .replace(new RegExp(INICIO_ORACION + String.raw`recuerde\s+que\s+(\p{L})`, 'giu'), (x, a, b) => a + b.toUpperCase())
     .replace(/\b(el|su|ese)\s+monto\s+a\s+pedir\b/gi, '$1 monto')
     // Las negritas de Markdown («**$1,367**») a las de WhatsApp («*$1,367*»).
-    .replace(/\*\*([^*\n]+?)\*\*/g, '*$1*').replace(/__([^_\n]+?)__/g, '$1')
-    .replace(/\ben\s+un\s+solo\s+pago\s*:\s*/gi, 'en un solo pago, ');
+    .replace(/\*\*([^*\n]+?)\*\*/g, '*$1*').replace(/__([^_\n]+?)__/g, '$1');
+  // v554 · Con el motor, «…en un solo pago:» puede ir antes de la cifra en su propia línea (es su forma).
+  return motor ? t : t.replace(/\ben\s+un\s+solo\s+pago\s*:\s*/gi, 'en un solo pago, ');
 }
 
 // v522 · La estrategia que escribe el modelo antes del mensaje (sin campaña): el cliente no la ve.
@@ -1089,6 +1196,7 @@ const ESTRATEGIA_RX = /^[ \t]*[*_]*\s*estrategia\s*[*_]*\s*[:—–-][^\n]*\n?/i
 const PARRAFOS_RX = /^\s*[*_]*\s*p[aá]rrafos\s*[*_]*\s*:[^\n]*(?:\n[ \t]*(?:\d+[).]|[-•·])[^\n]*)*\n?/i;
 export function limpiarMaestro(texto, g) {
   const m = (g && g.maestro) || {};
+  if (m.motor) return limpiarMotor(texto, g);
   const max = Array.isArray(m.emojis) ? Number(m.emojis[1]) || 7 : 7;
   let usados = 0;
   let t0 = String(texto || '');
@@ -1129,5 +1237,129 @@ export function limpiarMaestro(texto, g) {
   });
   const out = unicas.join('\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
   // Sin punto al final, el teléfono avisa «puede estar cortado».
+  return /[\p{L}\d)*]$/u.test(out) ? out + '.' : out;
+}
+
+// ═════════════════════════════════════════════════════════════════
+// v554 · LA LIMPIEZA DEL MOTOR (PLAN-MOTOR §5): la forma de WhatsApp de los mensajes de Angel
+// ═════════════════════════════════════════════════════════════════
+// Lo que la limpieza del maestro quitaba y en los mensajes de Angel es su forma: 👋 al final del saludo, 🤝 al final de
+// la pregunta, la lista con ✅ y la cifra sola en su línea. Lo que se quita, siempre igual y sin otra vuelta:
+//   · la ESTRATEGIA (y sus «párrafos:»), como en el maestro;
+//   · las etiquetas como «<text …>» o «<badge>» (las ponía ChatGPT en 13 de sus 34 mensajes del 4-dic);
+//   · `**` → `*` (WhatsApp no entiende las de Markdown) y las fórmulas que quita el maestro;
+//   · las viñetas («-», «•», «1.») → ✅: en WhatsApp no se ven como lista;
+//   · los emojis que no son los del prompt, los de en medio de una frase y los que sobran (más de 8 sin contar ✅);
+//   · un 🤝 o un 👋 solo en su renglón se pega al renglón de arriba.
+// Y lo que se arregla (la ronda con el modelo real, 9-dic: el modelo chico lo hacía en 9 de 16):
+//   · un 👋 o un 🤝 a media línea cierra su renglón («…, señor Miguel 👋 Soy Angel…»: se borraba y pegaba el saludo
+//     con la presentación); 💰 🔥 📌 🎯 🏠 tras un punto o dos puntos, y ✅ antes de una mayúscula, abren el suyo;
+//   · la pregunta del final sin su «?» («¿Me confirma…, señor Jaime 🤝»): se pone;
+//   · la cifra sin $ o con un signo de más («*687*», «*{399*», «*%$1,367*», «?$399», «${379}»): con $ y comas, en
+//     negritas o en el renglón de 💰 o 🔥 (solo las de su cuenta, nunca un teléfono).
+const EMOJIS_DEL_MOTOR = new Set(['👋', '💰', '🔥', '✅', '📌', '🎯', '🏠', '🤝']);
+const ETIQUETA_MOTOR_RX = /<\/?[a-zA-Z][^<>\n]{0,120}>/g;
+const VINETA_MOTOR_RX = /^[ \t]*(?:[-•·]|\*(?=[ \t])|\d{1,2}[.)])[ \t]+/gm;
+export const MAX_EMOJIS_MOTOR = 8;
+const CIERRA_RENGLON_MOTOR_RX = /(\S)[ \t]*(👋|🤝)\uFE0F?[ \t]+(?=[^\s\p{Extended_Pictographic}])/gu;
+const ABRE_RENGLON_MOTOR_RX = /([.!?:])[ \t]*(💰|🔥|📌|🎯|🏠|✅)\uFE0F?[ \t]*/gu;
+const ABRE_LISTA_MOTOR_RX = /[ \t]+✅\uFE0F?[ \t]*(?=\p{Lu})/gu;
+/** La cifra de su cuenta con $ y comas, en negritas o en el renglón de 💰 o 🔥 (montos: los de su cuenta, de 50 en adelante). */
+function pesosMotor(linea, montos) {
+  let l = linea
+    // «${$2,662}» o «${379}» (como plantilla de código) → «$2,662»; un signo de más pegado a la cifra («?$399»,
+    // «*{399*», «*%$1,367*») se quita.
+    .replace(/\$\{\s*\$?\s*(\d[\d,]*)\s*\}/g, '$$$1')
+    .replace(/(^|[\s(*])[?¿]+(?=\$\d)/g, '$1')
+    .replace(/(^|[\s(*])[{}%#@&~^|]+(?=\$?\d)/g, '$1');
+  const enCifra = /^\s*(?:💰|🔥)/u.test(l);
+  for (const n of montos) {
+    const forma = n.toLocaleString('en-US');
+    const rx = new RegExp((enCifra ? '(^|[^\\d,.$])' : '(\\*)') + '(' + forma.replace(/,/g, ',?') + ')(?!\\d|[.,]\\d)', 'g');
+    l = l.replace(rx, (x, antes, cifra, pos, todo) => (/\$\s?\*?$/.test(todo.slice(0, pos + antes.length)) ? x : antes + '$' + forma));
+  }
+  return l;
+}
+function limpiarMotor(texto, g) {
+  let t0 = String(texto || '');
+  const est = t0.match(ESTRATEGIA_RX);
+  if (est) {
+    t0 = t0.replace(ESTRATEGIA_RX, '');
+    if (g && g.maestro && typeof g.maestro === 'object') g.maestro.estrategia = est[0].replace(/^[ \t]*[*_]*\s*estrategia\s*[*_]*\s*[:—–-]\s*/i, '').replace(/[*_]+$/, '').trim();
+    const par = t0.match(PARRAFOS_RX);
+    if (par) {
+      t0 = t0.replace(PARRAFOS_RX, '');
+      if (g && g.maestro && typeof g.maestro === 'object') g.maestro.estrategia = (g.maestro.estrategia + ' | ' + par[0].replace(/\s*\n\s*/g, ' ').replace(/[*_]+/g, '').trim()).trim();
+    }
+  }
+  const m = (g && g.maestro) || {};
+  const montos = [...new Set([m.pedir, m.requerido, m.sugerido, m.diferencia, m.minimo, m.ofrecio]
+    .map(n => Math.round(Number(n) || 0)).filter(n => n >= 50))];
+  const base = sinFormulasMaestro(t0.replace(ETIQUETA_MOTOR_RX, ''), { motor: true })
+    .replace(CIERRA_RENGLON_MOTOR_RX, '$1 $2\n').replace(ABRE_RENGLON_MOTOR_RX, '$1\n$2 ').replace(ABRE_LISTA_MOTOR_RX, '\n✅ ')
+    .replace(VINETA_MOTOR_RX, '✅ ')
+    .split('\n').map(l => pesosMotor(l, montos)).join('\n');
+  const deLaLista = x => (x ? x.replace('\uFE0F', '') : '');
+  let usados = 0;
+  const cuenta = e => {
+    if (!e || e === '✅') return e;
+    if (usados >= MAX_EMOJIS_MOTOR) return '';
+    usados++;
+    return e;
+  };
+  const salida = [];
+  for (const linea of base.split('\n')) {
+    let l = linea;
+    let cabeza = '', cola = '';
+    const m0 = l.match(/^\s*((?:\p{Extended_Pictographic}\uFE0F?\s*)+)/u);
+    if (m0) {
+      cabeza = [...m0[1].matchAll(EMOJI_RX)].map(x => deLaLista(x[0])).find(e => EMOJIS_DEL_MOTOR.has(e)) || '';
+      l = l.slice(m0[0].length);
+    }
+    const m1 = l.match(/(?:\s*\p{Extended_Pictographic}\uFE0F?)+\s*$/u);
+    if (m1 && l.trim()) {
+      cola = [...m1[0].matchAll(EMOJI_RX)].map(x => deLaLista(x[0])).reverse().find(e => EMOJIS_DEL_MOTOR.has(e) && e !== '✅') || '';
+      if (cola === cabeza) cola = '';
+      l = l.slice(0, l.length - m1[0].length);
+    }
+    l = l.replace(/\s*\p{Extended_Pictographic}\uFE0F?/gu, '').trim();
+    if (!l) {
+      // Un 🤝 o un 👋 solo en su renglón: al final del renglón de arriba (si no trae ya uno).
+      if ((cabeza === '🤝' || cabeza === '👋') && salida.length) {
+        for (let i = salida.length - 1; i >= 0; i--) {
+          if (!salida[i].trim()) continue;
+          if (!/\p{Extended_Pictographic}\uFE0F?$/u.test(salida[i]) && cuenta(cabeza)) salida[i] += ' ' + cabeza;
+          break;
+        }
+      }
+      salida.push('');
+      continue;
+    }
+    const c1 = cuenta(cabeza), c2 = cuenta(cola);
+    salida.push((c1 ? c1 + ' ' : '') + l + (c2 ? ' ' + c2 : ''));
+  }
+  const vistos = new Set();
+  const unicas = salida.filter(l => {
+    const k = l.replace(/^\P{L}+/u, '').replace(/\P{L}+$/u, '').trim().toLowerCase();
+    if (k.length < 12) return true;
+    if (vistos.has(k)) return false;
+    vistos.add(k);
+    return true;
+  });
+  // La pregunta del final sin su «?»: se pone antes del 🤝 (o al final).
+  for (let i = unicas.length - 1; i >= 0; i--) {
+    if (!unicas[i].trim()) continue;
+    const l = unicas[i];
+    const abre = l.lastIndexOf('¿');
+    if (abre >= 0 && !l.slice(abre).includes('?')) {
+      unicas[i] = l.replace(/[.,;:]?([ \t]*)((?:\p{Extended_Pictographic}\uFE0F?[ \t]*)*)$/u, (x, esp, emo) => '?' + (emo.trim() ? ' ' + emo.trim() : ''));
+    } else if (/[\p{L}\d)*][ \t]*(?:\p{Extended_Pictographic}\uFE0F?[ \t]*)+$/u.test(l)) {
+      // …y sin pregunta, con el 🤝 tras una letra: el punto antes del emoji.
+      unicas[i] = l.replace(/([\p{L}\d)*])[ \t]*((?:\p{Extended_Pictographic}\uFE0F?[ \t]*)+)$/u, (x, fin, emo) => fin + '. ' + emo.trim());
+    }
+    break;
+  }
+  const out = unicas.join('\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  // Sin puntuación al final, el teléfono avisa «puede estar cortado» (un 🤝 al final no es un corte).
   return /[\p{L}\d)*]$/u.test(out) ? out + '.' : out;
 }

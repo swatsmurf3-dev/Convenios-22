@@ -310,7 +310,13 @@ export function armarDiagnosticoIA(d) {
   // extensión que usó (Angel: «extensión detallado → largo SOBRESCRITO» engañaba). v522: sin campaña, la
   // estrategia la escribe el modelo (y el contexto que se le dio).
   const ma = d.maestro && typeof d.maestro === 'object' ? d.maestro : null;
-  const estrategia = ma ? [
+  // v554 · Con el motor, el caso que detectó JS y la estrategia del modelo (sin PLAN de JS).
+  const estrategia = ma && ma.motor ? [
+    'ESTRATEGIA  (motor)',
+    '  caso: ' + (ma.caso || '—'),
+    '  estrategia (la escogió el modelo): ' + (ma.estrategia || '(no la escribió)'),
+    ...(Array.isArray(ma.contexto) && ma.contexto.length ? ['  contexto que se le dio:', ...ma.contexto.map(x => '    · ' + x)] : []),
+  ] : ma ? [
     'ESTRATEGIA  (prompt maestro)',
     '  estrategia (la escogió el modelo): ' + (ma.estrategia || (ma.conCampana ? '— (con campaña: la campaña y el plan)' : '(no la escribió)')),
     ...(Array.isArray(ma.contexto) && ma.contexto.length ? ['  contexto que se le dio:', ...ma.contexto.map(x => '    · ' + x)] : []),
@@ -332,6 +338,8 @@ export function armarDiagnosticoIA(d) {
       (d.revision ? '  ·  revisión: ' + d.revision : '') +
       '  ·  modelo: ' + String(d.modelo || '?').replace('gemini-', '').replace('-preview', ''),
     '2ª vuelta: ' + (d.seRepitio ? (d.mejoro ? 'sí, corrigió' : 'sí, SIN éxito') : 'no'),
+    // v554 · Qué detectó el motor y por qué, en un renglón (PLAN-MOTOR §3.4).
+    ...(ma && ma.motor ? ['caso: ' + (ma.caso || '—')] : []),
     '',
     'CHIPS  (elegido → efectivo)',
     _chipIA('situación', d.etapa, d.etapaEf),
@@ -380,6 +388,7 @@ export function lineaNegociacionIA(d) {
 /** La línea del número libre (ia-directos.js, generarMensajeDirecto). */
 export function lineaLibreIA(d) {
   return `${d.resumen} · ${d.build} · ${d.via}${d.revision}${_segunda(d.seRepitio, d.mejoro, true)} · ${d.panel || ''}manual leído: ${d.montoManual > 0 ? '$' + d.montoManual : '—'} · días: ${d.diasManual > 0 ? d.diasManual : '—'}`
+    + (d.maestro && d.maestro.motor && d.maestro.caso ? ` · caso: ${d.maestro.caso}` : '')   // v554 · lo que detectó el motor
     + (d.maestro && d.maestro.estrategia ? ` · estrategia: ${d.maestro.estrategia}` : '');
 }
 
@@ -399,7 +408,9 @@ export function baseDiagnosticoIA({ tipo, hoja, calc, prompts, build, turnos }) 
   // v521 · Con el prompt maestro: la intención, el plan en palabras y la extensión que usó.
   const gm = prompts && prompts.gestor && prompts.gestor.forma === 'maestro' && prompts.gestor.maestro;
   if (gm) b.maestro = { estrategia: String(gm.estrategia || ''), conCampana: !!gm.conCampana, contexto: Array.isArray(gm.contexto) ? gm.contexto.map(String) : [],
-                        plan: String(gm.planTexto || ''), extension: String(gm.extension || '') };
+                        plan: String(gm.planTexto || ''), extension: String(gm.extension || ''),
+                        // v554 · El motor: el caso que detectó (la línea gris lo dice).
+                        ...(gm.motor ? { motor: true, caso: String(gm.caso || '') } : {}) };
   if (tipo === 'cobranza') {
     const lin = k.lineasCustom > 0 ? (k.lineasCustom + ' líneas') : null;
     Object.assign(b, {

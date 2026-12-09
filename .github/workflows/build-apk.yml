@@ -3173,6 +3173,18 @@ jobs:
         run: |
           node herramientas/openai.mjs
 
+      # Paso propio (v554): el motor del cobro (netlify/lib/motor.mjs,
+      # PLAN-MOTOR.md paso 1). El detector del caso con los cortes del 4-dic en
+      # sus bordes (la sexta parte con 16% y 17%, 1.5 veces su semanal, 7 y 8
+      # días, lo menos que acepta la PAX), las señales (la nota, el chat de 14
+      # días, los compromisos), el prompt sin ejemplos ni lo que caza la
+      # revisión, la limpieza de su forma de WhatsApp, la revisión con sus
+      # negativas, el recorrido con el modelo simulado y el interruptor
+      # (CONVAU_MOTOR). prompt-maestro y openai prueban la v531 con él apagado.
+      - name: Validar el motor del cobro (motor-casos)
+        run: |
+          node herramientas/motor-casos.mjs --sin-historia
+
       # Paso propio (v526): las funciones se mudaron a Firebase con Netlify de
       # respaldo. Mismas direcciones e interruptor en JS (servidor-funciones.js)
       # y Kotlin (ServidorFunciones.kt), la misma regla del respaldo, el proyecto

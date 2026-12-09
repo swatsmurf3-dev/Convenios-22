@@ -50,6 +50,8 @@ const de = r => pathToFileURL(join(RAIZ, r)).href;
 process.env.GEMINI_API_KEY = process.env.GEMINI_API_KEY || 'prueba-sin-red';
 delete process.env.CONVAU_PROMPT_V3;
 if (!MATRIZ_MODO) delete process.env.CONVAU_MAESTRO;
+// v554 · El motor tiene su prueba (motor-casos.mjs): aquí se prueba la v531, viva con el interruptor apagado.
+process.env.CONVAU_MOTOR = 'apagado';
 
 // ── Los datos: una jornada inventada, el viernes 13 de noviembre ──────
 const aLas = (fecha, hora) => Date.parse(fecha + 'T00:00:00-06:00') + Math.round(hora * 3600e3);
