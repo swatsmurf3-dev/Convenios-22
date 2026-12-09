@@ -101,6 +101,20 @@ package mx.controla.convau
  * regreso, «atrás» también ahí. Con 1 o más planes y la lista vacía se sigue deteniendo (la PAX dijo que tenía): ahora
  * con su nombre. En ella no se toca nada.
  *
+ * v555 · LO QUE LA DETENÍA (Angel, 9-dic: «Hay más pantallas que no detecta y hace que se detenga, por ejemplo la que dice
+ * el cliente tiene diferentes días de pago en sus pedidos», con la grabación del 4 al 8-dic, app del banco 5090). Al tocar
+ * «Planes de pago N disponibles», la PAX contesta con el diálogo de «no pertenece» (#tvTitle «Atención», #tvMsg, «Cancelar»
+ * y «Reintentar») y otros mensajes: el 7-dic, «Durante el día se recibieron abonos del cliente…» la detuvo más de 3 minutos.
+ * El de los días de pago no está en la grabación (el archivo llega al 8-dic); por su texto, es otro aviso de ese diálogo.
+ *  · Un aviso de ese diálogo sin nombre propio (AVISO, CERRAR_AVISOS), en cualquier paso: «Cancelar», de regreso y termina
+ *    «sin oferta» con lo que dijo la PAX; la vuelta sigue con el siguiente. Recién tocado «Planes de pago 0 disponibles», es
+ *    «sin campaña» (como el aviso de que no tiene planes y la lista vacía). «Reintentar», nunca.
+ *  · «No tienes conexión a internet» (#tvTitle y solo «Entendido»): se quita sola cuando la PAX abre los planes que descargó
+ *    (de 1 a 23 s en la grabación; nadie la tocó). Se espera como «Consultando información» (ESPERAR_SIN_INTERNET). No se toca.
+ *  · Una pantalla que no conoce, si trae el mensaje de un aviso, se nombra con él (nombre(): «el aviso «…»»): así el gestor
+ *    sabe qué dijo la PAX sin ir al Bluebird.
+ * Lo que se toca sigue siendo una lista cerrada: «Cancelar» de esos avisos, como el de «no pertenece».
+ *
  * Kotlin PURO (CLAUDE.md §1). Lo prueba RecorridoPaxTest con los ids y textos
  * de la grabación escritos a mano, sin datos de clientes. Ningún texto sale
  * vacío (CLAUDE.md §8).
@@ -117,9 +131,10 @@ object RecorridoPax {
      * final de la vuelta): con un lector v544 no se reintentaría. v546: un lector v545 se detiene en «Pago
      * Comprometido» y en los avisos de cobertura, de rango y de plazos. v552: un lector v551 no toca
      * «Planes de pago 0 disponibles» y abre los planes de los que tienen el atraso en $0. v553: un lector v552 se
-     * detiene en «Planes de pago» vacía (tras tocar el 0, o al cerrar el aviso con «Cancelar»).
+     * detiene en «Planes de pago» vacía (tras tocar el 0, o al cerrar el aviso con «Cancelar»). v555: un lector v553
+     * se detiene en los avisos con «Cancelar» que no conoce (abonos del día…) y en «No tienes conexión a internet».
      */
-    const val DESDE_VERSION = 553
+    const val DESDE_VERSION = 555
 
     /**
      * v552 · Interruptor (Angel, 9-dic: «si dice 0 campañas necesito que aún así presione el botón»): true = con
@@ -141,6 +156,20 @@ object RecorridoPax {
      * v552: es una pantalla que no conoce y ahí se detiene.
      */
     const val RECONOCER_PLANES_VACIA = true
+
+    /**
+     * v555 · Interruptor (Angel, 9-dic: «Hay más pantallas que no detecta y hace que se detenga»): true = un aviso del diálogo
+     * de «no pertenece» (#tvMsg y «Cancelar») con otro mensaje se cierra con «Cancelar» y termina «sin oferta» con lo que
+     * dijo la PAX (AVISO; tras tocar el 0, «sin campaña»); la vuelta sigue. false = la v553: es una pantalla que no conoce y
+     * ahí se detiene.
+     */
+    const val CERRAR_AVISOS = true
+
+    /**
+     * v555 · Interruptor: true = «No tienes conexión a internet» se espera como «Consultando información» (se quita sola al
+     * abrir los planes descargados). false = la v553: es una pantalla que no conoce y ahí se detiene.
+     */
+    const val ESPERAR_SIN_INTERNET = true
 
     /** Un pedido más viejo que esto contra el último latido del lector ya no se atiende (como PaxBluebird). */
     const val VIGENCIA_MS = 60_000L
@@ -222,6 +251,11 @@ object RecorridoPax {
         BUSQUEDA("Búsqueda de clientes"),
         CONSULTANDO("Consultando información"),
         CALCULANDO("Calculando la oferta"),
+        /**
+         * v555 · «No tienes conexión a internet» (#tvTitle, solo «Entendido»; grabación del 4 y 7-dic): se quita sola cuando
+         * la PAX abre los planes que descargó. Se espera, como «Consultando información».
+         */
+        SIN_INTERNET("el aviso «No tienes conexión a internet»"),
         BLOQUEO("el aviso «no puedes recibir abonos de este cliente»"),
         NO_ENCONTRADO("el aviso «No se encontró información»"),
         CU_INVALIDO("el aviso «Debes capturar un CU válido»"),
@@ -233,6 +267,11 @@ object RecorridoPax {
         NO_PORTAFOLIO("el aviso «no pertenece a tu portafolio»"),
         /** v552 · El mismo diálogo que «no pertenece», tras tocar «Planes de pago 0 disponibles»: sin campaña. */
         SIN_PLANES_AVISO("el aviso «no tiene planes de pago disponibles»"),
+        /**
+         * v555 · El mismo diálogo, con otro mensaje: «Durante el día se recibieron abonos del cliente…» (grabación del 7-dic,
+         * al tocar «Planes de pago 2 disponibles») o el que salga. nombre() lo dice con su mensaje.
+         */
+        AVISO("un aviso de la PAX con «Cancelar»"),
         CAMPANA_ESPECIAL("Campaña especial"),
         /** v546 · Tiene un compromiso de pago: sale en lugar de Pago sugerido. */
         COMPROMETIDO("Pago Comprometido"),
@@ -280,6 +319,8 @@ object RecorridoPax {
         if (aceptar && mensaje.contains("consultar los plazos para el plan")) return Pantalla.SIN_PLAZOS
         val titulo = n(textoDeId(vs, "tvTitle"))
         if (titulo == "calculando la oferta") return Pantalla.CALCULANDO
+        // v555 · Se quita sola cuando la PAX abre los planes que descargó (de 1 a 23 s en la grabación; nadie la tocó).
+        if (ESPERAR_SIN_INTERNET && titulo.startsWith("no tienes conexion a internet")) return Pantalla.SIN_INTERNET
         val dialogo = n(textoDeId(vs, "tvMsg"))
         val cancelar = n(textoDeId(vs, "btnNegative")) == "cancelar"
         if (cancelar && dialogo.contains("no pertenece a tu portafolio")) return Pantalla.NO_PORTAFOLIO
@@ -287,6 +328,8 @@ object RecorridoPax {
         // («Atención», el mensaje, «Cancelar» y «Reintentar»), como «no pertenece». v553: sus ids, confirmados con la grabación
         // del 8-dic (app del banco 5090): el mismo diálogo, #tvMsg y #btnNegative.
         if (cancelar && dialogo.contains("no tiene planes de pago")) return Pantalla.SIN_PLANES_AVISO
+        // v555 · El mismo diálogo con otro mensaje (los abonos del día, el 7-dic, o el que salga): se cierra con «Cancelar».
+        if (CERRAR_AVISOS && cancelar && dialogo.isNotEmpty()) return Pantalla.AVISO
         return when (n(textoDeId(vs, "tvMainTitle"))) {
             "busqueda de clientes" -> if (vs.any { it.id == "tvBusqueda" && it.editable }) Pantalla.BUSQUEDA else Pantalla.OTRA
             "campana especial" -> Pantalla.CAMPANA_ESPECIAL
@@ -314,8 +357,12 @@ object RecorridoPax {
         "Clientes de cobranza", "Resumen de operaciones", "Resumen del cliente", "Menú principal", "Pago Comprometido",
     )
 
-    /** Cómo se le dice al gestor la pantalla en un mensaje. */
+    /**
+     * Cómo se le dice al gestor la pantalla en un mensaje. v555: un aviso sin nombre propio (AVISO, o uno que no conoce), con
+     * el mensaje que trae: «el aviso «…»».
+     */
     fun nombre(vs: List<Vista>, p: Pantalla = pantalla(vs)): String {
+        if (p == Pantalla.AVISO || p == Pantalla.OTRA) mensajeDeAviso(vs)?.let { return "el aviso «$it»" }
         if (p != Pantalla.OTRA) return p.nombre
         val titulos = listOf("tvMainTitle", "tvTitle").map { n(textoDeId(vs, it)) }
         return CONOCIDAS.firstOrNull { c -> titulos.any { it == n(c) } } ?: p.nombre
@@ -443,13 +490,16 @@ object RecorridoPax {
             Pantalla.ATRASO -> v.id == "btnContinuar" && propio == "continuar"
             Pantalla.BLOQUEO, Pantalla.NO_ENCONTRADO, Pantalla.SIN_COBERTURA, Pantalla.FUERA_DE_RANGO, Pantalla.SIN_PLAZOS ->
                 v.id == "button1" && propio == "aceptar"
-            Pantalla.NO_PORTAFOLIO, Pantalla.SIN_PLANES_AVISO -> v.id == "btnNegative" && propio == "cancelar"
+            // v555 · Y el de un aviso del mismo diálogo sin nombre propio (AVISO): su «Cancelar»; «Reintentar», nunca.
+            Pantalla.NO_PORTAFOLIO, Pantalla.SIN_PLANES_AVISO, Pantalla.AVISO -> v.id == "btnNegative" && propio == "cancelar"
             Pantalla.CAMPANA_ESPECIAL -> v.id == "btnCancelar" && propio == "ir a pago sugerido"
             // v546 · Como Angel: «Pago sugerido Cobra $…»; nunca «Cobrar» (#buttonPagar) ni «Pago para liquidar».
             Pantalla.COMPROMETIDO -> v.id == "tvPagoSugerido" && propio.startsWith("pago sugerido")
             // v553 · En «Planes de pago» vacía no se toca nada (su «Continuar» viene apagado): de regreso, «atrás».
-            Pantalla.CONSULTANDO, Pantalla.CALCULANDO, Pantalla.CON_PLAN, Pantalla.OFERTA, Pantalla.OFERTA_VACIA,
-            Pantalla.PLANES_VACIA, Pantalla.CONTRASENA, Pantalla.CU_INVALIDO, Pantalla.TABLERO, Pantalla.OTRA -> false
+            // v555 · «No tienes conexión a internet» tampoco (ni «Entendido»): se quita sola.
+            Pantalla.CONSULTANDO, Pantalla.CALCULANDO, Pantalla.SIN_INTERNET, Pantalla.CON_PLAN, Pantalla.OFERTA,
+            Pantalla.OFERTA_VACIA, Pantalla.PLANES_VACIA, Pantalla.CONTRASENA, Pantalla.CU_INVALIDO, Pantalla.TABLERO,
+            Pantalla.OTRA -> false
         }
     }
 
@@ -560,8 +610,9 @@ object RecorridoPax {
         if (e.vista != p) e = e.copy(vista = p, vistaDesdeMs = ahoraMs)
         if (e.firma != f || e.firmaDesdeMs == 0L) e = e.copy(firma = f, firmaDesdeMs = ahoraMs)
         val delta = (ahoraMs - e0.ultimoMs).coerceAtLeast(0L)
-        if (p == Pantalla.CONSULTANDO || p == Pantalla.CALCULANDO) {
-            // La espera de la app del banco no cuenta para los 15 s del paso, hasta CONSULTA_MS.
+        if (p == Pantalla.CONSULTANDO || p == Pantalla.CALCULANDO || p == Pantalla.SIN_INTERNET) {
+            // La espera de la app del banco no cuenta para los 15 s del paso, hasta CONSULTA_MS. v555: también «No tienes
+            // conexión a internet», que se quita sola cuando abre los planes que descargó.
             e = e.copy(pasoDesdeMs = e.pasoDesdeMs + delta, ultimoMs = ahoraMs, vioCambio = e.vioCambio || e.paso == Paso.RESULTADOS)
             if (ahoraMs - e.vistaDesdeMs > CONSULTA_MS) return detener(e, consultaLarga(nombreP, e.paso))
             return e to ESPERAR
@@ -634,7 +685,10 @@ object RecorridoPax {
         return if (vencido) detener(e, NO_BUSCO) else e to ESPERAR
     }
 
-    /** Lo que se espera en cada paso hacia adelante (además de «no pertenece», que puede salir en cualquiera). */
+    /**
+     * Lo que se espera en cada paso hacia adelante (además de «no pertenece», que puede salir en cualquiera; v555: y un aviso
+     * del mismo diálogo sin nombre propio, AVISO).
+     */
     private fun aceptables(paso: Paso): Set<Pantalla> {
         val base = when (paso) {
             Paso.ABRIR -> setOf(
@@ -650,7 +704,7 @@ object RecorridoPax {
             Paso.OFERTA -> setOf(Pantalla.OFERTA, Pantalla.FUERA_DE_RANGO, Pantalla.SIN_PLAZOS)
             Paso.BUSCAR, Paso.RESULTADOS, Paso.ELEGIR, Paso.REGRESO, Paso.OTRA_VEZ -> emptySet()
         }
-        return base + Pantalla.NO_PORTAFOLIO
+        return base + Pantalla.NO_PORTAFOLIO + Pantalla.AVISO
     }
 
     /** Hacia adelante: si llegó la que sigue, se actúa; si sigue la que se tocó, se espera (o se toca otra vez). */
@@ -701,6 +755,14 @@ object RecorridoPax {
             }
             // v552 · El banco dice que no tiene planes de pago: se lee (es «sin campaña»), «Cancelar» y de regreso.
             Pantalla.SIN_PLANES_AVISO -> tocar(deRegreso(Fin.SIN_PLANES), vs, indiceDe(vs, "btnNegative"), true, nombreP, "Cancelar")
+            // v555 · Otro aviso del mismo diálogo (los abonos del día, o el que salga): «Cancelar», de regreso y «sin oferta» con
+            // lo que dijo la PAX; la vuelta sigue con el siguiente. Recién tocado «Planes de pago 0 disponibles» (ya se leyó), es
+            // «sin campaña», como el aviso de que no tiene planes y la lista vacía. No se lee.
+            Pantalla.AVISO -> {
+                val regreso = if (e.ceroPlanes && e.paso == Paso.PLANES) deRegreso(Fin.SIN_PLANES)
+                else deRegreso(Fin.SIN_OFERTA, sinOferta(mensajeDeAviso(vs)))
+                tocar(regreso, vs, indiceDe(vs, "btnNegative"), false, nombreP, "Cancelar")
+            }
             Pantalla.PLANES -> tocar(hacia(Paso.ELEGIR), vs, planAElegir(vs), false, nombreP, "un plan")
             // v553 · La lista vacía tras tocar «Planes de pago 0 disponibles» (ya se leyó): si se queda ESTABLE_MS (la lista o
             // un aviso pueden llegar tarde), «sin campaña» y de regreso, sin tocar nada. Con planes, la PAX dijo que tenía y no
@@ -760,7 +822,7 @@ object RecorridoPax {
                 val suyas = suyas(vs, e.digitos)
                 if (suyas.size == 1) tocar(hacia(Paso.ABRIR), vs, suyas[0], false, nombreP, "su resultado") else detener(e, noPaso(nombreP, e.paso))
             }
-            Pantalla.CONSULTANDO, Pantalla.CALCULANDO -> e to ESPERAR
+            Pantalla.CONSULTANDO, Pantalla.CALCULANDO, Pantalla.SIN_INTERNET -> e to ESPERAR
             Pantalla.CONTRASENA -> detener(e, CONTRASENA)
             Pantalla.CU_INVALIDO, Pantalla.TABLERO, Pantalla.OFERTA_VACIA, Pantalla.OTRA -> rara(e, nombreP, ahoraMs)
         }
@@ -800,7 +862,10 @@ object RecorridoPax {
     private fun elegir(
         e: Estado, vs: List<Vista>, p: Pantalla, nombreP: String, ahoraMs: Long, quieta: Boolean, vencido: Boolean,
     ): Pair<Estado, Accion> {
-        if (p == Pantalla.NO_PORTAFOLIO) return if (quieta) actuar(e, vs, p, nombreP, ahoraMs, reintento = false) else e to ESPERAR
+        // v555 · Un aviso con «Cancelar» sin nombre propio, también al elegir el plan.
+        if (p == Pantalla.NO_PORTAFOLIO || p == Pantalla.AVISO) {
+            return if (quieta) actuar(e, vs, p, nombreP, ahoraMs, reintento = false) else e to ESPERAR
+        }
         if (p != Pantalla.PLANES) return rara(e, nombreP, ahoraMs)
         if (ahoraMs - e.tocadoMs < PAUSA_PLAN_MS) return e to ESPERAR
         val i = vs.indexOfFirst { it.id == "btnContinuar" }
@@ -821,7 +886,8 @@ object RecorridoPax {
                 else terminar(e, fin, e.mensaje.ifBlank { textoFin(fin, e.esp) })
             Pantalla.BLOQUEO, Pantalla.NO_ENCONTRADO, Pantalla.SIN_COBERTURA, Pantalla.FUERA_DE_RANGO, Pantalla.SIN_PLAZOS ->
                 if (toca) tocar(e.copy(tocadoMs = ahoraMs, tocadoEn = p), vs, indiceDe(vs, "button1"), false, nombreP, "ACEPTAR") else e to ESPERAR
-            Pantalla.NO_PORTAFOLIO, Pantalla.SIN_PLANES_AVISO ->
+            // v555 · Y un aviso del mismo diálogo sin nombre propio (el de los abonos del día volvió a salir sobre la lista vacía).
+            Pantalla.NO_PORTAFOLIO, Pantalla.SIN_PLANES_AVISO, Pantalla.AVISO ->
                 if (toca) tocar(e.copy(tocadoMs = ahoraMs, tocadoEn = p), vs, indiceDe(vs, "btnNegative"), false, nombreP, "Cancelar") else e to ESPERAR
             in SE_REGRESA -> {
                 if (!quieta) return e to ESPERAR
@@ -928,8 +994,25 @@ object RecorridoPax {
     fun aviso(vs: List<Vista>, siNo: String): String =
         textoDeId(vs, "message").replace(Regex("\\s+"), " ").trim().removeSuffix(".").trim().take(160).ifEmpty { siNo }
 
+    /**
+     * v555 · El mensaje del aviso a la vista para citarlo: el #tvMsg de los diálogos con «Cancelar» (los de «no pertenece»)
+     * o el #message de los de «ACEPTAR», en un renglón, sin el punto final y con tope; null si no trae. Un aviso que no
+     * conoce puede traer su nombre («Se enviará una notificación a…»): va a la base del gestor y a la hoja de su celular
+     * (GalaEstado), como el resto de la revisión; nunca al servidor de mensajes.
+     */
+    fun mensajeDeAviso(vs: List<Vista>): String? =
+        listOf("tvMsg", "message").map { textoDeId(vs, it) }.firstOrNull { it.isNotBlank() }
+            ?.replace(Regex("\\s+"), " ")?.trim()?.removeSuffix(".")?.trim()?.take(160)?.takeIf { it.isNotEmpty() }
+
+    /** v555 · Sin oferta por un aviso: «La PAX no calculó su oferta: dijo «…».»; sin texto, «La PAX no calculó su oferta.». */
+    fun sinOferta(aviso: String?): String {
+        val a = aviso?.trim().orEmpty()
+        val base = textoFin(Fin.SIN_OFERTA, false)
+        return if (a.isEmpty()) base else base.removeSuffix(".") + ": dijo «" + a + "»."
+    }
+
     /** v546 · Sin oferta: «La PAX no calculó su oferta: dijo «El pago semanal…».». */
-    fun fueraDeRango(aviso: String): String = textoFin(Fin.SIN_OFERTA, false).removeSuffix(".") + ": dijo «" + aviso.trim().ifEmpty { FUERA_DE_RANGO_PAX } + "»."
+    fun fueraDeRango(aviso: String): String = sinOferta(aviso.trim().ifEmpty { FUERA_DE_RANGO_PAX })
 
     /**
      * v546 · Se detiene por un aviso que siguió después de los reintentos, con el paso en que salió (en el mensaje: al

@@ -20,7 +20,8 @@ import org.junit.Test
  * vacía y los avisos de cobertura, de rango y de plazos (grabación del 4-dic con el lector v545, app del
  * banco 5090). v552: «Planes de pago 0 disponibles» también se toca, el aviso de que no tiene planes y el
  * atraso en $0 (Angel, 9-dic). v553: «Planes de pago» con la lista vacía (grabación del 8-dic con el lector
- * v552, app del banco 5090), donde se trababa.
+ * v552, app del banco 5090), donde se trababa. v555: los avisos con «Cancelar» que no conocía (el de los abonos del
+ * día, que la detuvo el 7-dic) y «No tienes conexión a internet» (grabación del 4 al 8-dic, app del banco 5090).
  */
 class RecorridoPaxTest {
 
@@ -91,6 +92,30 @@ class RecorridoPaxTest {
     private fun sinPlanesAviso() = Arbol().n(0, "content").n(1, "", tocable = true).n(2, "ivIcn").n(2, "tvTitle", "Atención")
         .n(2, "tvMsg", "Lo sentimos! El cliente no tiene planes de pago disponibles").n(2, "clBotones")
         .boton(3, "btnNegative", "Cancelar").boton(3, "btnPositive", "Reintentar").vs
+
+    /**
+     * v555 · El mismo diálogo que «no pertenece» con otro mensaje: el de los abonos del día salió al tocar «Planes de pago 2
+     * disponibles» (grabación del 7-dic, app del banco 5090) y la detuvo más de 3 minutos.
+     */
+    private fun avisoCancelar(mensaje: String) = Arbol().n(0, "content").n(1, "", tocable = true).n(2, "ivIcn").n(2, "tvTitle", "Atención")
+        .n(2, "tvMsg", mensaje).n(2, "clBotones")
+        .boton(3, "btnNegative", "Cancelar").boton(3, "btnPositive", "Reintentar").vs
+
+    private val abonosDelDia = "Durante el día se recibieron abonos del cliente. Por tal motivo no se puede ofrecer una alternativa " +
+        "de pago hoy, pero si se pueden seguir recibiendo pagos."
+    private fun abonosHoy() = avisoCancelar(abonosDelDia)
+
+    /** v555 · Lo que dice el gestor: un aviso de la PAX que no está en la grabación (por su texto, del mismo diálogo). */
+    private fun diasDePago() = avisoCancelar("El cliente tiene diferentes días de pago en sus pedidos.")
+
+    /**
+     * v555 · «No tienes conexión a internet» (grabación del 4 y 7-dic): al tocar «Planes de pago N disponibles»; se quitó
+     * sola de 1 a 23 s después, al abrir los planes que descargó. Solo «Entendido».
+     */
+    private fun sinInternet() = Arbol().n(0, "content").n(1, "", tocable = true).n(2, "ivIcn")
+        .n(2, "tvTitle", "No tienes conexión a internet")
+        .n(2, "tvMsg", "Puedes ofrecer los planes que se descargaron. Cuando recuperes la señal, el estatus del plan se validará.")
+        .n(2, "clBotones").boton(3, "btnPositive", "Entendido").vs
 
     private fun calculando() = Arbol().n(0, "content").n(1, "", tocable = true).n(2, "tvTitle", "Calculando la oferta")
         .n(2, "tvMsg", "Espera un momento.").vs
@@ -265,10 +290,38 @@ class RecorridoPaxTest {
         val sinLista = planesVacia().filter { it.id != "rvOpcionesPlanes" }
         assertEquals(Pantalla.OTRA, RecorridoPax.pantalla(sinLista))
         assertEquals("Planes de pago", RecorridoPax.nombre(sinLista))
-        // Otro aviso con ACEPTAR (el de la ruta, el de la versión nueva) no es ninguno de los de la lista.
+        // Otro aviso con ACEPTAR (el de la ruta, el de la versión nueva) no es ninguno de los de la lista. v555: se nombra con
+        // lo que dice, para que el gestor sepa qué dijo la PAX.
         assertEquals(Pantalla.OTRA, RecorridoPax.pantalla(aviso("Se actualizó correctamente el orden de visita.")))
+        assertEquals("el aviso «Se actualizó correctamente el orden de visita»", RecorridoPax.nombre(aviso("Se actualizó correctamente el orden de visita.")))
         assertEquals(Pantalla.OTRA, RecorridoPax.pantalla(aviso("Hay una nueva versión disponible\n Versión: 5091")))
+        assertEquals("el aviso «Hay una nueva versión disponible Versión: 5091»", RecorridoPax.nombre(aviso("Hay una nueva versión disponible\n Versión: 5091")))
         assertEquals(Pantalla.OTRA, RecorridoPax.pantalla(emptyList()))
+        // v555 · El diálogo de «no pertenece» con otro mensaje (los abonos del día, el 7-dic; el de los días de pago): AVISO,
+        // con lo que dice. Sin su «Cancelar», no es ese: una que no conoce, también con lo que dice.
+        assertTrue(RecorridoPax.CERRAR_AVISOS)
+        assertEquals(Pantalla.AVISO, RecorridoPax.pantalla(abonosHoy()))
+        assertEquals("el aviso «${abonosDelDia.removeSuffix(".")}»", RecorridoPax.nombre(abonosHoy()))
+        assertEquals(Pantalla.AVISO, RecorridoPax.pantalla(diasDePago()))
+        assertEquals("el aviso «El cliente tiene diferentes días de pago en sus pedidos»", RecorridoPax.nombre(diasDePago()))
+        val sinCancelar = abonosHoy().filter { it.id != "btnNegative" }
+        assertEquals(Pantalla.OTRA, RecorridoPax.pantalla(sinCancelar))
+        assertEquals("el aviso «${abonosDelDia.removeSuffix(".")}»", RecorridoPax.nombre(sinCancelar))
+        assertEquals(Pantalla.OTRA, RecorridoPax.pantalla(avisoCancelar("")))
+        assertEquals("una pantalla que no conozco", RecorridoPax.nombre(avisoCancelar("")))
+        // Los suyos siguen siendo los suyos.
+        assertEquals(Pantalla.NO_PORTAFOLIO, RecorridoPax.pantalla(avisoCancelar("Lo sentimos! El cliente no pertenece a tu portafolio.")))
+        assertEquals(Pantalla.SIN_PLANES_AVISO, RecorridoPax.pantalla(avisoCancelar("Lo sentimos! El cliente no tiene planes de pago disponibles")))
+        // v555 · «No tienes conexión a internet»: se espera (con su «Entendido» y sin «Cancelar»).
+        assertTrue(RecorridoPax.ESPERAR_SIN_INTERNET)
+        assertEquals(Pantalla.SIN_INTERNET, RecorridoPax.pantalla(sinInternet()))
+        assertEquals("el aviso «No tienes conexión a internet»", RecorridoPax.nombre(sinInternet()))
+        // El mensaje del aviso: en un renglón, sin el punto final, con tope; sin texto, null.
+        assertEquals("Uno dos", RecorridoPax.mensajeDeAviso(avisoCancelar("  Uno\n dos. ")))
+        assertEquals("Por el momento no puedes recibir abonos de este cliente", RecorridoPax.mensajeDeAviso(bloqueo()))
+        assertEquals(160, RecorridoPax.mensajeDeAviso(avisoCancelar("x".repeat(400)))!!.length)
+        assertNull(RecorridoPax.mensajeDeAviso(avisoCancelar(" ")))
+        assertNull(RecorridoPax.mensajeDeAviso(sugerido()))
         // Los nombres: de la lista de títulos conocidos, nunca un título cualquiera (puede ser un nombre).
         assertEquals("Menú principal", RecorridoPax.nombre(tablero()))
         assertEquals("una pantalla que no conozco", RecorridoPax.nombre(cabecera("CLIENTE UNO").vs))
@@ -386,6 +439,27 @@ class RecorridoPaxTest {
         for (pv in listOf(planesVacia(), planes())) {
             assertFalse("la lista vacía no se toca", pv.indices.any { RecorridoPax.permitido(pv, it, digitos) })
         }
+        // v555 · Un aviso del diálogo de «no pertenece» con otro mensaje: solo su «Cancelar»; «Reintentar», nunca.
+        for (av in listOf(abonosHoy(), diasDePago())) {
+            assertEquals(listOf(i(av, "btnNegative")), av.indices.filter { RecorridoPax.permitido(av, it, digitos) })
+            assertFalse("Reintentar", p(av, "btnPositive", null))
+        }
+        // Sin «Cancelar» (el mismo diálogo, otro botón): nada.
+        val otroBoton = abonosHoy().map { if (it.id == "btnNegative") it.copy(texto = "Aceptar") else it }
+        assertFalse(otroBoton.indices.any { RecorridoPax.permitido(otroBoton, it, digitos) })
+        // Con «Aceptar» en lugar de «Reintentar», ese no; y un segundo #btnNegative que no dice «Cancelar», tampoco.
+        val conAceptar = abonosHoy().map { if (it.id == "btnPositive") it.copy(texto = "Aceptar") else it }
+        assertEquals(Pantalla.AVISO, RecorridoPax.pantalla(conAceptar))
+        assertEquals(listOf(i(conAceptar, "btnNegative")), conAceptar.indices.filter { RecorridoPax.permitido(conAceptar, it, digitos) })
+        val dosNegativos = abonosHoy() + Vista(
+            "btnNegative", "Aceptar", abonosHoy().indexOfFirst { it.id == "clBotones" }, tocable = true, editable = true, clase = BOTON,
+        )
+        assertEquals(Pantalla.AVISO, RecorridoPax.pantalla(dosNegativos))
+        assertTrue(RecorridoPax.permitido(dosNegativos, i(dosNegativos, "btnNegative", "Cancelar"), digitos))
+        assertFalse(RecorridoPax.permitido(dosNegativos, dosNegativos.size - 1, digitos))
+        // v555 · «No tienes conexión a internet»: nada, ni su «Entendido» (se quita sola).
+        val si = sinInternet()
+        assertFalse("sin internet no se toca", si.indices.any { RecorridoPax.permitido(si, it, digitos) })
     }
 
     /**
@@ -1094,6 +1168,165 @@ class RecorridoPaxTest {
         assertEquals(RecorridoPax.Paso.ATRASO, e.paso)
     }
 
+    /** v555 · Abre al cliente hasta tocar «Planes de pago 2 disponibles»: queda esperando lo que salga. */
+    private fun alTocarPlanes(): Estado {
+        var e = alAbrir()
+        var a: Accion
+        e = hasta(e, sugerido()).first
+        e = hasta(e, requerido()).first
+        hasta(e, otraCantidad(2)).let { e = it.first; a = it.second }
+        tocar(a, otraCantidad(2), "tvSiguienteOpcion")
+        assertFalse(e.ceroPlanes)
+        assertEquals(RecorridoPax.Paso.PLANES, e.paso)
+        return e
+    }
+
+    /**
+     * v555 · Angel (9-dic): «Hay más pantallas que no detecta y hace que se detenga, por ejemplo la que dice el cliente tiene
+     * diferentes días de pago en sus pedidos». El 7-dic, al tocar «Planes de pago 2 disponibles», la PAX contestó con el
+     * diálogo de «no pertenece» y otro mensaje («Durante el día se recibieron abonos del cliente…») y la revisión se quedó
+     * ahí más de 3 minutos. Ahora: «Cancelar» (nunca «Reintentar»), de regreso y «sin oferta» con lo que dijo la PAX; la
+     * vuelta sigue con el siguiente. El de los días de pago no está en la grabación: si es de ese diálogo, igual.
+     */
+    @Test fun losAvisosConCancelarNoLaDetienen() {
+        val lista = busqueda(listOf(suCU to "CLIENTE UNO"), digitos)
+        val abonos = "La PAX no calculó su oferta: dijo «${abonosDelDia.removeSuffix(".")}»."
+        val dias = "La PAX no calculó su oferta: dijo «El cliente tiene diferentes días de pago en sus pedidos»."
+        var e: Estado
+        var a: Accion
+
+        // Como el 7-dic: «Consultando información», el aviso, «Cancelar» y la lista vacía; de regreso hasta Búsqueda.
+        e = alTocarPlanes()
+        hasta(e, consultando(), max = 6).let { e = it.first; assertEquals(Hacer.ESPERAR, it.second.hacer) }
+        hasta(e, abonosHoy()).let { e = it.first; a = it.second }
+        tocar(a, abonosHoy(), "btnNegative")
+        assertEquals(RecorridoPax.Paso.REGRESO, e.paso)
+        assertEquals(Fin.SIN_OFERTA, e.fin)
+        for (vs in listOf(planesVacia(), otraCantidad(2), requerido(), sugerido())) {
+            hasta(e, vs).let { e = it.first; a = it.second }
+            assertEquals(Hacer.ATRAS, a.hacer)
+            assertFalse(a.leer)
+        }
+        hasta(e, lista).let { a = it.second }
+        assertEquals(Hacer.TERMINAR, a.hacer)
+        assertEquals(Fin.SIN_OFERTA, a.fin)
+        assertEquals(abonos, a.m)
+
+        // Volvió a salir sobre la lista vacía (así el 7-dic): «Cancelar» otra vez, y sigue de regreso con lo mismo.
+        e = hasta(alTocarPlanes(), abonosHoy()).let { tocar(it.second, abonosHoy(), "btnNegative"); it.first }
+        hasta(e, planesVacia()).let { e = it.first; assertEquals(Hacer.ATRAS, it.second.hacer) }
+        hasta(e, abonosHoy()).let { e = it.first; a = it.second }
+        tocar(a, abonosHoy(), "btnNegative")
+        for (vs in listOf(planesVacia(), otraCantidad(2), requerido(), sugerido())) {
+            hasta(e, vs).let { e = it.first; a = it.second }
+            assertEquals(Hacer.ATRAS, a.hacer)
+        }
+        hasta(e, lista).let { a = it.second }
+        assertEquals(Fin.SIN_OFERTA, a.fin)
+        assertEquals(abonos, a.m)
+
+        // El aviso no se cerró con «Cancelar»: otra vez, pero no antes de REINTENTO_MS.
+        e = hasta(alTocarPlanes(), abonosHoy()).let { tocar(it.second, abonosHoy(), "btnNegative"); it.first }
+        val cancelado = t
+        hasta(e, abonosHoy()).let { e = it.first; a = it.second }
+        tocar(a, abonosHoy(), "btnNegative")
+        assertTrue(t - cancelado >= RecorridoPax.REINTENTO_MS)
+        assertEquals(Fin.SIN_OFERTA, e.fin)
+
+        // El de los días de pago (lo dice el gestor; no está en la grabación), al abrir los planes: igual, con lo que dice.
+        e = alTocarPlanes()
+        hasta(e, diasDePago()).let { e = it.first; a = it.second }
+        tocar(a, diasDePago(), "btnNegative")
+        for (vs in listOf(otraCantidad(2), requerido(), sugerido())) {
+            hasta(e, vs).let { e = it.first; a = it.second }
+            assertEquals(Hacer.ATRAS, a.hacer)
+        }
+        hasta(e, lista).let { a = it.second }
+        assertEquals(Fin.SIN_OFERTA, a.fin)
+        assertEquals(dias, a.m)
+
+        // Al abrir al cliente: igual.
+        hasta(alAbrir(), diasDePago()).let { e = it.first; a = it.second }
+        tocar(a, diasDePago(), "btnNegative")
+        assertEquals(Fin.SIN_OFERTA, e.fin)
+        hasta(e, lista).let { a = it.second }
+        assertEquals(Hacer.TERMINAR, a.hacer)
+        assertEquals(dias, a.m)
+
+        // Al elegir el plan: igual.
+        val pl = planes("Regularizacion Especial", "Liquidacion Especial")
+        e = alTocarPlanes()
+        hasta(e, pl).let { e = it.first; a = it.second }
+        tocar(a, pl, "clOpcionPlan")
+        assertEquals(RecorridoPax.Paso.ELEGIR, e.paso)
+        hasta(e, diasDePago()).let { e = it.first; a = it.second }
+        tocar(a, diasDePago(), "btnNegative")
+        assertEquals(Fin.SIN_OFERTA, e.fin)
+        hasta(e, pl).let { e = it.first; assertEquals(Hacer.ATRAS, it.second.hacer) }
+
+        // Recién tocado «Planes de pago 0 disponibles» (ya se leyó): «sin campaña», como el aviso de que no tiene planes.
+        e = alTocarCero()
+        hasta(e, consultando(), max = 6).let { e = it.first }
+        hasta(e, diasDePago()).let { e = it.first; a = it.second }
+        tocar(a, diasDePago(), "btnNegative")
+        assertEquals(Fin.SIN_PLANES, e.fin)
+        for (vs in listOf(otraCantidad(0), requerido(), sugerido())) {
+            hasta(e, vs).let { e = it.first; a = it.second }
+            assertEquals(Hacer.ATRAS, a.hacer)
+            assertFalse(a.leer)
+        }
+        hasta(e, lista).let { a = it.second }
+        assertEquals(Fin.SIN_PLANES, a.fin)
+        assertEquals(RecorridoPax.textoFin(Fin.SIN_PLANES, false), a.m)
+
+        // Tras el 0 salió la lista (el 0 ya no era cierto) y el aviso llega al elegir el plan: «sin oferta», con lo que dice.
+        e = alTocarCero()
+        hasta(e, pl).let { e = it.first; a = it.second }
+        tocar(a, pl, "clOpcionPlan")
+        hasta(e, diasDePago()).let { e = it.first; a = it.second }
+        tocar(a, diasDePago(), "btnNegative")
+        assertEquals(Fin.SIN_OFERTA, e.fin)
+        assertEquals(dias, e.mensaje)
+
+        // Sin mensaje que citar, el de siempre (sin #tvMsg no es este aviso).
+        assertEquals(RecorridoPax.textoFin(Fin.SIN_OFERTA, false), RecorridoPax.sinOferta(null))
+        assertEquals(RecorridoPax.textoFin(Fin.SIN_OFERTA, false), RecorridoPax.sinOferta("  "))
+    }
+
+    /**
+     * v555 · «No tienes conexión a internet» al tocar «Planes de pago N disponibles» (grabación del 4 y 7-dic): se quitó sola
+     * de 1 a 23 s después, al abrir los planes que descargó. Se espera como «Consultando información» (no cuenta para los
+     * 15 s del paso) y no se toca, ni su «Entendido». Sin fin, se detiene a los 45 s con su nombre.
+     */
+    @Test fun sinInternetSeEspera() {
+        var e: Estado
+        var a: Accion
+        val pl = planes("Regularizacion Especial", "Liquidacion Especial")
+
+        // 23 s con el aviso (más que los 15 s del paso) y abre los planes: sigue como siempre.
+        e = alTocarPlanes()
+        val llego = t
+        while (t - llego < 23_000L) {
+            paso(e, sinInternet()).let { e = it.first; assertEquals(Hacer.ESPERAR, it.second.hacer) }
+        }
+        hasta(e, pl).let { e = it.first; a = it.second }
+        tocar(a, pl, "clOpcionPlan")
+        assertEquals(RecorridoPax.Paso.ELEGIR, e.paso)
+
+        // Sin fin: se detiene a los CONSULTA_MS, sin tocar nada, con su nombre y el paso.
+        e = alTocarPlanes()
+        val desde = t
+        a = hasta(e, sinInternet(), max = 400).second
+        assertEquals(Hacer.DETENER, a.hacer)
+        assertTrue(t - desde > RecorridoPax.CONSULTA_MS)
+        assertEquals("La PAX se quedó en «el aviso «No tienes conexión a internet»» más de 45 s (paso «abrir los planes»).", a.m)
+
+        // De regreso, también se espera.
+        e = hasta(alTocarPlanes(), abonosHoy()).let { tocar(it.second, abonosHoy(), "btnNegative"); it.first }
+        hasta(e, sinInternet(), max = 20).let { e = it.first; assertEquals(Hacer.ESPERAR, it.second.hacer) }
+        hasta(e, planesVacia()).let { e = it.first; assertEquals(Hacer.ATRAS, it.second.hacer) }
+    }
+
     @Test fun noEncontradoSinTocar() {
         // El aviso de la PAX: ACEPTAR.
         var e = RecorridoPax.empezar(digitos, t)
@@ -1148,6 +1381,19 @@ class RecorridoPaxTest {
         assertEquals(Hacer.DETENER, a.hacer)
         assertTrue(t - antes >= RecorridoPax.ESTABLE_MS)
         assertEquals("La PAX quedó en «Menú principal» en el paso «abrir Pago requerido».", a.m)
+
+        // v555 · Un aviso que no conoce: se detiene sin tocarlo, con lo que dice (el gestor sabe qué dijo la PAX).
+        e = alAbrir()
+        e = hasta(e, sugerido()).first
+        val version = aviso("Hay una nueva versión disponible\n Versión: 5091")
+        a = hasta(e, version).second
+        assertEquals(Hacer.DETENER, a.hacer)
+        assertEquals("La PAX quedó en «el aviso «Hay una nueva versión disponible Versión: 5091»» en el paso «abrir Pago requerido».", a.m)
+        // Y uno del diálogo de «no pertenece» sin «Cancelar».
+        e = alAbrir()
+        a = hasta(e, abonosHoy().filter { it.id != "btnNegative" }).second
+        assertEquals(Hacer.DETENER, a.hacer)
+        assertEquals("La PAX quedó en «el aviso «${abonosDelDia.removeSuffix(".")}»» en el paso «abrir al cliente».", a.m)
 
         // Otra app.
         e = alAbrir()
@@ -1217,6 +1463,9 @@ class RecorridoPaxTest {
             RecorridoPax.fueraDeRango(RecorridoPax.FUERA_DE_RANGO_PAX))
         assertEquals(so, RecorridoPax.respuesta(mapOf("revisado" to RecorridoPax.aRespuesta(so))))
         assertEquals("sin_oferta", RecorridoPax.aRespuesta(so)["fin"])
+        // v555 · «sin oferta» por un aviso con «Cancelar», con lo que dijo la PAX.
+        val av = so.copy(id = "c3d5", m = RecorridoPax.sinOferta(abonosDelDia.removeSuffix(".")))
+        assertEquals(av, RecorridoPax.respuesta(mapOf("revisado" to RecorridoPax.aRespuesta(av))))
         // v552 · «al corriente», de ida y vuelta (con «Campaña especial»).
         val ac = RecorridoPax.Respuesta("e5f6", Fin.AL_CORRIENTE, true, "regresar a Búsqueda de clientes", RecorridoPax.textoFin(Fin.AL_CORRIENTE, true))
         assertEquals(ac, RecorridoPax.respuesta(mapOf("revisado" to RecorridoPax.aRespuesta(ac))))
@@ -1243,8 +1492,12 @@ class RecorridoPaxTest {
         assertFalse(RecorridoPax.hayLector(lector("v551")))
         // v553: el lector v552 se detiene en «Planes de pago» vacía (tras tocar el 0, o al cerrar el aviso con «Cancelar»).
         assertFalse(RecorridoPax.hayLector(lector("v552")))
-        assertTrue(RecorridoPax.hayLector(lector("v553")))
-        assertEquals("v553", LecturaPax.BUILD_LECTOR)
+        // v555: el lector v553 (y el de la v554, que no lo cambió) se detiene en los avisos con «Cancelar» que no conoce y en
+        // «No tienes conexión a internet».
+        assertFalse(RecorridoPax.hayLector(lector("v553")))
+        assertFalse(RecorridoPax.hayLector(lector("v554")))
+        assertTrue(RecorridoPax.hayLector(lector("v555")))
+        assertEquals("v555", LecturaPax.BUILD_LECTOR)
         assertTrue(RecorridoPax.hayLector(lector(LecturaPax.BUILD_LECTOR)))
         assertFalse(RecorridoPax.hayLector(null))
         assertEquals("revisar", RecorridoPax.PEDIDO)
@@ -1262,6 +1515,8 @@ class RecorridoPaxTest {
             RecorridoPax.fueraDeRango(""), RecorridoPax.dijo("", RecorridoPax.Paso.ABRIR, 1),
             RecorridoPax.dijo(RecorridoPax.aviso(emptyList(), ""), RecorridoPax.Paso.OFERTA, 5),
             RecorridoPax.aviso(emptyList(), RecorridoPax.SIN_COBERTURA_PAX),
+            RecorridoPax.sinOferta(null), RecorridoPax.sinOferta(""), RecorridoPax.sinOferta(" "),
+            RecorridoPax.sinOferta(RecorridoPax.mensajeDeAviso(emptyList())), RecorridoPax.nombre(avisoCancelar(" ")),
         ) + Fin.values().flatMap { listOf(RecorridoPax.textoFin(it, false), RecorridoPax.textoFin(it, true)) } +
             RecorridoPax.Paso.values().flatMap { listOf(it.nombre, RecorridoPax.quedoEn("y", it), RecorridoPax.noPaso("y", it), RecorridoPax.consultaLarga("y", it)) } +
             Pantalla.values().map { it.nombre }

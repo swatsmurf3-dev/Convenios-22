@@ -333,6 +333,23 @@ Al abrir un cliente, en vez del pago sugerido pueden salir otras tres pantallas:
    - **La v552 se trababa en esa lista vacía** (Angel, 9-dic: «No funciona, se traba»): no la
      conocía y se detenía, después de tocar el 0 y al regresar después de «Cancelar» (con
      «no pertenece», sin borrar al cliente). **Desde la v553** la reconoce (punto 4).
+   - **Con 1 o más planes, en lugar de la lista** (grabación del 4 al 8-dic, app 5090), tras «Consultando información»
+     pueden salir dos avisos:
+     - **«Durante el día se recibieron abonos del cliente. Por tal motivo no se puede ofrecer una alternativa de pago
+       hoy, pero si se pueden seguir recibiendo pagos.»** (6 veces, el 7-dic, con «Planes de pago 2 disponibles»): el
+       mismo `ComponentDialog` que «no pertenece» (`#ivIcn`, `#tvTitle` «Atención», `#tvMsg` con el mensaje,
+       `#btnNegative` «Cancelar» y `#btnPositive` «Reintentar»). Al cerrarlo, «Planes de pago» con la lista vacía (4 de
+       6), «Pago de otra cantidad» o «Pago requerido»; una vez volvió a salir encima de la lista vacía. Con el lector v546 detuvo la revisión
+       más de 3 minutos, hasta que Angel lo cerró.
+     - **«No tienes conexión a internet»** (20 veces, el 4 y el 7-dic): `#tvTitle` con ese título, `#tvMsg` «Puedes
+       ofrecer los planes que se descargaron. Cuando recuperes la señal, el estatus del plan se validará.» y solo
+       «Entendido» (`#btnPositive`). Se quitó sola de 1 a 23 s después, sin que nadie la tocara: abrió la lista que
+       había descargado (12 de 20) o regresó a «Pago de otra cantidad» (7). También salió al regresar de la oferta.
+     - **Desde la v555** la revisión cierra con «Cancelar» cualquier aviso de ese diálogo que no conoce
+       (`RecorridoPax.AVISO`; «Reintentar», nunca) y termina «sin oferta» con lo que dijo la PAX (recién tocado el 0, «sin
+       campaña»); a «No tienes conexión a internet» la espera como a «Consultando información» (`RecorridoPax.SIN_INTERNET`).
+       «El cliente tiene diferentes días de pago en sus pedidos» (Angel, 9-dic) no está en esta grabación: falta ver su
+       forma (si es de ese diálogo, la revisión ya lo cierra; si no, se detiene y dice lo que dijo la PAX).
 4. **«Planes de pago», la lista**:
    - «Es hora de ofrecer planes» (`#tvOfrecerPlanes`);
    - entre comillas, lo que el banco sugiere decir: «“No te preocupes, tengo soluciones para ti. Se

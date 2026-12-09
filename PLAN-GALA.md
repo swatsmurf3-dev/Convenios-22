@@ -3771,6 +3771,35 @@ Bluebird del 8-dic, lector v552, app del banco 5090; `RecorridoPax.RECONOCER_PLA
 - `BUILD_LECTOR` y `RecorridoPax.DESDE_VERSION` pasan a v553: con un Bluebird en la v552, la hoja pide el APK nuevo.
   Solo cambia el Bluebird, pero es el mismo APK en los dos equipos.
 
+**La v555 ya no se detiene en los avisos que no conocía** (Angel, 9-dic: «Hay más pantallas que no detecta y hace que se
+detenga, por ejemplo la que dice el cliente tiene diferentes días de pago en sus pedidos», con la grabación del Bluebird
+del 4 al 8-dic, app del banco 5090; `RecorridoPax.CERRAR_AVISOS` y `ESPERAR_SIN_INTERNET`, `CAMBIOS-v555.md`):
+- **Lo que se buscó.** Las 30 881 pantallas grabadas pasaron por `RecorridoPax.pantalla()` y las revisiones grabadas se
+  repitieron con `decidir()`. En el camino de la revisión (de «Búsqueda de clientes» a la oferta) solo dos pantallas no
+  tenían nombre; las demás que no conoce son del menú principal, de la ruta, de la impresión o de los resultados de
+  visita, por donde la revisión no pasa.
+- **El aviso de los abonos del día.** Al tocar «Planes de pago 2 disponibles», tras «Consultando información»: el mismo
+  diálogo que «no pertenece» (`#tvTitle` «Atención», `#tvMsg`, «Cancelar» y «Reintentar») con «Durante el día se
+  recibieron abonos del cliente. Por tal motivo no se puede ofrecer una alternativa de pago hoy, pero si se pueden seguir
+  recibiendo pagos.». Salió 6 veces el 7-dic y detuvo la revisión más de 3 minutos, hasta que Angel lo cerró. Al cerrarlo
+  casi siempre sale la lista vacía (4 de 6), y una vez volvió a salir encima de ella.
+- **Ahora, un aviso de ese diálogo con cualquier otro mensaje** (`Pantalla.AVISO`), en cualquier paso: «Cancelar» (nunca
+  «Reintentar»), de regreso, y termina `sin_oferta` con lo que dijo la PAX («La PAX no calculó su oferta: dijo «…».»).
+  Cuenta como revisado y la vuelta sigue con el siguiente. Recién tocado «Planes de pago 0 disponibles», es `sin_planes`,
+  como el aviso de que no tiene planes y la lista vacía. Si sale otra vez de regreso, «Cancelar» otra vez. El de los días
+  de pago no está en la grabación (llega al 8-dic): si es de ese diálogo, entra aquí.
+- **«No tienes conexión a internet»** (`#tvTitle`, `#tvMsg` «Puedes ofrecer los planes que se descargaron…» y solo
+  «Entendido»), también al tocar «Planes de pago N disponibles»: 20 veces en la grabación; se quitó sola de 1 a 23 s
+  después, sin que nadie la tocara, y abrió los planes descargados (o regresó a «Pago de otra cantidad»). Se espera como
+  «Consultando información» (`Pantalla.SIN_INTERNET`: no cuenta para los 15 s del paso; a los 45 s se detiene con su
+  nombre). No se toca, ni «Entendido».
+- **Una pantalla que no conoce se nombra con el mensaje que trae** (`mensajeDeAviso`: `#tvMsg` o `#message`): «La PAX
+  quedó en «el aviso «…»» en el paso «…».». Si el de los días de pago es de otra forma, la revisión se sigue deteniendo,
+  pero dice qué dijo la PAX.
+- La lista de lo que se toca sigue cerrada: se suma el «Cancelar» de esos avisos, como el de «no pertenece».
+- `BUILD_LECTOR` y `RecorridoPax.DESDE_VERSION` pasan a v555 (la v554 no cambió el lector): con un Bluebird en la v553 o
+  la v554, la hoja pide el APK nuevo.
+
 **El criterio.** La campaña es **buena** si el «Inicial» de su regularización (lo que paga con ella, Angel 4-dic) queda
 **abajo de su pago requerido**: con menos de lo que pagaría para ponerse al corriente, se pone al corriente.
 - Cuenta el plan «Regularizacion …» («Especial» o «Legendaria») de un solo pago: la primera página de la oferta, con
@@ -3888,7 +3917,8 @@ grabadora; el recorrido los pide también con ella apagada) y, además, por su t
 4. **Pago requerido:** lo lee y toca «Ir a Pago de otra cantidad» (`#tvSiguienteOpcion`).
 5. **Pago de otra cantidad:** lee «Planes de pago · N disponibles». Con 0: `sin_planes` (lo guarda el paso 1). Si no, toca
    ese renglón. v552: con 0 también lo toca (ver «La v552», arriba). v553: si abre la lista vacía, `sin_planes` y de
-   regreso (ver «La v553»).
+   regreso (ver «La v553»). v555: con un aviso de «Cancelar» que no conoce (los abonos del día), «Cancelar» y
+   `sin_oferta` con lo que dijo la PAX; «No tienes conexión a internet» se espera (ver «La v555»).
 6. **Planes de pago, la lista:** toca el plan «Regularizacion …» (`#clOpcionPlan` con su `#tvNombrePlan`); si no hay, el
    primero. Luego «Continuar» (`#btnContinuar`).
 7. **Explica el problema del atraso:** lo lee y toca «Continuar».
@@ -3903,8 +3933,8 @@ grabadora; el recorrido los pide también con ella apagada) y, además, por su t
 **Lo único que toca** (`RecorridoPax.permitido` exige la pantalla, el id y el texto): el resultado con su C.U.,
 `#tvSiguienteOpcion` en Pago sugerido y Pago requerido, «Planes de pago · N disponibles» (v552: también con 0),
 `#clOpcionPlan`, «Continuar» en la lista y en el atraso, «ACEPTAR» del bloqueo y de «No se encontro información»,
-«Cancelar» de «no pertenece» (v552: y del aviso «no tiene planes de pago disponibles»), «Ir a pago sugerido» de «Campaña
-especial» y el «atrás» de Android. **Nunca:** «Cobrar» (`#buttonPagar`, y `#btnContinuar` en «Pago
+«Cancelar» de «no pertenece» (v552: y del aviso «no tiene planes de pago disponibles»; v555: y de cualquier aviso de ese
+diálogo), «Ir a pago sugerido» de «Campaña especial» y el «atrás» de Android. **Nunca:** «Cobrar» (`#buttonPagar`, y `#btnContinuar` en «Pago
 de otra cantidad», que ahí dice «Cobrar»), «Formalizar plan», «Calcular otra oferta», «Siguiente opción», «Conocer el
 descuento», «Reintentar», «Pago para liquidar», el tablero, la misión, el menú, la caja de la contraseña ni ninguna
 cantidad. Un toque que no está en la lista no se hace aunque el código lo pida: se detiene y lo dice.

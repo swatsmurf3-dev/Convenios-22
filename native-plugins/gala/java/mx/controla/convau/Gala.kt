@@ -772,11 +772,12 @@ object Gala {
      * (RecorridoPax.permitido): nunca cobra, formaliza ni escribe cantidades o la contraseña. Lo leído
      * se guarda en el cliente como siempre (GuardarLectura); lo que no cabe, en el celular ese día
      * (GalaEstado), para «No se pudo revisar». Mientras revisa, la ficha no empieza otra lectura.
-     * Necesita el lector v553 en el Bluebird (RecorridoPax.DESDE_VERSION; v544: toca los botones de la
+     * Necesita el lector v555 en el Bluebird (RecorridoPax.DESDE_VERSION; v544: toca los botones de la
      * PAX que Android da «editables» y no busca un número sin guiones; v545: reintenta ahí mismo el aviso
      * «no puedes recibir abonos»; v546: sigue por «Pago Comprometido» y los avisos de cobertura, de rango
      * y de plazos; v552: toca «Planes de pago 0 disponibles» y, con «Atraso $0», no abre los planes; v553:
-     * no se traba en «Planes de pago» con la lista vacía) y
+     * no se traba en «Planes de pago» con la lista vacía; v555: cierra con «Cancelar» los avisos que no
+     * conocía, como el de los abonos del día, y espera «No tienes conexión a internet») y
      * LISTA_CAMPANAS. v545: el siguiente cliente sale en cuanto contesta el anterior
      * (RevisionCampanas.MIN_POR_CLIENTE_MS). v552: con «no pertenece a tu portafolio», el celular lo borra
      * de la cartera (RevisionCampanas.BORRAR_NO_PORTAFOLIO).
