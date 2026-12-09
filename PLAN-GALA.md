@@ -3740,8 +3740,8 @@ siga con el próximo cliente»; `RecorridoPax.TOCAR_CERO_PLANES`, `RecorridoPax.
   guarda). Lo que salga:
   - «no pertenece a tu portafolio» (así salió el 4-dic cuando Angel lo tocó): «Cancelar» y `no_portafolio`;
   - el aviso «no tiene planes de pago disponibles» (el mismo diálogo, con «Cancelar» y «Reintentar»): «Cancelar» y
-    `sin_planes`. Sus ids no están en ninguna grabación: se tomaron los de «no pertenece». Si fueran otros, la revisión
-    se detiene en «una pantalla que no conozco», sin tocar nada;
+    `sin_planes`. Sus ids no estaban en ninguna grabación: se tomaron los de «no pertenece» (v553: la grabación del 8-dic
+    lo confirmó);
   - la lista de planes: sigue como siempre;
   - nada (se toca otra vez a los 6 s y la PAX sigue igual): `sin_planes`, de regreso.
 - **Con «Atraso $0» en Pago sugerido** (`#tvAtraso`, «$0» o «$0.00») no se abren sus planes: se lee Pago sugerido (sus
@@ -3754,6 +3754,22 @@ siga con el próximo cliente»; `RecorridoPax.TOCAR_CERO_PLANES`, `RecorridoPax.
   recuperarlo hay que darlo de alta otra vez.
 - `BUILD_LECTOR` y `RecorridoPax.DESDE_VERSION` pasan a v552: un Bluebird en la v551 no toca los 0 planes y abre los
   planes de los que no deben; la hoja pide el APK nuevo. APK nuevo en los dos equipos.
+
+**La v553 ya no se traba en «Planes de pago» vacía** (Angel, 9-dic: «No funciona, se traba», con la grabación del
+Bluebird del 8-dic, lector v552, app del banco 5090; `RecorridoPax.RECONOCER_PLANES_VACIA`, `CAMBIOS-v553.md`):
+- **Lo que pasó.** Tras tocar «Planes de pago 0 disponibles», la PAX abrió «Planes de pago» con la lista vacía
+  (`#rvOpcionesPlanes` sin ningún `#clOpcionPlan`, «Continuar» apagado), sin ningún aviso. La revisión no conocía esa
+  pantalla y se detuvo («La PAX quedó en «Planes de pago» en el paso «abrir los planes».»). Con «Seguir», el mismo
+  cliente dio «no pertenece»: «Cancelar» y la misma lista vacía, y se detuvo de regreso, sin borrarlo.
+- **En la grabación** se tocó el 0 15 veces (13 a mano, 2 la revisión): en 14 salió uno de los dos avisos y en 1 la
+  lista vacía (se quedó así 20 s). Al cerrar el aviso con «Cancelar», en 6 de las 14 salió la lista vacía. No se va
+  sola: Angel le daba «atrás».
+- **Ahora tiene nombre** (`Pantalla.PLANES_VACIA`). Tras tocar el 0, si se queda `ESTABLE_MS` (la lista o un aviso pueden
+  llegar tarde y mandan ellos), es `sin_planes` y «atrás», sin tocar nada ni leerla (el 0 ya se leyó). De regreso,
+  «atrás» también ahí (`SE_REGRESA`), y «no pertenece» termina `no_portafolio`: el celular lo borra. Con 1 o más planes
+  y la lista vacía (la PAX dijo que tenía) se sigue deteniendo, con su nombre. En ella no se toca nada.
+- `BUILD_LECTOR` y `RecorridoPax.DESDE_VERSION` pasan a v553: con un Bluebird en la v552, la hoja pide el APK nuevo.
+  Solo cambia el Bluebird, pero es el mismo APK en los dos equipos.
 
 **El criterio.** La campaña es **buena** si el «Inicial» de su regularización (lo que paga con ella, Angel 4-dic) queda
 **abajo de su pago requerido**: con menos de lo que pagaría para ponerse al corriente, se pone al corriente.
@@ -3871,7 +3887,8 @@ grabadora; el recorrido los pide también con ella apagada) y, además, por su t
    y regresa sin abrir los planes → `al_corriente`.
 4. **Pago requerido:** lo lee y toca «Ir a Pago de otra cantidad» (`#tvSiguienteOpcion`).
 5. **Pago de otra cantidad:** lee «Planes de pago · N disponibles». Con 0: `sin_planes` (lo guarda el paso 1). Si no, toca
-   ese renglón. v552: con 0 también lo toca (ver «La v552», arriba).
+   ese renglón. v552: con 0 también lo toca (ver «La v552», arriba). v553: si abre la lista vacía, `sin_planes` y de
+   regreso (ver «La v553»).
 6. **Planes de pago, la lista:** toca el plan «Regularizacion …» (`#clOpcionPlan` con su `#tvNombrePlan`); si no hay, el
    primero. Luego «Continuar» (`#btnContinuar`).
 7. **Explica el problema del atraso:** lo lee y toca «Continuar».

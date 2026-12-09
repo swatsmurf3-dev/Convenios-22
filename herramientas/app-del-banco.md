@@ -319,16 +319,32 @@ Al abrir un cliente, en vez del pago sugerido pueden salir otras tres pantallas:
      aún así presione el botón»), después de leer la pantalla. Con «no pertenece a tu portafolio»
      toca «Cancelar» y el celular borra al cliente de la cartera; con «El cliente no tiene planes de
      pago disponibles», «Cancelar» y «sin campaña»; si la PAX no hace nada, «sin campaña».
-     **Por confirmar con una grabación:** los ids del aviso «no tiene planes de pago disponibles».
-     Se tomaron los de «no pertenece» (`#tvMsg`, `#btnNegative` «Cancelar»), porque el lector vio
-     los mismos textos el 13-nov («Atención», el mensaje, «Cancelar» y «Reintentar»). Si son otros,
-     la revisión se detiene en «una pantalla que no conozco» y no toca nada.
+     Los ids del aviso «no tiene planes de pago disponibles» se confirmaron con la grabación del
+     8-dic (app 5090): es el mismo `ComponentDialog` que «no pertenece» (`#ivIcn`, `#tvTitle`
+     «Atención», `#tvMsg` con el mensaje, `#btnNegative` «Cancelar» y `#btnPositive` «Reintentar»).
+   - **Qué sale al tocar el 0** (grabación del 8-dic: 15 veces del 4 al 8-dic, 13 a mano y 2 de la
+     revisión v552): siempre «Consultando información» primero. Luego, como 1.5 s después del
+     toque, uno de los dos avisos (14 veces), o «Planes de pago» con la lista vacía y sin ningún
+     aviso (1 vez, con la revisión; se quedó así 20 s). Con el mismo cliente, a los pocos segundos,
+     salió «no pertenece»: la PAX no siempre contesta lo mismo.
+   - **Al cerrar el aviso con «Cancelar»**, la PAX vuelve a «Pago de otra cantidad», o abre «Planes
+     de pago» con la lista vacía (6 de las 14 veces con aviso). Esa pantalla no se va sola: Angel le
+     daba «atrás».
+   - **La v552 se trababa en esa lista vacía** (Angel, 9-dic: «No funciona, se traba»): no la
+     conocía y se detenía, después de tocar el 0 y al regresar después de «Cancelar» (con
+     «no pertenece», sin borrar al cliente). **Desde la v553** la reconoce (punto 4).
 4. **«Planes de pago», la lista**:
    - «Es hora de ofrecer planes» (`#tvOfrecerPlanes`);
    - entre comillas, lo que el banco sugiere decir: «“No te preocupes, tengo soluciones para ti. Se
      trata de planes de pago para ayudarte con la deuda”»;
    - «Planes para el cliente» y los planes, en `#rvOpcionesPlanes` (`#clOpcionPlan`,
      `#tvNombrePlan`). El primero dice «El mejor plan» (`#tvMejoprPlan`, así escrito).
+   - **La lista vacía** (grabación del 8-dic, app 5090): la misma pantalla, con `#rvOpcionesPlanes`
+     sin ningún `#clOpcionPlan` (mide 0 de alto y Android la da no visible) y «Continuar» apagado.
+     Sale después de tocar «Planes de pago 0 disponibles» (punto 3). **Desde la v553** la revisión
+     la reconoce (`RecorridoPax.PLANES_VACIA`) y no toca nada en ella: si sale tras tocar el 0 y
+     se queda 1.5 s, es «sin campaña» y le da «atrás»; de regreso, «atrás» también ahí. Con 1 o
+     más planes, si la lista viene vacía, se detiene y lo dice.
    - Los nombres van sin acentos. De 18 clientes con lista, 16 tenían «Regularizacion Especial» y
      «Liquidacion Especial»; 1, solo «Liquidacion Especial»; y 1, «Regularizacion Legendaria» y
      «Liquidacion Legendaria». «Leer de la PAX» no depende del nombre del plan.
