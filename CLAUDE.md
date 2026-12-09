@@ -497,6 +497,17 @@ nuevos y su zona: `herramientas/archivos-del-banco.md`.**
   paso 1 (la campaña contra su requerido; sin «mientras siga disponible» ni por qué sale en menos; la pregunta de su
   decisión, sin hora; su forma; el abono lo decide el motor). Con «Incluir cifras» apagado no va ninguna cifra del gestor ni
   del banco; las «Líneas exactas» mandan; el número libre recuerda sus estrategias (`iaVar:dir`).
+  **Sin plantilla (Angel, 9-dic, v555):** «Todos los mensajes son iguales, pedí que no quería una plantilla». El prompt
+  del motor ya no da orden ni emojis fijos: lo que tiene que quedar claro va por caso y sin orden (solo el saludo con tu
+  presentación completa al principio y la cifra arriba), lo visual de sus mensajes son recursos que el modelo escoge,
+  los emojis son de una paleta sin lugar fijo y la ESTRATEGIA planea también la forma. **El modelo no ve lo que escribió
+  a otros clientes** (a la vista eran ejemplos y los copiaba): la memoria `mt` guarda los últimos 8 sin nombre ni cifras,
+  y la revisión (`parecidoMotor`, de forma) pide otra vuelta si repite el 30% o más de uno de los 3 más recientes de su
+  grupo (sin contar los hechos que se repiten por fuerza) y le cita sus renglones. Al modelo no se le nombra la PAX;
+  el día de la puerta y de la campaña lo pone JS; las viñetas se vuelven 🔹 y la cifra de su cuenta escrita como fórmula
+  («$\mathbf{687}$», «${557») queda «$687». De fondo: la ESTRATEGIA colada, la cifra rota, la cifra con «$» que no dio
+  el motor, lo que le dice al código («(Nota: el código…)», «lo escribo de nuevo») y cuántos pagos debe, también en
+  palabras.
   Encendido, esto manda en el cobro al deudor
   sobre las reglas de la v464 a la v483 que siguen; esas valen para el motor de la v509 (las demás
   formas, lo que no aplica y el interruptor apagado).

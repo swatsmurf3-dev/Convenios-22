@@ -1,7 +1,7 @@
 # Plan del motor · el cobro que lee el caso y negocia
 
-> Especificación cerrada. Programados: el paso 0 (v549) y el paso 1 (v554, `CAMBIOS-v554.md`). Los pasos 2 y 3 siguen
-> por hacer (§10).
+> Especificación cerrada. Programados: el paso 0 (v549) y el paso 1 (v554, `CAMBIOS-v554.md`), con su corrección: sin
+> plantilla (v555, `CAMBIOS-v555.md`). Los pasos 2 y 3 siguen por hacer (§10).
 >
 > Angel, 4-dic-2026: «no quiero que se tomen solo de ejemplos, quiero un prompt, un motor, un generador». 5-dic: «Quiero
 > rediseñar todo, quiero que sea inteligente, que detecte cuando puede ser el requerido o un abono, que detecte cuando
@@ -306,9 +306,27 @@ v529, la v530 y la campaña de la v531), y escribe lo que hacen tus mensajes. Ll
    - **Su pago y su pago con puerta:** su requerido y, si viene, su sugerido, solo para decirle que no lo necesita.
    - **Un abono:** su requerido como dato y lo menos que acepta la PAX.
 3. **EL CASO** (nuevo): lo que pide, por qué (la señal de §3) y dónde va la conversación (§3.3).
-4. **PIENSA:** la línea ESTRATEGIA (cliente | objeción | razón | respuesta). El código la quita y la guarda en la
-   memoria para que el siguiente cliente reciba otra.
-5. **CÓMO LO ESCRIBES:** lo que hacen tus mensajes, en este orden.
+4. **PIENSA:** la línea ESTRATEGIA (cliente | objeción | razón | respuesta | forma). El código la quita y guarda en
+   la memoria la razón, no la forma. Desde la v555 también planea la forma: cómo abre, en qué orden van las partes,
+   cómo muestra la cifra, qué va en lista y qué emojis.
+5. **Desde la v555, sin plantilla** (Angel, 9-dic: «Todos los mensajes son iguales, pedí que no quería una plantilla»).
+   El orden de abajo, con el emoji de cada paso, era la v554, y salían iguales. Ahora son dos partes:
+   - **LO QUE TIENE QUE QUEDAR CLARO**, por caso y sin orden. Solo dos cosas tienen lugar: el saludo con tu
+     presentación, al principio, y la cifra, arriba (WhatsApp esconde lo demás tras «Leer más»).
+   - **CÓMO SE VE:** lo visual de tus mensajes como recursos que el modelo escoge para cada cliente, no todos ni
+     siempre los mismos: el renglón que destaca la cifra, los subtítulos en negritas, la comparación en renglones
+     (con campaña), ✅ con MAYÚSCULAS, el renglón que resume o recomienda, y la pregunta en negritas. Los emojis
+     son de una paleta (los de tus mensajes y algunos de su tipo), sin lugar fijo para ninguno.
+
+   Lo que corrigió la ronda real de la v555, para que la libertad no contradiga a la revisión:
+   - la presentación lleva tu nombre y tu puesto completos («gestor de cobranza de Banco Azteca»); solo la oración
+     que los lleva cambia;
+   - el día lo pone JS: de noche, la puerta dice «si mañana no puede» y la campaña va sin «hoy»;
+   - la visita está en la lista solo si va: con la nota que no la quiere, el modelo se lo decía al cliente;
+   - ningún renglón empieza con «Lo que pides» (lo copiaba como rótulo, de tú).
+   - el rol ya no dice «desde tu teléfono» (lo copiaba: «Le escribo desde mi teléfono», en 10 de 160).
+
+   **Lo que fue la v554 (CÓMO LO ESCRIBES), en este orden:**
    1. El saludo que va con la hora (JS se la da), con su nombre y 👋. Luego, quién eres y por qué le escribes, en una
       oración: con campaña, la que encontraste para su cuenta; sin campaña, ayudarle a resolverlo con lo que realmente
       necesita cubrir.
@@ -335,8 +353,13 @@ v529, la v530 y la campaña de la v531), y escribe lo que hacen tus mensajes. Ll
      - Normal, las mismas partes más cortas;
      - Corto, lo que pides, lo que consigue y la pregunta.
 7. **LA FORMA** (§5).
+8. **Lo ya escrito a otros clientes no se le enseña** (v555). La v555 primero se los enseñó enteros, como TUS ÚLTIMOS
+   MENSAJES, y en la ronda real los copió: del cliente 9 en adelante salieron con la misma forma y otras cifras. A la
+   vista eran ejemplos. Tampoco van sus frases (FRASES YA USADAS). Sin verlos, el modelo escribe cada mensaje desde su
+   caso, como tu ChatGPT, que escribía cada uno en un chat nuevo. La memoria `mt` los guarda (§6).
 
-Los datos van en el bloque DATOS, como hoy. La conversación y tu nota van aisladas.
+Los datos van en el bloque DATOS, como hoy. La conversación y tu nota van aisladas. La PAX no se nombra en lo que ve
+el modelo (v555): la copiaba al cliente («autorizada hoy en la PAX»).
 
 ## 5. La forma de WhatsApp (la revisa el código)
 
@@ -346,7 +369,11 @@ Los datos van en el bloque DATOS, como hoy. La conversación y tu nota van aisla
   - WhatsApp esconde tras «Leer más» lo que pasa de unos 768.
   - Por eso lo que pides y su cifra van arriba, como en tus mensajes, y la revisión lo comprueba.
 - **Sí van la lista con ✅, la cifra sola en su línea y las mayúsculas en lo que consigue:** son tu forma. Los emojis son
-  los de tus mensajes, cada uno en su lugar (§4).
+  los de la paleta, sin lugar fijo (v555; la v554 ponía cada uno en su lugar), al principio o al final de su renglón.
+  Las viñetas («-», «•», «*», «1.») se vuelven 🔹 (v555; la v554 las volvía ✅, que es lo que consigue): la revisión
+  general las marca como formato de documento. Los asteriscos sueltos («cubrir * *$557* *.») se quitan.
+- **La cifra va como cifra** (v555): «$\mathbf{687}$», «$_2,662», «$,2662» o «${557» se vuelven «$687» si los dígitos
+  son los de una cifra de su cuenta. Si no («$,367» por «$1,367»), no se adivina: la revisión la marca.
 - **Lo de forma no manda el banco** (v464): se corrige en la segunda vuelta o sale con aviso.
 
 ## 6. La revisión
@@ -378,6 +405,34 @@ Sigue en dos niveles, como la v529:
 **De calidad nuevas:**
 - pregunta a qué hora o qué día;
 - falta lo que consigue (con campaña) o la puerta (con puerta).
+
+**v555:**
+- **De forma: que no repita sus últimos mensajes.** La memoria `mt` guarda los 8 últimos que escribió el motor, de
+  todos los clientes, sin el nombre ni las cifras. La revisión mide qué parte de los grupos de cuatro palabras del
+  nuevo ya salió en uno de los 3 más recientes del mismo grupo (con campaña o sin ella).
+  - No cuenta lo que se repite por fuerza: quién eres, cómo se aplica, lo que consigue, el saludo de la hora y los
+    nombres de las cosas (pago requerido, campaña de regularización).
+  - Desde el 30% pide otra vuelta y le cita sus propios renglones repetidos, sin enseñarle el otro mensaje.
+  - Tus mensajes del 4-dic, medidos igual contra los tres anteriores: mediana 13% y uno de 33 en 30% o más.
+- **De forma: la PAX** nombrada al cliente.
+- **Obligatoria: la ESTRATEGIA que se cuela al mensaje.** El cliente la leería. La limpieza ya la quita aunque traiga
+  algo delante en su renglón.
+- **Falsos positivos que la v555 hacía salir más:**
+  - «el buen paso que lleva» no es la visita;
+  - «¿Qué decisión toma?» y «estas 10 semanas» no son tuteo.
+- **Con la nota que no quiere visitas, la corrección le cita el renglón que la nombra.** Sin la cita lo decía con
+  otras palabras y salía marcado.
+- **Obligatorias: lo que salió limpio y no debía** (la ronda real del 9-dic):
+  - la cifra rota: un «$» sin la cifra pegada («$,367») o algo pegado delante («ó$687»). Salían limpias porque la
+    lista de cifras autorizadas parte la oferta en pedazos («367» de «$1,367») y nada miraba el «$»;
+  - con el motor, cada cifra con «$» es una de las que dio (`cifrasMotor`), completa: «$367» ya no pasa;
+  - lo que le dice al código o la corrección de lo que acaba de escribir («(Nota: el código exige…)», «lo escribo de
+    nuevo», «… no, es *$687*», los nombres de las secciones del prompt);
+  - cuántos pagos debe, en palabras («un atraso de más de un pago», «debe dos pagos»). «Lleva 10 pagos de su
+    crédito» es su avance y pasa.
+- **Calidad, sin ruido:** «dos emojis juntos» solo en el mismo renglón (con la forma del motor salía en 16 a 25 de
+  cada 32: un emoji al final de un renglón y otro al principio del siguiente); «usa el contexto» reconoce su avance y
+  cómo ha pagado como los escribe el motor («sus 10 de 52 pagos», «ha mantenido un buen ritmo»).
 
 ## 7. Lo que manda el teléfono (APK, paso 2)
 
@@ -464,7 +519,7 @@ está.
 - **La visita ofrece acudir a su domicilio a recibirlo, sin preguntar la hora** (v510). La versión anterior de este plan
   preguntaba cuándo y dónde: se retira.
 - **Tu forma:**
-  - 👋 en el saludo (la v522 no quería emojis ahí);
+  - los emojis de tus mensajes, también en el saludo (la v522 no los quería ahí), sin lugar fijo (v555);
   - la cifra sola en su línea, ✅ con lo que consigue, y mayúsculas en él (la v531 no quería listas ni títulos);
   - hasta 1,200 caracteres, con lo que pides arriba.
 - **La liquidación va con la regularización, como segunda opción con el mismo peso**, si ahorra 15% o más.

@@ -708,7 +708,19 @@ function vGestorCopia(texto, g) {
 //   · nunca: los días de atraso ni cuántos pagos, desglose, dónde anda (salvo la
 //     nota), «¿cómo está?», «gestor asignado», ni lo ya dicho a este cliente.
 // Los emojis y el largo, de aviso: no repiten el mensaje.
-const DIAS_ATRASO_MAESTRO_RX = /\bd[ií]as?\s+de\s+atraso\b|\b\d+\s*d[ií]as?\s+(?:atrasad|vencid)|\b\d+\s+(?:pagos?|semanas?|abonos?)\s+(?:atrasad|vencid|pendient|de\s+atraso)/i;
+// v555 · También en palabras: «su crédito presenta un atraso de más de un pago» salió limpio en la ronda real del 9-dic
+// (EL CASO le dice «debe más de un pago» para que razone). «Un pago pendiente» o «lleva 10 pagos de su crédito» (su
+// avance) no cuentan el atraso.
+const DIAS_ATRASO_MAESTRO_RX = /\bd[ií]as?\s+de\s+atraso\b|\b\d+\s*d[ií]as?\s+(?:atrasad|vencid)|\b(?:\d+|m[aá]s\s+de\s+un[oa]?|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|varios|varias)\s+(?:pagos?|semanas?|abonos?|mes(?:es)?)\s+(?:atrasad|vencid|pendient|de\s+atraso|sin\s+(?:pagar|cubrir|abonar))|\batraso\s+de\s+(?:m[aá]s\s+de\s+)?(?:\d+|un[oa]?|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|varios|varias)\s+(?:pagos?|semanas?|abonos?|mes(?:es)?)\b|\bdebe\s+(?:\d+|m[aá]s\s+de\s+un[oa]?|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|varios|varias)\s+(?:pagos?|semanas?|abonos?)\b/i;
+// v555 · Lo que el modelo le dice al código, o la corrección de lo que acaba de escribir, dentro del mensaje: en la ronda
+// real del 9-dic salió limpio «*(Nota: el código exige el formato exacto del monto proporcionado)*» y «Disculpe, lo
+// escribo de nuevo sin marcas: *ó$687* no, es *$687*». El cliente lo leería. De fondo.
+const AL_CODIGO_MAESTRO_RX = /\(\s*nota\b|\bel\s+c[oó]digo\b(?!\s+(?:postal|de\s+(?:barras|referencia|pago|cliente)))|\bla\s+revisi[oó]n\s+(?:exige|pide|requiere|marca|quita)\b|\bsin\s+marcas\b|\bformato\s+exacto\b|\b(?:monto|cifra|dato)s?\s+proporcionad[oa]s?\b|\blo\s+(?:escribo|redacto|reescribo|corrijo)\s+(?:de\s+nuevo|otra\s+vez|bien|correctamente)\b|\b(?:corrijo|correcci[oó]n)\s*:|\bno,\s+(?:es|son|era)\s+\$|\bquise\s+decir\b|\bme\s+equivoqu[eé]\b|\bfe\s+de\s+erratas\b|\bcomo\s+(?:modelo\s+de\s+lenguaje|asistente\s+virtual|inteligencia\s+artificial)\b|\baqu[ií]\s+(?:est[aá]|tiene|va)\s+(?:el|su|tu)\s+mensaje\b/i;
+const SECCION_PROMPT_MAESTRO_RX = /\b(?:LOS\s+(?:HECHOS|DATOS)|EL\s+CASO|LO\s+YA\s+USADO|PIENSA\s+ANTES)\b/;
+// v555 · Una cifra rota: un «$» sin la cifra pegada («*}$,367*» por «*$1,367*») o algo pegado delante («*ó$687*»). Las
+// dos salieron limpias en la ronda real del 9-dic: la lista de cifras autorizadas parte la oferta en pedazos («367») y
+// nada miraba el «$». De fondo.
+const CIFRA_ROTA_MAESTRO_RX = /\$(?!\s?\d)|[\p{L}\p{N}\]})]\$/u;
 const DESGLOSE_MAESTRO_RX = /\b(?:moratorios?|intereses?)\s+(?:de|por)\s+\*?\$|\$\s?[\d,]+\*?\s+(?:son\s+|de\s+|en\s+|corresponden\s+a\s+)?(?:intereses|moratorios?)\b|\bcapital\b/i;
 const DONDE_MAESTRO_RX = /\b(?:sector|recorrido|mi\s+ruta|en\s+mi\s+ruta|ando\s+(?:por|cerca|en\s+su)|estoy\s+cerca|ando\s+trabajando|estar[eé]\s+trabajando|por\s+su\s+zona|en\s+su\s+zona|su\s+colonia)\b/i;
 // (Las formas de COMO_ESTA_V481_SRC en prompt-gestor.mjs; «cómo está la situación» o «su cuenta» sí.)
@@ -810,6 +822,65 @@ const HORA_DIA_MOTOR_RX = /\bqu[eé]\s+(?:hora|d[ií]a|momento)\b|\bhorario\b/i;
 const PUERTA_MOTOR_RX = /\babon\w*|\bpropon\w*|\bpropuesta\b|\bcon\s+cu[aá]nto\b|\bqu[eé]\s+(?:cantidad|parte)\b|\bviable\b|\balternativa\b|\brevis\w*/i;
 export const MOTOR_MAX_CARACTERES = 1200;
 export const MOTOR_VISIBLE = 768;
+// v555 · LO QUE REPITE DE SUS ÚLTIMOS MENSAJES (Angel, 9-dic: «Todos los mensajes son iguales, pedí que no quería una
+// plantilla»). De los grupos de cuatro palabras del mensaje, qué parte ya salió en uno de los últimos que escribió el
+// motor a otros clientes (g.maestro.recientes, la memoria `mt`; el modelo no los ve). Sin cifras, sin el nombre del
+// cliente y sin lo que LOS HECHOS mandan decir (quién eres, cómo se aplica, lo que consigue: FIJAS_MAESTRO_RX), que se
+// repite por fuerza. Es de forma (v464): pide otra vuelta citando sus renglones repetidos y, si no alcanza, sale con
+// aviso. El corte se midió (CAMBIOS-v555.md).
+export const MOTOR_PARECIDO = 0.3;
+// Los nombres de las cosas, que LOS HECHOS y los DATOS dan y cualquier mensaje dice igual: tampoco cuentan.
+// Ni el saludo de la hora (los DATOS lo dan) ni cómo se aplica (LOS HECHOS: «seleccionas la campaña y registras su
+// pago»), que todo mensaje de campaña dice así.
+const TERMINOS_MOTOR_RX = [
+  /\bcampa[ñn]a\s+de\s+regularizaci[oó]n\b/gi, /\b(?:su\s+)?pago\s+(?:requerido|sugerido)\b/gi, /\ben\s+un\s+solo\s+pago\b/gi,
+  /\b(?:buen(?:os)?\s+d[ií]as?|buenas\s+(?:tardes|noches))\b/gi,
+  /\b(?:yo\s+)?(?:selecciono|aplico|activo)\s+(?:la\s+campa[ñn]a|su\s+campa[ñn]a)(?:\s+y\s+registro\s+su\s+(?:pago|abono))?/gi,
+  /\bregistro\s+su\s+(?:pago|abono)\b/gi,
+];
+export function parecidoMotor(texto, otros, gestor = '', nombre = '') {
+  const palabrasNombre = String(nombre || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z]+/).filter(w => w.length >= 3);
+  // Las palabras del texto, ya normalizadas.
+  const palabras = (x, marca) => {
+    // La memoria guarda «NOMBRE», «$monto» y «#» (textoParaMemoriaMotor): el texto nuevo se lleva a lo mismo.
+    let t = sinFijasMaestro(String(x || ''), gestor, marca).replace(/\$monto\b/gi, ' # ');
+    for (const rx of TERMINOS_MOTOR_RX) t = t.replace(rx, ' ' + marca + ' ');
+    t = t.replace(/(?<![\p{L}])([Ss]e[ñn]or(?:a|ita)?|[Dd]on|[Dd]o[ñn]a)[ \t]+\p{Lu}\p{Ll}+(?:[ \t]+\p{Lu}\p{Ll}+)?(?![\p{L}])/gu, '$1 NOMBRE');
+    const w = t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+      .replace(/\$?\d[\d,.]*/g, ' # ').replace(/[^a-z#\s]/g, ' ').split(/\s+/).filter(Boolean)
+      .map(p => (palabrasNombre.includes(p) ? 'nombre' : p))
+      .filter((p, i, a) => !((p === 'nombre' || p === '#') && a[i - 1] === p));
+    return w;
+  };
+  const gruposDe = (w, marca) => {
+    const s = new Set();
+    for (let i = 0; i + 3 < w.length; i++) { const g = w.slice(i, i + 4); if (!g.includes(marca)) s.add(g.join(' ')); }
+    return s;
+  };
+  const A = gruposDe(palabras(texto, 'qqfijaqq'), 'qqfijaqq');
+  let valor = 0, cual = -1, ejemplo = '';
+  const renglones = [];
+  if (!A.size) return { valor, cual, ejemplo, renglones };
+  const otrosB = (Array.isArray(otros) ? otros : []).map(o => gruposDe(palabras(o, 'zzfijazz'), 'zzfijazz'));
+  otrosB.forEach((Bs, i) => {
+    let n = 0, primero = '';
+    for (const g of A) if (Bs.has(g)) { n++; if (!primero) primero = g; }
+    if (n / A.size > valor) { valor = n / A.size; cual = i; ejemplo = primero; }
+  });
+  // Los renglones del mensaje nuevo que repiten: con tres grupos o más (sin los hechos), la mitad o más están en el más
+  // parecido. Son del texto que acaba de escribir el modelo: la corrección se los cita sin enseñarle el otro mensaje
+  // (no es un ejemplo).
+  if (cual >= 0) {
+    for (const r of String(texto || '').split('\n')) {
+      const g = gruposDe(palabras(r, 'qqfijaqq'), 'qqfijaqq');
+      if (g.size < 3) continue;
+      let n = 0;
+      for (const x of g) if (otrosB[cual].has(x)) n++;
+      if (n * 2 >= g.size) renglones.push(r.replace(/[*_]/g, '').replace(/[\p{Extended_Pictographic}\uFE0F]/gu, '').replace(/\s+/g, ' ').trim());
+    }
+  }
+  return { valor, cual, ejemplo, renglones };
+}
 /** Dónde sale por primera vez una cifra en el texto («$1,180», «1180» o «1,180»), o -1. */
 function posicionMonto(t, n) {
   const d = String(Math.round(Number(n) || 0));
@@ -833,6 +904,19 @@ function vGestorMaestro(texto, g) {
   if (pedir > 0 && !digitosDe(plano).includes(String(pedir))) {
     fallos.push(`Falta el monto que pides (*$${pedir.toLocaleString('es-MX')}*): el cliente tiene que saber cuánto es`);
   }
+  const rota = CIFRA_ROTA_MAESTRO_RX.exec(plano);
+  if (rota) {
+    const desde = plano.slice(0, rota.index).search(/\S*$/);
+    const hasta = plano.slice(rota.index + rota[0].length).search(/\s|$/);
+    fallos.push(`Cifra mal escrita («${plano.slice(desde, rota.index + rota[0].length + hasta).slice(0, 40)}»): cada cifra va igual que en los DATOS, con $ y comas, y sin nada pegado delante`);
+  }
+  // v555 · Con el motor, cada cifra con «$» es una de las que le dio (cifrasExtra = cifrasMotor), completa: la revisión
+  // general también acepta los pedazos de la oferta («367» de «$1,367») y un «$367» bien escrito pasaba.
+  if (m.motor && Array.isArray(g.cifrasExtra) && g.cifrasExtra.length) {
+    const suyas = new Set(g.cifrasExtra.map(x => String(x).replace(/\D/g, '')).filter(Boolean));
+    const ajena = (plano.match(/\$\s?\d[\d,]*(?:\.\d{1,2})?/g) || []).find(x => !suyas.has(x.replace(/\.\d{1,2}$/, '').replace(/\D/g, '')));
+    if (ajena) fallos.push(`Esa cifra no es de su cuenta («${ajena.replace(/[,.]$/, '')}»): cada cifra va completa e igual que en los DATOS; no escribas ninguna otra`);
+  }
   const otras = (Array.isArray(m.otras) ? m.otras : []).map(n => Math.round(Number(n) || 0)).filter(n => n > 0 && n !== pedir);
   if (pedir > 0 && otras.length) {
     const otra = segmentos.find(s => s.includes('?') && PETICION_VERBO_MAESTRO_RX.test(s) && otras.some(n => conMonto(s, n)) && !conMonto(s, pedir));
@@ -844,8 +928,18 @@ function vGestorMaestro(texto, g) {
   const abonoAlReves = plano.match(ABONO_AL_REVES_MAESTRO_RX);
   if (abonoAlReves) fallos.push(`Al revés («${abonoAlReves[0]}»): él realiza su pago y tú recibes el abono`);
   // ── Las condiciones del chip y la situación ──────────────────────
-  // (v531 · «en un solo paso» de la campaña no es la visita.)
-  if (!m.visita && /\b(?:paso|pasar|pase|visit\w*|domicilio)\b/i.test(plano.replace(/\b(?:un\s+solo|el\s+mismo|ese\s+mismo|ese|un)\s+paso\b/gi, ' '))) fallos.push('La nota dice que no quiere que pases: sin visita ni domicilio');
+  // (v531 · «en un solo paso» de la campaña no es la visita. v555 · Tampoco «el buen paso que lleva» ni «el siguiente
+  // paso»: el motor lo escribía con el avance de su crédito y la corrección no podía arreglarlo, porque no era la visita.)
+  // v555 · Y la corrección le cita dónde: con «sin visita ni domicilio» a secas, el modelo lo decía con otras palabras
+  // («sin requerir visitas ni presencia en su domicilio») y salía marcado tras las vueltas (2 de 4 en la ronda real).
+  if (!m.visita) {
+    const sinPasoNombre = x => x.replace(/\b(?:un\s+solo|el\s+mismo|ese\s+mismo|ese|un|el|este|buen|primer|siguiente|gran)\s+paso\b/gi, ' ');
+    const VISITA_RX = /\b(?:paso|pasar|pase|visit\w*|domicilio)\b/i;
+    if (VISITA_RX.test(sinPasoNombre(plano))) {
+      const donde = segmentos.find(s => VISITA_RX.test(sinPasoNombre(s)));
+      fallos.push('La nota dice que no quiere que pases: sin visita ni domicilio' + (donde ? `; quita «${donde.slice(0, 90)}»: con esta nota el mensaje no habla de visitas ni de su domicilio, tampoco para decir que no irás` : ''));
+    }
+  }
   if (m.cuandoManana) {
     // (Lo que no puede ser hoy es el pago ni la visita: «le escribo hoy» o «lo busco hoy» está bien.)
     const sinDiaPago = x => x.replace(/\bhoy\s+(?:es|fue)\s+su\s+d[ií]a\s+de\s+pago\b|\bsu\s+d[ií]a\s+de\s+pago\s+(?:es|fue)\s+hoy\b/gi, ' ');
@@ -869,8 +963,19 @@ function vGestorMaestro(texto, g) {
     // ── v554 · El motor: la forma de WhatsApp (de forma: con `relajado`, sale con aviso) ──
     if (!rel && t.length > MOTOR_MAX_CARACTERES) fallos.push(`Mide ${t.length.toLocaleString('es-MX')} caracteres: hasta ${MOTOR_MAX_CARACTERES.toLocaleString('es-MX')} (WhatsApp esconde tras «Leer más» lo que pasa de unos ${MOTOR_VISIBLE})`);
     if (!rel && ETIQUETA_MOTOR_RX.test(t)) fallos.push('Quita las etiquetas (como «<text>»): no van en WhatsApp');
+    // v555 · La PAX es el sistema del gestor; el cliente no la conoce (el modelo la copiaba de los DATOS hasta la v554:
+    // «autorizada hoy en la PAX»). De forma.
+    if (!rel && /\bPAX\b/.test(plano)) fallos.push('La PAX es tu sistema: al cliente no se la nombras');
     const donde = pedir > 0 ? posicionMonto(t, pedir) : -1;
     if (!rel && donde > MOTOR_VISIBLE) fallos.push(`La cifra que pides (*$${pedir.toLocaleString('es-MX')}*) sale después de los primeros ${MOTOR_VISIBLE} caracteres: súbela (WhatsApp esconde lo demás tras «Leer más»)`);
+    // v555 · La ESTRATEGIA (o una de sus partes) que se coló al mensaje: el cliente la leería. De fondo.
+    if (/\bestrategia\s*[*_]*\s*:|\|\s*(?:cliente|objeci[oó]n|raz[oó]n|respuesta|forma)\s*:/i.test(plano)) fallos.push('Se coló la línea ESTRATEGIA (o una de sus partes) en el mensaje: el cliente no la ve; entrega la ESTRATEGIA arriba y el mensaje aparte');
+    // v555 · Que no salga igual que uno de sus últimos mensajes a otros clientes (de forma).
+    const parecido = !rel && Array.isArray(m.recientes) && m.recientes.length ? parecidoMotor(t, m.recientes, m.gestor, g.nombreSaludo) : null;
+    if (parecido && parecido.valor >= MOTOR_PARECIDO) {
+      const citas = (parecido.renglones.length ? parecido.renglones.slice(0, 3).map(r => r.length > 90 ? r.slice(0, 87) + '…' : r) : [parecido.ejemplo]).map(r => '«' + r + '»').join(', ');
+      fallos.push(`Se parece demasiado a un mensaje que ya escribiste a otro cliente (repite el ${Math.round(parecido.valor * 100)}% de sus frases): ${citas}. Escríbelo con otras palabras y ármalo distinto (otra entrada, otro orden, otra forma de mostrar la cifra, otros emojis y otra pregunta), con los mismos hechos`);
+    }
   }
   if (m.conCampana && m.motor) {
     // ── v554 · La campaña del motor ──
@@ -921,7 +1026,10 @@ function vGestorMaestro(texto, g) {
   if (liq) fallos.push(`No es una liquidación («${liq[0]}»): con este pago se pone al corriente`);
   // ── Lo que no se dice ────────────────────────────────────────────
   if (ETIQUETA_PLAN_MAESTRO_RX.test(plano)) fallos.push('Quita las etiquetas del plan (como «C1» o «P4»): no van en el mensaje');
-  if (DIAS_ATRASO_MAESTRO_RX.test(plano)) fallos.push('No digas los días de atraso ni cuántos pagos debe');
+  const atraso = plano.match(DIAS_ATRASO_MAESTRO_RX);
+  if (atraso) fallos.push(`No digas los días de atraso ni cuántos pagos debe («${atraso[0]}»)`);
+  const alCodigo = segmentos.find(s => AL_CODIGO_MAESTRO_RX.test(s) || SECCION_PROMPT_MAESTRO_RX.test(s));
+  if (alCodigo) fallos.push(`Eso no es para el cliente («${alCodigo.slice(0, 90)}»): ni notas sobre el código o el formato, ni correcciones de lo que ya escribiste; entrega solo el mensaje, ya corregido`);
   if (DESGLOSE_MAESTRO_RX.test(plano)) fallos.push('No desgloses la deuda (moratorios, intereses o capital)');
   if (!m.notaDondeAndas && DONDE_MAESTRO_RX.test(plano)) fallos.push('No digas dónde andas (zona, sector, recorrido, ruta o que estás cerca)');
   if (ASIGNADO_MAESTRO_RX.test(plano)) fallos.push('No digas que eres su gestor asignado: eres gestor de cobranza');
@@ -958,10 +1066,12 @@ function vGestorMaestroForma(texto, g) {
       .filter(w => !PALABRAS_VACIAS_MAESTRO.has(w)));
     const delMensaje = llenas(plano);
     const suyas = [...llenas(m.notaTexto), ...llenas(m.dijoCliente)];
+    // v555 · También su avance y cómo ha pagado como los escribe el motor («sus 10 de 52 pagos», «ha mantenido un buen
+    // ritmo»: el CONTEXTO le pide decirlo con sus palabras). La nota salía en 24 de 32 mensajes de la ronda real y 18 sí lo usaban.
     const usa = (dia && new RegExp('\\b' + dia, 'i').test(plano))
       || montos.some(x => digitos.includes(x))
       || suyas.some(w => delMensaje.has(w))
-      || /\b(?:me\s+coment[oó]|me\s+dijo|quedamos|ha\s+pasado|hace\s+(?:tiempo|un\s+tiempo|unas?\s+semanas?)|no\s+hemos\s+(?:hablado|platicado)|retom\w*|su\s+[uú]ltimo\s+abono|ha\s+(?:venido\s+)?pagado|ha\s+(?:venido\s+)?pagando|avance|lleva\s+\w+\s+pagos|le\s+pagan|su\s+d[ií]a\s+de\s+pago)\b/i.test(plano);
+      || /\b(?:me\s+coment[oó]|me\s+dijo|quedamos|ha\s+pasado|hace\s+(?:tiempo|un\s+tiempo|unas?\s+semanas?)|no\s+hemos\s+(?:hablado|platicado)|retom\w*|su\s+[uú]ltimo\s+abono|ha\s+(?:venido\s+)?pagado|ha\s+(?:venido\s+)?pagando|avance|lleva\s+\w+\s+pagos|le\s+pagan|su\s+d[ií]a\s+de\s+pago|\d+\s+de\s+\d+\s+pagos|sus\s+\d+\s+pagos|lleva\s+\d+\s+de\s+\d+|ha\s+(?:venido\s+)?(?:respondiendo|respondido|cumpliendo|cumplido|mantenido)|buen\s+(?:ritmo|comportamiento|historial)|constancia)\b/i.test(plano);
     if (!usa) notas.push('no usa nada del contexto del cliente (lo que dijo, cómo ha pagado, su día de pago o la nota)');
   }
   // El desarrollo de la Extensión (no es contar palabras: si el detallado quedó como un aviso corto, se dice).
@@ -981,7 +1091,9 @@ function vGestorMaestroForma(texto, g) {
     const es = String(m.estrategia);
     if (!/\braz[oó]n\s*:/i.test(es)) notas.push('la ESTRATEGIA no dice la razón que le da para pagar');
     if (!/\bobjeci[oó]n\s*:/i.test(es)) notas.push('la ESTRATEGIA no planeó la objeción probable');
-    if (m.extension === 'detallado' && !m.segundo && !/\bp[aá]rrafos\s*:/i.test(es)) notas.push('la Extensión es Detallado y la ESTRATEGIA no planeó sus párrafos');
+    // v555 · El motor planea la forma del mensaje en lugar de los párrafos.
+    if (m.motor) { if (!/\bforma\s*:/i.test(es)) notas.push('la ESTRATEGIA no planeó la forma del mensaje'); }
+    else if (m.extension === 'detallado' && !m.segundo && !/\bp[aá]rrafos\s*:/i.test(es)) notas.push('la Extensión es Detallado y la ESTRATEGIA no planeó sus párrafos');
   }
   // v554 · Lo del motor: la pregunta pide su decisión, no el momento; con campaña, la diferencia y lo que consigue;
   // con la puerta, la puerta; y las líneas exactas que pidió el gestor.
@@ -1007,7 +1119,9 @@ function vGestorMaestroForma(texto, g) {
   const interna = plano.match(FRASE_INTERNA_MAESTRO_RX);
   if (interna) notas.push(`«${interna[0]}» suena a instrucción interna`);
   if (COMO_ESTA_MAESTRO_RX.test(plano)) notas.push('le pregunta cómo está (Angel no lo quiere: v481)');
-  if (/\p{Extended_Pictographic}️?\s*\p{Extended_Pictographic}/u.test(t)) notas.push('dos emojis juntos');
+  // v555 · En el mismo renglón: el motor cierra un renglón con su emoji (👋, 🤝) y abre el siguiente con otro (✅, 🔹),
+  // y con «\s*» la nota salía en 16 a 25 de cada 32 mensajes de la ronda real (en el mismo renglón, en ninguno).
+  if (/\p{Extended_Pictographic}️?[ \t]*\p{Extended_Pictographic}/u.test(t)) notas.push('dos emojis juntos');
   const sinCifras = (x, marca) => String(x || '').replace(/[#$*]?\d[\d.,\-\s]*/g, ' ' + marca + ' ');
   const copia = Array.isArray(m.anteriores) && m.anteriores.length
     ? frasesCompartidasIA(sinFijasMaestro(sinCifras(t, 'qqcifraqq'), m.gestor, 'qqfijaqq'),
@@ -1098,7 +1212,7 @@ function vGestor(texto, g) {
 // `otros` (sin mayúsculas ni signos), o '' si ninguna (v424). Las que también
 // están en `exentas` no cuentan (v431).
 export function frasesCompartidasIA(texto, otros, n, exentas = []) {
-  const pal = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean);
+  const pal = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean);
   const grupos = lista => { const out = new Set(); for (const o of lista || []) { const p = pal(o); for (let i = 0; i + n <= p.length; i++) out.add(p.slice(i, i + n).join(' ')); } return out; };
   const vistos = grupos(otros), fuera = grupos(exentas);
   const p = pal(texto);
@@ -1308,9 +1422,16 @@ function vTuteo(textoNorm) {
   //
   // Se descartan por CONTEXTO, no borrándolas de la lista: "estás" con
   // acento y "tomas" suelto siguen siendo tuteo.
+  // v555 · Tampoco «¿Qué decisión toma hoy, señor…?» ni «toma usted»: son de usted (la ronda real del 9-dic; el motor
+  // escribe su propia pregunta). Solo si no queda otro «toma» suelto: «toma la decisión» sigue siendo tuteo.
+  const tomaDeUsted = () => !contieneFrase(textoNorm.replace(/decisi[oó]n\s+toma(?![\p{L}\p{N}])/gu, 'decisión ·')
+    .replace(/(^|[^\p{L}\p{N}])toma\s+usted(?![\p{L}\p{N}])/gu, '$1· usted'), 'toma');
+  // v555 · Ni «estas» antes de un número o de un plural en -as/-es («estas 10 semanas», «estas facilidades»: la ronda
+  // real del 9-dic, una vuelta de más cada vez). «Estas mas…» no cuenta como plural.
   const falsoPositivo = h =>
-    (h === 'estas' && /(^|[^\p{L}])estas\s+(alturas|semanas|fechas|situaciones|cantidades|opciones|dos|tres)/u.test(textoNorm)) ||
-    (/^toma/.test(h) && /(le|les|me|nos)\s+toma/u.test(textoNorm));
+    (h === 'estas' && /(^|[^\p{L}])estas\s+(?:alturas|semanas|fechas|situaciones|cantidades|opciones|dos|tres|\d|(?!mas(?![\p{L}]))\p{L}+(?:as|es)(?![\p{L}]))/u.test(textoNorm)) ||
+    (/^toma/.test(h) && /(le|les|me|nos)\s+toma/u.test(textoNorm)) ||
+    (h === 'toma' && tomaDeUsted());
   hits.push(...buscarLista(textoNorm, TUTEO_VERBOS).filter(h => !falsoPositivo(h)));
   return hits.length
     ? res('tuteo', 'critico', false, 'Tuteo detectado: ' + hits.slice(0, 6).join(', '))
@@ -1663,8 +1784,9 @@ function vFormato(cuerpo) {
 
 function vTruncado(cuerpoCrudo) {
   // Mismo motivo: "Ubaldo Reyna" no termina en punto y no es un corte.
-  // v554 · Ni un emoji al final («¿…, señora Marisol? 🤝»): se mira lo que va antes.
-  const t = sinDespedidaDoc(cuerpoCrudo).trim().replace(/[\s\p{Extended_Pictographic}\uFE0F]+$/u, '');
+  // v554 · Ni un emoji al final («¿…, señora Marisol? 🤝»): se mira lo que va antes. v555 · Ni las negritas: la
+  // pregunta en negritas («*¿…, señora Marisol?* 🤝») terminaba en «*» y salía como cortada.
+  const t = sinDespedidaDoc(cuerpoCrudo).trim().replace(/[\s\p{Extended_Pictographic}\uFE0F*_~]+$/u, '');
   if (!t) return res('truncado', 'aviso', true);
   return /[.!?…)"']$/.test(t)
     ? res('truncado', 'aviso', true)

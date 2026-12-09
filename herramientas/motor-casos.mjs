@@ -1,21 +1,29 @@
-// motor-casos.mjs — v554 · El motor del cobro (netlify/lib/motor.mjs; PLAN-MOTOR.md, paso 1).
+// motor-casos.mjs — v554 · El motor del cobro (netlify/lib/motor.mjs; PLAN-MOTOR.md, paso 1). v555 · Sin plantilla.
 //
 // Angel, 9-dic: «debería ser los mensajes como en mis conversaciones que analizaste, bien detallados, explicados las
 // campañas, visuales y debía ser un prompt para diferentes mensajes. Pero solo es una plantilla». El motor: JS lee el
-// caso y decide qué se pide; un prompt sin ejemplos, en el orden y la forma de sus mensajes del 4-dic; la revisión y la
-// limpieza de esa forma. Esto comprueba, sin red:
+// caso y decide qué se pide; un prompt sin ejemplos; la revisión y la limpieza. Y con los mensajes de la v554: «Todos
+// los mensajes son iguales, pedí que no quería una plantilla» (v555): sin orden ni emojis fijos, con lo visual de sus
+// mensajes como recursos, la memoria de los últimos mensajes (que el modelo no ve: a la vista los copiaba) y la revisión
+// de parecido. Esto comprueba, sin red:
 //
 // A · el detector (detectarCaso): cada fila de PLAN-MOTOR §3 y sus bordes (la sexta parte con 16% y 17%, 1.5 veces su
 //     semanal, 7 y 8 días sin su semanal), los chips con campaña, la campaña que no va y la línea gris;
 // B · las señales: las cantidades de un texto, la nota, el chat de 14 días, lo menos que acepta la PAX (el 20% hacia
 //     arriba, nunca menos de $50), los compromisos y los mensajes seguidos sin respuesta;
-// C · el prompt por armar-prompt: los hechos de cada caso y solo los suyos, sin ejemplos ni lo que caza la revisión, las
-//     cifras que se autorizan, «Líneas exactas», «Incluir cifras» apagado, el compromiso y el número libre;
-// D · la limpieza (limpiarMaestro con el motor): su forma de WhatsApp se queda (👋, 🤝, ✅, la cifra sola) y se quita lo
-//     que no va (etiquetas, `**`, viñetas, emojis de en medio y los que sobran);
-// E · la revisión: cada falta del motor sale (negativas) y lo bien hecho pasa;
+// C · el prompt por armar-prompt: los hechos de cada caso y solo los suyos, sin ejemplos ni lo que caza la revisión, sin
+//     orden ni emoji fijo (v555), las cifras que se autorizan, «Líneas exactas», «Incluir cifras» apagado, el
+//     compromiso, el número libre, sin la PAX, y sus últimos mensajes: no van al modelo, van a la revisión (los del
+//     mismo grupo, de la memoria de su pantalla);
+// D · la limpieza (limpiarMaestro con el motor): la forma que escribió el modelo se queda (sus emojis de la paleta al
+//     principio o al final del renglón, sus listas, la cifra sola) y se quita lo que no va (etiquetas, `**`, emojis de
+//     fuera de la paleta, los de en medio y los que sobran, y la ESTRATEGIA aunque traiga algo delante);
+// E · la revisión: cada falta del motor sale (negativas) y lo bien hecho pasa; el que repite demasiado de uno de sus
+//     últimos mensajes pide otra vuelta citándole sus renglones (de forma), y los hechos que se dicen por fuerza no
+//     cuentan; la ESTRATEGIA que se cuela al mensaje es de fondo;
 // F · el recorrido por armar-prompt con el modelo simulado: pasa a la primera, el caso sale en la línea gris, la
-//     estrategia va a la memoria de su pantalla (la ficha y el número libre), la corrección y lo de forma tras las vueltas;
+//     estrategia y el mensaje (sin nombre ni cifras) van a la memoria de su pantalla (la ficha y el número libre), la
+//     corrección (también la del parecido) y lo de forma tras las vueltas;
 // G · el interruptor: con CONVAU_MOTOR=apagado, el prompt de antes (con la historia de git, byte por byte).
 //
 // Uso: node herramientas/motor-casos.mjs [--sin-historia]   (sale con 1 si algo falla)
@@ -115,7 +123,7 @@ function ok(cond, txt, detalle = '') {
 }
 const negativa = (cond, txt, detalle = '') => ok(cond, 'negativa: ' + txt, detalle);
 const linea = (user, etiqueta) => (String(user || '').split('\n').find(l => l.startsWith(etiqueta)) || '');
-const datosDe = user => String(user || '').split('\nFRASES YA USADAS')[0];
+const datosDe = user => String(user || '').split(/\n(?:FRASES YA USADAS|TUS ÚLTIMOS MENSAJES|ESTRATEGIAS QUE YA USASTE|TU MENSAJE ANTERIOR)/)[0];
 
 if (!MO.MOTOR) {
   console.log('MOTOR apagado (CONVAU_MOTOR=apagado): solo G.');
@@ -276,22 +284,30 @@ if (!MO.MOTOR) {
   ok(gm.forma === 'maestro' && gm.angulo === 'motor campana' && mm.motor === true && mm.tipoCaso === 'campana'
      && mm.caso === 'Campaña de $990 (de la caja de la oferta): $190 menos que su requerido · pide $990',
      'la campaña sale con el motor (forma maestro, ángulo «motor campana») y el caso de la línea gris', JSON.stringify({ forma: gm.forma, angulo: gm.angulo, caso: mm.caso }));
-  ok(/^LOS HECHOS/m.test(marisol.systemPrompt) && /^CÓMO LO ESCRIBES/m.test(marisol.systemPrompt) && /💰 o 🔥/.test(marisol.systemPrompt)
-     && /con ✅ al principio de cada renglón/.test(marisol.systemPrompt) && /📌 o 🎯/.test(marisol.systemPrompt) && /🏠/.test(marisol.systemPrompt)
-     && /🤝 al final de la línea/.test(marisol.systemPrompt) && /su nombre y 👋 al final/.test(marisol.systemPrompt) && /^ESTRATEGIA|«ESTRATEGIA:»/m.test(marisol.systemPrompt),
-     'el prompt pide su forma: 👋 en el saludo, la cifra con 💰 o 🔥, lo que consigue con ✅, por qué le conviene con 📌 o 🎯, la visita con 🏠 y la pregunta con 🤝');
+  // v555 · Sin plantilla: lo que tiene que quedar claro, sin orden; lo visual como recursos; la paleta sin lugar fijo; la
+  // forma la planea la ESTRATEGIA; lo ya escrito a otros lo compara el código (el modelo no lo ve).
+  const PLANTILLA_V554 = /^CÓMO LO ESCRIBES|en este orden|Lo que no cambia es el orden|^\d\. |con ✅ al principio de cada renglón|🤝 al final de la línea|su nombre y 👋 al final|en una oración que empiece con|en una línea que empiece con/m;
+  ok(/^LOS HECHOS/m.test(marisol.systemPrompt) && /^LO QUE TIENE QUE QUEDAR CLARO \(no es un orden/m.test(marisol.systemPrompt)
+     && /^CÓMO SE VE/m.test(marisol.systemPrompt) && MO.PALETA_MOTOR.every(e => marisol.systemPrompt.includes(e))
+     && /^- la comparación en renglones cortos/m.test(marisol.systemPrompt) && /No hay un formato fijo/.test(marisol.systemPrompt)
+     && /\| forma: cómo vas a armar este mensaje/.test(marisol.systemPrompt) && /^Cada mensaje se escribe nuevo, para su cliente: el código lo compara/m.test(marisol.systemPrompt)
+     && !/TUS ÚLTIMOS MENSAJES|FRASES YA USADAS/.test(marisol.systemPrompt + marisol.userPrompt) && !/\bPAX\b/.test(marisol.systemPrompt + datosDe(marisol.userPrompt))
+     && !PLANTILLA_V554.test(marisol.systemPrompt) && /^ESTRATEGIA|«ESTRATEGIA:»/m.test(marisol.systemPrompt),
+     'el prompt sin plantilla: lo que tiene que quedar claro (sin orden), lo visual como recursos, la paleta sin lugar fijo y la forma en la ESTRATEGIA (ni pasos numerados ni emoji por paso); sin mensajes anteriores a la vista ni la PAX (el modelo la copiaba al cliente)',
+     (marisol.systemPrompt.match(PLANTILLA_V554) || [''])[0]);
   ok(!PROHIBIDO_SIEMPRE.test(marisol.systemPrompt) && !/sugerido|ahorr/i.test(marisol.systemPrompt),
      'sin ejemplos ni lo que caza la revisión (ni «siga disponible», moratorios, tienda o depósito, «a qué hora»); con campaña, ni el sugerido ni el ahorro',
      (marisol.systemPrompt.match(PROHIBIDO_SIEMPRE) || marisol.systemPrompt.match(/sugerido|ahorr/i) || [''])[0]);
   ok(linea(marisol.userPrompt, 'Lo que paga con la campaña') === 'Lo que paga con la campaña, en un solo pago: $990'
      && linea(marisol.userPrompt, 'Su pago requerido: ') === 'Su pago requerido: $1,180'
      && linea(marisol.userPrompt, 'Diferencia: ') === 'Diferencia: $190 menos que su pago requerido'
-     && linea(marisol.userPrompt, 'Lo que consigue: ') === 'Lo que consigue: su cuenta queda al corriente y su siguiente pago semanal queda cubierto por adelantado'
+     && !linea(marisol.userPrompt, 'Lo que consigue: ') && !linea(marisol.userPrompt, 'Cómo se aplica: ')
+     && linea(marisol.userPrompt, 'Saludo (va con la hora): ') === 'Saludo (va con la hora): Buen día'
      && linea(marisol.userPrompt, 'Monto a pedir: ') === 'Monto a pedir: $990'
      && linea(marisol.userPrompt, 'Qué pides: ') === 'Qué pides: que aproveche la campaña: $990 en un solo pago'
      && linea(marisol.userPrompt, 'Dónde va con él: ') === 'Dónde va con él: primer contacto: no hay chat ni mensajes tuyos guardados'
      && !/^PLAN$/m.test(marisol.userPrompt) && !/sugerido/i.test(datosDe(marisol.userPrompt)),
-     'los DATOS de la campaña: lo que paga, su requerido, la diferencia (calculada por JS), lo que consigue y EL CASO; sin PLAN ni sugerido', datosDe(marisol.userPrompt));
+     'los DATOS de la campaña: lo que paga, su requerido, la diferencia (calculada por JS) y EL CASO; sin PLAN ni sugerido, y sin repetir como oraciones lo que consigue y cómo se aplica (v555: salían copiadas)', datosDe(marisol.userPrompt));
   ok(['990', '1180', '190'].every(x => (gm.cifrasExtra || []).includes(x)) && !(gm.cifrasExtra || []).includes('1690')
      && JSON.stringify(mm.otras) === JSON.stringify([1180, 1690]) && mm.pedir === 990 && mm.diferencia === 190 && mm.signo === 'menos' && mm.negociada === true,
      'las cifras: la campaña, su requerido y la diferencia (el sugerido no); las que no se piden, su requerido y su sugerido', JSON.stringify({ cifras: gm.cifrasExtra, otras: mm.otras }));
@@ -307,10 +323,12 @@ if (!MO.MOTOR) {
   // La ronda con el modelo real (9-dic): las cuatro primeras salían copiadas tal cual en casi todos los mensajes, y el
   // «Lo que pides» del paso de la cifra una vez (de tú, como texto del mensaje).
   const COPIABLES = /ayudarle a resolver su cuenta con lo que realmente necesita cubrir|la pregunta de su decisi[oó]n|lo que t[uú] har[ií]as en su lugar|tomarlo como referencia|^2\. Lo que pides/im;
-  ok(![marisol, ernesto].some(j => COPIABLES.test(j.systemPrompt)) && /cada mensaje la dice distinto/.test(ernesto.systemPrompt),
+  ok(![marisol, ernesto].some(j => COPIABLES.test(j.systemPrompt)) && /De un cliente a otro cambian: cómo abres/.test(ernesto.systemPrompt) && !PLANTILLA_V554.test(ernesto.systemPrompt)
+     && !/^- la comparación en renglones cortos/m.test(ernesto.systemPrompt),
      'ninguna frase para copiar: la razón para escribir (sin campaña), la pregunta del final, la recomendación y lo del sugerido las escribe el modelo',
      ([marisol, ernesto].map(j => (j.systemPrompt.match(COPIABLES) || [''])[0]).join(' ')));
   ok(/no le dices cuántos debe/.test(ernesto.systemPrompt), 'cuántos pagos debe es para su razonamiento: no se le dice al cliente (§11: no se le explica la cuenta)');
+  ok(![marisol, ernesto].some(j => /desde tu tel[eé]fono/.test(j.systemPrompt)), 'sin «desde tu teléfono» (v555: lo copiaba, «Le escribo desde mi teléfono», en 10 de 160)');
   ok(!PROHIBIDO_SIEMPRE.test(ernesto.systemPrompt) && !/campa[ñn]a|descuento|ahorr|activ/i.test(ernesto.systemPrompt) && !/campa[ñn]a/i.test(datosDe(ernesto.userPrompt)),
      'sin campaña, el prompt no nombra campaña, descuento, ahorro ni activar (la lección de la v384)',
      (ernesto.systemPrompt.match(/campa[ñn]a|descuento|ahorr|activ/i) || [''])[0]);
@@ -325,7 +343,7 @@ if (!MO.MOTOR) {
   const chipSg = await soloPrompt(crudoDe({ ...ERNESTO, hoja: { ...ERNESTO.hoja, cifra: 'sugerido' } }));
   ok(chipSg.gestor.maestro.tipoCaso === 'sugerido' && chipSg.gestor.maestro.pedir === 1400
      && linea(chipSg.userPrompt, 'Su pago sugerido (lo escogió el gestor): ') === 'Su pago sugerido (lo escogió el gestor): $1,400'
-     && /su siguiente pago semanal \(\$400\) queda cubierto/.test(chipSg.userPrompt),
+     && linea(chipSg.userPrompt, 'Su siguiente pago semanal (lo deja cubierto): ') === 'Su siguiente pago semanal (lo deja cubierto): $400',
      'el chip del sugerido: pide su sugerido y lo que consigue (su siguiente pago semanal cubierto)', datosDe(chipSg.userPrompt));
   const notaAb = await soloPrompt(crudoDe({ ...MARISOL, hoja: { ...MARISOL.hoja, oferta: '', contexto: 'solo puede dar 150 esta semana' } }));
   const mn = notaAb.gestor.maestro;
@@ -373,8 +391,45 @@ if (!MO.MOTOR) {
      '«Líneas exactas» llega al prompt (hasta la v552 se perdía) y solo cuando se pidió', linea(lin.userPrompt, 'Líneas: '));
   const noche = await soloPrompt(MATRIZ.find(k => k.id === 'no-se-si-pago/detallado/noche').crudo());
   ok(/comprobante/.test(linea(noche.userPrompt, 'Situación: ')) && noche.gestor.maestro.comprobante === true && /^Cuándo: mañana /m.test(noche.userPrompt)
-     && /es mañana: hoy queda dicho/.test(noche.systemPrompt) && /unos 900 caracteres/.test(noche.systemPrompt) && /párrafos:/.test(noche.systemPrompt),
+     && /es mañana: hoy queda dicho/.test(noche.systemPrompt) && /unos 900 caracteres/.test(noche.systemPrompt) && /\| forma: /.test(noche.systemPrompt)
+     && /^- Si ya realizó su pago, que te mande su comprobante\.$/m.test(noche.systemPrompt),
      '«No sé si ya pagó», de noche y Detallado: el comprobante, mañana y el largo de sus mensajes', linea(noche.userPrompt, 'Situación: '));
+  // v555 · Para mañana, ningún «hoy» del pago en el prompt (la ronda real del 9-dic: «Si hoy no le es posible…» y «Monto
+  // a pagar hoy» en 6 de 8 de noche; la revisión lo rechaza): la puerta con el día de JS y la campaña sin «autorizada hoy».
+  ok(/si mañana no puede el completo/.test(noche.systemPrompt) && /si mañana no puede, que te proponga/.test(noche.systemPrompt) && !/si hoy no puede/.test(noche.systemPrompt)
+     && /si hoy no puede el completo/.test(ernesto.systemPrompt) && /si hoy no puede, que te proponga/.test(ernesto.systemPrompt),
+     'la puerta con el día del CUÁNDO: «si mañana no puede» de noche, «si hoy no puede» de día', (noche.systemPrompt.match(/si (?:hoy|mañana) no puede[^.]*/g) || []).join(' / '));
+  {
+    const campNoche = await soloPrompt(crudoDe({ ...MARISOL, hora: 20 }));
+    const todo = campNoche.systemPrompt + '\n' + datosDe(campNoche.userPrompt);
+    ok(campNoche.gestor.maestro.tipoCaso === 'campana' && /^Cuándo: mañana /m.test(campNoche.userPrompt)
+       && !/autorizada hoy|tiene hoy una|hecho de hoy/.test(todo)
+       && /^Campaña: [^\n]*, autorizada para su cuenta$/m.test(campNoche.userPrompt) && /^Por qué: su cuenta tiene una campaña de regularización autorizada$/m.test(campNoche.userPrompt)
+       && /^- La campaña es un hecho: sin condiciones/m.test(campNoche.systemPrompt),
+       'la campaña para mañana: sin «hoy» en sus hechos ni en sus DATOS', (todo.match(/[^\n]*(?:autorizada hoy|tiene hoy una|hecho de hoy)[^\n]*/) || [''])[0]);
+    ok(/^Campaña: [^\n]*, autorizada hoy para su cuenta$/m.test(marisol.userPrompt) && /^Por qué: su cuenta tiene hoy una campaña de regularización autorizada$/m.test(marisol.userPrompt)
+       && /^- La campaña es un hecho de hoy: /m.test(marisol.systemPrompt),
+       'la campaña para hoy, como estaba: «autorizada hoy» y «un hecho de hoy»', linea(marisol.userPrompt, 'Campaña: '));
+  }
+  // v555 · La presentación: el nombre y el puesto completos (con «con qué palabras, cada vez distinto» el modelo quitaba
+  // «de cobranza» en 6 de 48 de la ronda real); la oración que los lleva, distinta.
+  ok(/^- Al principio lo saludas con su nombre \(el SALUDO va con la hora\) y te presentas: Angel Ubaldo, gestor de cobranza de Banco Azteca, con esas palabras\. La oración que las lleva/m.test(marisol.systemPrompt)
+     && /te presentas: Angel Ubaldo, gestor de cobranza de Banco Azteca, con esas palabras/.test(ernesto.systemPrompt),
+     'la presentación con el puesto completo («gestor de cobranza de Banco Azteca»); la oración, distinta', (marisol.systemPrompt.match(/^- Al principio[^\n]*/m) || [''])[0]);
+  // v555 · Ningún renglón empieza con «Lo que pides» (el modelo lo copiaba como rótulo, de tú: «lo que pides es: *$1,483*»).
+  ok(!/^- Lo que pides/m.test(marisol.systemPrompt + '\n' + ernesto.systemPrompt)
+     && /^- En los primeros renglones, la cifra del MONTO A PEDIR en negritas: es lo que le propones\.$/m.test(marisol.systemPrompt),
+     'lo que pide, sin «Lo que pides» como rótulo que copiar', (marisol.systemPrompt.match(/^- (?:Lo que pides|En los primeros)[^\n]*/m) || [''])[0]);
+  {
+    // v555 · Sin visita, LO QUE TIENE QUE QUEDAR CLARO no la nombra (el modelo se lo decía al cliente: «sin necesidad de
+    // visitas a su domicilio»); los DATOS y LOS CHIPS sí lo dicen.
+    const noVis = await soloPrompt(crudoDe({ ...ERNESTO, hoja: { ...ERNESTO.hoja, contexto: 'no quiere que pase a su casa' } }));
+    const claro = (noVis.systemPrompt.split('LO QUE TIENE QUE QUEDAR CLARO')[1] || '').split('\n\n')[0];
+    ok(noVis.gestor.maestro.visita === false && claro && !/visita|domicilio|pases/i.test(claro)
+       && /^Visita: no: la nota dice que no quiere que pases; ni visita ni domicilio$/m.test(noVis.userPrompt) && /«no» = ni visita ni domicilio/.test(noVis.systemPrompt)
+       && /^- Tu visita: le ofreces acudir a su domicilio a recibirlo\.$/m.test(ernesto.systemPrompt),
+       'sin visita: nada de ella en LO QUE TIENE QUE QUEDAR CLARO (lo dicen los DATOS y LOS CHIPS); con visita, se la ofrece', claro);
+  }
   const lib = await soloPrompt(crudoLibre({ memoria: { 'iaVar:dir': JSON.stringify({ es: ['objeción: le pagan el viernes | razón: su avance'] }),
     'iaVar:ficha': JSON.stringify({ es: ['razón: lo de la ficha'] }) } }));
   ok(lib.gestor && lib.gestor.forma === 'maestro' && lib.gestor.maestro.motor === true && lib.gestor.maestro.claveVariedad === 'iaVar:dir'
@@ -384,13 +439,32 @@ if (!MO.MOTOR) {
   const libSin = await soloPrompt(crudoLibre({ hoja: { monto: '' } }));
   ok(libSin.gestor.maestro.caso === 'Su pago, con puerta: 20 días de atraso, sin su semanal · pide su pago (sin cifra)' && libSin.gestor.maestro.pedir === 0,
      'el número libre sin el monto escrito: sin cifra y sin el aviso de «Incluir cifras»', libSin.gestor.maestro.caso);
+  // v555 · Sus últimos mensajes (la memoria `mt`): no van al modelo (a la vista eran ejemplos y los copiaba), van a la
+  // revisión: los del mismo grupo (con campaña o sin ella), de la memoria de su pantalla, hasta 3.
+  {
+    const mt = [{ g: 's', t: 'Mensaje S1: señor NOMBRE, su pago es *$monto*.' }, { g: 'c', t: 'Mensaje C1: 💰 *$monto* en un solo pago.' },
+      { g: 's', t: 'Mensaje S2.' }, { g: 's', t: 'Mensaje S3.' }, { g: 's', t: 'Mensaje S4.' }, { g: 'x', t: 'grupo que no existe' }, 'suelto'];
+    const mem = { 'iaVar:ficha': JSON.stringify({ es: [], mt, a: ['una apertura guardada de antes'] }) };
+    const sinC = await soloPrompt(crudoDe({ ...ERNESTO, memoria: mem }));
+    const conC = await soloPrompt(crudoDe({ ...MARISOL, memoria: mem }));
+    const vacio = await soloPrompt(crudoDe({ ...ERNESTO, memoria: { 'iaVar:ficha': JSON.stringify({ es: [] }) } }));
+    const nada = p => !/Mensaje [SC]\d|TUS ÚLTIMOS MENSAJES|FRASES YA USADAS|una apertura guardada/.test(p.systemPrompt + p.userPrompt);
+    ok(nada(sinC) && nada(conC) && nada(vacio)
+       && JSON.stringify(sinC.gestor.maestro.recientes) === JSON.stringify(['Mensaje S1: señor NOMBRE, su pago es *$monto*.', 'Mensaje S2.', 'Mensaje S3.']),
+       'sus últimos mensajes no van al modelo (ni sus frases): van a la revisión, los 3 más recientes de su grupo (sin campaña)', JSON.stringify(sinC.gestor.maestro.recientes));
+    ok(JSON.stringify(conC.gestor.maestro.recientes) === JSON.stringify(['Mensaje C1: 💰 *$monto* en un solo pago.']) && JSON.stringify(vacio.gestor.maestro.recientes) === '[]',
+       'con campaña, solo los de campaña; sin mensajes guardados, ninguno', JSON.stringify([conC.gestor.maestro.recientes, vacio.gestor.maestro.recientes]));
+    const libM = await soloPrompt(crudoLibre({ memoria: { 'iaVar:dir': JSON.stringify({ mt: [{ g: 's', t: 'Del número libre.' }] }), 'iaVar:ficha': JSON.stringify({ mt: [{ g: 's', t: 'De la ficha.' }] }) } }));
+    ok(JSON.stringify(libM.gestor.maestro.recientes) === JSON.stringify(['Del número libre.']) && nada(libM) && !/De la ficha|Del número libre/.test(libM.userPrompt),
+       'el número libre compara con los suyos (\'iaVar:dir\')', JSON.stringify(libM.gestor.maestro.recientes));
+  }
   ok(readFileSync(join(RAIZ_REPO, 'netlify.toml'), 'utf8').includes('"netlify/lib/motor.mjs"'), 'netlify.toml incluye netlify/lib/motor.mjs (si falta, Netlify cae al respaldo sin avisar)');
   ok(readFileSync(join(RAIZ_REPO, 'herramientas', 'armar-firebase.mjs'), 'utf8').includes("'CONVAU_MOTOR'")
      && readFileSync(join(RAIZ_REPO, '.github', 'workflows', 'deploy-firebase.yml'), 'utf8').includes('CONVAU_MOTOR: ${{ vars.CONVAU_MOTOR }}'),
      'el interruptor llega a Firebase (la variable de GitHub CONVAU_MOTOR)');
 
   // ── D · la limpieza ─────────────────────────────────────────────────
-  console.log('\nD · la limpieza (su forma de WhatsApp se queda)');
+  console.log('\nD · la limpieza (la forma que escribió el modelo se queda)');
   const gL = () => ({ v: 4, forma: 'maestro', maestro: { motor: true, conCampana: true } });
   const limpia = (t, g = gL()) => M.limpiarMaestro(t, g);
   {
@@ -399,20 +473,51 @@ if (!MO.MOTOR) {
       + 'Buen día, señora Marisol 👋\nSoy Angel Ubaldo, gestor de cobranza de Banco Azteca.\n\n💰 Con la campaña paga, en un solo pago: **$990**\n\n'
       + '- Su cuenta queda al corriente\n- Su siguiente pago semanal queda cubierto\n\n¿Le parece bien aprovecharla, señora Marisol? 🤝', g);
     ok(t.startsWith('Buen día, señora Marisol 👋\n') && /^💰 Con la campaña paga, en un solo pago: \*\$990\*$/m.test(t)
-       && /^✅ Su cuenta queda al corriente\n✅ Su siguiente pago semanal queda cubierto$/m.test(t) && t.endsWith('¿Le parece bien aprovecharla, señora Marisol? 🤝')
+       && /^🔹 Su cuenta queda al corriente\n🔹 Su siguiente pago semanal queda cubierto$/m.test(t) && t.endsWith('¿Le parece bien aprovecharla, señora Marisol? 🤝')
        && /^cliente: primer contacto \| objeción: ninguna conocida/.test(g.maestro.estrategia) && /párrafos: 1\) la cifra/.test(g.maestro.estrategia) && !/ESTRATEGIA|párrafos/.test(t),
-       'se quedan 👋 al final del saludo, 🤝 al final de la pregunta, la cifra sola tras «en un solo pago:» y la lista (las viñetas, con ✅); la ESTRATEGIA no llega', t + ' ¦ ' + g.maestro.estrategia);
+       'se quedan 👋 al final del saludo, 🤝 al final de la pregunta y la cifra sola tras «en un solo pago:»; la lista con guiones, con 🔹 (v555: ya no ✅); la ESTRATEGIA no llega', t + ' ¦ ' + g.maestro.estrategia);
+  }
+  {
+    // v555 · La «forma:» (u otra parte) en su propio renglón, debajo de la ESTRATEGIA: tampoco llega al cliente.
+    const g = gL();
+    const t = limpia('ESTRATEGIA: cliente: x | objeción: y | razón: z | respuesta: w\nforma: abro con la cifra como titular y cierro con la pregunta en negritas\n\n'
+      + '💰 *$990 EN UN SOLO PAGO*\nSeñora Marisol, buen día. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca.', g);
+    ok(t.startsWith('💰 *$990 EN UN SOLO PAGO*\n') && !/forma:|ESTRATEGIA/.test(t) && /\| forma: abro con la cifra como titular/.test(g.maestro.estrategia),
+       'la «forma:» en su propio renglón va a la ESTRATEGIA, no al mensaje', t + ' ¦ ' + g.maestro.estrategia);
   }
   ok(limpia('<text>Buen día</text>, señora 👋\n<badge>💰 *$990*</badge>') === 'Buen día, señora 👋\n💰 *$990*.', 'las etiquetas (como «<text>») se quitan', limpia('<text>Buen día</text>, señora 👋\n<badge>💰 *$990*</badge>'));
-  ok(limpia('• Uno de dos\n1. Dos de dos\n* Tres de tres') === '✅ Uno de dos\n✅ Dos de dos\n✅ Tres de tres.', 'las viñetas («•», «1.», «*») a ✅: en WhatsApp no se ven como lista', limpia('• Uno de dos\n1. Dos de dos\n* Tres de tres'));
-  ok(limpia('🌟 Encontré una campaña 😊 para su cuenta 🎉') === 'Encontré una campaña para su cuenta.', 'los emojis que no son del prompt, y los de en medio, fuera', limpia('🌟 Encontré una campaña 😊 para su cuenta 🎉'));
+  ok(limpia('• Uno de dos\n1. Dos de dos\n* Tres de tres') === '🔹 Uno de dos\n🔹 Dos de dos\n🔹 Tres de tres.', 'las viñetas («•», «1.», «*») se vuelven 🔹: la revisión general las marca como formato de documento (v555; en la v554, ✅)', limpia('• Uno de dos\n1. Dos de dos\n* Tres de tres'));
+  {
+    // v555 · Los asteriscos sueltos alrededor de la cifra (la ronda real: «le corresponde cubrir * *$557* *.»): fuera; las
+    // negritas de verdad se quedan.
+    const a = limpia('Para ponernos al corriente hoy, le corresponde cubrir * *$990* *.\n*¿Me confirma si hoy realiza su pago de *$990*?* 🤝');
+    ok(a === 'Para ponernos al corriente hoy, le corresponde cubrir *$990*.\n*¿Me confirma si hoy realiza su pago de *$990*?* 🤝',
+       'los asteriscos sueltos (entre espacios o antes de un signo) se quitan; las negritas se quedan', a);
+  }
+  {
+    // v555 · La viñeta con la cifra en negritas (la ronda real: tras la corrección salió «… es de * *$1,483* en un solo pago»).
+    const v = limpia('Para aprovecharla:\n* *$990* en un solo pago 💰\n- Su pago requerido: $1,180');
+    const f = G.validarSalidaIA(v, { permitirCifras: true });
+    ok(v === 'Para aprovecharla:\n🔹 *$990* en un solo pago 💰\n🔹 Su pago requerido: $1,180.' && !(f.criticos || []).some(x => x.id === 'formato'),
+       'la viñeta con la cifra en negritas se vuelve 🔹 y la revisión general ya no ve formato de documento', v + ' ¦ ' + JSON.stringify((f.criticos || []).map(x => x.detalle)));
+  }
+  ok(limpia('🌟 Encontré una campaña 😊 para su cuenta 🎉') === 'Encontré una campaña para su cuenta.', 'los emojis que no son de la paleta, y los de en medio, fuera', limpia('🌟 Encontré una campaña 😊 para su cuenta 🎉'));
+  {
+    const vis = '🌷 ¡Buenas tardes, señora Marisol!\n\n📊 *Mire la diferencia:*\n🔹 Su pago requerido: $1,180\n🟢 Con la campaña: *$990*\n✨ Paga menos y queda al corriente.\n💡 Mi recomendación: aprovecharla hoy. ☀️';
+    ok(limpia(vis) === vis, 'los emojis de la paleta (🌷 📊 🔹 🟢 ✨ 💡 ☀️) se quedan al principio o al final de su renglón, con su variante', limpia(vis));
+    ok(limpia('*💰 REGULARIZACIÓN ESPECIAL: $990*\n*¿La aprovechamos hoy, señora Marisol? 🤝*') === '💰 *REGULARIZACIÓN ESPECIAL: $990*\n*¿La aprovechamos hoy, señora Marisol?* 🤝',
+       'el emoji dentro de las negritas sale afuera (adentro se borraba como si fuera de en medio)', limpia('*💰 REGULARIZACIÓN ESPECIAL: $990*\n*¿La aprovechamos hoy, señora Marisol? 🤝*'));
+    ok(limpia('Le parece si lo dejamos listo hoy, *¿señora Marisol?*') === 'Le parece si lo dejamos listo hoy, *¿señora Marisol?*'
+       && limpia('*¿Lo dejamos listo hoy, señora Marisol?* 🤝') === '*¿Lo dejamos listo hoy, señora Marisol?* 🤝',
+       'una pregunta en negritas al final no lleva punto de más', JSON.stringify([limpia('*¿Lo dejamos listo hoy, señora Marisol?* 🤝')]));
+  }
   ok(limpia('¿Le parece bien, señora Marisol?\n🤝') === '¿Le parece bien, señora Marisol? 🤝' && limpia('Buen día, señora Marisol\n👋\nSoy Angel.') === 'Buen día, señora Marisol 👋\n\nSoy Angel.',
      'un 🤝 o un 👋 solo en su renglón se pega al de arriba', JSON.stringify([limpia('¿Le parece bien, señora Marisol?\n🤝'), limpia('Buen día, señora Marisol\n👋\nSoy Angel.')]));
   {
-    const muchos = ['💰 a uno', '🔥 b dos', '📌 c tres', '🎯 d cuatro', '🏠 e cinco', '💰 f seis', '🔥 g siete', '📌 h ocho', '🎯 i nueve', '✅ j diez'].join('\n');
+    const muchos = ['💰 a uno', '🔥 b dos', '📌 c tres', '🎯 d cuatro', '🏠 e cinco', '💰 f seis', '🔥 g siete', '📌 h ocho', '🎯 i nueve', '🏠 j diez', '📊 k once', '✅ l doce'].join('\n');
     const t = limpia(muchos);
     const n = [...t.matchAll(/\p{Extended_Pictographic}/gu)].filter(x => x[0] !== '✅').length;
-    ok(n === M.MAX_EMOJIS_MOTOR && /^i nueve$/m.test(t) && /^✅ j diez\.$/m.test(t), `hasta ${M.MAX_EMOJIS_MOTOR} emojis (sin contar ✅): los que sobran se quitan`, t);
+    ok(M.MAX_EMOJIS_MOTOR === 10 && n === M.MAX_EMOJIS_MOTOR && /^🏠 j diez$/m.test(t) && /^k once$/m.test(t) && /^✅ l doce\.$/m.test(t), `hasta ${M.MAX_EMOJIS_MOTOR} emojis (sin contar ✅; los mensajes del 4-dic llevan hasta 9): los que sobran se quitan`, t);
   }
   ok(limpia('Su cuenta queda al corriente con este pago.\nSu cuenta queda al corriente con este pago.\nQuedo a sus órdenes.') === 'Su cuenta queda al corriente con este pago.',
      'los renglones repetidos y «Quedo a sus órdenes» fuera', limpia('Su cuenta queda al corriente con este pago.\nSu cuenta queda al corriente con este pago.\nQuedo a sus órdenes.'));
@@ -424,6 +529,23 @@ if (!MO.MOTOR) {
   ok(limpia('Para dejarlo en orden. 📌 Le conviene hoy. 🏠 Puedo acudir a su domicilio.') === 'Para dejarlo en orden.\n📌 Le conviene hoy.\n🏠 Puedo acudir a su domicilio.'
      && limpia('Con ese pago: ✅ Su cuenta queda al corriente ✅ Su siguiente pago semanal queda cubierto.') === 'Con ese pago:\n✅ Su cuenta queda al corriente\n✅ Su siguiente pago semanal queda cubierto.',
      '📌, 🏠 o ✅ a media línea abren su renglón (tras un punto, dos puntos o antes de una mayúscula)');
+  ok(limpia('Puedo acudir a su domicilio a recibirlo. 🏠\nSeguimos.') === 'Puedo acudir a su domicilio a recibirlo. 🏠\nSeguimos.'
+     && limpia('Buen día, señora Marisol. ☀️ Le escribe Angel.') === 'Buen día, señora Marisol.\n☀️ Le escribe Angel.',
+     'al final de su renglón, el emoji se queda ahí (v555: la paleta va al principio o al final); el que abre, con su variante',
+     JSON.stringify([limpia('Puedo acudir a su domicilio a recibirlo. 🏠\nSeguimos.'), limpia('Buen día, señora Marisol. ☀️ Le escribe Angel.')]));
+  ok(limpia('¿Lo aprovechamos hoy? 🤝 Quedo atento a su respuesta.') === '¿Lo aprovechamos hoy? Quedo atento a su respuesta.',
+     'un 🤝 a media línea ya no parte el renglón (v555): se quita, como cualquier emoji de en medio', limpia('¿Lo aprovechamos hoy? 🤝 Quedo atento a su respuesta.'));
+  {
+    // v555 · La ronda real del 9-dic: el modelo copió el encabezado de los DATOS delante de su ESTRATEGIA y el renglón
+    // entero llegó al mensaje. Lo de delante se quita y la ESTRATEGIA sale como siempre; en medio del mensaje no se toca.
+    const g = gL();
+    const t = limpia('ESTRATEGIAS QUE YA USASTE: (ninguna) | ESTRATEGIA: cliente: primer contacto | objeción: ninguna conocida | razón: paga menos | respuesta: que la aproveche | forma: 2)\n\n'
+      + 'Buen día, señora Marisol 👋\n\nSoy Angel Ubaldo, gestor de cobranza de Banco Azteca.\n\n¿La aprovechamos hoy, señora Marisol? 🤝', g);
+    ok(t.startsWith('Buen día, señora Marisol 👋') && !/ESTRATEGIA|USASTE|objeción/.test(t) && /^cliente: primer contacto \| objeción: ninguna conocida/.test(g.maestro.estrategia),
+       'la ESTRATEGIA con algo delante en su renglón se quita entera (el cliente la habría leído)', JSON.stringify({ t: t.slice(0, 120), es: g.maestro.estrategia }));
+    const enMedio = 'Buen día, señora Marisol 👋\n\nMi estrategia: que quede al corriente hoy.';
+    ok(limpia(enMedio).includes('Mi estrategia: que quede al corriente hoy.'), 'una «estrategia:» en medio del mensaje no se quita (solo el primer renglón)', limpia(enMedio));
+  }
   ok(limpia('¿Me confirma, señor Jaime 🤝') === '¿Me confirma, señor Jaime? 🤝' && limpia('¿Me confirma, señor Jaime. 🤝') === '¿Me confirma, señor Jaime? 🤝'
      && limpia('Le espero, señora 🤝') === 'Le espero, señora. 🤝' && limpia('¡Que tenga buen día! 🤝') === '¡Que tenga buen día! 🤝',
      'la pregunta del final sin su «?» lo lleva antes del 🤝; sin pregunta, el punto', JSON.stringify([limpia('¿Me confirma, señor Jaime 🤝'), limpia('Le espero, señora 🤝')]));
@@ -438,6 +560,23 @@ if (!MO.MOTOR) {
        'la cifra de su cuenta sin $ o con un signo de más, en negritas o en el renglón de 💰: con $ y comas (un teléfono no se toca)',
        JSON.stringify([p('Buen día.\n💰 *1367*\nSigue.'), p('Paga *%$1,367* en un solo pago.'), p('Mi teléfono es 834 160 0611 y son 326 menos.')]));
   }
+  {
+    // v555 · La cifra como fórmula o con marcas pegadas al «$» (las rondas reales del 9-dic: 5 de 160 se entregaron así).
+    const gK = () => ({ v: 4, forma: 'maestro', maestro: { motor: true, conCampana: true, pedir: 1367, requerido: 1693, diferencia: 326 } });
+    const k = t => M.limpiarMaestro(t, gK());
+    const formas = [
+      ['Tiene pendiente *$\\mathbf{1367}$*.', 'Tiene pendiente *$1,367*.'],
+      ['Con la campaña: $_1,367\nSigue.', 'Con la campaña: $1,367\nSigue.'],
+      ['Le corresponde cubrir *$_1,693_* hoy.', 'Le corresponde cubrir *$1,693* hoy.'],
+      ['Un solo pago de *$,1367* hoy.', 'Un solo pago de *$1,367* hoy.'],
+      ['Le corresponde cubrir *${1693* hoy.', 'Le corresponde cubrir *$1,693* hoy.'],
+      ['Son $326 menos que $ 1693.', 'Son $326 menos que $1,693.'],
+    ];
+    const mal = formas.filter(([a, b]) => k(a) !== b);
+    ok(!mal.length, 'la cifra de su cuenta como fórmula o con marcas pegadas al $ («$\\mathbf{…}$», «$_…_», «$,…», «${…», «$ …») queda «$1,367»', JSON.stringify(mal.map(([a]) => k(a))));
+    const rota = k('Aplique un pago único de *}$,367* hoy.');
+    ok(rota === 'Aplique un pago único de *$,367* hoy.', 'la que no es de su cuenta («}$,367» por «$1,367») no se adivina: se queda y la marca la revisión', rota);
+  }
   ok(M.limpiarMaestro('Con la campaña paga, en un solo pago: $990', { v: 4, forma: 'maestro', maestro: { conCampana: true } }).includes('en un solo pago, $990'),
      'fuera del motor, la limpieza del maestro sigue igual («en un solo pago:» → «, »)');
 
@@ -445,7 +584,7 @@ if (!MO.MOTOR) {
   console.log('\nE · la revisión (lo que caza el motor)');
   const gR = (o = {}) => ({ v: 4, forma: 'maestro', fijas: [], cierre: '', cifrasExtra: [], maestro: { gestor: 'Angel Ubaldo', visita: true, pedir: 990,
     otras: [1180, 1690], conCampana: true, ahorro: 0, extension: 'normal', emojis: null, anteriores: [], negociada: true, motor: true, tipoCaso: 'campana',
-    requerido: 1180, sugerido: 1690, diferencia: 190, signo: 'menos', minimo: 0, ofrecio: 0, lineas: 0, estrategia: 'cliente: x | objeción: ninguna conocida | razón: y | respuesta: z', ...o } });
+    requerido: 1180, sugerido: 1690, diferencia: 190, signo: 'menos', minimo: 0, ofrecio: 0, lineas: 0, estrategia: 'cliente: x | objeción: ninguna conocida | razón: y | respuesta: z | forma: w', ...o } });
   const rev = (t, o) => { const r = G.validarSalidaIA(t, { gestor: gR(o), permitirCifras: true }); return (r.criticos || []).filter(x => x.id === 'gestor').map(x => x.detalle).join(' ') || ''; };
   const revRel = (t, o) => { const g = { ...gR(o), relajado: true }; const r = G.validarSalidaIA(t, { gestor: g, permitirCifras: true }); return (r.criticos || []).filter(x => x.id === 'gestor').map(x => x.detalle).join(' ') || ''; };
   const cal = (t, o) => ((G.validarSalidaIA(t, { gestor: gR(o), permitirCifras: true }).avisos) || []).map(x => x.detalle).join(' ');
@@ -494,6 +633,33 @@ if (!MO.MOTOR) {
   ok(!/sugerido no se ofrece|no queda cubierto/.test(rev('Buen día, señor Ernesto 👋\nSoy Angel Ubaldo, gestor de cobranza de Banco Azteca.\n\n💰 Su pago sugerido: *$1,400*\n✅ Con él su siguiente pago semanal queda cubierto.\n\n¿Puede cubrirlo hoy, señor Ernesto? 🤝',
      { ...gSin, tipoCaso: 'sugerido', pedir: 1400, otras: [1000] })), 'con el chip del sugerido, ofrecerlo y que su siguiente pago quede cubierto pasa');
   neg('sin campaña, hablar de campaña', bienSin.replace('Con él su cuenta', 'Con la campaña su cuenta'), gSin, /No hay campaña/);
+  {
+    // v555 · «¿Qué decisión toma hoy, señor…?» es de usted: en la ronda real del 9-dic salía como tuteo (de fondo).
+    const tuteo = t => ((G.validarSalidaIA(t, { gestor: gR(gSin), permitirCifras: true }).criticos) || []).filter(x => x.id === 'tuteo').map(x => x.detalle).join(' ');
+    const decide = bienSin.replace('¿Lo resolvemos hoy, señor Ernesto?', '¿Qué decisión toma hoy, señor Ernesto?');
+    ok(tuteo(decide) === '' && rev(decide, gSin) === '', '«¿Qué decisión toma hoy, señor…?» es de usted: pasa', tuteo(decide) + ' · ' + rev(decide, gSin));
+    const tomaTu = decide.replace('Con él su cuenta queda al corriente.', 'Con él su cuenta queda al corriente; toma en cuenta que es hoy.');
+    negativa(/Tuteo detectado: toma/.test(tuteo(tomaTu)), '«toma en cuenta» (de tú) junto a «¿Qué decisión toma?» sigue siendo tuteo', tuteo(tomaTu) || '(pasó)');
+    const tomas = bienSin.replace('¿Lo resolvemos hoy, señor Ernesto?', '¿Qué decisión tomas hoy, Ernesto?');
+    negativa(/Tuteo detectado: tomas/.test(tuteo(tomas)), '«¿Qué decisión tomas?» sigue siendo tuteo', tuteo(tomas) || '(pasó)');
+    // v555 · «estas» antes de un número o de un plural es demostrativo (la ronda real: «estas 10 semanas», «estas facilidades»).
+    const estas = bienSin.replace('Con él su cuenta queda al corriente.', 'Con él su cuenta queda al corriente, como en estas 10 semanas; le ofrezco estas facilidades.');
+    ok(tuteo(estas) === '', '«estas 10 semanas» y «estas facilidades» son de usted: pasan', tuteo(estas));
+    const estasTu = bienSin.replace('Con él su cuenta queda al corriente.', 'Con él su cuenta queda al corriente, si estas de acuerdo.');
+    negativa(/Tuteo detectado: estas/.test(tuteo(estasTu)), '«si estas de acuerdo» (estás sin acento) sigue siendo tuteo', tuteo(estasTu) || '(pasó)');
+  }
+  {
+    // v555 · La nota dice que no quiere que pases: «el buen paso que lleva» no es la visita (la ronda real del 9-dic: el
+    // mensaje correcto salía marcado de fondo y la corrección no podía arreglarlo).
+    const gNo = { ...gSin, visita: false };
+    const sinVisita = bienSin.replace(' y puedo acudir a su domicilio a recibirlo', '')
+      .replace('Con él su cuenta queda al corriente.', 'Con él su cuenta queda al corriente y sigue con el buen paso que lleva.');
+    ok(rev(sinVisita, gNo) === '', 'sin visita, «el buen paso que lleva» no es la visita: pasa', rev(sinVisita, gNo));
+    neg('sin visita, «paso a recibirlo» sigue siendo la visita', sinVisita.replace('Registro su pago', 'Paso a recibirlo y registro su pago'), gNo, /no quiere que pases/);
+    neg('sin visita, «puedo pasar» sigue siendo la visita', sinVisita.replace('Registro su pago', 'Puedo pasar mañana y registro su pago'), gNo, /no quiere que pases/);
+    neg('sin visita, decirle que no irás también la nombra, y la corrección le cita dónde', sinVisita.replace('Registro su pago', 'Sin requerir visitas a su domicilio, registro su pago'), gNo,
+      /no quiere que pases: sin visita ni domicilio; quita «[^»]*Sin requerir visitas a su domicilio/);
+  }
   calNeg('pregunta la hora (la decisión se pide, el momento se acuerda cuando conteste)', bienCamp.replace('¿Le parece bien aprovecharla, señora Marisol?', '¿A qué hora puedo pasar, señora Marisol?'), {}, /pregunta el momento/);
   calNeg('sin la diferencia con su requerido', bienCamp.replace('Son *$190* menos que su pago requerido de *$1,180*, y con ese pago:', 'Con ese pago:'), {}, /falta la diferencia/);
   calNeg('sin lo que consigue', bienCamp.replace('✅ Su cuenta queda al corriente\n✅ Su siguiente pago semanal queda cubierto por adelantado\n', ''), {}, /falta lo que consigue/);
@@ -507,6 +673,75 @@ if (!MO.MOTOR) {
      && !(G.validarSalidaIA(bienCamp, { gestor: gR(), permitirCifras: true }).avisos || []).some(x => x.id === 'truncado'),
      'un 🤝 al final no es un mensaje cortado');
   ok(G.MOTOR_MAX_CARACTERES === 1200 && G.MOTOR_VISIBLE === 768, 'los topes de WhatsApp en un solo lugar (1,200 y 768)');
+  // v555 · El parecido con sus últimos mensajes: de forma (pide otra vuelta; con la revisión relajada no cuenta). Los
+  // hechos que LOS HECHOS mandan decir (quién eres, cómo se aplica, lo que consigue) y el saludo de la hora no cuentan:
+  // se repiten por fuerza. La corrección cita los renglones del mensaje nuevo que repiten (el modelo no ve el otro).
+  const otraCamp = 'Buenas tardes, señora Marisol 🌷\nLe escribe Angel Ubaldo, gestor de cobranza de Banco Azteca: su cuenta tiene una campaña de regularización autorizada.\n\n'
+    + '🔥 *$990 EN UN SOLO PAGO*\n\n📊 *La diferencia:*\n🔹 Pago requerido: $1,180\n🟢 Con campaña: *$990*, $190 menos\n\n'
+    + 'Con ese pago su cuenta queda al corriente y su siguiente pago semanal queda cubierto por adelantado. Yo selecciono la campaña y registro su pago desde mi dispositivo de cobranza, y puedo acudir a su domicilio a recibirlo.\n\n'
+    + '*Señora Marisol, ¿la dejamos aplicada hoy?* 🤝';
+  {
+    const rec = [M.textoParaMemoriaMotor(bienCamp, 'Marisol')];
+    const pIgual = G.parecidoMotor(bienCamp, rec, 'Angel Ubaldo', 'Marisol'), pOtra = G.parecidoMotor(otraCamp, rec, 'Angel Ubaldo', 'Marisol');
+    ok(pIgual.valor > 0.9 && pIgual.cual === 0 && pOtra.valor < G.MOTOR_PARECIDO && G.MOTOR_PARECIDO === 0.3,
+       'el parecido: el mismo mensaje (sin nombre ni cifras en la memoria) repite casi todo; otro con los mismos hechos, poco', JSON.stringify({ igual: pIgual, otra: pOtra }));
+    neg('el mismo mensaje que uno de sus últimos (la corrección le cita sus renglones repetidos)', bienCamp, { recientes: rec },
+        /Se parece demasiado a un mensaje que ya escribiste a otro cliente \(repite el \d+% de sus frases\): «[^\n]*forma más ligera de dejar su cuenta en orden/);
+    ok(pIgual.renglones.length >= 3 && pIgual.renglones.every(r => !/[\p{Extended_Pictographic}*]/u.test(r)) && pOtra.renglones.length === 0
+       && !pIgual.renglones.some(r => /^Buen d[ií]a, se[ñn]ora Marisol$/i.test(r)),
+       'los renglones que repite, sin emojis ni negritas; el saludo de la hora no cuenta; el distinto no repite ninguno', JSON.stringify({ igual: pIgual.renglones, otra: pOtra.renglones }));
+    ok(rev(otraCamp, { recientes: rec }) === '', 'otra forma con los mismos hechos (quién eres, cómo se aplica, lo que consigue) pasa', rev(otraCamp, { recientes: rec }));
+    ok(!/Se parece/.test(revRel(bienCamp, { recientes: rec })) && rev(bienCamp, { recientes: [] }) === '',
+       'el parecido es de forma: con la revisión relajada no cuenta, y sin mensajes guardados no se mide', revRel(bienCamp, { recientes: rec }));
+  }
+  neg('la ESTRATEGIA que se cuela al mensaje (de fondo: sale aun con la revisión relajada)', bienCamp.replace('En su lugar, yo la aprovecharía.', 'ESTRATEGIA: cliente: x | razón: y'), {}, /Se coló la línea ESTRATEGIA/);
+  ok(/Se coló la línea ESTRATEGIA/.test(revRel(bienCamp.replace('En su lugar, yo la aprovecharía.', 'razón: y | forma: titular'), {})),
+     'una parte suelta de la ESTRATEGIA («| forma: …») también, y con la revisión relajada sigue (es de fondo)', revRel(bienCamp.replace('En su lugar, yo la aprovecharía.', 'razón: y | forma: titular'), {}));
+  neg('la PAX al cliente (es tu sistema: no la conoce)', bienCamp.replace('encontré una campaña de regularización para su cuenta', 'encontré una campaña de regularización autorizada hoy en la PAX'), {}, /La PAX es tu sistema/);
+  calNeg('la ESTRATEGIA no planeó la forma', bienCamp, { estrategia: 'cliente: x | objeción: ninguna conocida | razón: y | respuesta: z' }, /no planeó la forma del mensaje/);
+  {
+    // v555 · «Dos emojis juntos» es en el mismo renglón: el que cierra un renglón y el que abre el siguiente no lo son (con
+    // la forma del motor la nota salía en 16 a 25 de cada 32 mensajes de la ronda real).
+    const entre = bienCamp.replace('y con ese pago:', 'y con ese pago: 📊');
+    ok(!/dos emojis juntos/.test(cal(entre)), 'un emoji al final de un renglón y otro al principio del siguiente no son «dos emojis juntos»', cal(entre));
+    calNeg('dos emojis juntos en el mismo renglón', bienCamp.replace('💰 Con la campaña paga', '💰🔥 Con la campaña paga'), {}, /dos emojis juntos/);
+  }
+  {
+    // v555 · «Usa el contexto» reconoce su avance y cómo ha pagado como los escribe el motor (con sus palabras).
+    const ctx = { contexto: ['Avance de su crédito: lleva 10 de 52 pagos (si lo usas, como avance; nunca cuántos debe)', 'Cómo ha pagado (lo anotó el gestor; dilo con tus palabras, si sirve): ha pagado bien'] };
+    const usaAvance = bienSin.replace('Con él su cuenta queda al corriente.', 'Con él su cuenta queda al corriente y cuida sus 10 de 52 pagos.');
+    const usaRitmo = bienSin.replace('Con él su cuenta queda al corriente.', 'Ha mantenido un buen ritmo y con él su cuenta queda al corriente.');
+    ok(![usaAvance, usaRitmo].some(t => /no usa nada del contexto/.test(cal(t, { ...gSin, ...ctx }))), '«sus 10 de 52 pagos» y «ha mantenido un buen ritmo» usan el contexto',
+       [usaAvance, usaRitmo].map(t => cal(t, { ...gSin, ...ctx })).join(' ¦ '));
+    calNeg('con contexto y sin usar nada de él', bienSin, { ...gSin, ...ctx }, /no usa nada del contexto/);
+  }
+  {
+    // v555 · Lo que salió limpio en la ronda real del 9-dic y no debía: una nota para el código, la corrección de lo que
+    // acababa de escribir, la cifra rota y cuántos pagos debe dicho en palabras. De fondo: siguen con la revisión relajada.
+    const en = por => bienSin.replace('Con él su cuenta queda al corriente.', por);
+    neg('una nota para el código dentro del mensaje', en('Con él su cuenta queda al corriente. *(Nota: el código exige el formato exacto del monto proporcionado)*'), gSin,
+      /Eso no es para el cliente \(«\(Nota: el código exige/);
+    neg('la corrección de lo que acaba de escribir («lo escribo de nuevo»)', en('Disculpe, lo escribo de nuevo sin marcas. Con él su cuenta queda al corriente.'), gSin, /Eso no es para el cliente/);
+    neg('«… no, es *$1,000*»', en('Son *$100* no, es *$1,000*. Con él su cuenta queda al corriente.'), gSin, /Eso no es para el cliente/);
+    neg('un nombre de sección del prompt («LOS HECHOS»)', en('Como dicen LOS HECHOS, con él su cuenta queda al corriente.'), gSin, /Eso no es para el cliente/);
+    neg('una letra pegada a la cifra («ó$1,000»)', bienSin.replace('*$1,000*', '*ó$1,000*'), gSin, /Cifra mal escrita \(«ó\$1,000»\)/);
+    neg('un $ sin la cifra pegada («$,000»)', bienSin.replace('*$1,000*', '*$,000*'), gSin, /Cifra mal escrita \(«\$,000»\)/);
+    neg('cuántos pagos debe, en palabras («un atraso de más de un pago»)', en('Su crédito presenta un atraso de más de un pago. Con él su cuenta queda al corriente.'), gSin,
+      /cuántos pagos debe \(«atraso de más de un pago»\)/);
+    neg('«debe dos pagos»', en('Como debe dos pagos, con él su cuenta queda al corriente.'), gSin, /cuántos pagos debe/);
+    const avance = en('Lleva 10 pagos de su crédito y con él su cuenta queda al corriente; le queda un pago pendiente, en un solo pago.');
+    ok(rev(avance, gSin) === '', '«lleva 10 pagos de su crédito» (su avance), «un pago pendiente» y «en un solo pago» no cuentan el atraso: pasan', rev(avance, gSin));
+    const todo = en('Su crédito presenta un atraso de más de un pago. *(Nota: el código exige el formato)* Con él su cuenta queda al corriente.').replace('*$1,000*', '*ó$1,000*');
+    const r = revRel(todo, gSin);
+    ok(/cuántos pagos debe/.test(r) && /no es para el cliente/.test(r) && /Cifra mal escrita/.test(r), 'las tres son de fondo: con la revisión relajada siguen', r);
+    // Con el motor, la cifra con $ tiene que ser una de las que dio, completa: la revisión general acepta los pedazos de
+    // la oferta («400» de «Total $1,400») y «$400» pasaba.
+    const conCifras = t => { const g = { ...gR(gSin), cifrasExtra: ['1000', '1400', '8345510000'] };
+      return (G.validarSalidaIA(t, { gestor: g, permitirCifras: true, cifrasEsperadas: ['1000', '1', '400', '1400'] }).criticos || []).map(x => x.id + ': ' + x.detalle).join(' '); };
+    ok(conCifras(bienSin) === '', 'con las cifras del motor, las de su cuenta pasan', conCifras(bienSin));
+    const pedazo = conCifras(en('Con él su cuenta queda al corriente; son $400 menos que su pago de siempre.'));
+    negativa(/Esa cifra no es de su cuenta \(«\$400»\)/.test(pedazo) && !/^cifras:/.test(pedazo), 'una cifra con $ que no dio el motor, aunque la revisión general la acepte (un pedazo de «$1,400»)', pedazo || '(pasó)');
+  }
 
   // ── F · el recorrido por armar-prompt ───────────────────────────────
   console.log('\nF · el recorrido por armar-prompt (modelo simulado)');
@@ -533,7 +768,7 @@ if (!MO.MOTOR) {
   const textoM = estrategiaM + bienCamp.replace(/señora Marisol/g, cliM);
   const f1 = await final(crudoDe(MARISOL), [textoM]);
   const fin1 = f1.r.final || {};
-  ok(f1.pedidos.length === 1 && /^CÓMO LO ESCRIBES/m.test(f1.pedidos[0].sys) && /^EL CASO \(lo decidió el código/m.test(f1.pedidos[0].user),
+  ok(f1.pedidos.length === 1 && /^LO QUE TIENE QUE QUEDAR CLARO/m.test(f1.pedidos[0].sys) && /^EL CASO \(lo decidió el código/m.test(f1.pedidos[0].user),
      'al modelo va el prompt del motor (el sistema con el caso; los DATOS y EL CASO en el mensaje)', JSON.stringify(f1.pedidos.map(p => p.sys.slice(0, 100))));
   ok(fin1.revision && fin1.revision.ok && !fin1.seRepitio && !esBanco(f1.r), 'la campaña en su forma: pasa la revisión completa del teléfono a la primera', JSON.stringify(fin1.revision && (fin1.revision.criticos || fin1.revision)));
   ok(fin1.texto && fin1.texto.startsWith('Buen día, ' + cliM + ' 👋\n') && fin1.texto.endsWith('? 🤝') && /^✅ Su cuenta queda al corriente$/m.test(fin1.texto) && !/ESTRATEGIA/.test(fin1.texto),
@@ -548,6 +783,26 @@ if (!MO.MOTOR) {
   const ap1 = (memDe(f1.r, 'iaVar:ficha').a || [])[0] || '';
   ok(ap1 === 'y encontré una campaña de regularización para su cuenta.',
      'la apertura que guarda la memoria es la razón para escribir, sin el saludo ni la presentación (son fijos: con ellos no se veía la razón)', ap1);
+  const mt1 = (memDe(f1.r, 'iaVar:ficha').mt || [])[0] || {};
+  ok(mt1.g === 'c' && /NOMBRE/.test(mt1.t) && /\$monto/.test(mt1.t) && !/Marisol|990|1,180|190/.test(mt1.t) && /^💰 /m.test(mt1.t) && /^✅ /m.test(mt1.t) && /\n\n/.test(mt1.t),
+     'el mensaje entregado va a la memoria (`mt`, con su grupo): sin su nombre ni sus cifras, con sus renglones y sus emojis', JSON.stringify(mt1));
+  {
+    // v555 · Con esa memoria, el mismo mensaje otra vez: la revisión pide otra forma y la segunda, distinta, pasa; si
+    // sigue igual tras las vueltas, sale el de la IA con el aviso (es de forma), no el banco.
+    const memF = { 'iaVar:ficha': JSON.stringify(memDe(f1.r, 'iaVar:ficha')) };
+    const textoOtra = estrategiaM.replace(/\n\n$/, ' | forma: titular con 🔥, comparación en renglones y la pregunta en negritas\n\n') + otraCamp.replace(/señora Marisol/g, cliM).replace(/Señora Marisol/g, cliM.charAt(0).toUpperCase() + cliM.slice(1));
+    const f6 = await final(crudoDe({ ...MARISOL, memoria: memF }), [textoM, textoOtra]);
+    ok(f6.pedidos.length === 2 && !/forma más ligera|aprovechar[ií]a|TUS ÚLTIMOS|FRASES YA USADAS/.test(f6.pedidos[0].user + f6.pedidos[0].sys)
+       && /Se parece demasiado a un mensaje que ya escribiste a otro cliente[^\n]*«[^»]+»/.test(f6.pedidos[1].sys)
+       && f6.r.final && f6.r.final.revision && f6.r.final.revision.ok && f6.r.final.texto && f6.r.final.texto.includes('🔥') && !esBanco(f6.r),
+       'el mismo mensaje otra vez: el modelo no ve el anterior; la revisión pide otra forma citándole sus renglones y la segunda, distinta, pasa', JSON.stringify({ n: f6.pedidos.length, sys: f6.pedidos[1] && f6.pedidos[1].sys.slice(-400), texto: f6.r.final && f6.r.final.texto }));
+    const mt6 = memDe(f6.r, 'iaVar:ficha').mt || [];
+    ok(mt6.length === 2 && /🔥/.test(mt6[0].t) && mt6[1].t === mt1.t, 'la memoria guarda el nuevo al frente (el más reciente primero)', JSON.stringify(mt6.map(x => x.t.slice(0, 40))));
+    const f7 = await final(crudoDe({ ...MARISOL, memoria: memF }), [textoM]);
+    const av7 = ((f7.r.final && f7.r.final.revision && f7.r.final.revision.avisos) || []).find(x => x.id === 'gestor_forma');
+    ok(!esBanco(f7.r) && f7.r.final && f7.r.final.revision && f7.r.final.revision.ok && av7 && /Se parece demasiado/.test(av7.detalle),
+       'si sigue igual tras las vueltas, sale el de la IA con el aviso (de forma: la v464), no el banco', JSON.stringify({ banco: esBanco(f7.r), aviso: av7 && av7.detalle }));
+  }
   const textoL = 'ESTRATEGIA: cliente: número libre, primer contacto | objeción: que hoy no tenga completo | razón: queda al corriente | respuesta: que lo resuelva hoy\n\n'
     + bienSin.replace(/señor Ernesto/g, 'señor Rogelio').replace(/\$1,000/g, '$600');
   const f2 = await final(crudoLibre(), [textoL]);
