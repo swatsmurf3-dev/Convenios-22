@@ -384,6 +384,62 @@ class CampanasZonaTest {
     }
 
     /**
+     * v552 · Angel (9-dic): con «Atraso $0» el Bluebird no abre sus planes (va a «Sin campaña» con su línea y cuenta como
+     * revisado), y el que la PAX dice que no pertenece a tu portafolio se borra de la cartera: mientras la hoja siga
+     * abierta, en «No se pudo revisar» con lo que pasó y sin abrir ficha.
+     */
+    @Test fun alCorrienteYBorrados() {
+        fun c(id: String, nombre: String) =
+            ClientesGala.Cli(id, nombre, "#01-01-08624-00" + id.padStart(5, '0'), "8341234567", "centro", "Centro", "vencido")
+        val clientes = listOf(c("1", "ANA LOPEZ"), c("2", "BERTA RUIZ"), c("3", "CARLOS DIAZ"), c("4", "DORA GIL"), c("5", "ELSA MORA"))
+        fun r(clave: String, m: String, esp: Boolean = false) = RevisionCampanas.Resultado(clave, esp, m, 1L)
+        val ac = RecorridoPax.Fin.AL_CORRIENTE
+        val resultados = mapOf(
+            "1" to r(ac.clave, RecorridoPax.textoFin(ac, false)),
+            "2" to r(ac.clave, RecorridoPax.textoFin(ac, true), esp = true),
+            // Se borró: ya no está en la cartera (sin crudo), pero la hoja abierta lo trae.
+            "3" to r(RevisionCampanas.BORRADO, RevisionCampanas.LO_BORRE),
+            "4" to r(RecorridoPax.Fin.NO_PORTAFOLIO.clave, RevisionCampanas.noLoBorre("sin sesión nativa")),
+            // Tenía «Atraso $0», pero lo leído a mano después (su campaña de hoy) manda.
+            "5" to r(ac.clave, RecorridoPax.textoFin(ac, false)),
+        )
+        val crudos = mapOf("5" to crudo(planes = listOf(plan(regEsp, 850L))))
+        val h = CampanasZona.hoja("centro", "Centro", clientes, { crudos[it] }, ahora, utc, resultados, conRevision = true)
+        fun fila(id: String) = h.secciones.flatMap { it.filas }.first { it.clienteId == id }
+        // Al corriente: «Sin campaña», su línea, sin monto, revisado y abre su ficha.
+        assertEquals(CampanasZona.Grupo.SIN, fila("1").grupo)
+        assertEquals("Su atraso está en $0: no abrí sus planes", fila("1").detalle)
+        assertEquals(CampanasZona.TEXTO_AL_CORRIENTE, fila("1").detalle)
+        assertNull(fila("1").monto)
+        assertTrue(fila("1").revisado && fila("1").tocable)
+        assertEquals("ANA LOPEZ. Su atraso está en $0: no abrí sus planes.", fila("1").leer)
+        // Con «Campaña especial»: su línea lo dice; TalkBack, las dos cosas.
+        assertEquals(CampanasZona.Grupo.SIN, fila("2").grupo)
+        assertEquals(CampanasZona.TEXTO_ESP, fila("2").detalle)
+        assertEquals("BERTA RUIZ. Su atraso está en $0: no abrí sus planes. " + CampanasZona.TEXTO_ESP + ".", fila("2").leer)
+        // Borrado: «No se pudo revisar» con lo que pasó, revisado y sin abrir ficha.
+        assertEquals(CampanasZona.Grupo.NO_SE_PUDO, fila("3").grupo)
+        assertEquals("La PAX dice que no pertenece a tu portafolio: lo borré de tu cartera", fila("3").detalle)
+        assertTrue(fila("3").revisado)
+        assertFalse(fila("3").tocable)
+        // No se pudo borrar: dice por qué y su renglón sigue abriendo la ficha.
+        assertEquals("La PAX dice que no pertenece a tu portafolio. No lo pude borrar de tu cartera: sin sesión nativa", fila("4").detalle)
+        assertTrue(fila("4").revisado && fila("4").tocable)
+        // Lo leído hoy en el cliente manda.
+        assertEquals(CampanasZona.Grupo.ABAJO, fila("5").grupo)
+        assertEquals("57 % abajo de su sugerido", fila("5").detalle)
+        // Todos revisados: nadie entra a la vuelta.
+        assertEquals("5 de 5 revisados hoy · 1 abajo de su requerido", h.resumen)
+        assertTrue(h.porRevisar.isEmpty())
+        assertNull(h.ayuda)
+        assertEquals(listOf(CampanasZona.Grupo.ABAJO, CampanasZona.Grupo.SIN, CampanasZona.Grupo.NO_SE_PUDO), h.secciones.map { it.grupo })
+        for (s in h.secciones) for (f in s.filas) if (f.clienteId != "3") assertTrue(f.clienteId, f.tocable)
+        // Sin la revisión del día, todos abren su ficha.
+        val sin = CampanasZona.hoja("centro", "Centro", clientes, { crudos[it] }, ahora, utc)
+        assertTrue(sin.secciones.flatMap { it.filas }.all { it.tocable })
+    }
+
+    /**
      * v547 · La hoja de todos los clientes (CampanasZona.TODOS): los que deben de todas las zonas, una vez cada uno,
      * con el mismo criterio; la vuelta, vencidos primero y de la A a la Z sin importar la zona, y lo que la PAX no
      * dejaba abrir al final. Lo que contestó el Bluebird es por cliente: vale igual que en la hoja de su zona.
@@ -456,7 +512,7 @@ class CampanasZonaTest {
             CampanasZona.TEXTO_ARRIBA, CampanasZona.TEXTO_SIN_REQUERIDO, CampanasZona.TEXTO_SOLO_LIQUIDACION, CampanasZona.TEXTO_EN_SEMANAS,
             CampanasZona.TEXTO_SIN_REGULARIZACION, CampanasZona.AYUDA, CampanasZona.VACIO, CampanasZona.TEXTO_ESP,
             CampanasZona.TITULO_TODOS, CampanasZona.BOTON_LEER_TODOS, CampanasZona.VACIO_TODOS, CampanasZona.ABAJO_DEL_SUGERIDO,
-            CampanasZona.EN_LISTA, CampanasZona.ABAJO_CORTO) +
+            CampanasZona.EN_LISTA, CampanasZona.ABAJO_CORTO, CampanasZona.TEXTO_AL_CORRIENTE) +
             CampanasZona.Grupo.values().map { it.rotulo }) {
             assertTrue(t.isNotBlank())
         }

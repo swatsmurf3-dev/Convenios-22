@@ -18,7 +18,8 @@ import org.junit.Test
  * las cifras son inventados. v544: con la clase de cada vista, y los botones de la PAX «editables»
  * como los da Android (grabación del 4-dic con el lector v543). v546: «Pago Comprometido», la oferta
  * vacía y los avisos de cobertura, de rango y de plazos (grabación del 4-dic con el lector v545, app del
- * banco 5090).
+ * banco 5090). v552: «Planes de pago 0 disponibles» también se toca, el aviso de que no tiene planes y el
+ * atraso en $0 (Angel, 9-dic).
  */
 class RecorridoPaxTest {
 
@@ -82,6 +83,11 @@ class RecorridoPaxTest {
         .n(2, "tvMsg", "Lo sentimos! El cliente no pertenece a tu portafolio.").n(2, "clBotones")
         .boton(3, "btnNegative", "Cancelar").boton(3, "btnPositive", "Reintentar").vs
 
+    /** v552 · El aviso de que no tiene planes: los textos que vio el lector el 13-nov, en el diálogo de «no pertenece». */
+    private fun sinPlanesAviso() = Arbol().n(0, "content").n(1, "", tocable = true).n(2, "ivIcn").n(2, "tvTitle", "Atención")
+        .n(2, "tvMsg", "Lo sentimos! El cliente no tiene planes de pago disponibles").n(2, "clBotones")
+        .boton(3, "btnNegative", "Cancelar").boton(3, "btnPositive", "Reintentar").vs
+
     private fun calculando() = Arbol().n(0, "content").n(1, "", tocable = true).n(2, "tvTitle", "Calculando la oferta")
         .n(2, "tvMsg", "Espera un momento.").vs
 
@@ -89,12 +95,17 @@ class RecorridoPaxTest {
         .n(4, "appbarMain").n(5, "tbMain").n(6, "ivAtras", tocable = true).n(6, "tvMainTitle", titulo)
         .n(3, "fcHostContainer").n(4, "flContainer")
 
-    private fun sugerido() = cabecera("Pago sugerido").n(5, "", tocable = true).n(6, "includeSugerido", tocable = true)
-        .n(7, "llHeader").n(7, "tvTitle", "Pago sugerido").n(7, "tvMontoPago", "$1,000").n(7, "tvAtrasoTitle", "Atraso")
-        .n(7, "tvMoratoriosTitle", "Moratorios").n(7, "tvAtraso", "$900").n(7, "tvMoratorios", "$23")
-        .boton(7, "buttonPagar", "Cobrar")
-        .n(6, "tvSiguienteOpcion", "Pago requerido\nCobra $971", tocable = true)
-        .n(6, "tvFinalizarCredito", "Pago para liquidar $12,345", tocable = true).vs
+    /** v552 · `atraso`: lo que dice #tvAtraso (null = sin esa vista). */
+    private fun sugerido(atraso: String? = "$900"): List<Vista> {
+        val a = cabecera("Pago sugerido").n(5, "", tocable = true).n(6, "includeSugerido", tocable = true)
+            .n(7, "llHeader").n(7, "tvTitle", "Pago sugerido").n(7, "tvMontoPago", "$1,000").n(7, "tvAtrasoTitle", "Atraso")
+            .n(7, "tvMoratoriosTitle", "Moratorios")
+        if (atraso != null) a.n(7, "tvAtraso", atraso)
+        return a.n(7, "tvMoratorios", "$23")
+            .boton(7, "buttonPagar", "Cobrar")
+            .n(6, "tvSiguienteOpcion", "Pago requerido\nCobra $971", tocable = true)
+            .n(6, "tvFinalizarCredito", "Pago para liquidar $12,345", tocable = true).vs
+    }
 
     private fun requerido(titulo: String = "Pago requerido", tvTitle: String = "Pago requerido") = cabecera(titulo)
         .n(5, "includePagoRequerido", tocable = true).n(6, "llHeader").n(6, "tvTitle", tvTitle).n(6, "tvMontoPago", "$971")
@@ -212,6 +223,10 @@ class RecorridoPaxTest {
         assertEquals(Pantalla.NO_ENCONTRADO, RecorridoPax.pantalla(noSeEncontro()))
         assertEquals(Pantalla.CU_INVALIDO, RecorridoPax.pantalla(aviso("Debes capturar un CU válido (Ej. 01-01-01234-1234).")))
         assertEquals(Pantalla.NO_PORTAFOLIO, RecorridoPax.pantalla(noPortafolio()))
+        // v552 · El aviso de que no tiene planes (el mismo diálogo); sin su «Cancelar», no es ese.
+        assertEquals(Pantalla.SIN_PLANES_AVISO, RecorridoPax.pantalla(sinPlanesAviso()))
+        assertEquals("el aviso «no tiene planes de pago disponibles»", RecorridoPax.nombre(sinPlanesAviso()))
+        assertEquals(Pantalla.OTRA, RecorridoPax.pantalla(sinPlanesAviso().filter { it.id != "btnNegative" }))
         assertEquals(Pantalla.CALCULANDO, RecorridoPax.pantalla(calculando()))
         assertEquals(Pantalla.SUGERIDO, RecorridoPax.pantalla(sugerido()))
         assertEquals(Pantalla.REQUERIDO, RecorridoPax.pantalla(requerido()))
@@ -286,7 +301,15 @@ class RecorridoPaxTest {
         assertFalse("Cobrar en Pago requerido", p(requerido(), "buttonPagar", null))
         assertFalse("con plan no se toca nada", p(conPlan(), "tvSiguienteOpcion", null))
         assertTrue(p(otraCantidad(2), "tvSiguienteOpcion", null))
-        assertFalse("con 0 planes no se toca (ahí salió «no pertenece»)", p(otraCantidad(0), "tvSiguienteOpcion", null))
+        // v552 · Con 0 planes también se toca (Angel, 9-dic); sin poder leer cuántos, nunca.
+        assertTrue(RecorridoPax.TOCAR_CERO_PLANES)
+        assertTrue("con 0 planes también se toca", p(otraCantidad(0), "tvSiguienteOpcion", null))
+        val sinCuantos = otraCantidad(2).map { if (it.id == "tvSiguienteOpcion") it.copy(texto = "Planes de pago") else it }
+        assertFalse("sin saber cuántos planes", p(sinCuantos, "tvSiguienteOpcion", null))
+        // v552 · El aviso de que no tiene planes: solo su «Cancelar»; «Reintentar», nunca.
+        val sp = sinPlanesAviso()
+        assertEquals(listOf(i(sp, "btnNegative")), sp.indices.filter { RecorridoPax.permitido(sp, it, digitos) })
+        assertFalse("Reintentar", p(sp, "btnPositive", null))
         assertFalse("btnContinuar dice Cobrar en Pago de otra cantidad", p(otraCantidad(2), "btnContinuar", null))
         assertFalse("ninguna cantidad", p(otraCantidad(2), "etMontoAbono", null))
         val pl = planes("Liquidacion Especial", "Regularizacion Especial")
@@ -461,20 +484,160 @@ class RecorridoPaxTest {
         assertTrue(a.m.isNotBlank())
     }
 
-    @Test fun conCeroPlanesEsSinCampana() {
+    /** v552 · Abre al cliente hasta tocar «Planes de pago 0 disponibles» (leyéndola antes): queda esperando lo que salga. */
+    private fun alTocarCero(): Estado {
         var e = alAbrir()
         var a: Accion
-        hasta(e, sugerido()).let { e = it.first }
-        hasta(e, requerido()).let { e = it.first }
+        e = hasta(e, sugerido()).first
+        e = hasta(e, requerido()).first
         hasta(e, otraCantidad(0)).let { e = it.first; a = it.second }
-        assertEquals(Hacer.ATRAS, a.hacer)
-        assertTrue("se lee: es «sin campaña»", a.leer)
+        tocar(a, otraCantidad(0), "tvSiguienteOpcion", leer = true)
+        assertTrue(e.ceroPlanes)
+        assertEquals(RecorridoPax.Paso.PLANES, e.paso)
+        return e
+    }
+
+    /**
+     * v552 · Angel (9-dic): «si dice 0 campañas necesito que aún así presione el botón». Con «Planes de pago 0
+     * disponibles» se lee la pantalla (con 0 ya es «sin campaña») y se toca el renglón. Lo que salga: «no pertenece a tu
+     * portafolio» (como el 4-dic: «Cancelar»; el celular lo borra), el aviso de que no tiene planes («Cancelar» y sin
+     * campaña), la lista de planes (sigue como siempre) o nada (otra vez a los REINTENTO_MS y, si sigue igual, sin campaña).
+     */
+    @Test fun conCeroPlanesSeTocaDeTodosModos() {
+        val lista = busqueda(listOf(suCU to "CLIENTE UNO"), digitos)
+        var e: Estado
+        var a: Accion
+
+        // «no pertenece a tu portafolio» después de «Consultando información» (el 4-dic): «Cancelar», nunca «Reintentar».
+        e = alTocarCero()
+        hasta(e, consultando(), max = 10).let { e = it.first; assertEquals(Hacer.ESPERAR, it.second.hacer) }
+        hasta(e, noPortafolio()).let { e = it.first; a = it.second }
+        tocar(a, noPortafolio(), "btnNegative")
+        assertEquals(Fin.NO_PORTAFOLIO, e.fin)
+        // Al cerrarlo vuelve a «Pago de otra cantidad», todavía con 0: de regreso, sin tocarla otra vez.
+        for (vs in listOf(otraCantidad(0), requerido(), sugerido())) {
+            hasta(e, vs).let { e = it.first; a = it.second }
+            assertEquals(Hacer.ATRAS, a.hacer)
+        }
+        hasta(e, lista).let { a = it.second }
+        assertEquals(Hacer.TERMINAR, a.hacer)
+        assertEquals(Fin.NO_PORTAFOLIO, a.fin)
+        assertEquals(RecorridoPax.textoFin(Fin.NO_PORTAFOLIO, false), a.m)
+
+        // El aviso de que no tiene planes: se lee, «Cancelar» y sin campaña.
+        e = alTocarCero()
+        hasta(e, consultando(), max = 10).let { e = it.first }
+        hasta(e, sinPlanesAviso()).let { e = it.first; a = it.second }
+        tocar(a, sinPlanesAviso(), "btnNegative", leer = true)
         assertEquals(Fin.SIN_PLANES, e.fin)
-        hasta(e, sugerido()).let { e = it.first; a = it.second }
-        assertEquals(Hacer.ATRAS, a.hacer)
-        hasta(e, busqueda(listOf(suCU to "CLIENTE UNO"), digitos)).let { a = it.second }
+        for (vs in listOf(otraCantidad(0), requerido(), sugerido())) {
+            hasta(e, vs).let { e = it.first; a = it.second }
+            assertEquals(Hacer.ATRAS, a.hacer)
+            assertFalse(a.leer)
+        }
+        hasta(e, lista).let { a = it.second }
         assertEquals(Hacer.TERMINAR, a.hacer)
         assertEquals(Fin.SIN_PLANES, a.fin)
+        assertEquals(RecorridoPax.textoFin(Fin.SIN_PLANES, false), a.m)
+        // El aviso no se cerró con «Cancelar»: otra vez, pero no antes de REINTENTO_MS.
+        e = hasta(alTocarCero(), sinPlanesAviso()).let { tocar(it.second, sinPlanesAviso(), "btnNegative", leer = true); it.first }
+        val cancelado = t
+        hasta(e, sinPlanesAviso()).let { e = it.first; a = it.second }
+        tocar(a, sinPlanesAviso(), "btnNegative")
+        assertTrue(t - cancelado >= RecorridoPax.REINTENTO_MS)
+        assertEquals(Fin.SIN_PLANES, e.fin)
+
+        // La lista de planes (el 0 ya no era cierto): sigue como siempre.
+        e = alTocarCero()
+        val pl = planes("Regularizacion Especial", "Liquidacion Especial")
+        hasta(e, pl).let { e = it.first; a = it.second }
+        tocar(a, pl, "clOpcionPlan")
+        assertEquals(RecorridoPax.Paso.ELEGIR, e.paso)
+
+        // Nada: otra vez a los REINTENTO_MS (leyéndola), una sola; si sigue igual, sin campaña y de regreso (no se detiene).
+        e = alTocarCero()
+        val tocado = t
+        hasta(e, otraCantidad(0)).let { e = it.first; a = it.second }
+        tocar(a, otraCantidad(0), "tvSiguienteOpcion", leer = true)
+        assertTrue(t - tocado >= RecorridoPax.REINTENTO_MS)
+        val otraVez = t
+        hasta(e, otraCantidad(0)).let { e = it.first; a = it.second }
+        assertEquals(Hacer.ATRAS, a.hacer)
+        assertTrue(a.leer)
+        assertTrue(t - otraVez > RecorridoPax.PANTALLA_MS)
+        assertEquals(RecorridoPax.Paso.REGRESO, e.paso)
+        assertEquals(Fin.SIN_PLANES, e.fin)
+        hasta(e, requerido()).let { e = it.first; a = it.second }
+        assertEquals(Hacer.ATRAS, a.hacer)
+        hasta(e, lista).let { a = it.second }
+        assertEquals(Hacer.TERMINAR, a.hacer)
+        assertEquals(Fin.SIN_PLANES, a.fin)
+
+        // Otra pantalla después de tocarlo: se detiene sin tocar nada, como siempre.
+        a = hasta(alTocarCero(), tablero()).second
+        assertEquals(Hacer.DETENER, a.hacer)
+        assertEquals("La PAX quedó en «Menú principal» en el paso «abrir los planes».", a.m)
+    }
+
+    /**
+     * v552 · Angel (9-dic): «si su atraso es 0 que no vaya hasta planes, que siga con el próximo cliente». En Pago sugerido,
+     * con «Atraso $0» se lee la pantalla (sus cifras van al cliente) y de regreso, «al corriente». Sin cifra que leer, o con
+     * centavos, sigue hasta los planes como siempre.
+     */
+    @Test fun conAtrasoEnCeroNoAbreLosPlanes() {
+        val lista = busqueda(listOf(suCU to "CLIENTE UNO"), digitos)
+        assertTrue(RecorridoPax.AL_CORRIENTE_SIN_PLANES)
+        var e = alAbrir()
+        var a: Accion
+        hasta(e, sugerido(atraso = "$0")).let { e = it.first; a = it.second }
+        assertEquals(Hacer.ATRAS, a.hacer)
+        assertTrue("se lee: sus cifras van al cliente", a.leer)
+        assertEquals(RecorridoPax.Paso.REGRESO, e.paso)
+        assertEquals(Fin.AL_CORRIENTE, e.fin)
+        hasta(e, lista).let { a = it.second }
+        assertEquals(Hacer.TERMINAR, a.hacer)
+        assertEquals(Fin.AL_CORRIENTE, a.fin)
+        assertEquals("Su atraso está en $0: no abrí sus planes.", a.m)
+        assertEquals("al_corriente", Fin.AL_CORRIENTE.clave)
+
+        // Con «Campaña especial»: lo dice, para que la revise a mano.
+        e = alAbrir()
+        hasta(e, campanaEspecial()).let { e = it.first; a = it.second }
+        tocar(a, campanaEspecial(), "btnCancelar")
+        hasta(e, sugerido(atraso = "$0.00")).let { e = it.first; a = it.second }
+        assertEquals(Hacer.ATRAS, a.hacer)
+        assertEquals(Fin.AL_CORRIENTE, e.fin)
+        hasta(e, campanaEspecial()).let { e = it.first; a = it.second }
+        assertEquals(Hacer.ATRAS, a.hacer)
+        hasta(e, lista).let { a = it.second }
+        assertEquals("Su atraso está en $0: no abrí sus planes. Tenía «Campaña especial»: revísala a mano.", a.m)
+
+        // Desde «Pago Comprometido»: igual, y de regreso por ella.
+        e = alAbrir()
+        hasta(e, comprometido()).let { e = it.first; a = it.second }
+        tocar(a, comprometido(), "tvPagoSugerido")
+        hasta(e, sugerido(atraso = "$0")).let { e = it.first; a = it.second }
+        assertEquals(Fin.AL_CORRIENTE, e.fin)
+        hasta(e, comprometido()).let { e = it.first; a = it.second }
+        assertEquals(Hacer.ATRAS, a.hacer)
+        hasta(e, lista).let { a = it.second }
+        assertEquals(Fin.AL_CORRIENTE, a.fin)
+
+        // Con atraso, con centavos o sin la cifra: hasta los planes, como siempre.
+        for (atraso in listOf("$900", "$0.40", "$1,000", "", null)) {
+            val vs = sugerido(atraso = atraso)
+            hasta(alAbrir(), vs).let { e = it.first; a = it.second }
+            tocar(a, vs, "tvSiguienteOpcion", leer = true)
+            assertEquals(RecorridoPax.Paso.REQUERIDO, e.paso)
+            assertNull(e.fin)
+        }
+        assertTrue(RecorridoPax.sinAtraso(sugerido(atraso = "$0")))
+        assertTrue(RecorridoPax.sinAtraso(sugerido(atraso = "$ 0.00")))
+        assertFalse(RecorridoPax.sinAtraso(sugerido(atraso = "$0.40")))
+        assertFalse(RecorridoPax.sinAtraso(sugerido(atraso = "$10")))
+        assertFalse(RecorridoPax.sinAtraso(sugerido(atraso = "0 días")))
+        assertFalse(RecorridoPax.sinAtraso(sugerido(atraso = null)))
+        assertFalse(RecorridoPax.sinAtraso(requerido()))
     }
 
     /** Busca, toca su resultado y queda esperando lo que abra. */
@@ -627,11 +790,14 @@ class RecorridoPaxTest {
         tocar(a, sugerido(), "tvSiguienteOpcion", leer = true)
         hasta(e, requerido()).let { e = it.first; a = it.second }
         tocar(a, requerido(), "tvSiguienteOpcion", leer = true)
+        // v552 · Con 0 planes se toca (conCeroPlanesSeTocaDeTodosModos): aquí sale el aviso de que no tiene planes.
         hasta(e, otraCantidad(0)).let { e = it.first; a = it.second }
-        assertEquals(Hacer.ATRAS, a.hacer)
+        tocar(a, otraCantidad(0), "tvSiguienteOpcion", leer = true)
+        hasta(e, sinPlanesAviso()).let { e = it.first; a = it.second }
+        tocar(a, sinPlanesAviso(), "btnNegative", leer = true)
         assertEquals(Fin.SIN_PLANES, e.fin)
-        // De regreso, como lo hizo Angel: Pago sugerido, «Pago Comprometido» y Búsqueda de clientes.
-        for (vs in listOf(sugerido(), comprometido())) {
+        // De regreso, como lo hizo Angel: Pago de otra cantidad, Pago sugerido, «Pago Comprometido» y Búsqueda de clientes.
+        for (vs in listOf(otraCantidad(0), sugerido(), comprometido())) {
             hasta(e, vs).let { e = it.first; a = it.second }
             assertEquals(Hacer.ATRAS, a.hacer)
         }
@@ -935,6 +1101,10 @@ class RecorridoPaxTest {
             RecorridoPax.fueraDeRango(RecorridoPax.FUERA_DE_RANGO_PAX))
         assertEquals(so, RecorridoPax.respuesta(mapOf("revisado" to RecorridoPax.aRespuesta(so))))
         assertEquals("sin_oferta", RecorridoPax.aRespuesta(so)["fin"])
+        // v552 · «al corriente», de ida y vuelta (con «Campaña especial»).
+        val ac = RecorridoPax.Respuesta("e5f6", Fin.AL_CORRIENTE, true, "regresar a Búsqueda de clientes", RecorridoPax.textoFin(Fin.AL_CORRIENTE, true))
+        assertEquals(ac, RecorridoPax.respuesta(mapOf("revisado" to RecorridoPax.aRespuesta(ac))))
+        assertEquals("al_corriente", RecorridoPax.aRespuesta(ac)["fin"])
         val sinTexto = RecorridoPax.respuesta(mapOf("revisado" to mapOf("id" to "x", "fin" to "detenido")))!!
         assertEquals(RecorridoPax.textoFin(Fin.DETENIDO, false), sinTexto.m)
         assertEquals("sin paso", sinTexto.paso)
@@ -952,7 +1122,11 @@ class RecorridoPaxTest {
         assertFalse(RecorridoPax.hayLector(lector("v544")))
         // v546: el lector v545 se detiene en «Pago Comprometido» y en los avisos de cobertura, de rango y de plazos.
         assertFalse(RecorridoPax.hayLector(lector("v545")))
-        assertTrue(RecorridoPax.hayLector(lector("v546")))
+        // v552: el lector v551 no toca «Planes de pago 0 disponibles» y abre los planes con el atraso en $0.
+        assertFalse(RecorridoPax.hayLector(lector("v546")))
+        assertFalse(RecorridoPax.hayLector(lector("v551")))
+        assertTrue(RecorridoPax.hayLector(lector("v552")))
+        assertEquals("v552", LecturaPax.BUILD_LECTOR)
         assertTrue(RecorridoPax.hayLector(lector(LecturaPax.BUILD_LECTOR)))
         assertFalse(RecorridoPax.hayLector(null))
         assertEquals("revisar", RecorridoPax.PEDIDO)

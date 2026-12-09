@@ -290,7 +290,10 @@ Al abrir un cliente, en vez del pago sugerido pueden salir otras tres pantallas:
     como Angel, y sigue.
 
 1. **«Pago sugerido»** (`#includeSugerido`):
-   - la cifra (`#tvMontoPago`) y, debajo, «Atraso» y «Moratorios» (`#tvAtraso`, `#tvMoratorios`);
+   - la cifra (`#tvMontoPago`) y, debajo, «Atraso» y «Moratorios» (`#tvAtraso`, `#tvMoratorios`).
+     Aquí `#tvAtraso` es dinero; en la ruta, el mismo id son los días. **Desde la v552**, con «Atraso
+     $0» (o «$0.00») la revisión lee esta pantalla y regresa sin abrir los planes (Angel, 9-dic: «si
+     su atraso es 0 que no vaya hasta planes»);
    - «Cobrar» (`#buttonPagar`);
    - abajo, `#tvSiguienteOpcion` «Pago requerido · Cobra $…» y `#tvFinalizarCredito` «Pago para
      liquidar $…»;
@@ -312,6 +315,14 @@ Al abrir un cliente, en vez del pago sugerido pueden salir otras tres pantallas:
    - Una vez Angel sí tocó «Planes de pago 0 disponibles»: salió «Consultando información» y luego
      «Lo sentimos! El cliente no pertenece a tu portafolio.» (`ComponentDialog`, con «Cancelar» y
      «Reintentar»). Al cerrarlo volvió a «Pago de otra cantidad», todavía con 0.
+   - **Desde la v552** la revisión también lo toca (Angel, 9-dic: «si dice 0 campañas necesito que
+     aún así presione el botón»), después de leer la pantalla. Con «no pertenece a tu portafolio»
+     toca «Cancelar» y el celular borra al cliente de la cartera; con «El cliente no tiene planes de
+     pago disponibles», «Cancelar» y «sin campaña»; si la PAX no hace nada, «sin campaña».
+     **Por confirmar con una grabación:** los ids del aviso «no tiene planes de pago disponibles».
+     Se tomaron los de «no pertenece» (`#tvMsg`, `#btnNegative` «Cancelar»), porque el lector vio
+     los mismos textos el 13-nov («Atención», el mensaje, «Cancelar» y «Reintentar»). Si son otros,
+     la revisión se detiene en «una pantalla que no conozco» y no toca nada.
 4. **«Planes de pago», la lista**:
    - «Es hora de ofrecer planes» (`#tvOfrecerPlanes`);
    - entre comillas, lo que el banco sugiere decir: «“No te preocupes, tengo soluciones para ti. Se
