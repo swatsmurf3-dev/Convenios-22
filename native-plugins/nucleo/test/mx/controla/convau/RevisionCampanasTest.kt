@@ -41,6 +41,9 @@ class RevisionCampanasTest {
         assertTrue(RevisionCampanas.cuenta(r1))
         assertTrue(RevisionCampanas.cuenta(r1.copy(clave = Fin.NO_PORTAFOLIO.clave)))
         assertTrue(RevisionCampanas.cuenta(r1.copy(clave = Fin.NO_ENCONTRADO.clave)))
+        // v552 · Al corriente (no se abrieron sus planes) y el que se borró de la cartera.
+        assertTrue(RevisionCampanas.cuenta(r1.copy(clave = Fin.AL_CORRIENTE.clave)))
+        assertTrue(RevisionCampanas.cuenta(r1.copy(clave = RevisionCampanas.BORRADO)))
         // v546 · La PAX no calculó su oferta (el aviso de rango salió las 4 veces que se le pidió): no se vuelve a mandar hoy.
         assertTrue(RevisionCampanas.cuenta(r1.copy(clave = Fin.SIN_OFERTA.clave)))
         val so = Resultado(Fin.SIN_OFERTA.clave, false, RecorridoPax.fueraDeRango(RecorridoPax.FUERA_DE_RANGO_PAX), 4000L)
@@ -101,6 +104,65 @@ class RevisionCampanasTest {
         assertEquals(1, LecturaPax.planesGuardados(LecturaPax.campanaPax(c, "ANA LOPEZ", "2026-12-04")).size)
         assertNull(LecturaPax.campanaPax(j, "ANA LOPEZ", "2026-12-04"))
         assertEquals("700", LecturaPax.ofertaDeLaCampana(c, "ANA LOPEZ"))
+    }
+
+    /**
+     * v552 · Angel (9-dic): «si sale un anuncio que diga que el cliente ya no forma parte de mi cartera necesito que lo
+     * borre mi app» y «si su atraso es 0 que no vaya hasta planes». «No pertenece»: se borra, o queda con por qué no; «al
+     * corriente»: sus cifras de Pago sugerido se guardan en el cliente y cuenta como revisado.
+     */
+    @Test fun alCorrienteYNoPertenece() {
+        // Al corriente: lo que dice el Bluebird, tal cual; se guarda como la oferta y cuenta como revisado.
+        val ac = RevisionCampanas.resultado(resp(Fin.AL_CORRIENTE), null, false, null, 5L)
+        assertEquals(Resultado("al_corriente", false, "Su atraso está en $0: no abrí sus planes.", 5L), ac)
+        assertTrue(RevisionCampanas.cuenta(ac))
+        assertTrue(RevisionCampanas.sePuedeAbrir(ac))
+        assertEquals(ac, RevisionCampanas.leer(RevisionCampanas.anotar(null, "c1", ac))["c1"])
+        for (f in listOf(Fin.OFERTA, Fin.SIN_PLANES, Fin.AL_CORRIENTE)) assertTrue(f.clave, RevisionCampanas.seGuarda(f))
+        for (f in listOf(Fin.CON_PLAN, Fin.BLOQUEADO, Fin.NO_PORTAFOLIO, Fin.NO_ENCONTRADO, Fin.SIN_OFERTA, Fin.DETENIDO)) {
+            assertFalse(f.clave, RevisionCampanas.seGuarda(f))
+        }
+        // Sin poder guardarlas, como la oferta: «No se pudo revisar» y entra a la siguiente vuelta.
+        val ng = RevisionCampanas.resultado(resp(Fin.AL_CORRIENTE), null, false, RevisionCampanas.NO_LLEGO, 5L)
+        assertEquals(RevisionCampanas.NO_GUARDO, ng.clave)
+        assertFalse(RevisionCampanas.cuenta(ng))
+        // Llegó: con Pago sugerido.
+        val j = LecturaPax.Juntada(1L, mapOf(LecturaPax.REQUERIDO to 0L, LecturaPax.ATRASO to 0L), emptyList(),
+            listOf(LecturaPax.Pantalla.SUGERIDO), 2L, "")
+        assertTrue(RevisionCampanas.llego(Fin.AL_CORRIENTE, j))
+        assertFalse(RevisionCampanas.llego(Fin.AL_CORRIENTE, j.copy(pantallas = listOf(LecturaPax.Pantalla.REQUERIDO))))
+        assertFalse(RevisionCampanas.llego(Fin.AL_CORRIENTE, null))
+
+        // No pertenece a tu portafolio: se borra (con el interruptor); nada más se borra.
+        assertTrue(RevisionCampanas.BORRAR_NO_PORTAFOLIO)
+        val np = RevisionCampanas.resultado(resp(Fin.NO_PORTAFOLIO, esp = true), null, false, null, 7L)
+        assertTrue(RevisionCampanas.aBorrar(np))
+        for (k in listOf(Fin.OFERTA.clave, Fin.SIN_PLANES.clave, Fin.CON_PLAN.clave, Fin.BLOQUEADO.clave, Fin.NO_ENCONTRADO.clave,
+            Fin.SIN_OFERTA.clave, Fin.AL_CORRIENTE.clave, Fin.DETENIDO.clave, RevisionCampanas.NO_GUARDO, RevisionCampanas.BORRADO)) {
+            assertFalse(k, RevisionCampanas.aBorrar(np.copy(clave = k)))
+        }
+        val b = RevisionCampanas.borrado(np)
+        assertEquals(Resultado(RevisionCampanas.BORRADO, true, RevisionCampanas.LO_BORRE, 7L), b)
+        assertTrue(RevisionCampanas.cuenta(b))
+        assertFalse("ya no tiene ficha", RevisionCampanas.sePuedeAbrir(b))
+        assertEquals("La PAX dice que no pertenece a tu portafolio: lo borré de tu cartera", RevisionCampanas.detalle(b))
+        // Se queda del día, y la vuelta sigue con el siguiente.
+        assertEquals(b, RevisionCampanas.leer(RevisionCampanas.anotar(null, "c1", b))["c1"])
+        val v = RevisionCampanas.mandado(RevisionCampanas.empezar("z", listOf(item(1), item(2))), "p1", 1L)
+        val v2 = RevisionCampanas.respondido(v, b)
+        assertTrue(v2.sigue)
+        assertEquals("c2", RevisionCampanas.siguiente(v2)?.clienteId)
+        // No se pudo borrar: sigue «no pertenece», con por qué no; sigue en la cartera y su renglón abre la ficha.
+        val nb = RevisionCampanas.noBorrado(np, "sin sesión nativa", 9L)
+        assertEquals(Resultado(Fin.NO_PORTAFOLIO.clave, true,
+            "La PAX dice que no pertenece a tu portafolio. No lo pude borrar de tu cartera: sin sesión nativa.", 9L), nb)
+        assertTrue(RevisionCampanas.cuenta(nb))
+        assertTrue(RevisionCampanas.sePuedeAbrir(nb))
+        assertTrue(RevisionCampanas.sePuedeAbrir(null))
+        assertEquals("La PAX dice que no pertenece a tu portafolio. No lo pude borrar de tu cartera: Firebase: Permission denied (-3).",
+            RevisionCampanas.noLoBorre(" Firebase: Permission denied (-3). "))
+        assertEquals("La PAX dice que no pertenece a tu portafolio. No lo pude borrar de tu cartera.", RevisionCampanas.noLoBorre(" . "))
+        assertEquals("La PAX dice que no pertenece a tu portafolio. No lo pude borrar de tu cartera.", RevisionCampanas.noLoBorre(null))
     }
 
     @Test fun laLineaDeNoSePudo() {
@@ -226,7 +288,8 @@ class RevisionCampanasTest {
         for (t in listOf(RevisionCampanas.DETENER, RevisionCampanas.SEGUIR, RevisionCampanas.SIN_NUMERO, RevisionCampanas.NUMERO_RARO,
             RevisionCampanas.NO_DEJA_HOY, RevisionCampanas.NO_SE_GUARDO, RevisionCampanas.NO_LLEGO, RevisionCampanas.LEIDA_SIN_GUARDAR,
             RevisionCampanas.SIN_PLANES_SIN_GUARDAR, RevisionCampanas.DETENIDA_POR_TI, RevisionCampanas.AYUDA,
-            RevisionCampanas.detenidaTexto(v), RevisionCampanas.ocupada(v))) {
+            RevisionCampanas.detenidaTexto(v), RevisionCampanas.ocupada(v), RevisionCampanas.LO_BORRE,
+            RevisionCampanas.noLoBorre(null), RevisionCampanas.noLoBorre("x"))) {
             assertTrue(t.isNotBlank())
         }
     }

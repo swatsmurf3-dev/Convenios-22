@@ -22,7 +22,9 @@ import java.util.TimeZone
  *   3. con la respuesta, guarda en el cliente lo que leyó el Bluebird con lo mismo de
  *      siempre (LecturaPax.juntarEnFondo → GuardarLectura.guardar y anotarCampana):
  *      el Bluebird nunca escribe en el cliente. Lo que no cabe en el cliente va a
- *      GalaEstado (solo ese día) para «No se pudo revisar»;
+ *      GalaEstado (solo ese día) para «No se pudo revisar». v552: si la PAX dijo que no
+ *      pertenece a tu portafolio, lo borra de la cartera como «Eliminar cliente»
+ *      (RevisionCampanas.BORRAR_NO_PORTAFOLIO, AccionesFicha.borrarCliente);
  *   4. manda el siguiente, MIN_POR_CLIENTE_MS después del anterior como mínimo.
  * Al terminar, con «Detener» o sin respuesta en SIN_RESPUESTA_MS, quita el pedido: el
  * Bluebird deja de tocar y deja la PAX donde está.
@@ -210,9 +212,12 @@ object RevisionCampanasCelular {
             val r = LecturaPaxNube.respuestaRevision(pedidoId) ?: return
             manos.removeCallbacks(revisarLlegada)
             val ctx = ctxApp
-            val noGuardo = if (r.fin == Fin.OFERTA || r.fin == Fin.SIN_PLANES) guardar(actual, r) else null
+            // v552 · También las cifras de «al corriente» (Pago sugerido con «Atraso $0»).
+            val noGuardo = if (RevisionCampanas.seGuarda(r.fin)) guardar(actual, r) else null
             val previo = ctx?.let { GalaEstado.revisionHoy(it)[actual.clienteId] }
-            val res = RevisionCampanas.resultado(r, previo, RevisionCampanas.yaReintentado(v), noGuardo, System.currentTimeMillis())
+            val leido = RevisionCampanas.resultado(r, previo, RevisionCampanas.yaReintentado(v), noGuardo, System.currentTimeMillis())
+            // v552 · «No pertenece a tu portafolio»: se borra de la cartera (RevisionCampanas.BORRAR_NO_PORTAFOLIO).
+            val res = if (RevisionCampanas.aBorrar(leido)) borrar(actual, leido) else leido
             anotar(actual.clienteId, res)
             val w = RevisionCampanas.respondido(v, res)
             vuelta = w
@@ -244,6 +249,21 @@ object RevisionCampanasCelular {
         if (g.fallo) return g.estado ?: RevisionCampanas.NO_SE_GUARDO
         ctxApp?.let { GuardarLectura.anotarCampana(it, item.clienteId, item.nombre, suya) }
         return null
+    }
+
+    /**
+     * v552 · La PAX dijo que no pertenece a tu portafolio (Angel, 9-dic: «necesito que lo borre mi app, ya que no sería
+     * cliente mío ya»): se borra de la cartera con lo mismo que «Eliminar cliente» (AccionesFicha.borrarCliente). Lo que
+     * queda del día dice si se borró o por qué no; si Firebase lo rechaza después, también.
+     */
+    private fun borrar(item: RevisionCampanas.Item, leido: RevisionCampanas.Resultado): RevisionCampanas.Resultado {
+        val motivo = AccionesFicha.borrarCliente(item.clienteId) { error ->
+            manos.post {
+                anotar(item.clienteId, RevisionCampanas.noBorrado(leido, error, System.currentTimeMillis()))
+                repintar()
+            }
+        }
+        return if (motivo == null) RevisionCampanas.borrado(leido) else RevisionCampanas.noBorrado(leido, motivo, leido.ms)
     }
 
     private fun anotar(clienteId: String, r: RevisionCampanas.Resultado) {

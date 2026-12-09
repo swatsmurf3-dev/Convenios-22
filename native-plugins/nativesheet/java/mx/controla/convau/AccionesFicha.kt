@@ -73,6 +73,10 @@ import java.util.concurrent.atomic.AtomicLong
  * la pantalla que se ve, con el mismo texto; vibrarExito/vibrarError
  * con los mismos patrones del plugin Haptics.
  *
+ * ═══ BORRAR DESDE LA REVISIÓN DE CAMPAÑAS (v552) ═══
+ * borrarCliente: el borrado de «Eliminar», sin pregunta ni franjas, para cuando la PAX dice que el
+ * cliente no pertenece al portafolio del gestor (RevisionCampanasCelular). La misma compuerta.
+ *
  * Interruptor: ACCIONES_NATIVAS. En false, todo botón y el menú viajan a
  * JS como en la v417.
  */
@@ -282,8 +286,18 @@ object AccionesFicha {
         }
     }
 
-    private fun escribirCliente(accion: String, plan: FichaAcciones.Plan.Escritura) {
-        plan.enCurso?.let { avisar(it, null) }
+    /**
+     * La escritura de un plan sobre `clientes`. v552: devuelve por qué el SDK no la aceptó (null = salió); sin
+     * `conAvisos` no salen las franjas (la revisión de campañas: lo dice su hoja) y `alRechazar` se entera si
+     * Firebase la rechaza después, con su motivo.
+     */
+    private fun escribirCliente(
+        accion: String,
+        plan: FichaAcciones.Plan.Escritura,
+        conAvisos: Boolean = true,
+        alRechazar: ((String) -> Unit)? = null,
+    ): String? {
+        if (conAvisos) plan.enCurso?.let { avisar(it, null) }
         if (plan.tipo == "remove") FichaCompleta.olvidarFoto(plan.ruta.substringAfter('/'))
         val id = "k" + ids.incrementAndGet()
         val em = FirebaseNativeBridge.escribir(plan.tipo, plan.ruta, plan.valor) { error ->
@@ -291,21 +305,46 @@ object AccionesFicha {
                 escriturasFallidas++
                 ultimoFallo = "$accion: $error"
                 avisarJs(id, "rechazada", plan)
-                avisar(plan.fallo.texto, plan.fallo.vibra)
+                if (conAvisos) avisar(plan.fallo.texto, plan.fallo.vibra)
+                alRechazar?.invoke(error)
             } else {
                 escriturasOk++
                 avisarJs(id, "confirmada", plan)
-                borrarDespues(plan.despues, 0) { avisar(plan.exito.texto, plan.exito.vibra) }
+                borrarDespues(plan.despues, 0) { if (conAvisos) avisar(plan.exito.texto, plan.exito.vibra) }
             }
         }
         if (em.motivo != null) {
             // El SDK no la aceptó: como un update() que lanza en JS.
             escriturasFallidas++
             ultimoFallo = "$accion: " + em.motivo
-            avisar(plan.fallo.texto, plan.fallo.vibra)
-            return
+            if (conAvisos) avisar(plan.fallo.texto, plan.fallo.vibra)
+            return em.motivo
         }
         avisarJs(id, "emitida", plan)
+        return null
+    }
+
+    /**
+     * v552 · Borra al cliente sin preguntar ni avisar, con lo mismo que «Eliminar cliente» (FichaAcciones.eliminar:
+     * `clientes/<k>` y luego sus fotos), y JS se entera igual ('escrituraFicha'). Lo usa la revisión de campañas cuando
+     * la PAX dice que no pertenece al portafolio del gestor (RevisionCampanas.BORRAR_NO_PORTAFOLIO, Angel, 9-dic): lo que
+     * se ve es el renglón de la hoja «Campañas». null = la escritura salió (con la persistencia en disco llega aunque no
+     * haya señal); si no, por qué no se escribió nada. `alRechazar`: Firebase la rechazó después, con su motivo. Hilo
+     * principal. Nunca lanza.
+     */
+    fun borrarCliente(clave: String, alRechazar: (String) -> Unit): String? {
+        return try {
+            compuerta()?.let { return it }
+            if (cliente(clave) == null) return "el cliente no está en la cartera nativa"
+            when (val plan = FichaAcciones.eliminar(clave, null)) {
+                is FichaAcciones.Plan.Escritura -> escribirCliente("borrarCliente", plan, conAvisos = false, alRechazar = alRechazar)
+                is FichaAcciones.Plan.AJs -> plan.motivo
+                is FichaAcciones.Plan.SoloAviso -> plan.aviso.texto
+            }
+        } catch (err: Throwable) {
+            Traza.anota("ficha.borrarCliente", err)
+            err.javaClass.simpleName + ": " + (err.message ?: "")
+        }
     }
 
     /** fotosBorrarTodas: uno tras otro, y los errores se tragan (como sus try/catch). */

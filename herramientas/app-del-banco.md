@@ -290,7 +290,10 @@ Al abrir un cliente, en vez del pago sugerido pueden salir otras tres pantallas:
     como Angel, y sigue.
 
 1. **«Pago sugerido»** (`#includeSugerido`):
-   - la cifra (`#tvMontoPago`) y, debajo, «Atraso» y «Moratorios» (`#tvAtraso`, `#tvMoratorios`);
+   - la cifra (`#tvMontoPago`) y, debajo, «Atraso» y «Moratorios» (`#tvAtraso`, `#tvMoratorios`).
+     Aquí `#tvAtraso` es dinero; en la ruta, el mismo id son los días. **Desde la v552**, con «Atraso
+     $0» (o «$0.00») la revisión lee esta pantalla y regresa sin abrir los planes (Angel, 9-dic: «si
+     su atraso es 0 que no vaya hasta planes»);
    - «Cobrar» (`#buttonPagar`);
    - abajo, `#tvSiguienteOpcion` «Pago requerido · Cobra $…» y `#tvFinalizarCredito` «Pago para
      liquidar $…»;
@@ -312,6 +315,14 @@ Al abrir un cliente, en vez del pago sugerido pueden salir otras tres pantallas:
    - Una vez Angel sí tocó «Planes de pago 0 disponibles»: salió «Consultando información» y luego
      «Lo sentimos! El cliente no pertenece a tu portafolio.» (`ComponentDialog`, con «Cancelar» y
      «Reintentar»). Al cerrarlo volvió a «Pago de otra cantidad», todavía con 0.
+   - **Desde la v552** la revisión también lo toca (Angel, 9-dic: «si dice 0 campañas necesito que
+     aún así presione el botón»), después de leer la pantalla. Con «no pertenece a tu portafolio»
+     toca «Cancelar» y el celular borra al cliente de la cartera; con «El cliente no tiene planes de
+     pago disponibles», «Cancelar» y «sin campaña»; si la PAX no hace nada, «sin campaña».
+     **Por confirmar con una grabación:** los ids del aviso «no tiene planes de pago disponibles».
+     Se tomaron los de «no pertenece» (`#tvMsg`, `#btnNegative` «Cancelar»), porque el lector vio
+     los mismos textos el 13-nov («Atención», el mensaje, «Cancelar» y «Reintentar»). Si son otros,
+     la revisión se detiene en «una pantalla que no conozco» y no toca nada.
 4. **«Planes de pago», la lista**:
    - «Es hora de ofrecer planes» (`#tvOfrecerPlanes`);
    - entre comillas, lo que el banco sugiere decir: «“No te preocupes, tengo soluciones para ti. Se
@@ -844,6 +855,50 @@ pasajero.
   cajas no son de contraseña. Sirven para confirmar el cobro, como un NIP.
   - **Por decidir (Angel):** que el lector no los grabe, como las contraseñas.
   - Mientras tanto, el archivo de la grabación los trae.
+
+## Cuándo cambian las cifras (lecturas del 4 al 7-dic)
+
+La revisión de campañas volvió a leer a 118 clientes otro día, de 1 a 3 días después: 120 parejas de
+lecturas con las cifras completas. De 20 parejas se sabe el día de pago, por el Backup del 7-dic
+(`fiDiaPago`). Lo de abajo sale de esas parejas: son pocos casos, y la próxima grabación lo confirma
+o lo corrige.
+
+- **Su día de pago, entra ese pago al precio puntual.** Los 4 que se leyeron el mismo día de pago
+  (los 4 pagan en lunes) subieron el pago puntual exacto: `fnAbonoPagoPunt`, el sugerido menos el
+  requerido.
+- **Al día siguiente, sube al precio normal.**
+  - Los 8 que se leyeron después de su día de pago subieron el pago normal exacto
+    (`fnImportePrimerAbono`).
+  - Uno que pagaba en viernes se leyó ese viernes y otra vez el lunes: subió solo la diferencia entre
+    los dos.
+  - La diferencia fue de $8 a $40.
+  - Otro que pagaba en domingo subió dos pagos normales. Otro bajó: pagó.
+- **La víspera de su día de pago, le suben los moratorios** (de $10 a $140), sin que cambie el
+  atraso. Los casos claros:
+  - uno que paga en domingo se leyó viernes, sábado y lunes: de viernes a sábado subieron solo los
+    moratorios; de sábado a lunes, solo el atraso (un pago normal);
+  - dos que pagan en sábado, leídos viernes y lunes, subieron el atraso y no los moratorios.
+  - **Por confirmar:** que siempre es la víspera.
+- **Las demás lecturas cuadran con eso.** De viernes a sábado, 4 subieron el puntual exacto y 1 el
+  normal: es lo que se espera de los que pagan en sábado, leídos ese día. De viernes a lunes subieron
+  el normal 25 y el puntual 9.
+- **Pagar baja las cifras cualquier día.** Bajaron 20 de las 120 parejas.
+- **Sin explicar:**
+  - uno que paga en viernes subió un tercio de su pago de viernes a lunes;
+  - de los que no se sabe el día de pago, algunos subieron partes de un pago o varios pagos.
+- **El día de pago se concentra en el fin de semana.** En el Backup del 7-dic, de 197 asignados con
+  día de pago: domingo 76, sábado 51, viernes 29, lunes 15, jueves 12, miércoles 10 y martes 4.
+- **La lista «Clientes de cobranza»** (arriba) trae el requerido de cada cliente de la ruta.
+  - Fue igual al de su cobro a esa hora en 43 de 48 lecturas; en las otras 5, el cobro ya traía menos.
+  - No trae el sugerido ni los planes.
+- **La «Próxima fecha de pago» del expediente** cayó en su día de pago del Backup en los 3 clientes en
+  que se abrió.
+- **Lo que esto dice de la app:** la marca «ACTUALIZADO» (`Actualizado`) y la hoja Mensaje
+  (`_msgUltimoCorteISO`) dan por buenas las cifras desde su día de pago hasta el siguiente. Según lo
+  de arriba:
+  - la lectura del mismo día de pago cambia al día siguiente;
+  - todas cambian la víspera del siguiente día de pago.
+  - **Por decidir (Angel).**
 
 ## Lo que falta ver en un día de trabajo
 

@@ -29,6 +29,13 @@ import java.util.TimeZone
  *    revisados.
  *  · LOS TEXTOS del renglón de la revisión y de la ficha mientras revisa.
  *
+ * v552 · LO QUE PIDIÓ ANGEL (9-dic): «si sale un anuncio que diga que el cliente ya no forma parte de mi
+ * cartera necesito que lo borre mi app, ya que no sería cliente mío ya» y «si su atraso es 0 que no vaya
+ * hasta planes». Con «no pertenece a tu portafolio» el celular lo borra de la cartera, con lo mismo que
+ * «Eliminar cliente» (BORRAR_NO_PORTAFOLIO, AccionesFicha.borrarCliente): queda «borrado», o
+ * «no_portafolio» con por qué no se pudo. Con «Atraso $0» (Fin.AL_CORRIENTE) se guardan en el cliente las
+ * cifras de Pago sugerido, como la oferta; los dos cuentan como revisados.
+ *
  * Kotlin PURO (CLAUDE.md §1). Lo prueba RevisionCampanasTest. Ningún texto sale vacío
  * (CLAUDE.md §8).
  */
@@ -56,10 +63,23 @@ object RevisionCampanas {
     const val NO_GUARDO = "no_guardo"
 
     /**
-     * Los que cuentan como revisados hoy aunque no traigan campaña guardada en el cliente. v546: también «sin
-     * oferta» (la PAX no calculó su oferta: en la grabación del 4-dic salió las 4 veces que se le pidió).
+     * v552 · Interruptor (Angel, 9-dic: «necesito que lo borre mi app, ya que no sería cliente mío ya»): true = con
+     * «no pertenece a tu portafolio» el celular borra al cliente de la cartera, como «Eliminar cliente». false = la
+     * v551: queda en «No se pudo revisar» con lo que dijo la PAX.
      */
-    private val CUENTAN = setOf(Fin.CON_PLAN.clave, Fin.NO_PORTAFOLIO.clave, Fin.NO_ENCONTRADO.clave, Fin.SIN_OFERTA.clave)
+    const val BORRAR_NO_PORTAFOLIO = true
+
+    /** v552 · El que se borró de la cartera porque la PAX dijo que no pertenece a tu portafolio. */
+    const val BORRADO = "borrado"
+
+    /**
+     * Los que cuentan como revisados hoy aunque no traigan campaña guardada en el cliente. v546: también «sin
+     * oferta» (la PAX no calculó su oferta: en la grabación del 4-dic salió las 4 veces que se le pidió). v552:
+     * «al corriente» (no se abrieron sus planes) y el que se borró.
+     */
+    private val CUENTAN = setOf(
+        Fin.CON_PLAN.clave, Fin.NO_PORTAFOLIO.clave, Fin.NO_ENCONTRADO.clave, Fin.SIN_OFERTA.clave, Fin.AL_CORRIENTE.clave, BORRADO,
+    )
 
     /** Lo que quedó de un cliente hoy: cómo terminó (Fin.clave o NO_GUARDO), si salió «Campaña especial» y qué se le dice. */
     data class Resultado(val clave: String, val esp: Boolean, val m: String, val ms: Long)
@@ -76,7 +96,7 @@ object RevisionCampanas {
         for ((k, v) in o) {
             val id = (k as? String)?.takeIf { it.isNotBlank() } ?: continue
             val m = v as? Map<*, *> ?: continue
-            val clave = (m["f"] as? String)?.takeIf { it == NO_GUARDO || RecorridoPax.fin(it) != null } ?: continue
+            val clave = (m["f"] as? String)?.takeIf { it == NO_GUARDO || it == BORRADO || RecorridoPax.fin(it) != null } ?: continue
             val texto = (m["m"] as? String)?.trim()?.takeIf { it.isNotEmpty() } ?: continue
             out[id] = Resultado(clave, m["e"] == true, texto, (m["t"] as? Number)?.toLong() ?: 0L)
         }
@@ -95,8 +115,14 @@ object RevisionCampanas {
         return JsonJs.stringify(o)
     }
 
-    /** ¿Cuenta como revisado hoy sin campaña en el cliente? (ya tiene plan, no es de su portafolio, no lo encontró o sin oferta). */
+    /**
+     * ¿Cuenta como revisado hoy sin campaña en el cliente? (ya tiene plan, no es de su portafolio, no lo encontró, sin
+     * oferta y, v552, al corriente o borrado).
+     */
     fun cuenta(r: Resultado?): Boolean = r != null && r.clave in CUENTAN
+
+    /** v552 · ¿Su renglón abre la ficha? El que se borró de la cartera ya no tiene ficha. */
+    fun sePuedeAbrir(r: Resultado?): Boolean = r?.clave != BORRADO
 
     /** ¿La PAX no dejaba abrirlo? (va al final de la vuelta). */
     fun bloqueado(r: Resultado?): Boolean = r?.clave == Fin.BLOQUEADO.clave
@@ -129,16 +155,29 @@ object RevisionCampanas {
         return Resultado(r.fin.clave, r.esp, m.trim().ifEmpty { RecorridoPax.textoFin(r.fin, r.esp) }, ahoraMs)
     }
 
+    /** ¿Lo que leyó el Bluebird se guarda en el cliente? La oferta, «sin campaña» y (v552) las cifras de «al corriente». */
+    fun seGuarda(fin: Fin): Boolean = fin == Fin.OFERTA || fin == Fin.SIN_PLANES || fin == Fin.AL_CORRIENTE
+
     /**
      * ¿Llegó al celular lo que dice la respuesta? La oferta, con sus planes; «sin campaña», con su
-     * pantalla. Firebase entrega en orden lo que escribe el Bluebird: las pantallas llegan antes que la
-     * respuesta. Lo demás no trae nada que guardar.
+     * pantalla; v552: «al corriente», con Pago sugerido. Firebase entrega en orden lo que escribe el
+     * Bluebird: las pantallas llegan antes que la respuesta. Lo demás no trae nada que guardar.
      */
     fun llego(fin: Fin, j: LecturaPax.Juntada?): Boolean = when (fin) {
         Fin.OFERTA -> j != null && j.planes.isNotEmpty()
         Fin.SIN_PLANES -> j != null && LecturaPax.Pantalla.SIN_PLANES in j.pantallas
+        Fin.AL_CORRIENTE -> j != null && LecturaPax.Pantalla.SUGERIDO in j.pantallas
         else -> true
     }
+
+    /** v552 · ¿Se borra de la cartera? (la PAX dijo que no pertenece a tu portafolio, con BORRAR_NO_PORTAFOLIO). */
+    fun aBorrar(r: Resultado): Boolean = BORRAR_NO_PORTAFOLIO && r.clave == Fin.NO_PORTAFOLIO.clave
+
+    /** v552 · Se borró de la cartera (la escritura salió: con la persistencia en disco llega aunque no haya señal). */
+    fun borrado(r: Resultado): Resultado = Resultado(BORRADO, r.esp, LO_BORRE, r.ms)
+
+    /** v552 · No se pudo borrar (no salió la escritura o Firebase la rechazó): sigue «no pertenece», con el motivo. */
+    fun noBorrado(r: Resultado, motivo: String?, ahoraMs: Long): Resultado = Resultado(Fin.NO_PORTAFOLIO.clave, r.esp, noLoBorre(motivo), ahoraMs)
 
     /**
      * Lo juntado sin el nombre que dice cada plan («El mejor plan para …»): de quién es lo dice su C.U.
@@ -252,6 +291,15 @@ object RevisionCampanas {
     const val SIN_PLANES_SIN_GUARDAR = "Leí que no tiene planes, pero no quedó guardado en el cliente"
     const val DETENIDA_POR_TI = "Detuviste la revisión."
     const val AYUDA = "Antes de tocar «Revisar», deja abierta «Búsqueda de clientes» en la PAX del Bluebird."
+
+    /** v552 · Su línea en «No se pudo revisar» cuando se borró. */
+    const val LO_BORRE = "La PAX dice que no pertenece a tu portafolio: lo borré de tu cartera."
+
+    /** v552 · No se pudo borrar: lo que dijo la PAX y por qué no (sin motivo, solo que no se pudo). */
+    fun noLoBorre(motivo: String?): String {
+        val m = motivo?.trim()?.removeSuffix(".")?.trim()?.takeIf { it.isNotEmpty() }
+        return "La PAX dice que no pertenece a tu portafolio. No lo pude borrar de tu cartera" + (if (m != null) ": $m." else ".")
+    }
 
     /** No se pudo escribir el pedido (sin sesión nativa, Firebase lo rechazó…): dice qué se sabe. */
     fun noSeMando(motivo: String?): String {

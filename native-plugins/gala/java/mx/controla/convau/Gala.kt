@@ -522,6 +522,16 @@ object Gala {
     const val RESUMEN_FICHA = true
 
     /**
+     * v550 · «Generar resumen» con el prompt de Angel para ChatGPT: arriba su
+     * prompt tal cual, un renglón en blanco, «Ficha del cliente:» y el resumen
+     * de siempre (ResumenCliente.paraChatGpt). Solo en sus cuentas, angel y
+     * angeldos (ResumenCliente.GESTORES_CON_PROMPT); los demás gestores copian
+     * el resumen de la v504. false = el resumen de la v504 para todos.
+     * PLAN-GALA §51.
+     */
+    const val RESUMEN_CON_PROMPT = true
+
+    /**
      * v506 · Lo que lee el Bluebird se guarda en el cliente: el requerido, el
      * sugerido y la fecha de hoy (`pagoFecha`), y los días de atraso en 0 si el
      * banco dice Atraso $0 (LecturaPax.aGuardar, FichaLecturaGala). «Del banco» se
@@ -762,11 +772,13 @@ object Gala {
      * (RecorridoPax.permitido): nunca cobra, formaliza ni escribe cantidades o la contraseña. Lo leído
      * se guarda en el cliente como siempre (GuardarLectura); lo que no cabe, en el celular ese día
      * (GalaEstado), para «No se pudo revisar». Mientras revisa, la ficha no empieza otra lectura.
-     * Necesita el lector v546 en el Bluebird (RecorridoPax.DESDE_VERSION; v544: toca los botones de la
+     * Necesita el lector v552 en el Bluebird (RecorridoPax.DESDE_VERSION; v544: toca los botones de la
      * PAX que Android da «editables» y no busca un número sin guiones; v545: reintenta ahí mismo el aviso
      * «no puedes recibir abonos»; v546: sigue por «Pago Comprometido» y los avisos de cobertura, de rango
-     * y de plazos) y LISTA_CAMPANAS. v545: el siguiente cliente sale en cuanto contesta el anterior
-     * (RevisionCampanas.MIN_POR_CLIENTE_MS).
+     * y de plazos; v552: toca «Planes de pago 0 disponibles» y, con «Atraso $0», no abre los planes) y
+     * LISTA_CAMPANAS. v545: el siguiente cliente sale en cuanto contesta el anterior
+     * (RevisionCampanas.MIN_POR_CLIENTE_MS). v552: con «no pertenece a tu portafolio», el celular lo borra
+     * de la cartera (RevisionCampanas.BORRAR_NO_PORTAFOLIO).
      * false = la hoja del paso 1, sin «Revisar»; el Bluebird contesta «La revisión está apagada en este
      * APK» y no toca nada. PLAN-GALA §67.
      */
@@ -782,6 +794,17 @@ object Gala {
      * v546. PLAN-GALA §67.
      */
     const val CAMPANAS_TODOS = true
+
+    /**
+     * v551 · El % de su campaña en el renglón de la lista de una zona (Angel, 7-dic: «también cuando los revise
+     * por zona, debajo diga cuánto % de descuento es que tienen» y «la lista normal de la zona»): una línea en
+     * oro debajo de las demás, «Campaña: 57 % abajo de su sugerido», con la misma cuenta que la hoja «Campañas»
+     * (CampanasZona.enLista: la regularización de un solo pago que leyó el Bluebird hoy, contra su sugerido de
+     * hoy). Sin un % que decir, el renglón queda como estaba. Si no cabe, «Campaña: 57 % abajo». Solo en la
+     * lista de una zona (CampanasZona.conPorcentaje) y, como lo del banco, sin «Sin deuda» vigente ni
+     * liquidados. false = el renglón de la v550. PLAN-GALA §67.
+     */
+    const val CAMPANA_EN_LISTA = true
 
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 

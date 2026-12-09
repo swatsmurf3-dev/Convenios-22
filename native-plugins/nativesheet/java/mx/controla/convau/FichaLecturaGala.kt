@@ -41,7 +41,9 @@ import java.util.TimeZone
  * portapapeles el nombre, el número de cliente, los días de atraso, el
  * sugerido, el requerido y la campaña si la hay. Lo de este cliente que acaba
  * de leer el Bluebird manda; si no, lo del cliente. El texto: ResumenCliente
- * (nucleo, JUnit). PLAN-GALA.md §51.
+ * (nucleo, JUnit). PLAN-GALA.md §51. v550 (Gala.RESUMEN_CON_PROMPT): en las
+ * cuentas de Angel, arriba va su prompt para ChatGPT y luego «Ficha del
+ * cliente:» con el resumen (ResumenCliente.aCopiar).
  *
  * v506 · LO LEÍDO SE GUARDA EN EL CLIENTE (Gala.GUARDAR_LECTURA): con el
  * requerido y el sugerido de esta sesión, cada vez que se pinta la caja se
@@ -117,7 +119,7 @@ class FichaLecturaGala(
     fun montar() {
         resumen.background = fondoBoton()
         resumen.text = ResumenCliente.BOTON
-        resumen.contentDescription = ResumenCliente.LEER_BOTON
+        resumen.contentDescription = ResumenCliente.leerBoton(conPrompt())
         resumen.setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
             generarResumen()
@@ -381,7 +383,11 @@ class FichaLecturaGala(
         campana.visibility = View.VISIBLE
     }
 
-    /** v504 · El resumen de este cliente, al portapapeles. */
+    /** v550 · ¿El resumen lleva el prompt de Angel para ChatGPT? Solo en sus cuentas (ResumenCliente). */
+    private fun conPrompt(): Boolean =
+        Gala.RESUMEN_CON_PROMPT && ResumenCliente.conPrompt(FirebaseNativeBridge.gestorActivo())
+
+    /** v504 · El resumen de este cliente, al portapapeles (v550: con el prompt, en las cuentas de Angel). */
     private fun generarResumen() {
         if (!Gala.RESUMEN_FICHA || clienteId.isBlank()) return
         try {
@@ -393,14 +399,18 @@ class FichaLecturaGala(
             }
             val lectura = if (Gala.LECTOR_BANCO) LecturaPaxNube.juntada(clienteId) else null
             val oferta = GalaEstado.ofertaRecordada(ctx, clienteId)
-            val texto = ResumenCliente.texto(c, lectura, oferta, System.currentTimeMillis(), TimeZone.getDefault())
+            val conPrompt = conPrompt()
+            val texto = ResumenCliente.aCopiar(
+                ResumenCliente.texto(c, lectura, oferta, System.currentTimeMillis(), TimeZone.getDefault()),
+                conPrompt,
+            )
             val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
             if (cm == null) {
                 avisar(ResumenCliente.noSalio("sin portapapeles"), true)
                 return
             }
             cm.setPrimaryClip(ClipData.newPlainText(ResumenCliente.BOTON, texto))
-            avisar(ResumenCliente.COPIADO, false)
+            avisar(ResumenCliente.copiado(conPrompt), false)
         } catch (err: Throwable) {
             Traza.anota("FichaLecturaGala.resumen", err)
             avisar(ResumenCliente.noSalio(err.message ?: err.javaClass.simpleName), true)

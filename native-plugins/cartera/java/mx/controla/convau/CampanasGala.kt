@@ -353,7 +353,8 @@ class CampanasGala : BottomSheetDialogFragment() {
             background = GalaPiezas.renglon(ctx, primera, ultima)
             setPadding(Gala.dp(ctx, 16f), Gala.dp(ctx, 10f), Gala.dp(ctx, 16f), Gala.dp(ctx, 10f))
             minimumHeight = Gala.dp(ctx, 60f)
-            isClickable = true
+            // v552 · El que se borró de la cartera ya no abre ficha (TalkBack lo sigue leyendo).
+            isClickable = f.tocable
             isFocusable = true
             contentDescription = f.leer
         }
@@ -395,12 +396,14 @@ class CampanasGala : BottomSheetDialogFragment() {
                 it.marginStart = Gala.dp(ctx, 12f)
             })
         }
-        val id = f.clienteId
-        fila.setOnClickListener {
-            try {
-                alTocar?.invoke(id)
-            } catch (err: Throwable) {
-                Traza.anota("CampanasGala.alTocar", err)
+        if (f.tocable) {
+            val id = f.clienteId
+            fila.setOnClickListener {
+                try {
+                    alTocar?.invoke(id)
+                } catch (err: Throwable) {
+                    Traza.anota("CampanasGala.alTocar", err)
+                }
             }
         }
         return fila
