@@ -80,6 +80,7 @@ jobs:
           CONVAU_OPENAI_SOLO: ${{ vars.CONVAU_OPENAI_SOLO || secrets.CONVAU_OPENAI_SOLO || 'angel' }}
           CONVAU_OPENAI_ESFUERZO: ${{ vars.CONVAU_OPENAI_ESFUERZO || secrets.CONVAU_OPENAI_ESFUERZO || 'none' }}
           CONVAU_MAESTRO: ${{ vars.CONVAU_MAESTRO }}
+          CONVAU_MOTOR: ${{ vars.CONVAU_MOTOR }}
           CONVAU_EJEMPLOS: ${{ vars.CONVAU_EJEMPLOS }}
           CONVAU_BANCO: ${{ vars.CONVAU_BANCO }}
           CONVAU_RECADOS: ${{ vars.CONVAU_RECADOS }}

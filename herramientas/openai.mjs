@@ -30,6 +30,8 @@ const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 const de = r => pathToFileURL(join(RAIZ, r)).href;
 process.env.GEMINI_API_KEY = 'prueba-sin-red';
 delete process.env.CONVAU_PROMPT_V3; delete process.env.CONVAU_MAESTRO;
+// v554 · El motor tiene su prueba (motor-casos.mjs): aquí se prueba la v531, viva con el interruptor apagado.
+process.env.CONVAU_MOTOR = 'apagado';
 const LLAVE = 'prueba-no-es-una-llave';
 const prender = (extra = {}) => Object.assign(process.env, { CONVAU_MODELO: 'openai', OPENAI_API_KEY: LLAVE, CONVAU_OPENAI_MODELO: 'modelo-de-prueba' }, extra);
 const apagar = () => { for (const k of ['CONVAU_MODELO', 'OPENAI_API_KEY', 'CONVAU_OPENAI_MODELO', 'CONVAU_OPENAI_ESFUERZO', 'CONVAU_OPENAI_SOLO']) delete process.env[k]; };
