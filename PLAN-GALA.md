@@ -3731,6 +3731,30 @@ aclaró «la lista normal de la zona»; `Gala.CAMPANA_EN_LISTA`, `CAMBIOS-v551.m
   regularización, que sí se leyó; la hoja sigue diciendo que la revises a mano.
 - Solo cambia el celular.
 
+**La v552 toca los 0 planes, borra a los que no son tuyos y salta a los que no deben** (Angel, 9-dic: «si dice 0
+campañas necesito que aún así presione el botón, si sale un anuncio que diga que el cliente ya no forma parte de mi
+cartera necesito que lo borre mi app, ya que no sería cliente mío ya y si su atraso es 0 que no vaya hasta planes, que
+siga con el próximo cliente»; `RecorridoPax.TOCAR_CERO_PLANES`, `RecorridoPax.AL_CORRIENTE_SIN_PLANES`,
+`RevisionCampanas.BORRAR_NO_PORTAFOLIO`, `CAMBIOS-v552.md`):
+- **«Planes de pago 0 disponibles» también se toca**, después de leer la pantalla (con 0 ya es «sin campaña» y así se
+  guarda). Lo que salga:
+  - «no pertenece a tu portafolio» (así salió el 4-dic cuando Angel lo tocó): «Cancelar» y `no_portafolio`;
+  - el aviso «no tiene planes de pago disponibles» (el mismo diálogo, con «Cancelar» y «Reintentar»): «Cancelar» y
+    `sin_planes`. Sus ids no están en ninguna grabación: se tomaron los de «no pertenece». Si fueran otros, la revisión
+    se detiene en «una pantalla que no conozco», sin tocar nada;
+  - la lista de planes: sigue como siempre;
+  - nada (se toca otra vez a los 6 s y la PAX sigue igual): `sin_planes`, de regreso.
+- **Con «Atraso $0» en Pago sugerido** (`#tvAtraso`, «$0» o «$0.00») no se abren sus planes: se lee Pago sugerido (sus
+  cifras se guardan en el cliente), de regreso, y queda `al_corriente`. En la hoja va a «Sin campaña» con «Su atraso está
+  en $0: no abrí sus planes» y cuenta como revisado. Sin cifra que leer, o con centavos («$0.40»), sigue hasta los planes.
+- **«No pertenece a tu portafolio», en cualquier paso, lo borra el celular de la cartera** con lo mismo que «Eliminar
+  cliente» (`AccionesFicha.borrarCliente`: `clientes/<k>` y luego sus fotos), sin preguntar. En la hoja queda en «No se
+  pudo revisar» con «La PAX dice que no pertenece a tu portafolio: lo borré de tu cartera.», cuenta como revisado y ya no
+  abre ficha. Si no se pudo borrar, la línea dice por qué y sigue como «no pertenece». No se puede deshacer: para
+  recuperarlo hay que darlo de alta otra vez.
+- `BUILD_LECTOR` y `RecorridoPax.DESDE_VERSION` pasan a v552: un Bluebird en la v551 no toca los 0 planes y abre los
+  planes de los que no deben; la hoja pide el APK nuevo. APK nuevo en los dos equipos.
+
 **El criterio.** La campaña es **buena** si el «Inicial» de su regularización (lo que paga con ella, Angel 4-dic) queda
 **abajo de su pago requerido**: con menos de lo que pagaría para ponerse al corriente, se pone al corriente.
 - Cuenta el plan «Regularizacion …» («Especial» o «Legendaria») de un solo pago: la primera página de la oferta, con
@@ -3802,7 +3826,7 @@ de otra cantidad» con 0 y con 2 disponibles, con los textos de la grabación y 
   pedido de más de un minuto antes del último latido ya no se atiende (como `PaxBluebird.VIGENCIA_MS`).
 - El Bluebird contesta en `lecturaPax/revisado` = {id, fin, esp, paso, m, ms}:
   - `fin`: `oferta`, `sin_planes`, `con_plan` (ya tiene un plan), `bloqueado` («Por el momento no puedes recibir abonos de
-    este cliente»), `no_portafolio`, `no_encontrado` o `detenido`;
+    este cliente»), `no_portafolio`, `no_encontrado`, `al_corriente` (v552) o `detenido`;
   - `esp`: si salió «Campaña especial»;
   - `paso`: el último paso, que va en todo error (CLAUDE.md §8);
   - `m`: lo que se le dice al gestor.
@@ -3810,8 +3834,9 @@ de otra cantidad» con 0 y con 2 disponibles, con los textos de la grabación y 
   con lo mismo de hoy (`LecturaPax.juntarEnFondo` → `GuardarLectura.guardar` y `anotarCampana`): el Bluebird nunca
   escribe en el cliente. Luego manda el siguiente.
 - Lo que no cabe en el cliente se queda en el celular, solo ese día (`GalaEstado`), para «No se pudo revisar»: `con_plan`,
-  `bloqueado`, `no_portafolio`, `no_encontrado`, `sin_oferta` (v546), `detenido` y lo que no se pudo guardar (con su
-  motivo). `con_plan`, `no_portafolio`, `no_encontrado` y `sin_oferta` cuentan como revisados hoy; los demás, no. Los que
+  `bloqueado`, `no_portafolio`, `no_encontrado`, `sin_oferta` (v546), `borrado` (v552), `detenido` y lo que no se pudo
+  guardar (con su motivo). v552: `al_corriente` también se queda ahí, pero va a «Sin campaña». `con_plan`,
+  `no_portafolio`, `no_encontrado`, `sin_oferta`, `al_corriente` y `borrado` cuentan como revisados hoy; los demás, no. Los que
   no tienen número de cliente no entran a la vuelta y van ahí con «Sin número de cliente».
 - Los `bloqueado` se intentan otra vez al final de la vuelta (Angel los volvía a intentar; uno abrió a la tercera). Si
   sigue: «La PAX no deja cobrarle hoy». **v545:** el Bluebird los reintenta ahí mismo, hasta 4 veces, y ya no se mandan
@@ -3835,17 +3860,18 @@ grabadora; el recorrido los pide también con ella apagada) y, además, por su t
    - el aviso de bloqueo, o «No se encontro información…»: toca «ACEPTAR» → `bloqueado` o `no_encontrado` (v545: tras
      el «ACEPTAR» del bloqueo, 1 s en «Búsqueda de clientes» y otra vez su resultado, hasta 4 veces);
    - «no pertenece a tu portafolio»: toca «Cancelar» (nunca «Reintentar») → `no_portafolio`. En la grabación no salió
-     aquí: salió al tocar «Planes de pago 0 disponibles», que el recorrido no toca (paso 5). Se reconoce en cualquier
-     paso;
+     aquí: salió al tocar «Planes de pago 0 disponibles», que el recorrido no toca (paso 5; v552: ahora sí). Se reconoce
+     en cualquier paso. v552: el celular lo borra de la cartera;
    - «Campaña especial»: toca «Ir a pago sugerido» (`#btnCancelar`, lo que hizo Angel) y sigue, nunca «Conocer el
      descuento». Queda marcado (`esp`) para que Angel la vea a mano;
    - «Plan de pago» (ya tiene un plan): `con_plan`;
    - v546 · «Pago Comprometido»: toca «Pago sugerido Cobra $…» (`#tvPagoSugerido`) y sigue en Pago sugerido;
    - v546 · «No se cuenta con cobertura…»: como el de bloqueo, en los mismos reintentos; si sigue, se detiene.
-3. **Pago sugerido:** lo lee y toca «Pago requerido · Cobra $…» (`#tvSiguienteOpcion`).
+3. **Pago sugerido:** lo lee y toca «Pago requerido · Cobra $…» (`#tvSiguienteOpcion`). v552: con «Atraso $0», lo lee
+   y regresa sin abrir los planes → `al_corriente`.
 4. **Pago requerido:** lo lee y toca «Ir a Pago de otra cantidad» (`#tvSiguienteOpcion`).
 5. **Pago de otra cantidad:** lee «Planes de pago · N disponibles». Con 0: `sin_planes` (lo guarda el paso 1). Si no, toca
-   ese renglón.
+   ese renglón. v552: con 0 también lo toca (ver «La v552», arriba).
 6. **Planes de pago, la lista:** toca el plan «Regularizacion …» (`#clOpcionPlan` con su `#tvNombrePlan`); si no hay, el
    primero. Luego «Continuar» (`#btnContinuar`).
 7. **Explica el problema del atraso:** lo lee y toca «Continuar».
@@ -3858,9 +3884,10 @@ grabadora; el recorrido los pide también con ella apagada) y, además, por su t
 - La segunda página de la oferta (en semanas), la liquidación y «Calcular otra oferta» no se abren.
 
 **Lo único que toca** (`RecorridoPax.permitido` exige la pantalla, el id y el texto): el resultado con su C.U.,
-`#tvSiguienteOpcion` en Pago sugerido y Pago requerido, «Planes de pago · N disponibles», `#clOpcionPlan`, «Continuar» en
-la lista y en el atraso, «ACEPTAR» del bloqueo y de «No se encontro información», «Cancelar» de «no pertenece», «Ir a pago
-sugerido» de «Campaña especial» y el «atrás» de Android. **Nunca:** «Cobrar» (`#buttonPagar`, y `#btnContinuar` en «Pago
+`#tvSiguienteOpcion` en Pago sugerido y Pago requerido, «Planes de pago · N disponibles» (v552: también con 0),
+`#clOpcionPlan`, «Continuar» en la lista y en el atraso, «ACEPTAR» del bloqueo y de «No se encontro información»,
+«Cancelar» de «no pertenece» (v552: y del aviso «no tiene planes de pago disponibles»), «Ir a pago sugerido» de «Campaña
+especial» y el «atrás» de Android. **Nunca:** «Cobrar» (`#buttonPagar`, y `#btnContinuar` en «Pago
 de otra cantidad», que ahí dice «Cobrar»), «Formalizar plan», «Calcular otra oferta», «Siguiente opción», «Conocer el
 descuento», «Reintentar», «Pago para liquidar», el tablero, la misión, el menú, la caja de la contraseña ni ninguna
 cantidad. Un toque que no está en la lista no se hace aunque el código lo pida: se detiene y lo dice.

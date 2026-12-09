@@ -107,9 +107,11 @@ object LecturaPax {
      * Gala.REVISAR_CAMPANAS). v544: toca los botones de la PAX aunque Android los dé «editables» y no
      * busca un número sin guiones (RecorridoPax.esCaja, PaxBluebird.aEscribir). v545: con el aviso «no puedes
      * recibir abonos», vuelve a abrir al cliente hasta 4 veces (RecorridoPax.REINTENTOS_BLOQUEO). v546: sigue
-     * por «Pago Comprometido» y por los avisos de cobertura, de rango y de plazos (RecorridoPax).
+     * por «Pago Comprometido» y por los avisos de cobertura, de rango y de plazos (RecorridoPax). v552: toca
+     * «Planes de pago 0 disponibles» y, con «Atraso $0», no abre los planes (RecorridoPax.TOCAR_CERO_PLANES,
+     * AL_CORRIENTE_SIN_PLANES).
      */
-    const val BUILD_LECTOR = "v546"
+    const val BUILD_LECTOR = "v552"
 
     /** Topes al recorrer una pantalla: textos que se toman y nodos que se visitan. */
     const val MAX_TEXTOS = 300

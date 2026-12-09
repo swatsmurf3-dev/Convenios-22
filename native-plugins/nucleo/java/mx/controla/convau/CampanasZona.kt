@@ -56,6 +56,12 @@ import java.util.TimeZone
  * línea de la hoja. Solo cuando la hoja diría un %: lo demás (sin campaña, solo liquidación, sin revisar
  * hoy…) no va en la lista.
  *
+ * v552 · AL CORRIENTE Y BORRADOS (Angel, 9-dic): el que tenía «Atraso $0» en Pago sugerido (el Bluebird no
+ * abrió sus planes, RecorridoPax.AL_CORRIENTE_SIN_PLANES) va a «Sin campaña» con su línea, «Su atraso está en
+ * $0: no abrí sus planes», y cuenta como revisado. El que se borró de la cartera porque la PAX dijo que no
+ * pertenece a tu portafolio (RevisionCampanas.BORRAR_NO_PORTAFOLIO) sigue en «No se pudo revisar» mientras la
+ * hoja esté abierta, con «lo borré de tu cartera», y su renglón ya no abre la ficha (Fila.tocable).
+ *
  * Kotlin PURO (CLAUDE.md §1). Lo prueba CampanasZonaTest. Ningún texto sale
  * vacío (CLAUDE.md §8): lo que no va, en null.
  */
@@ -100,6 +106,9 @@ object CampanasZona {
 
     /** v543 · La línea de quien tenía «Campaña especial» (el Bluebird tocó «Ir a pago sugerido»). */
     const val TEXTO_ESP = "Revisa a mano su «Campaña especial»"
+
+    /** v552 · La línea de quien tenía «Atraso $0» en Pago sugerido: el Bluebird no abrió sus planes. */
+    const val TEXTO_AL_CORRIENTE = "Su atraso está en $0: no abrí sus planes"
     const val VACIO = "En esta zona no hay clientes que deban."
 
     enum class Grupo(val rotulo: String) {
@@ -138,6 +147,8 @@ object CampanasZona {
         val orden: Long?,
         /** v543 · ¿Cuenta como revisado hoy? (si no, entra a la vuelta, si tiene número). */
         val revisado: Boolean,
+        /** v552 · ¿Abre su ficha? El que se borró de la cartera, no. */
+        val tocable: Boolean = true,
     )
 
     data class Seccion(val grupo: Grupo, val cuenta: String, val filas: List<Fila>)
@@ -235,19 +246,25 @@ object CampanasZona {
     fun fila(cli: ClientesGala.Cli, c: Map<String, Any?>?, hoyISO: String, r: RevisionCampanas.Resultado? = null, conRevision: Boolean = false): Fila {
         val nombre = ClientesGala.nombreVisible(cli.nombre)
         val l = leido(c, hoyISO)
-        // «Campaña especial»: su línea lo dice (tres datos por renglón); TalkBack dice las dos cosas.
-        val esp = r?.esp == true && r.clave == RecorridoPax.Fin.OFERTA.clave
-        fun f(grupo: Grupo, monto: Long?, detalle: String, orden: Long? = null, revisado: Boolean = true): Fila {
+        // «Campaña especial»: su línea lo dice (tres datos por renglón); TalkBack dice las dos cosas. v552: también al corriente.
+        val alCorriente = r?.clave == RecorridoPax.Fin.AL_CORRIENTE.clave
+        val esp = r?.esp == true && (r.clave == RecorridoPax.Fin.OFERTA.clave || alCorriente)
+        fun f(grupo: Grupo, monto: Long?, detalle: String, orden: Long? = null, revisado: Boolean = true, tocable: Boolean = true): Fila {
             val m = monto?.let { pesos(it) }
             val linea = if (esp && grupo != Grupo.FALTA && grupo != Grupo.NO_SE_PUDO) TEXTO_ESP else detalle
             val leer = nombre + ". " + (m?.let { "Campaña de $it. " } ?: "") + detalle + "." + (if (linea != detalle) " $linea." else "")
-            return Fila(cli.clienteId, nombre, grupo, m, linea, leer, orden, revisado)
+            return Fila(cli.clienteId, nombre, grupo, m, linea, leer, orden, revisado, tocable)
         }
         fun noSePudo(): Fila? {
-            if (r != null) return f(Grupo.NO_SE_PUDO, null, RevisionCampanas.detalle(r), revisado = RevisionCampanas.cuenta(r))
+            if (r != null) {
+                return f(Grupo.NO_SE_PUDO, null, RevisionCampanas.detalle(r), revisado = RevisionCampanas.cuenta(r),
+                    tocable = RevisionCampanas.sePuedeAbrir(r))
+            }
             if (conRevision) RevisionCampanas.sinNumero(cli)?.let { return f(Grupo.NO_SE_PUDO, null, it, revisado = false) }
             return null
         }
+        // v552 · «Atraso $0»: el Bluebird no abrió sus planes; sin campaña que buscar (lo leído a mano hoy manda).
+        if (!l.deHoy && alCorriente) return f(Grupo.SIN, null, TEXTO_AL_CORRIENTE)
         if (!l.deHoy) return noSePudo() ?: f(Grupo.FALTA, null, TEXTO_FALTA, revisado = false)
         if (l.planes.isEmpty()) {
             return if (l.sinCampana) f(Grupo.SIN, null, TEXTO_SIN) else noSePudo() ?: f(Grupo.FALTA, null, TEXTO_FALTA, revisado = false)
