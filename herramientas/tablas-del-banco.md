@@ -4,7 +4,8 @@ Qué trae cada tabla de los tres archivos del handheld y qué significa cada col
 `archivos-del-banco.md` dice qué campo del cliente sale de cada columna y cómo se escribe en Firebase;
 aquí va todo lo demás. Se armó el 8-dic-2026 con los archivos `_23` de Angel (Backup, MIC y AdnPock7
 del 7-dic). Las cifras se cotejaron, cliente por cliente y el mismo día, contra lo que el Bluebird
-leyó en la PAX el 5 y el 7-dic.
+leyó en la PAX el 5 y el 7-dic. Los indicadores de riesgo y segmento de `Cliente_CreditoCU` y
+«Backup: quién abona» se leyeron el 13-dic con 10 Backups, del 9-nov al 12-dic.
 
 **Aquí no va ningún dato de clientes:** solo tablas, columnas, códigos de catálogo y cuentas. Al
 abrir los archivos se cuenta y se compara. Nunca se imprimen:
@@ -18,6 +19,8 @@ Qué tan seguro es cada significado:
 - **PAX n/m**: igual a la cifra de la PAX del mismo cliente el mismo día, en n de m clientes. Los que
   no casan cambiaron durante el día: el Backup es de la mañana y la PAX se leyó después.
 - **cuadra n/m**: una cuenta entre columnas que da igual fila por fila.
+- **por cómo se porta**: lo dicen las cuentas de varios Backups (qué cambia de una foto a otra, con
+  qué va cada valor). El banco no lo ha confirmado.
 - **por el nombre**: lo dicen el nombre o los valores; no se comprobó.
 - **no se sabe**.
 
@@ -171,12 +174,39 @@ El del 7-dic traía 213 clientes, 199 con créditos, con datos del 2 al 7-dic se
   - **Por el nombre:**
     - `fiPromesaConvenioAct` (2 con 2) y `fiConvenioVencido` (1).
     - `fiExisteBazDig` (164 de 215): tiene la app de Banco Azteca.
-  - **No se sabe** (riesgo y segmento, sin comprobar):
-    - `fcNivelRiesgo` (G1, G2, G3, G11, G13…), `fiGporgoSubSeg` (S1 a S8), `fcNivelLeal` (Plata,
-      Bronce) y `fcetiquetascore`.
-    - `fnSegmentacionCte`, `fiCriterios35` (−1, 0, 1), `fiRezonifica` (60), `fiFocoAlFraude`,
-      `fiCreditoInmediato` (31), `fiProductoRescate` (7) y `fcmarca` (NA2, IA1…).
-    - `fnMaturityCte` va con el avance del crédito (r = 0.78), sin prueba.
+  - **Riesgo y segmento**, por cómo se porta. Son 10 Backups del 9-nov al 12-dic; 139 clientes
+    salen en los dos meses, con 16 días de distancia de mediana y hasta 32. Cuánto predice cada uno
+    está en «Backup: quién abona».
+    - `fcNivelRiesgo` (G1, G2, G3, G11 a G19, vacío): **un grupo fijo, no el atraso.**
+      - En los 139 no cambió en ninguno. En esos mismos, `fiSemAtr` cambió en 91.
+      - G1, G2 y G3 andan en 15 a 17 días de atraso, con el mismo cumplimiento.
+      - Ordena el trabajo de cobranza:
+        - abonaron con gestor en las últimas 8 semanas: G1 36%, G2 39%, G3 65%;
+        - tienen un «no puede pagar» o un «se niega» en 26 semanas: G1 49%, G2 55%, G3 73%.
+      - Vacío: créditos nuevos y chicos (30% con `fiCreditoInmediato`), los que menos cumplen.
+    - `fiGporgoSubSeg` (S1 a S8, 0 o vacío): **fijo, el tamaño del cliente dentro de su grupo.**
+      - Son dos familias, S1 a S4 y S5 a S8 (casi todos G1).
+      - En cada una, la mediana de `fnSegmentacionCte` baja del primero al cuarto: S1 136 mil → S4
+        23 mil; S5 138 mil → S8 19 mil. Los rangos se enciman.
+      - El 0 son casi los mismos clientes chicos y nuevos sin `fcNivelRiesgo`.
+    - `fcNivelLeal` (Bronce, Plata, Oro, vacío): **fijo, el cliente valioso.**
+      - Mediana de `fnSegmentacionCte`: Bronce 54 mil, Plata 83 mil, Oro 167 mil.
+      - Solo 27 de 329 la tienen en diciembre.
+    - `fcetiquetascore` (COB/101, COB/216…, GRMEX): **una calificación que se recalcula seguido.**
+      - Cambió en 144 de 299 pares de fotos seguidas; en 101 de esos cambiaron también los pagos
+        atrasados.
+      - Los números no son una escala: COB/1xx y COB/2xx se portan igual.
+      - GRMEX: 1 pago atrasado y abonan sin gestor.
+    - `fnSegmentacionCte`: el tamaño del cliente. Va con la suma de sus créditos (r = 0.58) y con su
+      capacidad de pago (r = 0.59).
+    - `fnMaturityCte` (0 a 1): el avance del crédito (r = 0.78 el 7-dic, 0.86 en diciembre).
+    - `fiFocoAlFraude` (son pocos):
+      - 2: créditos que casi no han avanzado (2%) y casi no abonan;
+      - 1: unos 19 «no estuvo» en 8 semanas.
+    - `fiCreditoInmediato` 1: créditos chicos y nuevos, casi todos sin `fcNivelRiesgo`. Por el
+      nombre, el producto.
+  - **No se sabe:** `fiCriterios35` (−1, 0, 1), `fiRezonifica` (60), `fiProductoRescate` (7) y
+    `fcmarca` (NA2, IA1…).
   - **Siempre en 0 o vacías:** las laborales, de score, de cartas y de lealtad, entre otras.
 - **`RelacionCob`** (213): una fila por cliente.
   - Trae el nombre, la colonia, el CP, `fiZonaGeo`, `fiCuadrante`, `fiTipoRuta` y `fiDiaRuta` (la
@@ -334,6 +364,51 @@ El del 7-dic traía 213 clientes, 199 con créditos, con datos del 2 al 7-dic se
   - 7271: una lista de códigos Alnova válidos para la tercerización.
 - **`ListaCatalogos`** (8): cuándo se cargó cada catálogo.
 
+## Backup: quién abona
+
+Lo que predice que un cliente abone, con 10 Backups del 9-nov al 12-dic (636 clientes).
+
+- «Abonó» es `fdFechaUltAbono` con `fnImporteUltAbono` mayor que 0 (CLAUDE.md §10).
+- Se tomó la primera foto de cada cliente y la siguiente con 14 días o más de distancia: 94
+  clientes con cifras, 18 días de mediana.
+
+| En la primera foto | Clientes | Abonó después | Llegó a 6 o más pagos atrasados (de los que tenían menos) |
+|---|---|---|---|
+| Último abono hace 14 días o menos | 49 | 82% | 15% |
+| Último abono de 15 a 30 días | 31 | 39% | 23% |
+| Último abono hace más de 30 días | 13 | 23% | 8 de 11 |
+| 2 a 5 pagos atrasados, con abono en 14 días | 39 | 77% | 18% |
+| 2 a 5 pagos atrasados, sin abono en 14 días | 43 | 33% | 37% |
+
+- **El último abono separa más que cualquier indicador del banco.**
+  - Por `fcNivelRiesgo`, abonó después: G3 80% (15 clientes), G2 64% (11), G1 62% (29), vacío 42%
+    (33).
+  - G, S y lealtad no cambian (arriba).
+- **Con 7 días o más de distancia** (172 clientes, 12 días de mediana) sale el mismo orden:
+  - por el último abono, 60%, 29% y 12%;
+  - con 2 a 5 pagos atrasados, 55% con abono contra 24% sin él.
+- **Abonar no es ponerse al corriente:** de 103 clientes, 1 llegó a `fiSemAtr` 0.
+- **No hay corte en 6 pagos atrasados.** Con la foto más reciente de noviembre, abonaron en los 14
+  días anteriores:
+
+  | Pagos atrasados | Abonó |
+  |---|---|
+  | 1 | 90% |
+  | 2 | 59% |
+  | 3 a 5 | 32% |
+  | 6 | 24% |
+  | 7 o más | 13% |
+
+- **Pista del pase** («riesgo de pase» en `app-del-banco.md`):
+  - De los que terminaron noviembre con 7 o más pagos atrasados, 3 de 30 salieron en los Backups de
+    diciembre. De los demás tramos, de 26 a 38%.
+  - Que un cliente no salga también depende de qué se descargó.
+- **Cuántos caen en cada grupo** (foto más reciente de cada mes: 421 clientes en noviembre, 309 en
+  diciembre):
+  - 2 a 5 pagos atrasados con abono en 14 días: 34–35%;
+  - de 1 a 5 pagos atrasados, sin abono en 30 días: 13%;
+  - 6 o más: 12%.
+
 ## MIC: lo que hizo el gestor en el handheld
 
 26 tablas: 13 con datos y 13 vacías. En el del 7-dic, los movimientos y las gestiones eran del 2 al
@@ -480,6 +555,8 @@ La app no lee los archivos, y la carga de `archivos-del-banco.md` no toma esto:
 - **Los clusters de toda la cartera**, en `Backup.TARutaDinamica`.
 - **El producto de cada crédito**, con `CatProductoPedido`.
 - **Su capacidad de pago**: `fnCapPagoDisp`.
+- **Los indicadores de riesgo y segmento** (`fcNivelRiesgo`, `fiGporgoSubSeg`, `fcNivelLeal`,
+  `fcetiquetascore`): no hacen falta, porque el último abono separa más («Backup: quién abona»).
 - **Qué crédito reemplazó a cuál**, en `PedidosAguantame`.
 - **De los clientes de la ruta:**
   - los compromisos de pago, en `AgendaCobranza`;
@@ -494,7 +571,8 @@ La app no lee los archivos, y la carga de `archivos-del-banco.md` no toma esto:
   - `planesDisponibles` solo da cuántos planes hay, y solo de la ruta.
 - **La visita 100 del MIC**, con 83 filas sin monto.
 - **`fiStatus` de `TARutaDinamica`.**
-- **Los indicadores de riesgo y segmento de `Cliente_CreditoCU`.**
+- **Qué calcula el banco con `fcNivelRiesgo`, `fiGporgoSubSeg` y `fcetiquetascore`.** Se sabe cómo
+  se portan, no qué miden. Tampoco `fiCriterios35`, `fiRezonifica`, `fiProductoRescate` ni `fcmarca`.
 - **`fiStatusCob`, `fiInactividad`, `fiClasif` y `fiNoPromocion` de `PedidoRefCU`.**
 - **`fiprioridad`, `fiintensidad` y `finumgestiones` de `IndicadoresSimpliRoute`.**
 - **`fiFactord1` a `fiFactord6` de `MultiDomicilios`.**
