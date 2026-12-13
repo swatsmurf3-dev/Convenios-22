@@ -3961,3 +3961,81 @@ Angel desde la ficha), abrir la segunda página de la oferta ni decidir por él:
 
 Al entregar cada paso: su `CAMBIOS-vNNN.md`, MAPA-DE-LA-APP.md (el nodo `lecturaPax`, la hoja) y esta sección con
 «Especificación aprobada».
+
+## 68. v555 · Quién abona con gestor · especificación aprobada (`Gala.ABONOS_EN_LISTA`)
+
+Angel (12-dic): «necesito identificar eso, los clientes que más abonan a gestores o a mí, ya que eso para mí es lo
+potencial y necesario diferenciar o ubicarlos con facilidad al recorrer los clientes»; «que revises bien la lógica de
+como va a ser para identificar esos clientes que abonan mucho a gestores y los que me han abonado a mí muchas veces o
+pocas». Con las dos maquetas finales (la lista de una zona y el filtro), 13-dic: «Hazlo y haz las modificaciones
+necesarias, al terminar haz merge». Esto es la especificación (CLAUDE.md §3); salió en la v555 (`CAMBIOS-v555.md`).
+
+**El dato.** `clientes/<k>/abonosGestor = {f: "2026-12-11", dias: {"2026-12-06": 1, "2026-11-28": 0}}`.
+- Lo escribe solo la carga del banco, con el OK de Angel (`herramientas/abonos-gestor.py`, `archivos-del-banco.md`). La
+  app nunca lo escribe.
+- Sale de `HistorialGestiones` del Backup: `idGestion` 1 (ABONO) con `fiMedio` 1 (gestor de cobranza).
+- 1 = lo registró el dueño del handheld de ese Backup (`fcNumEmpleado` = `Empleado.fcEmpNo`): «te abonó». 0 = otro
+  gestor. Sin números de empleado ni importes.
+- Un día con dos abonos cuenta una vez, y es 1 si alguno fue tuyo (13 casos en los Backups).
+- Cada carga junta sus días con los del campo que ya estaba, dentro de las 12 semanas: los Backups pierden alrededor del
+  2.5 % de las filas viejas. Lo que sale de la ventana se cae.
+- No viaja al servidor de mensajes (`FichaConsulta.SOLO_EN_EL_TELEFONO`).
+
+**Los niveles** (`AbonosGestor.de`), contados en el teléfono contra hoy, en los últimos 84 días (hoy incluido):
+
+| Nivel | Regla | Insignia | Texto |
+|---|---|---|---|
+| Te abona seguido | 2 días o más contigo | «$» en salvia sólida | «Te abonó 3 veces» · «Te abonó 2 de 5 veces» |
+| Te abonó una vez | 1 día contigo | «$» con aro salvia | «Te abonó 1 vez» · «Te abonó 1 de 4 veces» |
+| Seguido con gestor | Ninguno contigo, 3 días o más y el último hace 28 días o menos | «$» en secundario sólida | «Abonó 5 veces con gestor» |
+
+- Probados hacia adelante con los 10 Backups del 16-nov al 12-dic (cuatro cortes, del 11-oct al 20-nov, y lo que pasó
+  en los 14 días siguientes). Abonaron con gestor 50 %, 33 % y 45 %, contra 12 % del resto. Contigo, 22 %, 8 % y 3 %,
+  contra 1 %.
+- En la cartera de diciembre (329 clientes, al 11-dic): 7, 20 y 26.
+- Por días y no por semanas: 34 de 255 clientes tienen más días que semanas con abono, y el texto dice «veces».
+- La ventana se mueve sola cada día: un cliente sube o baja de nivel sin otra carga.
+
+**El renglón nuevo**, solo en las listas sin la zona en la primera línea (la de una zona y las que van por zona: los
+filtros de «Todos» y los vencidos). Necesita `Gala.CIFRAS_EN_RENGLON`:
+- Primera línea: el nombre y, a la derecha, el pago requerido en serif de 20 sp (`crgfRequerido`). Va por su línea base.
+- Segunda: el número y, a la derecha, los días de atraso en 12.5 sp (`crgfDias`, secundario).
+- Tercera: a la izquierda, lo de siempre (SIN WHATSAPP, SIN DEUDA, la marca de hoy, la nota del filtro, ACTUALIZADO o
+  el día del último mensaje). A la derecha (`crgfCifras`, `AbonosGestor.derecha`), en este orden:
+  1. las cifras viejas: «Cifras de hace 8 días» (ámbar), o «Cifras sin fecha»: el requerido de arriba puede no ser el
+     de hoy;
+  2. su nivel: «Te abonó 2 de 5 veces» (salvia, semi), «Abonó 5 veces» (tinta, semi) «con gestor» (secundario);
+  3. su último abono del banco: «Abonó $300 hace 9 días» (tenue), en rosa con más de 30 días;
+  4. nada.
+- Cada texto tiene su forma corta («Te abonó 2 veces», «Abonó 5 veces», «Abonó hace 9 d», «Cifras de hace 8 d»). Va la
+  larga si cabe junto a lo de la izquierda en su forma más corta («ACTUALIZADO» sin su día). Lo de la derecha nunca se
+  recorta; luego, «ACTUALIZADO · hasta mié 18» si aún cabe.
+- Con «Sin deuda» vigente o liquidado: ni requerido, ni días, ni lo de la derecha (como lo del banco desde la v499).
+- La línea de la campaña (v551) sigue debajo.
+- En las demás listas («Todos» de la A a la Z, CONVENIOS en «Todos», «Por completar»), el renglón de la v554 con la
+  insignia.
+
+**La insignia «$»** (`crgfInsignia`, en `crgfJoyaCaja`):
+- Abajo a la derecha de la joya, por fuera (19 dp y un aro de 2 dp del color del renglón ya resuelto, con el tinte de su
+  marca si lleva).
+- En todas las listas, con nivel y sin liquidar. También sobre la palomita de ACTUALIZADO o de «Sin deuda».
+- El color nunca va solo: el texto de la derecha lo dice en el renglón nuevo, y TalkBack siempre.
+
+**El filtro «Abonan con gestor»** (`ClientesGala.Filtro.ABONAN`, junto a «Todos»):
+- Deja a los que tienen nivel, sin liquidados.
+- En una zona, dos grupos: «TE ABONAN» (te abona seguido y te abonó una vez) y «CON OTROS GESTORES», con «N clientes · en
+  12 semanas».
+- En «Todos», por zona. Dentro de cada grupo o zona, más días contigo primero, luego más días en total; el A–Z desempata.
+- Buscando, de la A a la Z como los demás filtros.
+- Vacío: «Nadie abona con gestor» y de dónde sale.
+
+**TalkBack** lee su nivel («te abonó 2 de 5 veces en 12 semanas») y, si es lo que se ve, su último abono.
+
+**Sin el dato** (antes de la primera carga), ni insignia ni nivel, y el filtro sale en 0. El renglón nuevo sí, con el
+requerido arriba y el último abono a la derecha.
+
+**Interruptor:** `Gala.ABONOS_EN_LISTA` en false = el renglón, la joya y la fila de filtros de la v554 tal cual. Un filtro
+«Abonan con gestor» guardado (Seguir en la lista) abre «Todos».
+
+**Lo que no hace:** escribir el campo, decir montos de los abonos a otros gestores ni quién fue, ni cambiar el generador de
+mensajes.

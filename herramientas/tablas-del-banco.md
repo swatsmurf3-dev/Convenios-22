@@ -5,7 +5,7 @@ Qué trae cada tabla de los tres archivos del handheld y qué significa cada col
 aquí va todo lo demás. Se armó el 8-dic-2026 con los archivos `_23` de Angel (Backup, MIC y AdnPock7
 del 7-dic). Las cifras se cotejaron, cliente por cliente y el mismo día, contra lo que el Bluebird
 leyó en la PAX el 5 y el 7-dic. Los indicadores de riesgo y segmento de `Cliente_CreditoCU` y
-«Backup: quién abona» se leyeron el 13-dic con 10 Backups, del 9-nov al 12-dic.
+«Backup: quién abona» se leyeron el 13-dic con 10 Backups, con fecha del dato del 16-nov al 12-dic.
 
 **Aquí no va ningún dato de clientes:** solo tablas, columnas, códigos de catálogo y cuentas. Al
 abrir los archivos se cuenta y se compara. Nunca se imprimen:
@@ -174,7 +174,7 @@ El del 7-dic traía 213 clientes, 199 con créditos, con datos del 2 al 7-dic se
   - **Por el nombre:**
     - `fiPromesaConvenioAct` (2 con 2) y `fiConvenioVencido` (1).
     - `fiExisteBazDig` (164 de 215): tiene la app de Banco Azteca.
-  - **Riesgo y segmento**, por cómo se porta. Son 10 Backups del 9-nov al 12-dic; 139 clientes
+  - **Riesgo y segmento**, por cómo se porta. Son 10 Backups del 16-nov al 12-dic; 139 clientes
     salen en los dos meses, con 16 días de distancia de mediana y hasta 32. Cuánto predice cada uno
     está en «Backup: quién abona».
     - `fcNivelRiesgo` (G1, G2, G3, G11 a G19, vacío): **un grupo fijo, no el atraso.**
@@ -328,6 +328,9 @@ El del 7-dic traía 213 clientes, 199 con créditos, con datos del 2 al 7-dic se
   - `fnMontoPo` y `fdFechaPo`: el monto y la fecha de la promesa. Solo vienen en los compromisos
     de pago (205: 17, 38: 7).
   - `fcNumEmpleado`, `fcNombreEmpleado` y `fcObservaciones`: no se imprimen.
+  - Los abonos a gestor (`idGestion` 1 con `fiMedio` 1) son el campo `abonosGestor` de la app
+    (v555): quién te abona y quién abona seguido con otros gestores. Lo arma
+    `herramientas/abonos-gestor.py`; las reglas, en `herramientas/archivos-del-banco.md`.
 - **`CatVisitaCobro`** (22) y **`Accion_Gestion`** (86): los tipos de visita del handheld y sus
   acciones. Algunos que importan:
 
@@ -366,7 +369,7 @@ El del 7-dic traía 213 clientes, 199 con créditos, con datos del 2 al 7-dic se
 
 ## Backup: quién abona
 
-Lo que predice que un cliente abone, con 10 Backups del 9-nov al 12-dic (636 clientes).
+Lo que predice que un cliente abone, con 10 Backups del 16-nov al 12-dic (636 clientes).
 
 - «Abonó» es `fdFechaUltAbono` con `fnImporteUltAbono` mayor que 0 (CLAUDE.md §10).
 - Se tomó la primera foto de cada cliente y la siguiente con 14 días o más de distancia: 94

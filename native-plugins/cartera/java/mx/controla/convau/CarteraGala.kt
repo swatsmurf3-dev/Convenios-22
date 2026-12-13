@@ -223,6 +223,8 @@ class CarteraGala(private val act: CarteraSheet) {
         actualizado = { c -> actualizadoDe(c) },
         sinWhatsApp = { c -> AgendaContactos.sinWhatsApp(ctx, c.clienteId, c.telefono) },
         campana = { c -> campanaDe(c) },
+        abono = { c -> abonoDe(c) },
+        ultimoAbono = { c -> ultimoAbonoDe(c) },
     )
 
     /** v520 · La pregunta de Android del permiso de contactos (Gala.AGENDA_WHATSAPP); se registra al montar. */
@@ -266,6 +268,52 @@ class CarteraGala(private val act: CarteraSheet) {
             null
         }
     }
+
+    // ── v555 · Quién abona con gestor (Gala.ABONOS_EN_LISTA) ─────────
+    //
+    // Del campo `abonosGestor` que escribe la carga del banco (AbonosGestor):
+    // los niveles se cuentan una vez por cartera nueva y por día, como «Sin
+    // deuda»; el último abono del banco, al pintar (unas cuantas llaves).
+
+    private var crudosAbonos: Any? = null
+    private var diaAbonos = ""
+    private var abonos: Map<String, AbonosGestor.Abonos> = emptyMap()
+
+    /** v555 · Su nivel de abonos con gestor (insignia, renglón y filtro); null sin nivel o liquidado. */
+    private fun abonoDe(c: ClientesGala.Cli): AbonosGestor.Abonos? {
+        if (!Gala.ABONOS_EN_LISTA || c.estado == "liquidado") return null
+        return try {
+            val crudos = FirebaseNativeBridge.clientesCrudosParaEspejo() ?: return null
+            val hoy = LecturaPax.hoyISO(relojFijo ?: System.currentTimeMillis(), zonaHoraria)
+            if (crudos !== crudosAbonos || hoy != diaAbonos) {
+                val m = HashMap<String, AbonosGestor.Abonos>()
+                for ((k, v) in crudos) AbonosGestor.de(v, hoy)?.let { m[k] = it }
+                abonos = m
+                crudosAbonos = crudos
+                diaAbonos = hoy
+            }
+            abonos[c.clienteId]
+        } catch (err: Throwable) {
+            Traza.anota("CarteraGala.abono", err)
+            null
+        }
+    }
+
+    /** v555 · Su último abono del banco (`fechaUltAbono` con `importeUltAbono`), para el renglón nuevo. */
+    private fun ultimoAbonoDe(c: ClientesGala.Cli): AbonosGestor.Ultimo? {
+        if (!Gala.ABONOS_EN_LISTA) return null
+        return try {
+            val crudo = crudoDe(c) ?: return null
+            AbonosGestor.ultimoAbono(crudo, LecturaPax.hoyISO(relojFijo ?: System.currentTimeMillis(), zonaHoraria))
+        } catch (err: Throwable) {
+            Traza.anota("CarteraGala.ultimoAbono", err)
+            null
+        }
+    }
+
+    /** v555 · Un filtro guardado que este APK no enseña (su interruptor apagado) abre «Todos». */
+    private fun vigente(f: ClientesGala.Filtro): ClientesGala.Filtro =
+        if (f == ClientesGala.Filtro.ABONAN && !Gala.ABONOS_EN_LISTA) ClientesGala.Filtro.TODOS else f
 
     /** El cliente de la cartera cruda (el mapa se arma una vez por cartera nueva). */
     private fun crudoDe(c: ClientesGala.Cli): Map<String, Any?>? {
@@ -349,6 +397,7 @@ class CarteraGala(private val act: CarteraSheet) {
             convenio = { c -> ClientesGala.esConvenio(datoFiltro(c)?.tipo) },
             apartado = { c -> apartadoDe(c, ahora) },
             cifrasNuevas = { c -> cifrasNuevasDe(c, ahora) },
+            abono = { c -> abonoDe(c) },
         )
     }
 
@@ -1097,11 +1146,12 @@ class CarteraGala(private val act: CarteraSheet) {
         // El siguiente se busca sin la pestaña: el orden es el mismo y se salta a todos los marcados.
         // v469 · Con su filtro de la fila (Gala.FILTROS_CONTACTO).
         val k = if (Gala.FILTROS_CONTACTO) criterios() else null
+        val lf = vigente(l.filtro)
         val r = ClientesGala.armar(l.lista, base, l.zonaKey, l.zonaTitulo, l.estadoFiltro, "", l.mensajes,
-            conMensaje, base.size, filtro = if (k != null) l.filtro else ClientesGala.Filtro.TODOS, criterios = k)
+            conMensaje, base.size, filtro = if (k != null) lf else ClientesGala.Filtro.TODOS, criterios = k)
         dondeLista.text = when {
-            k != null -> if (l.lista == ClientesGala.Lista.ZONA && l.filtro != ClientesGala.Filtro.TODOS)
-                r.titulo + " · " + ClientesGala.nombreFiltro(l.filtro).lowercase() else r.titulo
+            k != null -> if (l.lista == ClientesGala.Lista.ZONA && lf != ClientesGala.Filtro.TODOS)
+                r.titulo + " · " + ClientesGala.nombreFiltro(lf).lowercase() else r.titulo
             l.hoy == ClientesGala.Hoy.POR_ESCRIBIR -> r.titulo + " · por escribir"
             l.hoy == ClientesGala.Hoy.ESCRITOS -> r.titulo + " · escritos hoy"
             else -> r.titulo
@@ -1172,7 +1222,7 @@ class CarteraGala(private val act: CarteraSheet) {
         ponerTextoBuscador("")
         bajarA = l.clienteId
         adaptador.marcado = l.clienteId
-        abrirLista(l.lista, l.zonaKey, l.zonaTitulo, l.mensajes, pedirFiltros = true, hoy = l.hoy, filtroInicial = l.filtro)
+        abrirLista(l.lista, l.zonaKey, l.zonaTitulo, l.mensajes, pedirFiltros = true, hoy = l.hoy, filtroInicial = vigente(l.filtro))
     }
 
     // ── Zonas: mapa o lista ──────────────────────────────────────────
@@ -1593,6 +1643,7 @@ class CarteraGala(private val act: CarteraSheet) {
         for (f in ClientesGala.Filtro.values()) {
             if (f == ClientesGala.Filtro.ESCRIBIR_HOY && !Gala.ESCRIBIR_MANANA) continue
             if (f == ClientesGala.Filtro.CIFRAS_NUEVAS && !Gala.CIFRAS_NUEVAS) continue
+            if (f == ClientesGala.Filtro.ABONAN && !Gala.ABONOS_EN_LISTA) continue
             val v = TextView(ctx).apply {
                 setTextAppearance(R.style.TextAppearance_Gala_NombreChico)
                 textSize = 13f

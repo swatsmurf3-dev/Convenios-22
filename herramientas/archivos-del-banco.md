@@ -337,6 +337,37 @@ viaja al servidor de mensajes (CLAUDE.md §11).
 - `Movtos_Cobranza.fnBonificacion` no es de campaña: es el descuento por liquidar en ese momento
   (`fnPagando` + `fnBonificacion` = `fiSaldoActual`, 41 de 41), como en `PedidoRefCU`.
 
+## Abonos a gestor (de `HistorialGestiones`, v555)
+
+`clientes/<k>/abonosGestor = {f, dias: {"AAAA-MM-DD": 1|0}}`: los días con abono a gestor
+de las últimas 12 semanas. La app lo lee para la insignia «$», el renglón de la zona y el
+filtro «Abonan con gestor» (PLAN-GALA.md §68); nunca lo escribe. Lo arma
+`herramientas/abonos-gestor.py`:
+
+- `idGestion` 1 (ABONO) con `fiMedio` 1 (gestor de cobranza), por `fdFechaGestion`.
+- 1 si lo registró el dueño del handheld del Backup (`fcNumEmpleado` = `Empleado.fcEmpNo`);
+  0 si fue otro gestor. Un día con dos abonos va una vez, en 1 si alguno fue suyo.
+- `f` es la fecha del dato (la más reciente de `ListaClientes.fdFechaInsercion`). Solo
+  van los 84 días que terminan ahí.
+- **Se juntan con los días que ya estaban** (los Backups pierden alrededor del 2.5 % de
+  las filas viejas): un día queda en 1 si alguno lo dice. Si no queda ningún día, el campo
+  se quita (`null`).
+- Varios Backups se juntan, pero del mismo handheld: «tuyo» es del dueño del Backup. Con
+  dos dueños distintos, la herramienta se detiene.
+- La llave se casa como siempre (arriba): cada formato del `numCliente` a (país, canal,
+  sucursal, folio), y un repetido lo recibe en las dos llaves.
+- Sin números de empleado ni importes, y no viaja al servidor de mensajes.
+
+```
+python3 -I herramientas/abonos-gestor.py --resumen Backup.sqlite-NN.txt …          # solo cuentas
+python3 -I herramientas/abonos-gestor.py --clientes clientes.json --salida /fuera/del/repo/abonos.json Backup.sqlite-NN.txt …
+```
+
+Solo imprime cuentas: cuántos casan, los tres niveles y cuántas rutas cambian. El PATCH
+trae las llaves y se queda fuera del repo; se manda con los pasos de abajo. Con los Backups
+del 16-nov al 12-dic, al 11-dic: 7 te abonan seguido, 20 te abonaron una vez y 26 abonan
+seguido con otros gestores, de 329 clientes de diciembre.
+
 ## Antes de escribir
 
 1. Bajar `clientes` completo y guardarlo: es la copia para revertir. Si

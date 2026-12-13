@@ -1,14 +1,23 @@
 package mx.controla.convau
 
+import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
+import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.TextPaint
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
@@ -54,6 +63,10 @@ class CarteraGalaAdapter(
      * En qué lista va lo decide CarteraGala (solo en la de una zona).
      */
     private val campana: (ClientesGala.Cli) -> CampanasZona.EnLista? = { null },
+    /** v555 · Su nivel de abonos con gestor (Gala.ABONOS_EN_LISTA, AbonosGestor.de); null = ninguno. */
+    private val abono: (ClientesGala.Cli) -> AbonosGestor.Abonos? = { null },
+    /** v555 · Su último abono del banco (AbonosGestor.ultimoAbono), para el renglón nuevo; null = ninguno. */
+    private val ultimoAbono: (ClientesGala.Cli) -> AbonosGestor.Ultimo? = { null },
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     private companion object {
@@ -189,6 +202,24 @@ class CarteraGalaAdapter(
     inner class Cabeza(v: View) : RecyclerView.ViewHolder(v)
 
     /**
+     * v555 · El color del renglón ya resuelto, como lo pinta GalaGrupo: el vidrio sobre el fondo de la
+     * pantalla y encima el tinte de su marca (`tinte`, con su alfa; null sin marca). Es el del aro de la
+     * insignia. En Modo Sol, los recursos ya traen los suyos.
+     */
+    private fun fondoDelRenglon(ctx: Context, tinte: Int?): Int {
+        val base = encima(ContextCompat.getColor(ctx, R.color.gala_vidrio), ContextCompat.getColor(ctx, R.color.gala_fondo))
+        return if (tinte == null) base else encima(tinte, base)
+    }
+
+    /** `arriba` (con su alfa) sobre `abajo` (opaco). */
+    private fun encima(arriba: Int, abajo: Int): Int {
+        val a = Color.alpha(arriba) / 255f
+        fun canal(x: Int, y: Int): Int = Math.round(x * a + y * (1f - a))
+        return Color.rgb(canal(Color.red(arriba), Color.red(abajo)), canal(Color.green(arriba), Color.green(abajo)),
+            canal(Color.blue(arriba), Color.blue(abajo)))
+    }
+
+    /**
      * v479 · El pie de «Escribir hoy»: la línea de los ya escritos (la
      * palomita, tenue) o el botón «Quitar a todos los de hoy» (borde rosa,
      * 52 dp, el bote). Lo que dicen, ClientesGala.armar.
@@ -256,6 +287,13 @@ class CarteraGalaAdapter(
         private val cifrasVista = v.findViewById<TextView>(R.id.crgfCifras)
         /** v551 · El % de su campaña, debajo de todo (Gala.CAMPANA_EN_LISTA). */
         private val campanaVista = v.findViewById<TextView>(R.id.crgfCampana)
+        /** v555 · La insignia «$», el requerido y los días (Gala.ABONOS_EN_LISTA), y las dos líneas de arriba. */
+        private val insignia = v.findViewById<TextView>(R.id.crgfInsignia)
+        private val joyaCaja = v.findViewById<View>(R.id.crgfJoyaCaja)
+        private val requerido = v.findViewById<TextView>(R.id.crgfRequerido)
+        private val diasVista = v.findViewById<TextView>(R.id.crgfDias)
+        private val linea1 = nombre.parent as LinearLayout
+        private val linea2 = numero.parent as LinearLayout
 
         init {
             // v499 · La marca baja a la tercera línea y el número queda solo, completo
@@ -271,6 +309,11 @@ class CarteraGalaAdapter(
                 v.setPaddingRelative(v.paddingStart, alto, v.paddingEnd, alto)
                 cifrasVista.typeface = Gala.sansSemi(v.context)
             }
+            // v555 · Sus letras no cambian de un renglón a otro.
+            requerido.typeface = Gala.serif(v.context)
+            diasVista.typeface = Gala.sansSemi(v.context)
+            insignia.typeface = Gala.sansNegrita(v.context)
+            insignia.text = "$"
         }
 
         fun pintar(r: ClientesGala.Item.Renglon) {
@@ -295,17 +338,26 @@ class CarteraGalaAdapter(
                 act != null -> GalaActualizado.oro(ctx)
                 else -> null
             }
+            val tinte = when {
+                sw -> GalaSinWhatsApp.TINTE
+                sd != null -> GalaActualizado.TINTE_TURQUESA
+                else -> GalaActualizado.TINTE_ORO
+            }
             val f = Triple(r.primera, r.ultima, tono)
             if (forma != f) {
                 // v509 · Marcado: el vidrio teñido con la barra a la izquierda, de la misma forma.
                 fila.background = if (tono == null) GalaPiezas.renglon(ctx, r.primera, r.ultima)
-                else GalaPiezas.renglon(ctx, r.primera, r.ultima, tono, when {
-                    sw -> GalaSinWhatsApp.TINTE
-                    sd != null -> GalaActualizado.TINTE_TURQUESA
-                    else -> GalaActualizado.TINTE_ORO
-                })
+                else GalaPiezas.renglon(ctx, r.primera, r.ultima, tono, tinte)
                 forma = f
             }
+            // v555 · La insignia «$» de quién abona con gestor (Gala.ABONOS_EN_LISTA), en todas las listas; un
+            // liquidado no. El aro, del color del renglón (con el tinte de su marca, si lleva).
+            val ab = if (Gala.ABONOS_EN_LISTA && c.estado != "liquidado") abono(c) else null
+            pintarInsignia(ab, tono?.let { Gala.conAlfa(it, tinte) })
+            // v555 · El renglón nuevo: en la lista de una zona y en las que van por zona (las que no llevan la
+            // zona en la primera línea), el requerido arriba, los días debajo y, a la derecha de la tercera
+            // línea, quién abona con gestor. En las demás, el de la v554 con la insignia.
+            val nueva = Gala.ABONOS_EN_LISTA && Gala.CIFRAS_EN_RENGLON && !r.verZona
 
             // El «eco» de un No contactable: está en su zona original, apagado.
             // v445 · Se apaga lo de adentro, no el renglón: la entrada y GalaMov.quieta
@@ -355,6 +407,19 @@ class CarteraGalaAdapter(
             // v551 · El % de su campaña (Gala.CAMPANA_EN_LISTA). Como lo del banco: con «Sin deuda» vigente o
             // liquidado, no.
             val cz = if (Gala.CAMPANA_EN_LISTA && sd == null && c.estado != "liquidado") campana(c) else null
+            // v555 · Lo de la derecha del renglón nuevo (AbonosGestor.derecha): las cifras viejas, su nivel o su
+            // último abono. Como lo del banco: con «Sin deuda» vigente o liquidado, nada.
+            val vivo = sd == null && c.estado != "liquidado"
+            val ult = if (nueva && vivo && cf?.aviso == null && ab == null) ultimoAbono(c) else null
+            val der = if (nueva && vivo) AbonosGestor.derecha(cf, ab, ult) else null
+            pintarArriba(cf, nueva)
+            if (!nueva) {
+                // v555 · Lo del banco con su letra y su color de siempre antes de medirlo (pintarActualizado):
+                // el renglón reciclado pudo venir del nuevo (pintarDerecha).
+                cifrasVista.typeface = Gala.sansSemi(ctx)
+                cifrasVista.setTextColor(ContextCompat.getColor(ctx, R.color.gala_tinta))
+            }
+            var deActualizado = false
             if (sw) {
                 // v520 · «SIN WHATSAPP» manda sobre todo lo de la tercera línea: el rojo nunca va solo.
                 puntos.visibility = View.GONE
@@ -375,8 +440,10 @@ class CarteraGalaAdapter(
                 GalaMarca.pintar(mensaje, notaDe)
             } else if (act != null) {
                 // v509 · «ACTUALIZADO · hasta mié 18» (sin el día si no cabe junto a lo del banco).
+                // v555 · En el renglón nuevo la forma se decide con lo de la derecha, abajo.
                 puntos.visibility = View.GONE
-                pintarActualizado(act, cf)
+                deActualizado = true
+                if (nueva) GalaActualizado.etiqueta(mensaje, act.etiqueta) else pintarActualizado(act, cf)
             } else if (Gala.MENSAJE_EN_TEXTO) {
                 puntos.visibility = View.GONE
                 pintarMensaje(dias)
@@ -395,17 +462,40 @@ class CarteraGalaAdapter(
                 cornerRadius = Gala.dpF(ctx, 16f)
                 setStroke(Gala.dp(ctx, 2f), ContextCompat.getColor(ctx, R.color.gala_oro))
             } else if (sd != null && !Gala.ACTUALIZADOS && !sw) GalaSinDeuda.tinte(ctx, 16f) else null
-            pintarCifras(cf)
-            if (Gala.CIFRAS_EN_RENGLON) {
-                tercera.visibility = if (mensaje.visibility == View.VISIBLE || cf != null) View.VISIBLE else View.GONE
+            if (nueva) {
+                // v555 · Lo de la derecha nunca se recorta: va largo si cabe junto a lo de la izquierda en su forma
+                // más corta («ACTUALIZADO» sin su día); luego «ACTUALIZADO · hasta mié 18» si aún cabe.
+                val cabe = anchoTercera().toFloat()
+                val sep = Gala.dpF(ctx, 8f)
+                val izq = when {
+                    mensaje.visibility != View.VISIBLE -> 0f
+                    deActualizado -> GalaActualizado.ancho(mensaje, Actualizado.CORTA)
+                    else -> GalaActualizado.ancho(mensaje, mensaje.text.toString())
+                }
+                val derAncho = pintarDerecha(der, izq, sep, cabe)
+                if (deActualizado && act != null &&
+                    GalaActualizado.ancho(mensaje, act.etiqueta) + (if (der == null) 0f else derAncho + sep) > cabe) {
+                    mensaje.text = Actualizado.CORTA
+                }
+            } else {
+                pintarCifras(cf)
             }
+            if (Gala.CIFRAS_EN_RENGLON) {
+                tercera.visibility = if (mensaje.visibility == View.VISIBLE || cifrasVista.visibility == View.VISIBLE)
+                    View.VISIBLE else View.GONE
+            }
+            // v555 · El número y los días en su línea base (los puntos de la semana no tienen).
+            linea2.gravity = if (nueva && puntos.visibility != View.VISIBLE) Gravity.TOP else Gravity.CENTER_VERTICAL
             pintarCampana(cz)
             // v509 · «actualizado hasta el miércoles 18» aunque la etiqueta no salga (va la marca de hoy).
             // v551 · Y el % de su campaña, después de lo del banco.
             fila.contentDescription = listOf(
                 if (aqui) "Aquí ibas" else "", r.nombre, "número " + r.numero, r.zona, r.etiqueta.lowercase(),
                 if (sw) AgendaWhatsApp.LEER else "",
-                sd?.lowercase() ?: textoHoy ?: notaDe?.leer ?: "", act?.leer ?: "", cf?.leer ?: "", cz?.leer ?: "", texto
+                sd?.lowercase() ?: textoHoy ?: notaDe?.leer ?: "", act?.leer ?: "", cf?.leer ?: "",
+                // v555 · Su nivel (la insignia) y, si es lo que se ve, su último abono.
+                ab?.let { AbonosGestor.texto(it).leer } ?: "", if (der != null) ult?.leer ?: "" else "",
+                cz?.leer ?: "", texto
             ).filter { it.isNotBlank() }.joinToString(", ")
             fila.setOnClickListener {
                 it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
@@ -413,7 +503,16 @@ class CarteraGalaAdapter(
             }
             pintarWhats(c, r.nombre, sw)
             val g = fila as ViewGroup
-            for (i in 0 until g.childCount) g.getChildAt(i).alpha = alfa
+            for (i in 0 until g.childCount) {
+                val h = g.getChildAt(i)
+                if (h === joyaCaja) {
+                    // v555 · La caja de la joya no se apaga entera: con alfa, Android la dibuja en una capa
+                    // recortada a sus 38 dp y la insignia, que sale de la caja, se cortaba. Se apagan sus hijas.
+                    h.alpha = 1f
+                    joya.alpha = alfa
+                    insignia.alpha = alfa
+                } else h.alpha = alfa
+            }
         }
 
         /**
@@ -464,6 +563,110 @@ class CarteraGalaAdapter(
             s.setSpan(android.text.style.ForegroundColorSpan(ContextCompat.getColor(cifrasVista.context, R.color.gala_ambar)),
                 cf.cifras.length, s.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             cifrasVista.text = s
+        }
+
+        /**
+         * v555 · El requerido junto al nombre y los días junto al número, en el renglón nuevo; en los demás,
+         * nada. La primera línea va por su línea base (el requerido en serif junto al nombre).
+         */
+        private fun pintarArriba(cf: FichaConsulta.Renglon?, nueva: Boolean) {
+            val req = if (nueva) cf?.requerido else null
+            val dias = if (nueva) cf?.dias else null
+            requerido.text = req ?: ""
+            requerido.visibility = if (req != null) View.VISIBLE else View.GONE
+            diasVista.text = dias ?: ""
+            diasVista.visibility = if (dias != null) View.VISIBLE else View.GONE
+            linea1.gravity = if (nueva) Gravity.TOP else Gravity.CENTER_VERTICAL
+        }
+
+        /**
+         * v555 · Lo de la derecha de la tercera línea en el renglón nuevo (AbonosGestor.derecha), en la forma
+         * que cabe junto a lo de la izquierda (`izq`, ya en su forma más corta; 0 sin nada). Nunca se recorta.
+         * «Te abonó…» en salvia; «Abonó 5 veces» en tinta y « con gestor» en secundario; su último abono en
+         * tenue (en rosa si es viejo); las cifras viejas en ámbar. Devuelve lo que mide (px).
+         */
+        private fun pintarDerecha(d: AbonosGestor.Derecha?, izq: Float, sep: Float, cabe: Float): Float {
+            if (d == null) {
+                cifrasVista.visibility = View.GONE
+                return 0f
+            }
+            val ctx = cifrasVista.context
+            val sans = Gala.sans(ctx)
+            val semi = Gala.sansSemi(ctx)
+            val p = TextPaint(cifrasVista.paint)
+            fun mide(tf: Typeface, s: String): Float {
+                p.typeface = tf
+                return p.measureText(s)
+            }
+            fun medir(s: String): Float = when (d.tono) {
+                AbonosGestor.Tono.GESTOR ->
+                    if (s.startsWith(d.corto)) mide(semi, d.corto) + mide(sans, s.substring(d.corto.length)) else mide(semi, s)
+                AbonosGestor.Tono.TUYO -> mide(semi, s)
+                AbonosGestor.Tono.AVISO, AbonosGestor.Tono.RECIENTE, AbonosGestor.Tono.VIEJO -> mide(sans, s)
+            }
+            val t = AbonosGestor.forma(d, izq, sep, cabe) { medir(it) }
+            fun color(id: Int) = ContextCompat.getColor(ctx, id)
+            cifrasVista.visibility = View.VISIBLE
+            when (d.tono) {
+                AbonosGestor.Tono.GESTOR -> {
+                    cifrasVista.typeface = sans
+                    cifrasVista.setTextColor(color(R.color.gala_secundario))
+                    val s = SpannableString(t)
+                    s.setSpan(FuenteSpanGala(semi, color(R.color.gala_tinta)), 0, minOf(d.corto.length, t.length),
+                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    cifrasVista.text = s
+                }
+                AbonosGestor.Tono.TUYO -> pintarDerechaCon(t, semi, color(R.color.gala_salvia))
+                AbonosGestor.Tono.RECIENTE -> pintarDerechaCon(t, sans, color(R.color.gala_tenue))
+                AbonosGestor.Tono.VIEJO -> pintarDerechaCon(t, sans, color(R.color.gala_rosa))
+                AbonosGestor.Tono.AVISO -> pintarDerechaCon(t, sans, color(R.color.gala_ambar))
+            }
+            return medir(t)
+        }
+
+        private fun pintarDerechaCon(t: String, letra: Typeface, color: Int) {
+            cifrasVista.typeface = letra
+            cifrasVista.setTextColor(color)
+            cifrasVista.text = t
+        }
+
+        /**
+         * v555 · La insignia «$» (Gala.ABONOS_EN_LISTA): salvia sólida (te abona seguido), aro salvia (te abonó
+         * una vez) o secundario sólida (seguido con otros gestores). Por fuera, un aro de 2 dp del color del
+         * renglón (`tinte`: el de su marca, si lleva) la separa de la joya.
+         */
+        private fun pintarInsignia(a: AbonosGestor.Abonos?, tinte: Int?) {
+            if (a == null) {
+                insignia.visibility = View.GONE
+                return
+            }
+            val ctx = insignia.context
+            val fondoFila = fondoDelRenglon(ctx, tinte)
+            val salvia = ContextCompat.getColor(ctx, R.color.gala_salvia)
+            val oscura = ContextCompat.getColor(ctx, R.color.gala_fondo)
+            val circulo = GradientDrawable().apply { shape = GradientDrawable.OVAL }
+            val letra = when (a.nivel) {
+                AbonosGestor.Nivel.TE_ABONA -> {
+                    circulo.setColor(salvia)
+                    oscura
+                }
+                AbonosGestor.Nivel.TE_ABONO_UNA_VEZ -> {
+                    circulo.setColor(fondoFila)
+                    circulo.setStroke(Gala.dp(ctx, 1.5f), salvia)
+                    salvia
+                }
+                AbonosGestor.Nivel.CON_GESTOR -> {
+                    circulo.setColor(ContextCompat.getColor(ctx, R.color.gala_secundario))
+                    oscura
+                }
+            }
+            val aro = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(fondoFila)
+            }
+            insignia.background = LayerDrawable(arrayOf(aro, InsetDrawable(circulo, Gala.dp(ctx, 2f))))
+            insignia.setTextColor(letra)
+            insignia.visibility = View.VISIBLE
         }
 
         /**
