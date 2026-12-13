@@ -57,6 +57,14 @@ object ClientesGala {
     private const val BUSQUEDA_MAX = 30
     private const val SEP = " · "
 
+    /** v555 · Las cabeceras de «Abonan con gestor» en una zona. */
+    const val GRUPO_TE_ABONAN = "TE ABONAN"
+    const val GRUPO_OTROS_GESTORES = "CON OTROS GESTORES"
+
+    /** v555 · La lista vacía de «Abonan con gestor»: qué sale y de dónde (sin el dato de la carga, nadie). */
+    const val VACIO_ABONAN = "Aquí salen los que te abonaron en las últimas 12 semanas y los que abonan seguido con otros " +
+        "gestores, según los archivos del banco."
+
     /** Un cliente como lo pinta Clientes: los datos crudos de ClienteCartera y su grupo. */
     data class Cli(
         val clienteId: String,
@@ -93,7 +101,8 @@ object ClientesGala {
      * v500 · CIFRAS_NUEVAS: cifras del banco de hoy, ayer o anteayer
      * (FichaConsulta.cifrasNuevas, Gala.CIFRAS_NUEVAS), al final de la fila.
      */
-    enum class Filtro { TODOS, ESCRIBIR_HOY, VOLVER, PAGAN_HOY, ESCRITOS, SIN_DEUDA, CONVENIOS, CIFRAS_NUEVAS }
+    /** v555 · ABONAN, «Abonan con gestor», va junto a «Todos» (Gala.ABONOS_EN_LISTA; PLAN-GALA §68). */
+    enum class Filtro { TODOS, ABONAN, ESCRIBIR_HOY, VOLVER, PAGAN_HOY, ESCRITOS, SIN_DEUDA, CONVENIOS, CIFRAS_NUEVAS }
 
     /**
      * v469 · Lo que el teléfono sabe de cada cliente para los filtros. Lo arma
@@ -113,6 +122,8 @@ object ClientesGala {
         val hastaQuitarlo: Boolean = EscribirManana.HASTA_QUITARLO,
         /** v500 · Sus cifras del banco son de hoy, ayer o anteayer (FichaConsulta.cifrasNuevas). */
         val cifrasNuevas: (Cli) -> Boolean = { false },
+        /** v555 · Su nivel de abonos con gestor (AbonosGestor.de); null = ninguno. */
+        val abono: (Cli) -> AbonosGestor.Abonos? = { null },
     )
 
     /** Cómo se ve la cabecera de un grupo. */
@@ -226,6 +237,7 @@ object ClientesGala {
     /** El nombre del botón (y el título de la lista). */
     fun nombreFiltro(f: Filtro): String = when (f) {
         Filtro.TODOS -> "Todos"
+        Filtro.ABONAN -> "Abonan con gestor"
         Filtro.ESCRIBIR_HOY -> EscribirManana.FILTRO
         Filtro.VOLVER -> "Para volver a escribir"
         Filtro.PAGAN_HOY -> "Pagan hoy"
@@ -241,6 +253,8 @@ object ClientesGala {
     /** ¿Lo deja pasar el filtro? */
     fun deja(f: Filtro, c: Cli, k: Criterios): Boolean = when (f) {
         Filtro.TODOS -> true
+        // v555 · Con su nivel, menos los liquidados (como lo del banco en el renglón).
+        Filtro.ABONAN -> c.estado != "liquidado" && k.abono(c) != null
         Filtro.ESCRIBIR_HOY -> k.apartado(c)?.enLista == true
         Filtro.VOLVER -> k.volver(c)
         Filtro.PAGAN_HOY -> k.paganHoy(c)
@@ -410,13 +424,29 @@ object ClientesGala {
         }
         // v469 · «Para volver a escribir» y «Pagan hoy» van por zona: así se trabaja la calle. v479: «Escribir hoy» también.
         // v500: «Cifras nuevas» también (Angel: «que también esté separado por zonas»).
-        val porZona = (f == Filtro.VOLVER || f == Filtro.PAGAN_HOY || f == Filtro.ESCRIBIR_HOY || f == Filtro.CIFRAS_NUEVAS) &&
-            lista == Lista.TODOS
-        val ordenados = ordenar(cs)
+        // v555 · «Abonan con gestor» también va por zona en «Todos».
+        val porZona = (f == Filtro.VOLVER || f == Filtro.PAGAN_HOY || f == Filtro.ESCRIBIR_HOY || f == Filtro.CIFRAS_NUEVAS ||
+            f == Filtro.ABONAN) && lista == Lista.TODOS
+        // v555 · En «Abonan con gestor», los que te abonan primero: más días contigo, luego más días en total
+        // (AbonosGestor.comparar); el A–Z desempata (sortedWith es estable). Así quedan dentro de cada grupo y zona.
+        // Buscando, A–Z con sus letras, como los demás filtros.
+        val abonan = f == Filtro.ABONAN && criterios != null && !buscando
+        val ordenados = if (abonan && criterios != null) {
+            ordenar(cs).sortedWith(Comparator { a, b -> AbonosGestor.comparar(criterios.abono(a.first), criterios.abono(b.first)) })
+        } else ordenar(cs)
 
         val grupos = ArrayList<Triple<Item.Grupo, List<Pair<Cli, CarteraTodos.Renglon>>, Boolean>>()
         val tipo: Cabeza
         when {
+            // v555 · «Abonan con gestor» en una zona: los que te abonan y los de otros gestores, en ese orden.
+            abonan && criterios != null && lista == Lista.ZONA -> {
+                tipo = Cabeza.TEXTO
+                val otros = ordenados.filter { criterios.abono(it.first)?.nivel == AbonosGestor.Nivel.CON_GESTOR }
+                val tuyos = ordenados.filter { criterios.abono(it.first)?.nivel != AbonosGestor.Nivel.CON_GESTOR }
+                val ventana = SEP + AbonosGestor.VENTANA_TEXTO
+                if (tuyos.isNotEmpty()) grupos.add(Triple(Item.Grupo(GRUPO_TE_ABONAN, clientes(tuyos.size) + ventana, tipo, null), tuyos, true))
+                if (otros.isNotEmpty()) grupos.add(Triple(Item.Grupo(GRUPO_OTROS_GESTORES, clientes(otros.size) + ventana, tipo, null), otros, true))
+            }
             lista == Lista.ZONA -> {
                 tipo = Cabeza.TEXTO
                 val v = ordenados.filter { it.first.estado == "vencido" }
@@ -580,6 +610,7 @@ object ClientesGala {
             f == Filtro.SIN_DEUDA -> "Nadie sin deuda"
             f == Filtro.CONVENIOS -> "Sin convenios"
             f == Filtro.CIFRAS_NUEVAS -> "Nadie con cifras nuevas"
+            f == Filtro.ABONAN -> "Nadie abona con gestor"
             filtros.isEmpty() && hoy == Hoy.ESCRITOS -> "Todavía nadie hoy"
             filtros.isEmpty() && hoy == Hoy.POR_ESCRIBIR -> "Ya no falta nadie"
             filtros.isNotEmpty() -> "Nadie con esos filtros"
@@ -597,6 +628,7 @@ object ClientesGala {
             f == Filtro.SIN_DEUDA -> "Aquí salen los que marcas «Sin deuda» en su ficha, hasta su día de pago."
             f == Filtro.CONVENIOS -> "Aquí salen los clientes que no son de la ruta del banco."
             f == Filtro.CIFRAS_NUEVAS -> "Aquí salen los clientes con cifras del banco de hoy, ayer o anteayer."
+            f == Filtro.ABONAN -> VACIO_ABONAN
             buscando && filtros.isNotEmpty() ->
                 "Nadie coincide con «$b» con el filtro $filtros. Quita los filtros con la ✕."
             buscando ->

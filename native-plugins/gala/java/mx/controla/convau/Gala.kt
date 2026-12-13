@@ -807,6 +807,22 @@ object Gala {
      */
     const val CAMPANA_EN_LISTA = true
 
+    /**
+     * v555 · Quién abona con gestor (Angel, 12-dic: «necesito identificar eso, los clientes que más abonan a
+     * gestores o a mí, ya que eso para mí es lo potencial» y «ubicarlos con facilidad al recorrer los
+     * clientes»). Con el dato que escribe la carga del banco (`abonosGestor`, AbonosGestor):
+     *  · la insignia «$» en la joya, en todas las listas: salvia sólida (te abona seguido), aro salvia (te
+     *    abonó una vez) o secundario sólida (abona seguido con otros gestores);
+     *  · en la lista de una zona y las que van por zona, el renglón nuevo: el pago requerido arriba en
+     *    serif, los días de atraso debajo y, a la derecha de la tercera línea, «Te abonó 2 de 5 veces»,
+     *    «Abonó 5 veces con gestor», «Abonó $300 hace 9 días» o «Cifras de hace 8 días»;
+     *  · el filtro «Abonan con gestor», junto a «Todos».
+     * Sin el dato, ni insignia ni nivel (el filtro sale en 0); el renglón nuevo sí. El renglón nuevo necesita
+     * CIFRAS_EN_RENGLON (la tercera línea). false = el renglón, la joya y la fila de filtros de la v554, tal
+     * cual. PLAN-GALA §68.
+     */
+    const val ABONOS_EN_LISTA = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */

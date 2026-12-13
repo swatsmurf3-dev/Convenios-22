@@ -559,4 +559,72 @@ abstract class CarteraCasos(modoSol: Boolean) : Base(modoSol) {
         act.findViewById<androidx.core.widget.NestedScrollView>(mx.controla.convau.R.id.crgInicio).scrollTo(0, 100_000)
         foto(raiz)
     }
+
+    /**
+     * v555 · Quién abona con gestor (Gala.ABONOS_EN_LISTA, PLAN-GALA §68): en la zona más grande, el
+     * renglón nuevo (el requerido arriba, los días abajo y a la derecha lo que importa) con las tres
+     * insignias, unas cifras de antes, su último abono (de 9 y de 45 días), una marca de hoy, un «Sin
+     * deuda» y uno sin nada a la derecha.
+     */
+    @Test fun abonanEnLaZona() {
+        org.junit.Assume.assumeTrue("Gala.ABONOS_EN_LISTA apagado", mx.controla.convau.Gala.ABONOS_EN_LISTA)
+        val (act, _) = zonaConAbonos()
+        foto(Montaje.raiz(act))
+    }
+
+    /** v555 · La misma zona con el filtro «Abonan con gestor»: TE ABONAN y CON OTROS GESTORES. */
+    @Test fun abonanFiltro() {
+        org.junit.Assume.assumeTrue("Gala.ABONOS_EN_LISTA apagado", mx.controla.convau.Gala.ABONOS_EN_LISTA)
+        soloFiltrosPorContacto()
+        val (act, g) = zonaConAbonos()
+        Montaje.llamar(g, "elegirFiltro", ClientesGala.Filtro.ABONAN)
+        foto(Montaje.raiz(act))
+    }
+
+    /** La zona más grande con `abonosGestor` y las cifras del banco en sus primeros renglones. */
+    private fun zonaConAbonos(): Pair<CarteraSheet, Any> {
+        val act = abrir()
+        val g = gala(act)
+        @Suppress("UNCHECKED_CAST")
+        val zonas = Montaje.leer(g, "zonasCompletas") as List<GrupoZona>
+        val z = zonas.filter { it.zonaKey != CarteraContrato.SIN_ZONA }.maxByOrNull { it.clientes.size }!!
+        Montaje.llamar(g, "abrirZona", z)
+        val adaptador = Montaje.leer(g, "adaptador") as mx.controla.convau.CarteraGalaAdapter
+        val ids = (0 until adaptador.itemCount).mapNotNull { (adaptador.item(it) as? ClientesGala.Item.Renglon)?.cli }
+            .filter { it.estado != "liquidado" }.map { it.clienteId }.distinct()
+        // «Hoy» es el lunes 5 de octubre (CarteraDePrueba.AHORA); los días van hacia atrás, como los escribe la carga.
+        fun dia(hace: Int): String {
+            val c = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply { clear(); set(2026, 9, 5) }
+            c.add(java.util.Calendar.DAY_OF_MONTH, -hace)
+            return "%04d-%02d-%02d".format(c.get(java.util.Calendar.YEAR), c.get(java.util.Calendar.MONTH) + 1,
+                c.get(java.util.Calendar.DAY_OF_MONTH))
+        }
+        fun abonos(vararg dias: Pair<Int, Int>) = mapOf<String, Any?>(mx.controla.convau.AbonosGestor.CAMPO to
+            mapOf("f" to dia(1), "dias" to dias.associate { (h, v) -> dia(h) to v.toLong() }))
+        fun ultimo(hace: Int, importe: Long) = mapOf<String, Any?>("fechaUltAbono" to dia(hace), "importeUltAbono" to importe)
+        val cifras = mapOf<String, Any?>("pagoFecha" to dia(0), "diaPago" to "Miércoles", "fechaDato" to null,
+            "pagoRequerido" to 1250L, "pagoSugerido" to 1618L, "diasAtraso" to 23L)
+        val deAntes = mapOf<String, Any?>("pagoFecha" to "2026-09-25", "diaPago" to "Miércoles", "fechaDato" to null,
+            "pagoRequerido" to 880L, "diasAtraso" to 30L)
+        // «Sin deuda» se vale con la hora real (CarteraGala.sinDeudaDe), como en la foto sinDeuda.
+        val sinDeuda = mapOf<String, Any?>("sinDeudaHasta" to
+            mx.controla.convau.SinDeuda.hasta("Miércoles", System.currentTimeMillis(), java.util.TimeZone.getDefault()))
+        val cambios = mapOf(
+            ids[0] to cifras + abonos(4 to 1, 11 to 1, 25 to 0, 32 to 1, 60 to 0),  // te abona: 3 de 5
+            ids[1] to cifras + abonos(6 to 0, 13 to 0, 20 to 0, 41 to 0, 70 to 0),  // seguido con gestor: 5
+            ids[2] to deAntes + abonos(9 to 1, 30 to 0),                            // te abonó una vez; mandan las cifras de antes
+            ids[3] to cifras + ultimo(9, 300L),                                     // sin nivel: su último abono
+            ids[4] to cifras + ultimo(45, 450L),                                    // el último, de hace más de 30 días
+            ids[5] to cifras + abonos(15 to 1, 22 to 0, 50 to 0, 64 to 0),          // escrito hoy; te abonó 1 de 4
+            ids[6] to sinDeuda + abonos(3 to 0, 10 to 0, 17 to 0),                  // «Sin deuda»: solo la insignia
+            ids[7] to cifras,                                                       // nada a la derecha
+        )
+        val lista = CarteraDePrueba.crudos.map { (k, c) -> k to (cambios[k]?.let { c + it } ?: c) }
+        Montaje.poner(mx.controla.convau.FirebaseNativeBridge, "clientesCrudos", lista)
+        val ctx = PrefsNativas.contexto() ?: error("sin contexto")
+        GalaEstado.anotarMarca(ctx, ids[5], MarcasHoy.Tipo.ESCRITO)
+        Montaje.llamar(g, "alVolver")
+        Montaje.llamar(g, "pintarLista", false)
+        return act to g
+    }
 }

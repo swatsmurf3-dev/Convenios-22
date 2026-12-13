@@ -18,6 +18,13 @@
   hoy: «Campaña: 57 % abajo de su sugerido» (o la forma corta, si no
   cabe). Lo escribe el adaptador; sin campaña, gone y el renglón como
   antes. Con ella, unos 19 dp más.
+  v555 (Gala.ABONOS_EN_LISTA): la joya va en crgfJoyaCaja con la insignia
+  «$» (crgfInsignia, abajo a la derecha, por fuera de la joya: por eso el
+  renglón no recorta a sus hijas). En la lista de una zona y en las que van
+  por zona, el renglón nuevo: el pago requerido (crgfRequerido, serif) a la
+  derecha del nombre, los días de atraso (crgfDias) a la derecha del número
+  y, en crgfCifras, quién abona con gestor, su último abono o «Cifras de
+  hace 8 días». Lo decide y lo escribe el adaptador; de inicio, gone.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
@@ -27,20 +34,45 @@
     android:minHeight="64dp"
     android:layout_marginStart="20dp"
     android:layout_marginEnd="20dp"
+    android:clipChildren="false"
     android:gravity="center_vertical"
     android:orientation="horizontal"
     android:paddingStart="14dp"
     android:paddingEnd="14dp">
 
-    <TextView
-        android:id="@+id/crgfJoya"
+    <!-- v555 · La joya y su insignia «$» (19 dp con un aro de 2 dp del color del renglón). -->
+    <FrameLayout
+        android:id="@+id/crgfJoyaCaja"
         android:layout_width="38dp"
         android:layout_height="38dp"
-        android:gravity="center"
-        android:importantForAccessibility="no"
-        android:includeFontPadding="false"
-        android:textAppearance="@style/TextAppearance.Gala.Iniciales"
-        tools:text="AA" />
+        android:importantForAccessibility="no">
+
+        <TextView
+            android:id="@+id/crgfJoya"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:gravity="center"
+            android:importantForAccessibility="no"
+            android:includeFontPadding="false"
+            android:textAppearance="@style/TextAppearance.Gala.Iniciales"
+            tools:text="AA" />
+
+        <TextView
+            android:id="@+id/crgfInsignia"
+            android:layout_width="23dp"
+            android:layout_height="23dp"
+            android:layout_gravity="bottom|end"
+            android:layout_marginEnd="-10dp"
+            android:layout_marginBottom="-8dp"
+            android:gravity="center"
+            android:importantForAccessibility="no"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textSize="11.5sp"
+            android:visibility="gone"
+            tools:text="$"
+            tools:visibility="visible" />
+    </FrameLayout>
 
     <LinearLayout
         android:layout_width="0dp"
@@ -90,6 +122,20 @@
                 android:textSize="12sp"
                 android:visibility="gone"
                 tools:text="Esperanza" />
+
+            <!-- v555 · El pago requerido, en serif (Gala.ABONOS_EN_LISTA). -->
+            <TextView
+                android:id="@+id/crgfRequerido"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:importantForAccessibility="no"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:textColor="@color/gala_tinta"
+                android:textSize="20sp"
+                android:visibility="gone"
+                tools:text="$1,250" />
         </LinearLayout>
 
         <LinearLayout
@@ -129,6 +175,20 @@
                 android:textSize="11.5sp"
                 android:visibility="gone"
                 tools:text="hoy" />
+
+            <!-- v555 · Los días de atraso, debajo del requerido (Gala.ABONOS_EN_LISTA). -->
+            <TextView
+                android:id="@+id/crgfDias"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:importantForAccessibility="no"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:textColor="@color/gala_secundario"
+                android:textSize="12.5sp"
+                android:visibility="gone"
+                tools:text="23 días" />
         </LinearLayout>
 
         <!-- v499 · La marca (crgfMensaje llega aquí desde el adaptador) y lo del banco. -->

@@ -361,6 +361,11 @@ atraso  = pagoIdx - pagosRealizados
   30 días; no va a Firebase); Ajustes → «Chats grabados de WhatsApp» → «Compartir» los manda
   (`registro-whatsapp-*.txt`, con su copia en Descargas › Convenios). **Nunca va al servidor de
   mensajes ni al repo:** trae datos de clientes. También los abre `herramientas/registro-pax.py`.
+- **`abonosGestor` (Angel, v555):** los días con abono a gestor de las últimas 12 semanas
+  (`HistorialGestiones`: `idGestion` 1 con `fiMedio` 1), 1 si te abonó a ti. Lo escribe solo la
+  carga del banco (`herramientas/abonos-gestor.py`, con su OK); la app lo lee para la insignia «$»,
+  el filtro «Abonan con gestor» y el renglón de la zona (PLAN-GALA §68). Ni números de empleado ni
+  importes; no va al servidor de mensajes (`SOLO_EN_EL_TELEFONO`).
 
 **Importación MIC (Backup_sqlite)** — el importador de la app se retiró en
 la v415. Estas reglas siguen valiendo al procesar archivos del banco fuera

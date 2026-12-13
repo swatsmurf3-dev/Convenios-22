@@ -32,8 +32,10 @@ object FichaConsulta {
      * Los campos del cliente que no se mandan al servidor de mensajes (MensajeCrudo.cuerpo).
      * v536 · Tampoco lo demás que guarda el Bluebird (LecturaPax.CIFRAS_PAX, CAMPANA_PAX): son para
      * la ficha; al servidor le llega exactamente lo mismo que antes.
+     * v555 · Tampoco los días con abono a gestor (AbonosGestor.CAMPO): son para la lista; el
+     * generador de mensajes sigue recibiendo lo mismo.
      */
-    val SOLO_EN_EL_TELEFONO = setOf("sabes", "referencias", LecturaPax.CIFRAS_PAX, LecturaPax.CAMPANA_PAX)
+    val SOLO_EN_EL_TELEFONO = setOf("sabes", "referencias", LecturaPax.CIFRAS_PAX, LecturaPax.CAMPANA_PAX, AbonosGestor.CAMPO)
 
     const val TOPE_SABES = 10
     /** Días que «Detalles a saber» vuelve solo a la hoja Mensaje. */
@@ -226,8 +228,18 @@ object FichaConsulta {
      * Lo del banco en el renglón de Clientes: `cifras` («$1,250 · 23 días»),
      * `aviso` en ámbar si no son recientes («hace 9 d» o «sin fecha»; null si
      * son de menos de una semana) y lo que lee TalkBack.
+     * v555 · Y por separado, para el renglón nuevo (Gala.ABONOS_EN_LISTA): el requerido («$1,250»)
+     * arriba, los días («23 días») debajo y la edad de las cifras (null sin fecha), con la que
+     * AbonosGestor.derecha dice «Cifras de hace 8 días».
      */
-    data class Renglon(val cifras: String, val aviso: String?, val leer: String)
+    data class Renglon(
+        val cifras: String,
+        val aviso: String?,
+        val leer: String,
+        val requerido: String? = null,
+        val dias: String? = null,
+        val edad: Int? = null,
+    )
 
     /** null sin pago requerido ni días de atraso: el renglón queda como antes. */
     fun renglon(c: Map<String, Any?>, ahoraMs: Long, zona: TimeZone): Renglon? {
@@ -250,7 +262,7 @@ object FichaConsulta {
         }
         val leer = (listOfNotNull(req?.let { "pago requerido " + pesos(it) }, diasTxt?.let { "$it de atraso" }) + cuando)
             .joinToString(", ")
-        return Renglon(cifras, aviso, leer)
+        return Renglon(cifras, aviso, leer, req?.let { pesos(it) }, diasTxt, edad)
     }
 
     // ── Lo que sabes ─────────────────────────────────────────────────

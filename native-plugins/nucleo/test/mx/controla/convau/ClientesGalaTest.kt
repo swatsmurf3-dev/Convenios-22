@@ -433,11 +433,83 @@ class ClientesGalaTest {
     /** Criterios de prueba: cada filtro deja a los que se le digan por id. */
     private fun criterios(volver: Set<String> = emptySet(), paganHoy: Set<String> = emptySet(), escrito: Set<String> = emptySet(),
                           sinDeuda: Set<String> = emptySet(), convenio: Set<String> = emptySet(),
-                          cifrasNuevas: Set<String> = emptySet()) = ClientesGala.Criterios(
+                          cifrasNuevas: Set<String> = emptySet(),
+                          abono: Map<String, AbonosGestor.Abonos> = emptyMap()) = ClientesGala.Criterios(
         volver = { it.clienteId in volver }, paganHoy = { it.clienteId in paganHoy }, escrito = { it.clienteId in escrito },
         sinDeuda = { it.clienteId in sinDeuda }, convenio = { it.clienteId in convenio },
-        cifrasNuevas = { it.clienteId in cifrasNuevas },
+        cifrasNuevas = { it.clienteId in cifrasNuevas }, abono = { abono[it.clienteId] },
     )
+
+    /** v555 · «Abonan con gestor»: junto a «Todos», sin liquidados; en una zona, los que te abonan y los de otros gestores. */
+    @Test fun abonanConGestor() {
+        fun ab(n: AbonosGestor.Nivel, tuyos: Int, total: Int) = AbonosGestor.Abonos(n, tuyos, total, 3)
+        val niveles = mapOf(
+            "a" to ab(AbonosGestor.Nivel.CON_GESTOR, 0, 5),
+            "b" to ab(AbonosGestor.Nivel.TE_ABONA, 2, 4),
+            "c" to ab(AbonosGestor.Nivel.TE_ABONO_UNA_VEZ, 1, 1),
+            "d" to ab(AbonosGestor.Nivel.TE_ABONA, 4, 4),
+            "e" to ab(AbonosGestor.Nivel.TE_ABONA, 3, 3),     // liquidado: no sale
+            "g" to ab(AbonosGestor.Nivel.CON_GESTOR, 0, 3),
+            "h" to ab(AbonosGestor.Nivel.TE_ABONA, 2, 6),
+        )
+        val cs = listOf(
+            cli("a", "Ana Ruiz", estado = "ruta"),
+            cli("b", "Beto Salas", estado = "vencido"),
+            cli("c", "Caro Lima", estado = "ruta"),
+            cli("d", "Dora Paz", zona = "Mainero", estado = "ruta"),
+            cli("e", "Eva Mar", estado = "liquidado"),
+            cli("f", "Fito Gil", estado = "ruta"),            // sin nivel
+            cli("g", "Gael Rey", estado = "ruta"),
+            cli("h", "Hugo Lara", zona = "", estado = "activo"),
+        )
+        val k = criterios(abono = niveles)
+        assertEquals(ClientesGala.Filtro.ABONAN, ClientesGala.Filtro.values()[1])
+        assertEquals("Abonan con gestor", ClientesGala.nombreFiltro(ClientesGala.Filtro.ABONAN))
+        assertEquals(6, ClientesGala.cuentaFiltros(ClientesGala.Lista.TODOS, cs, k)[ClientesGala.Filtro.ABONAN])
+        assertFalse(ClientesGala.deja(ClientesGala.Filtro.ABONAN, cs[4], k))
+        assertFalse(ClientesGala.deja(ClientesGala.Filtro.ABONAN, cs[5], k))
+        // Sin el dato de la carga, nadie.
+        assertEquals(0, ClientesGala.cuentaFiltros(ClientesGala.Lista.TODOS, cs, criterios())[ClientesGala.Filtro.ABONAN])
+
+        // En una zona: los que te abonan (más días contigo primero) y luego los de otros gestores, con su etiqueta.
+        val z = ClientesGala.armar(ClientesGala.Lista.ZONA, cs.filter { it.zonaKey == "Centro" }, "Centro", "Centro", "", "",
+            ClientesGala.Mensajes.TODOS, nadie, 6, filtro = ClientesGala.Filtro.ABONAN, criterios = k)
+        assertEquals("Centro", z.titulo)
+        assertTrue(z.subtitulo.endsWith("Abonan con gestor"))
+        assertEquals(listOf(ClientesGala.GRUPO_TE_ABONAN, ClientesGala.GRUPO_OTROS_GESTORES), grupos(z).map { it.titulo })
+        assertEquals(listOf("2 clientes · en 12 semanas", "2 clientes · en 12 semanas"), grupos(z).map { it.cuenta })
+        assertEquals(listOf("b", "c", "a", "g"), renglones(z).map { it.cli.clienteId })
+        assertEquals("VENCIDO", renglones(z).first().etiqueta)
+        assertTrue(renglones(z).none { it.verZona })
+        // Solo con otros gestores: un grupo.
+        val solo = ClientesGala.armar(ClientesGala.Lista.ZONA, listOf(cs[0], cs[6]), "Centro", "Centro", "", "",
+            ClientesGala.Mensajes.TODOS, nadie, 2, filtro = ClientesGala.Filtro.ABONAN, criterios = k)
+        assertEquals(listOf(ClientesGala.GRUPO_OTROS_GESTORES), grupos(solo).map { it.titulo })
+        assertEquals(listOf("a", "g"), renglones(solo).map { it.cli.clienteId })
+
+        // En «Todos», por zona («Sin zona» al final) y por nivel dentro de cada una.
+        val t = ClientesGala.armar(ClientesGala.Lista.TODOS, cs, null, null, "", "", ClientesGala.Mensajes.TODOS, nadie, cs.size,
+            filtro = ClientesGala.Filtro.ABONAN, criterios = k)
+        assertEquals("Abonan con gestor", t.titulo)
+        assertEquals(ClientesGala.Cabeza.ZONA, t.tipoCabeza)
+        assertEquals(listOf("Centro", "Mainero", "Sin zona"), grupos(t).map { it.titulo })
+        assertEquals(listOf("b", "c", "a", "g", "d", "h"), renglones(t).map { it.cli.clienteId })
+        assertEquals("6 de 8 · por zona", t.subtitulo)
+
+        // Buscando, todos juntos como los demás filtros, y vacía dice de dónde sale.
+        val b = ClientesGala.armar(ClientesGala.Lista.TODOS, cs, null, null, "", "a", ClientesGala.Mensajes.TODOS, nadie, cs.size,
+            filtro = ClientesGala.Filtro.ABONAN, criterios = k)
+        assertTrue(grupos(b).all { it.tipo == ClientesGala.Cabeza.LETRA })
+        assertEquals(listOf("a", "b", "c", "d", "g", "h"), renglones(b).map { it.cli.clienteId })
+        val bz = ClientesGala.armar(ClientesGala.Lista.ZONA, cs.filter { it.zonaKey == "Centro" }, "Centro", "Centro", "", "a",
+            ClientesGala.Mensajes.TODOS, nadie, 6, filtro = ClientesGala.Filtro.ABONAN, criterios = k)
+        assertEquals(listOf("VENCIDOS", "LOS DEMÁS · A–Z"), grupos(bz).map { it.titulo })
+        assertEquals(listOf("b", "a", "c", "g"), renglones(bz).map { it.cli.clienteId })
+        val v = ClientesGala.armar(ClientesGala.Lista.TODOS, cs, null, null, "", "", ClientesGala.Mensajes.TODOS, nadie, cs.size,
+            filtro = ClientesGala.Filtro.ABONAN, criterios = criterios())
+        assertEquals("Nadie abona con gestor", v.vacioTitulo)
+        assertEquals(ClientesGala.VACIO_ABONAN, v.vacioTexto)
+    }
 
     /** v500 · «Cifras nuevas»: al final de la fila, con su número, y la lista por zona. */
     @Test fun cifrasNuevas() {
