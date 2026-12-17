@@ -75,7 +75,8 @@ object RevisionCampanas {
     /**
      * Los que cuentan como revisados hoy aunque no traigan campaña guardada en el cliente. v546: también «sin
      * oferta» (la PAX no calculó su oferta: en la grabación del 4-dic salió las 4 veces que se le pidió). v552:
-     * «al corriente» (no se abrieron sus planes) y el que se borró.
+     * «al corriente» (no se abrieron sus planes) y el que se borró. v556: «sin oferta» también es el aviso de la PAX
+     * que no dejó ver sus planes (RecorridoPax.AVISO_PAX, con 1 o más planes): su línea dice lo que dijo.
      */
     private val CUENTAN = setOf(
         Fin.CON_PLAN.clave, Fin.NO_PORTAFOLIO.clave, Fin.NO_ENCONTRADO.clave, Fin.SIN_OFERTA.clave, Fin.AL_CORRIENTE.clave, BORRADO,
