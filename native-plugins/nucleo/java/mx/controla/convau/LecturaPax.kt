@@ -110,8 +110,9 @@ object LecturaPax {
      * por «Pago Comprometido» y por los avisos de cobertura, de rango y de plazos (RecorridoPax). v552: toca
      * «Planes de pago 0 disponibles» y, con «Atraso $0», no abre los planes (RecorridoPax.TOCAR_CERO_PLANES,
      * AL_CORRIENTE_SIN_PLANES). v553: no se traba en «Planes de pago» vacía (RecorridoPax.RECONOCER_PLANES_VACIA).
+     * v556: no se detiene en los avisos de la PAX que no conoce («saldos inconsistentes»…: RecorridoPax.RECONOCER_AVISOS_PAX).
      */
-    const val BUILD_LECTOR = "v553"
+    const val BUILD_LECTOR = "v556"
 
     /** Topes al recorrer una pantalla: textos que se toman y nodos que se visitan. */
     const val MAX_TEXTOS = 300

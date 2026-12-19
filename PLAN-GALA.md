@@ -3771,6 +3771,24 @@ Bluebird del 8-dic, lector v552, app del banco 5090; `RecorridoPax.RECONOCER_PLA
 - `BUILD_LECTOR` y `RecorridoPax.DESDE_VERSION` pasan a v553: con un Bluebird en la v552, la hoja pide el APK nuevo.
   Solo cambia el Bluebird, pero es el mismo APK en los dos equipos.
 
+**La v556 ya no se detiene en los avisos de la PAX que no conocía** (Angel, 17-dic: «La aplicación se sigue deteniendo al
+comprobar campañas porque sigue sin detectar diferentes ventanas», con la grabación del Bluebird del 4 al 17-dic, lector
+v553, app del banco 5090 y 5091; `RecorridoPax.RECONOCER_AVISOS_PAX`, `CAMBIOS-v556.md`):
+- **Lo que pasó.** Las 11 veces que la revisión se detuvo en «una pantalla que no conozco» (9 y 13-dic) fue el diálogo de
+  «no pertenece» y de «no tiene planes» (`#tvTitle` «Atención», `#tvMsg`, «Cancelar» y «Reintentar») con otro mensaje:
+  «saldos inconsistentes, favor de levantar una aclaración», «Durante el día se recibieron abonos del cliente…»,
+  «diferentes día de pago en sus pedidos», «anclado con plan activo» y «ya tuvo una reestructura». Las 11, tras tocar
+  «Planes de pago 0 disponibles». Con «Seguir» volvía al mismo cliente y se detenía otra vez.
+- **Ahora el diálogo se reconoce por su forma**, diga lo que diga (`Pantalla.AVISO_PAX`: `#tvMsg` con texto,
+  `#btnNegative` «Cancelar» y `#btnPositive` «Reintentar»), después de «no pertenece» y de «no tiene planes», que siguen
+  como estaban. Toca «Cancelar» (nunca «Reintentar») y regresa. Tras tocar el 0 (ya se leyó) es `sin_planes`, como el
+  de «no tiene planes»; con planes o en cualquier otro paso, `sin_oferta` con el paso y lo que dijo la PAX («La PAX no me
+  dejó abrir los planes: dijo «…».»): cuenta como revisado y la hoja lo enseña en «No se pudo revisar». La vuelta sigue
+  con el siguiente. Las dos claves ya las conoce el celular.
+- Un diálogo con otros botones («¿Cambiar lugar de visita?»: «Cancelar» y «Confirmar») no es este: ahí se sigue
+  deteniendo.
+- `BUILD_LECTOR` y `RecorridoPax.DESDE_VERSION` pasan a v556: con un Bluebird en la v553, la hoja pide el APK nuevo.
+
 **El criterio.** La campaña es **buena** si el «Inicial» de su regularización (lo que paga con ella, Angel 4-dic) queda
 **abajo de su pago requerido**: con menos de lo que pagaría para ponerse al corriente, se pone al corriente.
 - Cuenta el plan «Regularizacion …» («Especial» o «Legendaria») de un solo pago: la primera página de la oferta, con
@@ -3888,7 +3906,8 @@ grabadora; el recorrido los pide también con ella apagada) y, además, por su t
 4. **Pago requerido:** lo lee y toca «Ir a Pago de otra cantidad» (`#tvSiguienteOpcion`).
 5. **Pago de otra cantidad:** lee «Planes de pago · N disponibles». Con 0: `sin_planes` (lo guarda el paso 1). Si no, toca
    ese renglón. v552: con 0 también lo toca (ver «La v552», arriba). v553: si abre la lista vacía, `sin_planes` y de
-   regreso (ver «La v553»).
+   regreso (ver «La v553»). v556: si sale otro aviso en el diálogo de «no pertenece», «Cancelar» y de regreso: con 0,
+   `sin_planes`; con planes, `sin_oferta` con lo que dijo (ver «La v556»).
 6. **Planes de pago, la lista:** toca el plan «Regularizacion …» (`#clOpcionPlan` con su `#tvNombrePlan`); si no hay, el
    primero. Luego «Continuar» (`#btnContinuar`).
 7. **Explica el problema del atraso:** lo lee y toca «Continuar».
@@ -3903,7 +3922,8 @@ grabadora; el recorrido los pide también con ella apagada) y, además, por su t
 **Lo único que toca** (`RecorridoPax.permitido` exige la pantalla, el id y el texto): el resultado con su C.U.,
 `#tvSiguienteOpcion` en Pago sugerido y Pago requerido, «Planes de pago · N disponibles» (v552: también con 0),
 `#clOpcionPlan`, «Continuar» en la lista y en el atraso, «ACEPTAR» del bloqueo y de «No se encontro información»,
-«Cancelar» de «no pertenece» (v552: y del aviso «no tiene planes de pago disponibles»), «Ir a pago sugerido» de «Campaña
+«Cancelar» de «no pertenece» (v552: y del aviso «no tiene planes de pago disponibles»; v556: y de cualquier aviso en ese
+diálogo, con «Cancelar» y «Reintentar»), «Ir a pago sugerido» de «Campaña
 especial» y el «atrás» de Android. **Nunca:** «Cobrar» (`#buttonPagar`, y `#btnContinuar` en «Pago
 de otra cantidad», que ahí dice «Cobrar»), «Formalizar plan», «Calcular otra oferta», «Siguiente opción», «Conocer el
 descuento», «Reintentar», «Pago para liquidar», el tablero, la misión, el menú, la caja de la contraseña ni ninguna

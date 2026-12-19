@@ -333,6 +333,40 @@ Al abrir un cliente, en vez del pago sugerido pueden salir otras tres pantallas:
    - **La v552 se trababa en esa lista vacía** (Angel, 9-dic: «No funciona, se traba»): no la
      conocía y se detenía, después de tocar el 0 y al regresar después de «Cancelar» (con
      «no pertenece», sin borrar al cliente). **Desde la v553** la reconoce (punto 4).
+   - **Otros avisos en el mismo diálogo** (grabación del 4 al 17-dic, app 5090 y 5091): al tocar
+     «Planes de pago N disponibles», después de «Consultando información», la PAX también contesta
+     con otros mensajes, en el mismo `ComponentDialog` (`#tvTitle` «Atención», `#tvMsg`,
+     `#btnNegative` «Cancelar» y `#btnPositive` «Reintentar»):
+     - «Lo sentimos! El cliente tiene saldos inconsistentes, favor de levantar una aclaración»
+       (9, 13 y 15-dic);
+     - «Durante el día se recibieron abonos del cliente. Por tal motivo no se puede ofrecer una
+       alternativa de pago hoy, pero si se pueden seguir recibiendo pagos.» (7, 9 y 14-dic; el 7,
+       con 2 planes);
+     - «Lo sentimos! El cliente tiene diferentes día de pago en sus pedidos.» (9-dic);
+     - «Lo sentimos! El cliente esta anclado con plan activo.» (13-dic);
+     - «Lo sentimos! No es posible generar plan de pago, ya que el cliente ya tuvo una
+       reestructura.» (13-dic).
+
+     Al cerrarlo con «Cancelar» pasa lo mismo que con los otros dos: vuelve a «Pago de otra
+     cantidad» o abre la lista vacía. En toda la grabación nadie tocó «Reintentar».
+   - **La v553 se detenía en ellos** (Angel, 17-dic: «La aplicación se sigue deteniendo al
+     comprobar campañas porque sigue sin detectar diferentes ventanas»): las 11 veces que la
+     revisión se detuvo en «una pantalla que no conozco» (9 y 13-dic) fue uno de estos, siempre
+     tras tocar el 0. Con «Seguir» volvía al mismo cliente y se detenía otra vez. **Desde la v556**
+     la revisión reconoce el diálogo por su forma, diga lo que diga (`RecorridoPax.AVISO_PAX`):
+     toca «Cancelar» y regresa. Tras el 0 queda «sin campaña»; con planes o en otro paso, «sin
+     oferta» con lo que dijo la PAX. «no pertenece» y «no tiene planes» siguen como estaban.
+   - **Los demás diálogos** de la app (`ComponentDialog`, con `#tvTitle` y `#tvMsg`) traen otros
+     botones, y la revisión no los toma por este (si uno sale en la revisión, se detiene sin tocar
+     nada). En la grabación del 4 al 17-dic:
+     - «Cancelar» y «Confirmar»: «¿Cambiar lugar de visita?» (9-dic);
+     - solo «Aceptar»: «Ruta descargada», «Error al descargar ruta» y «Error al enviar
+       operaciones»;
+     - «Ahorita no» y «Sí, vamos»: «Error al descargar ruta» (15-dic);
+     - solo «Ingresar otros montos»: «No hay ofertas para estos montos» (7-dic);
+     - solo «Entendido»: «¡Gracias por el apoyo!», «Tienes N clientes en riesgo de pase» y «No
+       tienes conexión a internet». «¡Gracias por el apoyo!» trae el nombre de una persona en el
+       mensaje.
 4. **«Planes de pago», la lista**:
    - «Es hora de ofrecer planes» (`#tvOfrecerPlanes`);
    - entre comillas, lo que el banco sugiere decir: «“No te preocupes, tengo soluciones para ti. Se

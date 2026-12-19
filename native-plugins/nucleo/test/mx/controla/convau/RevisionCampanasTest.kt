@@ -87,6 +87,19 @@ class RevisionCampanasTest {
         assertNull(v2.detenida)
         assertTrue(v2.sigue)
         assertEquals("c2", RevisionCampanas.siguiente(v2)?.clienteId)
+        // v556 · Un aviso de la PAX: con planes, «sin oferta» con lo que dijo (cuenta como revisado y la vuelta sigue); tras el
+        // 0, «sin campaña» (se guarda en el cliente, como el de que no tiene planes).
+        val saldos = "Lo sentimos! El cliente tiene saldos inconsistentes, favor de levantar una aclaración"
+        val dejo = RecorridoPax.noMeDejo(saldos, RecorridoPax.Paso.PLANES)
+        val av = RevisionCampanas.resultado(resp(Fin.SIN_OFERTA, dejo, paso = "regresar a Búsqueda de clientes"), null, false, null, 5L)
+        assertEquals(Resultado("sin_oferta", false, dejo, 5L), av)
+        assertTrue(RevisionCampanas.cuenta(av))
+        assertFalse(RevisionCampanas.aBorrar(av))
+        RevisionCampanas.respondido(v, av).let { assertNull(it.detenida); assertEquals("c2", RevisionCampanas.siguiente(it)?.clienteId) }
+        assertTrue(RevisionCampanas.seGuarda(Fin.SIN_PLANES))
+        assertFalse(RevisionCampanas.seGuarda(Fin.SIN_OFERTA))
+        val sp = RevisionCampanas.resultado(resp(Fin.SIN_PLANES, RecorridoPax.sinPlanesDijo(saldos)), null, false, null, 5L)
+        RevisionCampanas.respondido(v, sp).let { assertNull(it.detenida); assertTrue(it.sigue) }
     }
 
     @Test fun loQueLlegoYDeQuienEs() {
@@ -173,6 +186,9 @@ class RevisionCampanasTest {
         assertEquals(RevisionCampanas.LEIDA_SIN_GUARDAR, d(Fin.OFERTA.clave, "Leí su oferta."))
         assertEquals("La PAX no calculó su oferta: dijo «El pago semanal debe de estar dentro del rango permitido»",
             d(Fin.SIN_OFERTA.clave, RecorridoPax.fueraDeRango(RecorridoPax.FUERA_DE_RANGO_PAX)))
+        // v556 · Un aviso de la PAX que no dejó ver sus planes: el paso y lo que dijo.
+        assertEquals("La PAX no me dejó abrir los planes: dijo «Lo sentimos! El cliente esta anclado con plan activo»",
+            d(Fin.SIN_OFERTA.clave, RecorridoPax.noMeDejo("Lo sentimos! El cliente esta anclado con plan activo", RecorridoPax.Paso.PLANES)))
         assertEquals(RevisionCampanas.SIN_PLANES_SIN_GUARDAR, d(Fin.SIN_PLANES.clave, "El banco no tiene planes para él."))
         // Dos oraciones: solo se quita el último punto.
         assertEquals("La PAX pidió la contraseña. Escríbela, deja abierta «Búsqueda de clientes» y toca «Seguir»",
