@@ -74,6 +74,28 @@ object GalaEstado {
         if (prefs(ctx).getString("vistaZonas", "mapa") == "lista") "lista" else "mapa"
     } catch (_: Throwable) { "mapa" }
 
+    // ── v558 · OCULTAR DATOS SENSIBLES (Gala.PRIVACIDAD, Privado) ────
+
+    /**
+     * ¿Está encendido «Ocultar datos sensibles»? De este teléfono y de todos los
+     * gestores que entren en él: es de quién está mirando la pantalla, no de la cartera.
+     */
+    fun privado(ctx: Context): Boolean = Gala.PRIVACIDAD && try {
+        prefs(ctx).getBoolean("privado", false)
+    } catch (err: Throwable) {
+        // Si no se sabe, no se enseña.
+        Traza.anota("GalaEstado.privado", err)
+        true
+    }
+
+    fun ponerPrivado(ctx: Context, encendido: Boolean) {
+        try {
+            prefs(ctx).edit().putBoolean("privado", encendido).apply()
+        } catch (err: Throwable) {
+            Traza.anota("GalaEstado.ponerPrivado", err)
+        }
+    }
+
     // ── v445 · LAS MARCAS DE HOY Y DÓNDE IBAS (MarcasHoy) ────────────
 
     private fun claveMarcas(dia: String) = "marcas:" + gestor() + ":" + dia

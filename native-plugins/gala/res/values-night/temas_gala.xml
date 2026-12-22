@@ -13,7 +13,7 @@
 
     <style name="Theme.ConvAU.Gala" parent="Theme.ConvAU">
         <item name="colorPrimary">@color/gala_oro</item>
-        <item name="colorOnPrimary">@color/gala_sobre_oro</item>
+        <item name="colorOnPrimary">@color/gala_sobre_claro</item>
         <item name="colorAccent">@color/gala_oro</item>
         <item name="android:colorAccent">@color/gala_oro</item>
         <item name="colorControlActivated">@color/gala_oro</item>

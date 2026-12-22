@@ -16,6 +16,7 @@
     <color name="gala_plano">#FBF9F2</color>
     <color name="gala_vidrio">#0B15120D</color>
     <color name="gala_vidrio_toque">#1415120D</color>
+    <color name="gala_boton_quieto">#0B15120D</color>
     <color name="gala_borde">#1715120D</color>
     <color name="gala_borde_fuerte">#1F15120D</color>
     <color name="gala_separador">#0F15120D</color>
@@ -36,6 +37,7 @@
     <color name="gala_oro_boton_arriba">#86652A</color>
     <color name="gala_oro_boton_abajo">#6A4D17</color>
     <color name="gala_sobre_oro">#FBF8F1</color>
+    <color name="gala_sobre_claro">#FBF8F1</color>
     <color name="gala_oro_velo">#247A5A1E</color>
     <color name="gala_oro_velo_suave">#147A5A1E</color>
     <color name="gala_oro_borde">#8C7A5A1E</color>

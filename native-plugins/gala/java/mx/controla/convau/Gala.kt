@@ -824,6 +824,15 @@ object Gala {
      */
     const val ABONOS_EN_LISTA = true
 
+    /**
+     * v558 · «Ocultar datos sensibles» en Ajustes (Angel: «una opción a activar/desactivar para que oculte
+     * completamente datos sensibles de los clientes, es decir su requerido, sugerido etc que solo quede su
+     * nombre, número de teléfono, número de cliente y dirección»). Es de la app de Ubaldo: en Convenios se
+     * queda en false y no hay ni la fila en Ajustes; marcas/ubaldo/marca.json lo pone en true al vestirla.
+     * Qué sale y qué no, Privado (nucleo, JUnit); si el gestor la encendió, GalaEstado.privado(ctx).
+     */
+    const val PRIVACIDAD = false
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */

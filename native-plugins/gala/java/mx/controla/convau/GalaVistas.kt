@@ -248,6 +248,10 @@ object GalaPiezas {
         return RippleDrawable(ColorStateList.valueOf(Gala.tono(ctx, 0x24D9C08A)), forma, mascara)
     }
 
+    /** v558 · El botón secundario (gala_boton_quieto): el mismo vidrio, aparte del de las tarjetas. */
+    fun boton(ctx: Context, radioDp: Float): Drawable =
+        vidrio(ctx, radioDp, relleno = ContextCompat.getColor(ctx, R.color.gala_boton_quieto))
+
     /**
      * El vidrio de un renglón de lista, con su onda. v509 · Con `marca`, teñido
      * y con la barra de ese color a la izquierda (GalaGrupo).

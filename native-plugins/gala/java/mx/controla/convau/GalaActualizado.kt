@@ -32,7 +32,7 @@ object GalaActualizado {
     fun oro(ctx: Context): Int = ContextCompat.getColor(ctx, R.color.gala_oro)
 
     /** La letra sobre el oro: casi negra (en Sol, clara). */
-    fun sobreOro(ctx: Context): Int = ContextCompat.getColor(ctx, R.color.gala_sobre_oro)
+    fun sobreOro(ctx: Context): Int = ContextCompat.getColor(ctx, R.color.gala_sobre_claro)
 
     /** La joya con la palomita: el círculo sólido de `fondo` y la palomita de `palomita`, sin iniciales. */
     fun joya(tv: TextView, fondo: Int, palomita: Int) {

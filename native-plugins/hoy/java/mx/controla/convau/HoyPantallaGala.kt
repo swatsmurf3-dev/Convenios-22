@@ -183,7 +183,8 @@ class HoyPantallaGala(private val act: HoySheet) {
         alVolver = { irATablero() },
         alElegirLista = { elegirVistaRuta("lista") },
         fila = { p -> filaParada(p, primera = true, ultima = true) },
-        marcada = { p -> marcas.linea(p.clienteId, p.telefono) != null },
+        // v558 · Con «Ocultar datos sensibles», ninguna va apagada: eso dice que ya le escribió.
+        marcada = { p -> !GalaEstado.privado(act) && marcas.linea(p.clienteId, p.telefono) != null },
     )
     private val cajaVistaLista = act.findViewById<FrameLayout>(R.id.hygRutaVistaLista)
     private val cajaVistaMapa = act.findViewById<FrameLayout>(R.id.hygRutaVistaMapa)
@@ -208,6 +209,10 @@ class HoyPantallaGala(private val act: HoySheet) {
 
     // ── ESTADO ───────────────────────────────────────────────────────
     private var dia: HoyGala.Dia? = null
+    /** v558 · El mismo día antes de Privado.dia: lo que se vuelve a pintar si se apaga la opción. */
+    private var diaEntero: HoyGala.Dia? = null
+    /** v558 · «Ocultar datos sensibles» (Gala.PRIVACIDAD), como estaba en lo último que se pintó. */
+    private var privado = GalaEstado.privado(act)
     private var nivel = Nivel.TABLERO
     private var zonaClave: String? = null
     private var verCobrados = false
@@ -502,8 +507,12 @@ class HoyPantallaGala(private val act: HoySheet) {
     }
 
     /** Pinta un día ya armado: el tablero y, si está abierta, la zona o la ruta. */
-    private fun mostrar(d: HoyGala.Dia) {
+    private fun mostrar(entero: HoyGala.Dia) {
         val animar = primeraPintura
+        diaEntero = entero
+        privado = GalaEstado.privado(act)
+        // v558 · Con la opción encendida, lo sensible se quita aquí, antes de pintar nada.
+        val d = if (privado) Privado.dia(entero) else entero
         dia = d
         marcas.refrescar()
         pintarCabecera()
@@ -519,7 +528,7 @@ class HoyPantallaGala(private val act: HoySheet) {
             Nivel.TABLERO -> {}
         }
         primeraPintura = false
-        if (d.contacto) ultimoContacto = Triple(idGestor(), MarcasHoy.dia(System.currentTimeMillis(), java.util.TimeZone.getDefault()), d)
+        if (d.contacto) ultimoContacto = Triple(idGestor(), MarcasHoy.dia(System.currentTimeMillis(), java.util.TimeZone.getDefault()), entero)
     }
 
     /**
@@ -532,7 +541,7 @@ class HoyPantallaGala(private val act: HoySheet) {
      */
     private fun pintarContacto(base: HoyGala.Dia, crudos: List<Pair<String, Map<String, Any?>>>, gen: Int) {
         val hoyClave = MarcasHoy.dia(System.currentTimeMillis(), java.util.TimeZone.getDefault())
-        val previo = dia?.takeIf { it.contacto }
+        val previo = diaEntero?.takeIf { it.contacto }
             ?: ultimoContacto?.takeIf { it.first == idGestor() && it.second == hoyClave }?.third
         if (!Gala.HOY_EN_FONDO || sincrono || previo == null) {
             val d = try { porContacto(base, crudos) } catch (err: Throwable) {
@@ -542,7 +551,7 @@ class HoyPantallaGala(private val act: HoySheet) {
             mostrar(d)
             return
         }
-        if (dia !== previo) mostrar(previo)
+        if (diaEntero !== previo || privado != GalaEstado.privado(act)) mostrar(previo)
         trabajo.execute {
             // Llegó otro pintar() mientras este esperaba turno: ese es el que cuenta.
             if (gen != generacion || destruida) return@execute
@@ -576,6 +585,8 @@ class HoyPantallaGala(private val act: HoySheet) {
     /** El conteo de la campana (CampanaNav.Propia). */
     fun pendientes(n: Int) {
         pendientes = if (n < 0) 0 else n
+        // v558 · Los pendientes son promesas de pago: con la opción encendida no hay ni campana.
+        campana.visibility = if (GalaEstado.privado(act)) View.GONE else View.VISIBLE
         if (pendientes > 0) {
             campanaCuenta.text = if (pendientes > 99) "99+" else pendientes.toString()
             campanaCuenta.visibility = View.VISIBLE
@@ -1189,7 +1200,10 @@ class HoyPantallaGala(private val act: HoySheet) {
     private fun pintarZona(z: HoyGala.Zona, animar: Boolean) {
         val d = dia ?: return
         val col = colorDeZona(z)
-        zonaChip.text = if (z.porContacto) d.diaNombre else HoyGala.chipDia(d.diaNombre)
+        // v558 · Los convenios del día, sin «día de pago» ni la pestaña «Cobrados» (Privado.dia ya los juntó).
+        val sinPestanas = privado && !z.porContacto
+        zonaChip.text = if (z.porContacto || privado) d.diaNombre else HoyGala.chipDia(d.diaNombre)
+        zonaSelector.visibility = if (sinPestanas) View.GONE else View.VISIBLE
         zonaPunto.background = ovalo(col)
         zonaRotulo.setTextColor(col)
         zonaNombre.text = z.nombre
@@ -1209,7 +1223,7 @@ class HoyPantallaGala(private val act: HoySheet) {
 
         if (animar) {
             GalaMov.subir(zonaNombre, 120L, duracionMs = 650L)
-            GalaMov.subir(zonaSelector, 220L, duracionMs = 650L)
+            if (!sinPestanas) GalaMov.subir(zonaSelector, 220L, duracionMs = 650L)
         }
     }
 
@@ -1359,7 +1373,7 @@ class HoyPantallaGala(private val act: HoySheet) {
         // v454 · La marca de hoy, la misma que en Clientes.
         // v455 · Sin marca de hoy, por contacto: cuándo fue su último intento.
         val deNota = c.nota.takeIf { it.isNotEmpty() }?.let { MarcasHoy.Linea(it, c.notaIcono, c.notaOro, it) }
-        val marca = if (deNota != null) deNota else marcas.linea(c.clienteId, c.telefono)
+        val marca = if (privado) null else if (deNota != null) deNota else marcas.linea(c.clienteId, c.telefono)
         GalaMarca.pintar(v.findViewById(R.id.hgcMarca), marca)
         toque.contentDescription = c.nombre + ", número " + c.numero + ". " + c.domicilio +
             (if (c.etiquetas.isEmpty()) "" else ". " + c.etiquetas.joinToString(", ") { it.texto.lowercase() }) +
@@ -1419,6 +1433,7 @@ class HoyPantallaGala(private val act: HoySheet) {
         v.findViewById<TextView>(R.id.hgkNombre).text = c.nombre
         v.findViewById<TextView>(R.id.hgkNumero).text = c.numero
         v.findViewById<TextView>(R.id.hgkDetalle).text = c.detalleCobro
+        v.findViewById<View>(R.id.hgkDetalle).visibility = if (c.detalleCobro.isEmpty()) View.GONE else View.VISIBLE
         v.contentDescription = c.nombre + ", número " + c.numero + ". " + c.detalleCobro
         v.setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
@@ -1442,6 +1457,8 @@ class HoyPantallaGala(private val act: HoySheet) {
         }
 
         rutaCifras.removeAllViews()
+        // v558 · «Con cifra» y «sin cifra» hablan de lo que deben; cuántas paradas ya lo dice el título.
+        rutaCifras.visibility = if (privado) View.GONE else View.VISIBLE
         for ((i, par) in HoyGala.cifrasRuta(d.paradas).withIndex()) {
             if (i > 0) {
                 rutaCifras.addView(View(ctx).apply { setBackgroundColor(Gala.tono(ctx, 0x12FFFFFF)) },
@@ -1515,12 +1532,17 @@ class HoyPantallaGala(private val act: HoySheet) {
         v.findViewById<TextView>(R.id.hgpNumero).text = p.numero
         v.findViewById<TextView>(R.id.hgpMeta).text = p.meta
         v.findViewById<TextView>(R.id.hgpMontoRotulo).text = p.rotuloMonto
+        if (privado) {
+            v.findViewById<View>(R.id.hgpMonto).visibility = View.GONE
+            v.findViewById<View>(R.id.hgpMontoRotulo).visibility = View.GONE
+        }
         // v454 · La marca de hoy, la misma que en Clientes.
-        val marca = marcas.linea(p.clienteId, p.telefono)
+        val marca = if (privado) null else marcas.linea(p.clienteId, p.telefono)
         // v458 · Sin deuda: la etiqueta turquesa en lugar de la marca.
         if (p.sinDeuda.isNotEmpty()) GalaSinDeuda.etiqueta(v.findViewById(R.id.hgpMarca), p.sinDeuda)
         else GalaMarca.pintar(v.findViewById(R.id.hgpMarca), marca)
-        v.contentDescription = "Parada " + p.orden + ": " + p.nombre + ", número " + p.numero + ". " +
+        v.contentDescription = if (privado) "Parada " + p.orden + ": " + p.nombre + ", número " + p.numero + ". " + p.meta
+        else "Parada " + p.orden + ": " + p.nombre + ", número " + p.numero + ". " +
             p.meta + ". " + p.monto + (if (p.conCifra) ", pago requerido" else ", el banco no la mandó") +
             (if (p.sinDeuda.isNotEmpty()) ". " + p.sinDeuda.lowercase() else if (marca == null) "" else ". " + marca.leer)
         v.setOnClickListener {

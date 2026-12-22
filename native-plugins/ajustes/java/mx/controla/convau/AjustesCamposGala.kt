@@ -254,7 +254,7 @@ object AjustesCamposGala {
             }
             "secundario" -> {
                 b.setTextColor(col(ctx, R.color.gala_secundario))
-                b.background = tarjeta(ctx, 18f, tocable = true)
+                b.background = GalaPiezas.boton(ctx, 18f)
             }
             else -> {
                 b.typeface = Gala.sansNegrita(ctx)

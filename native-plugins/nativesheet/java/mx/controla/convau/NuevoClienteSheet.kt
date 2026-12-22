@@ -773,6 +773,11 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
             }
         }
 
+        // v558 · «Ocultar datos sensibles» al editar: su nombre, su teléfono, su zona y su domicilio.
+        // Lo demás se queda en sus campos, sin verse, para que guardar no le quite nada.
+        val ocultos = sesion?.esEdicion == true && GalaEstado.privado(requireContext())
+        if (ocultos) ocultarLoSensible(view)
+
         btnGuardar.setOnClickListener {
             // v419: al editar no hay número (no se edita), como en EditarClienteSheet.
             val esEdicion = nativo?.esEdicion == true
@@ -792,7 +797,8 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
                 val npagosOk = campoNpagos.text.toString().toIntOrNull()
                 val cuotaOk = monto(campoCuota.text.toString())
                 if (deudaOk == null || deudaOk <= 0.0 || npagosOk == null || npagosOk <= 0 || cuotaOk == null || cuotaOk <= 0.0) {
-                    Snackbar.make(view, "Completa deuda, número de pagos y cuota — todos mayores a 0.", Snackbar.LENGTH_LONG).show()
+                    Snackbar.make(view, if (ocultos) Privado.CONVENIO_INCOMPLETO
+                        else "Completa deuda, número de pagos y cuota — todos mayores a 0.", Snackbar.LENGTH_LONG).show()
                     return@setOnClickListener
                 }
             }
@@ -869,6 +875,27 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
         view.findViewById<View>(R.id.btnCancelarNuevo).setOnClickListener {
             dismiss()
         }
+    }
+
+    /**
+     * v558 · Por tramos de la columna del formulario (sus rótulos no llevan id): de después del teléfono
+     * hasta la sección «Zona y notas» (tipo, día de pago y condiciones), las notas con su rótulo, y de la
+     * ubicación hasta los botones (fotos y escaneo). La zona «Cambio de domicilio» es un estado: tampoco.
+     */
+    private fun ocultarLoSensible(view: View) {
+        val columna = view.findViewById<View>(R.id.campoNombre).parent as ViewGroup
+        fun lugar(id: Int) = columna.indexOfChild(view.findViewById(id))
+        val zona = lugar(R.id.campoZona)
+        val notas = lugar(R.id.campoNotas)
+        val tramos = arrayListOf(
+            lugar(R.id.campoTelefono) + 1..zona - 3,
+            notas - 1..notas,
+            lugar(R.id.estadoUbicacion) + 1 until lugar(R.id.btnContinuar),
+        )
+        if (view.findViewById<TextView>(R.id.campoZona).text.toString().trim() == FichaAcciones.ZONA_NC) tramos.add(zona - 1..zona)
+        for (t in tramos) for (i in t) columna.getChildAt(i)?.visibility = View.GONE
+        // «Zona y notas» ya no lleva notas.
+        (columna.getChildAt(zona - 2) as? TextView)?.text = "Zona"
     }
 
     override fun onDismiss(dialog: DialogInterface) {

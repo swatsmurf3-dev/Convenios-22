@@ -613,6 +613,11 @@ object PendientesDirectos {
                 val act = ShellNav.activityVisible()
                     ?: respaldo?.takeIf { !it.isFinishing && !it.isDestroyed }
                     ?: return@postDelayed
+                // v558 · Con «Ocultar datos sensibles» el panel no se abre: se dice por qué.
+                if (GalaEstado.privado(act)) {
+                    Traza.avisa("pendientes.ocultos", Privado.PENDIENTES_OCULTOS)
+                    return@postDelayed
+                }
                 PanelPendientesSheet.abrir(act, key)
                 avisosTocados++
             } catch (err: Throwable) {

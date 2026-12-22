@@ -697,6 +697,18 @@ Cada versión que mueva un paso lo actualiza.
 - **El CI solo corre con push a `main`** (o a mano en Actions), no en PRs.
   Cada merge a `main` compila y publica un APK en Releases. El número del
   release (`vN`) es la corrida del workflow, no la versión de la app.
+- **Ubaldo (Angel, v557):** la misma app con otro ícono, colores, nombre y paquete
+  (`mx.controla.ubaldo`), sin que les llegue a los que tienen Convenios. Es UN código:
+  la cara se pone al compilar (`herramientas/vestir-marca.py`, `marcas/ubaldo/`). Nunca se cambian
+  colores, ícono ni nombre en `native-plugins/` para Ubaldo: eso sí les llegaría a todos. Solo sale
+  a mano (Actions → Compilar APK → App: Ubaldo), como release preliminar `ubaldo-vN`. Un color o un
+  texto nuevo que diga «Convenios» se clasifica en `marcas/ubaldo/marca.json`
+  (`python3 herramientas/vestir-marca.py ubaldo --probar`).
+  **Su aspecto y «Ocultar datos sensibles» (Angel, v558):** en `marca.json` (`tokens`, la letra en
+  `res/font/`) y `Gala.PRIVACIDAD`, que en el repo es `false`. Encendida en Herramientas, de cada
+  cliente solo se ven nombre, teléfono, número y dirección (con su zona); lo demás se quita, no se
+  tapa. Pantalla o dato nuevo de un cliente = pasarlo por `Privado` y correr
+  `fotos-paparazzi.py --app Ubaldo --solo '*Privado*'`, que falla si algo sensible queda a la vista.
 - Cada PR genera una vista previa de Netlify: sirve para la web y las
   funciones, no para el APK.
 - **Funciones en Firebase (v526):** `deploy-firebase.yml` corre con push a `main` que toque

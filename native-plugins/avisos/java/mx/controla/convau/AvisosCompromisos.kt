@@ -368,8 +368,10 @@ object AvisosCompromisos {
         ) return noSale("Android no dio el permiso de notificaciones")
         val nm = NotificationManagerCompat.from(app)
         if (!nm.areNotificationsEnabled()) return noSale("notificaciones de la app apagadas en Android")
-        val titulo = intent.getStringExtra(EXTRA_TITULO) ?: "Cliente"
-        val texto = intent.getStringExtra(EXTRA_TEXTO) ?: ""
+        // v558 · Con «Ocultar datos sensibles», sin el cliente ni su dinero: también sale en la pantalla bloqueada.
+        val oculto = GalaEstado.privado(app)
+        val titulo = if (oculto) Privado.AVISO_TITULO else intent.getStringExtra(EXTRA_TITULO) ?: "Cliente"
+        val texto = if (oculto) Privado.AVISO_TEXTO else intent.getStringExtra(EXTRA_TEXTO) ?: ""
         val clave = intent.getStringExtra(EXTRA_CLAVE) ?: ""
         crearCanal(app)
         // Al tocarla: el MainActivity con las banderas de LocalNotifications

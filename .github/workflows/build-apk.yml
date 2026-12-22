@@ -8,10 +8,26 @@
 # ═══════════════════════════════════════════════════════════════════════════
 name: Compilar APK
 
+# ── DOS APPS, UN SOLO CÓDIGO (v557) ─────────────────────────────────────
+#   Convenios  la de siempre. Sale con cada push a main, release «vN», y les
+#              llega sola a los teléfonos (app-version lee el último release).
+#   Ubaldo     el mismo código con otro ícono, colores, nombre y paquete
+#              (herramientas/vestir-marca.py, marcas/ubaldo/). SOLO sale a mano:
+#              Actions → Compilar APK → Run workflow → App: Ubaldo. Se publica
+#              como «ubaldo-vN» y como preliminar (prerelease): /releases/latest
+#              nunca la da, así que ningún Convenios se entera de ella.
+# Al correrlo a mano va Ubaldo por omisión: si se olvida escoger, lo peor que
+# pasa es un APK de Ubaldo de más, no una versión nueva para todos.
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      app:
+        description: 'Qué app compilar'
+        type: choice
+        options: [Ubaldo, Convenios]
+        default: Ubaldo
 
 permissions:
   contents: write
@@ -19,6 +35,9 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    env:
+      # En un push no hay inputs: siempre Convenios.
+      APP: ${{ inputs.app || 'Convenios' }}
 
     steps:
       - name: Bajar el código
@@ -3263,6 +3282,19 @@ jobs:
           node herramientas/espejo-ruta-banco.mjs
           node herramientas/espejo-escaneo-alta.mjs
 
+      # ── LA APP DE UBALDO (v557) ─────────────────────────────────────
+      # Aquí y no antes: las pruebas y los validadores de arriba ven siempre el
+      # código del repo; esto solo cambia la cara de la copia que se compila.
+      # Con Convenios no hace nada. Si algo no cuadra, falla y no se publica.
+      - name: Vestir la app (solo Ubaldo)
+        run: |
+          APP="${APP:-Convenios}"
+          case "$APP" in
+            Convenios) echo "App: Convenios, tal cual" ;;
+            Ubaldo) python3 herramientas/vestir-marca.py ubaldo android ;;
+            *) echo "::error::APP=$APP: solo hay Convenios y Ubaldo"; exit 1 ;;
+          esac
+
       # v537 · La versión final (assembleRelease) si el paso «Versión final
       # del APK» la dejó puesta; si no, la de depuración de antes.
       - name: Compilar
@@ -3280,6 +3312,7 @@ jobs:
       - name: Renombrar el archivo
         run: |
           mkdir -p salida
+          APP="${APP:-Convenios}"
           TIPO=$(cat android/tipo-de-apk.txt 2>/dev/null || echo debug)
           if [ "$TIPO" = "release" ]; then
             ORIGEN=android/app/build/outputs/apk/release/app-release.apk
@@ -3291,7 +3324,7 @@ jobs:
             ls -la android/app/build/outputs/apk/*/ || true
             exit 1
           fi
-          cp "$ORIGEN" salida/Convenios-v${{ github.run_number }}.apk
+          cp "$ORIGEN" "salida/$APP-v${{ github.run_number }}.apk"
           echo "Tipo de APK: $TIPO ($ORIGEN)"
           ls -lh salida/
 
@@ -3303,7 +3336,8 @@ jobs:
       - name: Verificar integridad del APK
         run: |
           set -e
-          ARCHIVO="salida/Convenios-v${{ github.run_number }}.apk"
+          APP="${APP:-Convenios}"
+          ARCHIVO="salida/$APP-v${{ github.run_number }}.apk"
           TAM=$(stat -c%s "$ARCHIVO")
           echo "Tamaño: $TAM bytes"
 
@@ -3368,6 +3402,15 @@ jobs:
               echo "::error::Se pidió la versión final y el APK salió de depuración."
               exit 1
             fi
+            # v557 · Que el APK sea la app que se pidió: el nombre y el paquete.
+            # Un Ubaldo con el paquete de Convenios se instalaría encima de él.
+            if [ "$APP" = "Ubaldo" ]; then PAQUETE=mx.controla.ubaldo; else PAQUETE=mx.controla.convau; fi
+            echo "$INSIGNIA" | grep -E "^package:|^application-label:" || true
+            case "$INSIGNIA" in
+              *"package: name='$PAQUETE'"*"application-label:'$APP'"*) echo "Es $APP ($PAQUETE)" ;;
+              "") echo "::warning::aapt2 no leyó el APK: no se comprobó que sea $APP" ; [ "$APP" = "Convenios" ] ;;
+              *) echo "::error::Se pidió $APP ($PAQUETE) y el APK dice otra cosa. Se detiene antes de publicar."; exit 1 ;;
+            esac
           else
             echo "Tipo de APK: $TIPO (sin aapt2 para comprobar si es de depuración)"
           fi
@@ -3389,7 +3432,7 @@ jobs:
               print('::error::El APK no es un ZIP válido (build corrupta).')
               sys.exit(1)
           "
-          sha256sum "$ARCHIVO" | tee salida/Convenios-v${{ github.run_number }}.apk.sha256.txt
+          sha256sum "$ARCHIVO" | tee "$ARCHIVO.sha256.txt"
 
       # Copia de respaldo, por si la publicación falla.
       - name: Guardar como artefacto
@@ -3425,7 +3468,30 @@ jobs:
           echo "VERSION_APP=$V" >> "${GITHUB_ENV:-/dev/null}"
           echo "versión de la app: $V"
 
+      # v557 · Ubaldo, aparte. prerelease: GitHub no la cuenta como «la última», y
+      # app-version (lo que preguntan los Convenios instalados) solo lee la última.
+      # Sin target_commitish a propósito: desde una rama que cambia este archivo,
+      # GitHub pide un permiso (workflows) que esta llave no tiene. El commit va en el texto.
+      - name: Publicar Ubaldo (los Convenios no la ven)
+        if: env.APP == 'Ubaldo'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ubaldo-v${{ github.run_number }}
+          name: Ubaldo v${{ github.run_number }}
+          prerelease: true
+          make_latest: 'false'
+          files: salida/*
+          body: |
+            La app de Ubaldo. Es otra app para Android: se instala junto a
+            Convenios, no encima, y a los que tienen Convenios no les llega.
+
+            Hecha con el código de la ${{ env.VERSION_APP }} (${{ github.sha }}).
+
+            **Para instalar:** toca el archivo `.apk` de abajo. La siguiente
+            versión de Ubaldo se instala igual, encima de esta, sin borrar nada.
+
       - name: Publicar para descargar desde el celular
+        if: env.APP != 'Ubaldo'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ github.run_number }}
