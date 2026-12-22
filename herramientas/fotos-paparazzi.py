@@ -37,6 +37,7 @@ LO QUE LAS FOTOS NO DICEN
 USO (desde la raíz del repo; antes, en sesión nueva: bash herramientas/preparar-android.sh)
   python3 herramientas/fotos-paparazzi.py
   python3 herramientas/fotos-paparazzi.py --salida /ruta --solo HoyFotos
+  python3 herramientas/fotos-paparazzi.py --app Ubaldo   # con la cara de la otra app (v557)
 """
 import argparse, glob, os, re, shutil, subprocess, sys, tempfile
 import yaml
@@ -126,11 +127,15 @@ def main():
     ap.add_argument('--solo', help='solo una clase de pruebas, p. ej. HoyFotos')
     ap.add_argument('--sin-armar', action='store_true',
                     help='reusar --dir ya armado (solo copia pruebas y corre)')
+    ap.add_argument('--app', default='Convenios', choices=['Convenios', 'Ubaldo'])
     a = ap.parse_args()
 
     if not a.sin_armar:
         correr([sys.executable, os.path.join(RAIZ, 'herramientas', 'compilar-local.py'),
                 '--dir', a.dir, '--hasta', ultimo_paso_antes_de_pruebas()], RAIZ)
+        if a.app != 'Convenios':
+            correr([sys.executable, os.path.join(RAIZ, 'herramientas', 'vestir-marca.py'),
+                    a.app.lower(), os.path.join(a.dir, 'android')], RAIZ)
     android = os.path.join(a.dir, 'android')
     parchar(android)
 

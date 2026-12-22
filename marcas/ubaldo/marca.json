@@ -1,0 +1,114 @@
+{
+  "_que_es": "Lo que hace que la app de Ubaldo se vea distinta de Convenios. Lo aplica herramientas/vestir-marca.py. Los colores van sin alfa: la transparencia de cada sitio se conserva.",
+
+  "nombre": "Ubaldo",
+  "paquete": "mx.controla.ubaldo",
+
+  "colores": {
+    "_fondo_y_superficies": "negro cálido de Gala -> noche violeta",
+    "0B0B0D": "110D22", "121214": "191430", "141416": "1A1533", "181715": "1E183A",
+    "1C1A16": "221B42", "1E1D1A": "251E47", "141311": "191433", "1A1813": "201A3D",
+    "2A251C": "2D2550", "121110": "161129", "25211A": "2A2249", "0E0D0B": "120E24",
+    "2E281D": "30275A", "171510": "1B1537", "0E0D0A": "130F26", "6E695F": "6C658C",
+
+    "_tinta": "crema -> blanco frío",
+    "F3EFE6": "F1EEFC", "E7E1D4": "E2DDF4", "CFC9BD": "CBC4E2", "A7A196": "A69EC4",
+    "8F897D": "918AB2", "F6F1E6": "F7F5FF", "EFE7D6": "E9E4FA",
+
+    "_acento": "oro -> violeta",
+    "D9C08A": "B49CFF", "E8D5A6": "CBBAFF", "F1E2B8": "E0D6FF", "EBD7A8": "CDBCFF",
+    "C7A96C": "9B7DF7", "1A1407": "140A33", "FFF0D2": "E9E1FF", "FFF4D6": "EEE8FF",
+    "B08A3E": "7A55E6", "6B5222": "4A35A0", "6E5A30": "54439B", "3E331F": "352A66",
+
+    "_lila": "el lila de dos íconos se confundiría con el acento -> agua",
+    "CFC2F5": "9FDDE8", "5B4A9E": "1F6B7A",
+
+    "_modo_sol": "papel crema y oro oscuro -> papel frío y violeta hondo",
+    "FFFDF8": "FCFBFF", "FBF9F2": "F6F3FE", "FBF8F1": "F9F7FF", "FAF7F0": "F7F5FE",
+    "F9F6EE": "F5F2FD", "F8F4ED": "F3EFFC", "FBF8F2": "F8F6FE",
+    "15120D": "17122B", "4A443A": "463E63", "5E574B": "5A5278", "6E675B": "696187",
+    "7A5A1E": "5A32C8", "85642A": "6640D2", "93712F": "7650DE", "86652A": "6741D4",
+    "6A4D17": "4A25AE",
+
+    "_paleta_de_antes": "pantallas que todavía usan cau_* (tinta, grises y superficies)",
+    "0C0E0D": "110D22", "161A18": "1A1533", "1E2321": "241D43", "F5F3EF": "F3F0FC",
+    "8A93A0": "9D96BA", "E8E6E1": "E8E4F5", "12100E": "17122B", "2A302D": "332B56",
+    "3A413D": "453B6C", "070908": "0B0818", "121514": "16112B", "171B19": "1C1636",
+    "1F2422": "261F46", "282E2B": "312857", "262B29": "2F2752", "1F2230": "261F46",
+    "101211": "110D22", "5A6068": "69628A"
+  },
+
+  "colores_solo_xml": {
+    "_que_es": "El naranja de antes. En el Kotlin #FF7845 es el ESTADO «al corriente» y se queda; en los XML es el color de la marca.",
+    "FF7845": "A98BFF", "FFA07A": "C9B7FF", "F2632C": "8A62F0", "FF9463": "C0A9FF",
+    "FFD0BB": "E6DCFF", "C43C09": "6B35E0", "E0500F": "7A48EA", "FF8A5C": "BBA2FF",
+    "4A2415": "33236B", "FFD8C6": "E6DCFF", "5C2A15": "3F2A85", "FFE3D6": "EEE8FF",
+    "332018": "2B2058", "3A1E10": "2E1F60",
+    "07100E": "0E0A1F", "0A1412": "140F29", "06100E": "0E0A1F", "050C0A": "0B0819",
+    "0B100E": "130F27", "0F1513": "18132F", "FAF8F4": "F8F6FF", "7D8792": "8F88AD",
+    "5D6670": "6F688F", "66707B": "787199", "1A201D": "221B40", "030807": "07050F"
+  },
+
+  "colores_solo_web": {
+    "_que_es": "www/ (index.html, native.css, manifest.json): solo se ve al primer arranque y si la app cae al WebView.",
+    "FF7845": "A98BFF", "FF5A1F": "8A62F0", "E8600F": "8A62F0", "E8500F": "5A32C8",
+    "D84509": "5A32C8", "D84F14": "7650DE", "E04A12": "7650DE", "FFA176": "C9B7FF",
+    "FFE8DC": "ECE5FF", "FFE6DA": "ECE5FF", "3A1E10": "2E1F60",
+    "F1F2EE": "F1EEFC", "B7BDC4": "BDB6D6", "1C211E": "241D43", "101312": "161129",
+    "8F98A4": "A19ABE"
+  },
+
+  "textos": [
+    ["*.kt *.xml", "Conv·AU", "Ubaldo"],
+    ["*.kt", "Conv\\u00b7AU", "Ubaldo"],
+    ["*.kt", "Apps → Convenios →", "Apps → Ubaldo →"],
+    ["NuevoClienteSheet.kt", "Aplicaciones → Convenios →", "Aplicaciones → Ubaldo →"],
+    ["NuevoClienteSheet.kt", "DIRECTORY_PICTURES + \"/Convenios\"", "DIRECTORY_PICTURES + \"/Ubaldo\""],
+    ["DiagnosticoNativo.kt FichaAcciones.kt", "const val MARCA = \"Convenios\"", "const val MARCA = \"Ubaldo\""],
+    ["AvisosNativos.kt", "const val TITULO = \"Convenios\"", "const val TITULO = \"Ubaldo\""],
+    ["LoginSheet.kt", "const val MARCA_APP = \"Convenios\"", "const val MARCA_APP = \"Ubaldo\""],
+    ["LoginSheet.kt", "(if (Gala.ACCESO) \"Convenios\" else", "(if (Gala.ACCESO) \"Ubaldo\" else"],
+    ["HoySheet.kt", "¿Salir de Convenios?", "¿Salir de Ubaldo?"],
+    ["CrashReporter.kt", "Convenios — crash capturado", "Ubaldo — crash capturado"],
+    ["CrashReporter.kt", "Convenios se cerró la última vez", "Ubaldo se cerró la última vez"],
+    ["MensajeSheet.kt", "\"Mensaje Convenios\"", "\"Mensaje Ubaldo\""],
+    ["UbicacionNativa.kt", "Convenios/1.0 (mx.controla.convau; Android)", "Ubaldo/1.0 (mx.controla.ubaldo; Android)"],
+    ["BateriaApp.kt", "Busca Convenios en la lista", "Busca Ubaldo en la lista"],
+    ["GrabadoraPax.kt", "CARPETA_DESCARGAS = \"Convenios\"", "CARPETA_DESCARGAS = \"Ubaldo\""],
+    ["ActualizarApp.kt", "\"Convenios-v\"", "\"Ubaldo-v\""],
+    ["RondaAnillo.kt", "camino.moveTo(x0 + 5f * s, y0 + 12.5f * s)", "camino.moveTo(x0 + 6.5f * s, y0 + 5f * s)"],
+    ["RondaAnillo.kt", "camino.lineTo(x0 + 9.5f * s, y0 + 17f * s)", "camino.lineTo(x0 + 6.5f * s, y0 + 13f * s)"],
+    ["RondaAnillo.kt", "camino.lineTo(x0 + 19f * s, y0 + 7.5f * s)", "camino.arcTo(RectF(x0 + 6.5f * s, y0 + 7.5f * s, x0 + 17.5f * s, y0 + 18.5f * s), 180f, -180f); camino.lineTo(x0 + 17.5f * s, y0 + 10f * s)"],
+    ["IntroRonda.kt", "const val NOMBRE = \"CONVENIOS\"", "const val NOMBRE = \"UBALDO\""],
+    ["lg_intro_ronda.xml", "\"Convenios. Toca para entrar.\"", "\"Ubaldo. Toca para entrar.\""],
+    ["lg_login_gala.xml", "android:text=\"Convenios\"", "android:text=\"Ubaldo\""],
+    ["lg_login_gala.xml", "android:text=\"Convenios 2.4\"", "android:text=\"Ubaldo 2.4\""],
+    ["strings.xml", ">Convenios<", ">Ubaldo<"],
+    ["strings.xml", ">mx.controla.convau<", ">mx.controla.ubaldo<"],
+    ["shortcuts.xml", "android:targetPackage=\"mx.controla.convau\"", "android:targetPackage=\"mx.controla.ubaldo\""],
+    ["AndroidManifest.xml", "\"mx.controla.convau.camara\"", "\"mx.controla.ubaldo.camara\""],
+    ["NuevoClienteSheet.kt GrabadoPaxNube.kt", "\"mx.controla.convau.camara\"", "\"mx.controla.ubaldo.camara\""],
+    ["capacitor.config.json", "\"mx.controla.convau\"", "\"mx.controla.ubaldo\""],
+    ["capacitor.config.json", "\"Convenios\"", "\"Ubaldo\""],
+    ["index.html", "<title>Convenios — Cobranza</title>", "<title>Ubaldo — Cobranza</title>"],
+    ["index.html", "content=\"Convenios\"", "content=\"Ubaldo\""],
+    ["index.html", "Abriendo Convenios", "Abriendo Ubaldo"],
+    ["index.html", "const MARCA = 'Convenios'", "const MARCA = 'Ubaldo'"],
+    ["index.html", "¿Salir de Convenios?", "¿Salir de Ubaldo?"],
+    ["index.html", "Apps → Convenios →", "Apps → Ubaldo →"],
+    ["manifest.json", "\"Convenios — Cobranza\"", "\"Ubaldo — Cobranza\""],
+    ["manifest.json", "\"Convenios\"", "\"Ubaldo\""]
+  ],
+
+  "sin_actualizacion_automatica": {
+    "_que_es": "app-version (Firebase) contesta siempre con el último APK de Convenios. Si Ubaldo preguntara, le ofrecería Convenios. Por eso aquí va apagada; las versiones de Ubaldo se instalan a mano desde Releases.",
+    "textos": [
+      ["Gala.kt", "const val ACTUALIZAR = true", "const val ACTUALIZAR = false"],
+      ["LecturaPax.kt GrabadoraPax.kt", "if (numero >= 535) \"abre Convenios en el Bluebird y toca «Actualizar» en Hoy\" else \"instálale el APK nuevo\"", "\"instálale el APK nuevo\""]
+    ]
+  },
+
+  "convenios_que_si_se_quedan": [
+    "Convenios de hoy", "Filtro.CONVENIOS -> \"Convenios\""
+  ]
+}

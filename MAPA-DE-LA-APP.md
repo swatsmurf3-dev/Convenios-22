@@ -511,6 +511,19 @@ solo a esa copia (Gradle 8.7) y corre las pruebas de
 cada Activity y `CarteraDePrueba.kt` alimenta los contratos de `nucleo/`
 con una cartera inventada a escala real. Fuera del CI; unos 2 minutos.
 
+**`vestir-marca.py`** (v557) convierte la copia que se va a compilar en la app
+de **Ubaldo**: ícono, splash, colores, nombre y paquete (`mx.controla.ubaldo`),
+desde `marcas/ubaldo/` (`marca.json`: la tabla de colores y los textos;
+`icono.py`: genera los PNG). Corre en `build-apk.yml` («Vestir la app (solo
+Ubaldo)», justo antes de «Compilar») y nunca toca `native-plugins/`: el código
+del repo es siempre Convenios. Los colores de estado no cambian. Si un texto
+nuevo dice «Convenios» y no está clasificado en `marca.json`, el build de Ubaldo
+falla (el de Convenios no). `--probar` lo revisa sin compilar, con sus pruebas
+negativas. Con `compilar-local.py --app Ubaldo` sale su APK y con
+`fotos-paparazzi.py --app Ubaldo`, sus fotos. La de Ubaldo se pide a mano en
+Actions (App: Ubaldo) y se publica como `ubaldo-vN` preliminar: `app-version`
+solo lee la última que no es preliminar, así que los Convenios no la ven.
+
 **`icono-avance.py`** (v448) genera el ícono «El avance» en
 `resources/android-icons/` (capas adaptables, silueta temática y los
 compuestos de Android 7). Fuera del CI: los PNG van en el repo. El ícono de

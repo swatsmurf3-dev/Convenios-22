@@ -22,6 +22,7 @@ USO (desde la raíz del repo)
   python3 herramientas/compilar-local.py                # todo, hasta el APK
   python3 herramientas/compilar-local.py --hasta "Preparar y ejecutar las pruebas de Kotlin"
   python3 herramientas/compilar-local.py --dir /ruta/de/trabajo
+  python3 herramientas/compilar-local.py --app Ubaldo   # la otra app (v557, marcas/ubaldo)
 
 El APK queda en <dir>/salida/. El directorio de trabajo se borra y se
 vuelve a crear en cada corrida, como un runner limpio.
@@ -66,6 +67,8 @@ def main():
     ap.add_argument('--dir', default=os.path.join(tempfile.gettempdir(), 'convau-build'))
     ap.add_argument('--hasta', help='nombre del último paso a correr')
     ap.add_argument('--numero', default='0', help='sustituye a github.run_number')
+    ap.add_argument('--app', default='Convenios', choices=['Convenios', 'Ubaldo'],
+                    help='sustituye a la app que se escoge en Actions')
     a = ap.parse_args()
 
     pasos = yaml.safe_load(open(WORKFLOW, encoding='utf-8'))['jobs']['apk']['steps']
@@ -73,6 +76,7 @@ def main():
         sys.exit(f'No hay ningún paso llamado «{a.hasta}».')
 
     env = entorno()
+    env['APP'] = a.app
     shutil.rmtree(a.dir, ignore_errors=True)
     os.makedirs(a.dir)
     copiar_repo(a.dir)
