@@ -58,7 +58,24 @@
     "8F98A4": "A19ABE"
   },
 
+  "tokens": {
+    "_que_es": "v558 · El aspecto propio: botones de un violeta sólido con letra blanca y tarjetas lisas, sin contorno. Por nombre de token (res/<carpeta>/colors_gala.xml) y después de la tabla de colores: aquí el valor es el mismo para un token y no para todo lo que tenga ese color.",
+    "values": {
+      "gala_oro_boton_arriba": "#FF7C4DFF", "gala_oro_boton_abajo": "#FF7C4DFF", "gala_sobre_oro": "#FFFFFFFF",
+      "gala_vidrio": "#FF1E1838", "gala_boton_quieto": "#FF372D66", "gala_borde": "#00FFFFFF", "gala_plano": "#FF1E1838"
+    },
+    "values-night": {
+      "gala_oro_boton_arriba": "#FF5A32C8", "gala_oro_boton_abajo": "#FF5A32C8", "gala_sobre_oro": "#FFFFFFFF",
+      "gala_vidrio": "#FFEEEAFB", "gala_boton_quieto": "#FFD9D0F4", "gala_borde": "#00FFFFFF"
+    }
+  },
+
   "textos": [
+    ["Gala.kt", "const val PRIVACIDAD = false", "const val PRIVACIDAD = true"],
+    ["GalaVistas.kt", "private val conGrano: Boolean = true,", "private val conGrano: Boolean = false,"],
+    ["GalaVistas.kt", "private val conLuz: Boolean = true,", "private val conLuz: Boolean = false,"],
+    ["CarteraGala.kt", "GalaFondo(ctx, conGrano = true, conLuz = false)", "GalaFondo(ctx, conGrano = false, conLuz = false)"],
+    ["hy_hoy_gala.xml", "android:textSize=\"46sp\"\n                tools:text=\"14 paradas, en orden\"", "android:textSize=\"40sp\"\n                tools:text=\"14 paradas, en orden\""],
     ["*.kt *.xml", "Conv·AU", "Ubaldo"],
     ["*.kt", "Conv\\u00b7AU", "Ubaldo"],
     ["*.kt", "Apps → Convenios →", "Apps → Ubaldo →"],

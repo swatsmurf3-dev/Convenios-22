@@ -12,6 +12,14 @@ import java.util.TimeZone
 
 /** Teléfono de gama media (1080×2400, 420 dpi) y tema de la app. */
 abstract class Base(modoSol: Boolean = false) {
+    /** v558 · Con «Ocultar datos sensibles» encendido (PrivadoFotos.kt). */
+    open val privado: Boolean get() = false
+    /** Fotos que con la opción encendida no existen: a esa pantalla ya no se llega. */
+    open val noAplican: Set<String> get() = emptySet()
+
+    @get:Rule
+    val prueba = org.junit.rules.TestName()
+
     /** Modo Sol = el modo noche de Android (values-night, ver colors_convau.xml). */
     @get:Rule
     val paparazzi = Paparazzi(
@@ -29,6 +37,11 @@ abstract class Base(modoSol: Boolean = false) {
         PrefsEnMemoria.limpiar()
         mx.controla.convau.PrefsNativas.iniciar(PrefsEnMemoria.contexto(paparazzi.context))
         mx.controla.convau.PrefsNativas.escribir("gestorActivo", "angel")
+        if (privado) {
+            org.junit.Assume.assumeFalse("no se llega con «Ocultar datos sensibles»", prueba.methodName in noAplican)
+            org.junit.Assume.assumeTrue("Gala.PRIVACIDAD apagado (solo con --app Ubaldo)", mx.controla.convau.Gala.PRIVACIDAD)
+            mx.controla.convau.GalaEstado.ponerPrivado(mx.controla.convau.PrefsNativas.contexto()!!, true)
+        }
         // Cada prueba empieza sin pantallas "abiertas" de la anterior (en el
         // teléfono las suelta onDestroy, que aquí nunca llega).
         for (n in listOf("HoySheet", "CarteraSheet", "MensajeSheet", "AjustesSheet", "AjustesPanelSheet",
@@ -251,5 +264,7 @@ abstract class Base(modoSol: Boolean = false) {
         // Paparazzi; medirlas antes, sueltas, revienta.
         if (!tieneCompose(v)) Reloj.asentar(v)
         paparazzi.snapshot(v, nombre)
+        // Después de la foto: si algo se ve, la foto enseña dónde.
+        if (privado) Sensible.revisar(v)
     }
 }

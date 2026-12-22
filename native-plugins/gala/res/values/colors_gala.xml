@@ -32,6 +32,9 @@
     <color name="gala_plano">#121214</color>
     <color name="gala_vidrio">#0BFFFFFF</color>
     <color name="gala_vidrio_toque">#14FFFFFF</color>
+    <!-- v558: el botón secundario. Aquí es el mismo vidrio de siempre; con nombre propio para que una
+         marca de tarjetas sólidas (marcas/ubaldo) lo separe de la tarjeta donde va. -->
+    <color name="gala_boton_quieto">#0BFFFFFF</color>
     <color name="gala_borde">#17FFFFFF</color>
     <color name="gala_borde_fuerte">#1FFFFFFF</color>
     <color name="gala_separador">#0FFFFFFF</color>
@@ -64,6 +67,9 @@
     <color name="gala_oro_boton_abajo">#C7A96C</color>
     <!-- Texto sobre el botón de oro: 8.1:1 o más. -->
     <color name="gala_sobre_oro">#1A1407</color>
+    <!-- v558: la letra sobre un color claro que no es el botón (gala_oro, gala_ambar). Aquí es la misma;
+         una marca con el botón oscuro y letra blanca (marcas/ubaldo) cambia la del botón y no esta. -->
+    <color name="gala_sobre_claro">#1A1407</color>
     <color name="gala_oro_velo">#24D9C08A</color>
     <color name="gala_oro_velo_suave">#14D9C08A</color>
     <color name="gala_oro_borde">#8CD9C08A</color>

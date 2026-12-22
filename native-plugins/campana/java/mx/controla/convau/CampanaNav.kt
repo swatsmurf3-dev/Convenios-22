@@ -233,8 +233,10 @@ object CampanaNav {
      * toques en esa esquina, y el gestor tocaría una campana que no ve.
      */
     private fun pintar(vista: View) {
-        vista.visibility = if (pendientes > 0) View.VISIBLE else View.GONE
-        if (pendientes <= 0) return
+        // v558 · Con «Ocultar datos sensibles» no hay campana: los pendientes son promesas de pago.
+        val hay = pendientes > 0 && !GalaEstado.privado(vista.context)
+        vista.visibility = if (hay) View.VISIBLE else View.GONE
+        if (!hay) return
         val raiz = vista as? ViewGroup ?: return
         val contador = raiz.findViewWithTag<TextView>("$TAG_VISTA/n") ?: return
         contador.text = if (pendientes > 99) "99" else pendientes.toString()

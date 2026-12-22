@@ -853,6 +853,7 @@
 
                     <!-- Para atender -->
                     <TextView
+                        android:id="@+id/crgAtenderRotulo"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="26dp"
@@ -931,6 +932,7 @@
                     </LinearLayout>
 
                     <LinearLayout
+                        android:id="@+id/crgAtenderFila1"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
@@ -956,6 +958,7 @@
                     </LinearLayout>
 
                     <LinearLayout
+                        android:id="@+id/crgAtenderFila2"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"

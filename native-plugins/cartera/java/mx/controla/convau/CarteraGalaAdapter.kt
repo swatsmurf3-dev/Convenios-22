@@ -67,6 +67,8 @@ class CarteraGalaAdapter(
     private val abono: (ClientesGala.Cli) -> AbonosGestor.Abonos? = { null },
     /** v555 · Su último abono del banco (AbonosGestor.ultimoAbono), para el renglón nuevo; null = ninguno. */
     private val ultimoAbono: (ClientesGala.Cli) -> AbonosGestor.Ultimo? = { null },
+    /** v558 · «Ocultar datos sensibles» encendida (Gala.PRIVACIDAD): ni la semana de mensajes. */
+    private val privado: () -> Boolean = { false },
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     private companion object {
@@ -420,7 +422,11 @@ class CarteraGalaAdapter(
                 cifrasVista.setTextColor(ContextCompat.getColor(ctx, R.color.gala_tinta))
             }
             var deActualizado = false
-            if (sw) {
+            val oculto = privado()
+            if (oculto) {
+                puntos.visibility = View.GONE
+                mensaje.visibility = View.GONE
+            } else if (sw) {
                 // v520 · «SIN WHATSAPP» manda sobre todo lo de la tercera línea: el rojo nunca va solo.
                 puntos.visibility = View.GONE
                 GalaSinWhatsApp.etiqueta(mensaje)
@@ -495,7 +501,7 @@ class CarteraGalaAdapter(
                 sd?.lowercase() ?: textoHoy ?: notaDe?.leer ?: "", act?.leer ?: "", cf?.leer ?: "",
                 // v555 · Su nivel (la insignia) y, si es lo que se ve, su último abono.
                 ab?.let { AbonosGestor.texto(it).leer } ?: "", if (der != null) ult?.leer ?: "" else "",
-                cz?.leer ?: "", texto
+                cz?.leer ?: "", if (oculto) "" else texto
             ).filter { it.isNotBlank() }.joinToString(", ")
             fila.setOnClickListener {
                 it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)

@@ -182,7 +182,9 @@ object AjustesNativos {
 
     fun elementos(destino: String): List<Map<String, Any?>> {
         if (destino == ShellNav.TAB_MENSAJES) {
-            return AjustesContrato.elementosMensajes(CentroEnvio.subtituloFila(PrefsNativas.leer(CentroEnvio.claveAvance(ahora()))))
+            val filas = AjustesContrato.elementosMensajes(CentroEnvio.subtituloFila(PrefsNativas.leer(CentroEnvio.claveAvance(ahora()))))
+            // v558 · Con «Ocultar datos sensibles», sin el Centro de envío (cada cliente va con su cifra).
+            return if (ctx()?.let { GalaEstado.privado(it) } == true) Privado.mensajes(filas) else filas
         }
         val c = ctx()
         val memoria = if (c != null) try { MemoriaIA.todo(c) } catch (e: Throwable) { Traza.anota("AjustesNativos.memoria", e); emptyMap() } else emptyMap()
@@ -213,7 +215,10 @@ object AjustesNativos {
         val chats = if (Gala.GRABAR_WHATSAPP && c != null) filaChats(c) else null
         filaChatsPintada = chats?.let { JsonPuro.escribir(it) }
         if (Gala.GRABAR_WHATSAPP && c != null) revisarChats(c)
-        val extra = listOfNotNull(agenda, bateria, grabado, chats)
+        // v558 · «Ocultar datos sensibles» (Gala.PRIVACIDAD), la primera: se prende con prisa. Los chats
+        // grabados y lo del Bluebird no enseñan a nadie: solo cuántos hay.
+        val oculta = if (Gala.PRIVACIDAD && c != null) Privado.fila(GalaEstado.privado(c)) else null
+        val extra = listOfNotNull(oculta, agenda, bateria, grabado, chats)
         if (extra.isEmpty()) return lista
         val i = lista.indexOfFirst { it["clave"] == "permisos" }
         return if (i < 0) lista + extra else lista.subList(0, i + 1) + extra + lista.subList(i + 1, lista.size)
@@ -454,6 +459,7 @@ object AjustesNativos {
                 else abrirPanel(act, clave)
             "firma", "avisos", "permisos" -> abrirPanel(act, clave)
             "solCambiar" -> cambiarModoSol()
+            Privado.CLAVE_CAMBIAR -> cambiarPrivado()
             "memoriaVaciar" -> vaciarMemoria()
             // v520 · La fila de la agenda (Gala.AGENDA_WHATSAPP). «Quitar» ya preguntó (AjustesSheet).
             AgendaWhatsApp.CLAVE_PERMITIR -> agendaPermitir(act)
@@ -488,6 +494,17 @@ object AjustesNativos {
         } catch (e: Throwable) {
             Traza.anota("AjustesNativos.modoSol", e)
         }
+        repintarLista()
+    }
+
+    /**
+     * v558 · Prende o apaga «Ocultar datos sensibles». Hoy y Clientes se repintan al volver a ellas
+     * (HoyPantallaGala.mostrar, CarteraGala.revisarPrivado); la campana flotante, aquí mismo.
+     */
+    private fun cambiarPrivado() {
+        val c = ctx() ?: return
+        GalaEstado.ponerPrivado(c, !GalaEstado.privado(c))
+        CampanaNav.actualizar(CampanaNav.conteo())
         repintarLista()
     }
 

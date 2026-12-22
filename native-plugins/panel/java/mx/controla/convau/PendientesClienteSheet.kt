@@ -364,7 +364,7 @@ class PendientesClienteSheet : AppCompatActivity() {
         val borde = colorResource(if (Gala.PENDIENTES) R.color.gala_borde else R.color.cau_outline)
         val bordeFuerte = colorResource(if (Gala.PENDIENTES) R.color.gala_borde_fuerte else R.color.cau_outline_variant)
         val marca = colorResource(if (Gala.PENDIENTES) R.color.gala_oro else R.color.cau_primary)
-        val sobreMarca = colorResource(if (Gala.PENDIENTES) R.color.gala_sobre_oro else R.color.cau_on_primary)
+        val sobreMarca = colorResource(if (Gala.PENDIENTES) R.color.gala_sobre_claro else R.color.cau_on_primary)
         val exito = colorResource(if (Gala.PENDIENTES) R.color.gala_salvia else R.color.cau_exito)
         val sobreExito = colorResource(if (Gala.PENDIENTES) R.color.gala_fondo else R.color.cau_on_exito)
         val peligro = colorResource(if (Gala.PENDIENTES) R.color.gala_rosa else R.color.cau_peligro)

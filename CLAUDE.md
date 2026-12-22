@@ -704,6 +704,11 @@ Cada versión que mueva un paso lo actualiza.
   a mano (Actions → Compilar APK → App: Ubaldo), como release preliminar `ubaldo-vN`. Un color o un
   texto nuevo que diga «Convenios» se clasifica en `marcas/ubaldo/marca.json`
   (`python3 herramientas/vestir-marca.py ubaldo --probar`).
+  **Su aspecto y «Ocultar datos sensibles» (Angel, v558):** en `marca.json` (`tokens`, la letra en
+  `res/font/`) y `Gala.PRIVACIDAD`, que en el repo es `false`. Encendida en Herramientas, de cada
+  cliente solo se ven nombre, teléfono, número y dirección (con su zona); lo demás se quita, no se
+  tapa. Pantalla o dato nuevo de un cliente = pasarlo por `Privado` y correr
+  `fotos-paparazzi.py --app Ubaldo --solo '*Privado*'`, que falla si algo sensible queda a la vista.
 - Cada PR genera una vista previa de Netlify: sirve para la web y las
   funciones, no para el APK.
 - **Funciones en Firebase (v526):** `deploy-firebase.yml` corre con push a `main` que toque

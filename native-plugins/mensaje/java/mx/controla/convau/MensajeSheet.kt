@@ -1091,11 +1091,11 @@ class MensajeSheet : AppCompatActivity() {
             cornerRadius = Gala.dpF(this@MensajeSheet, 26f)
             setStroke(Gala.dp(this@MensajeSheet, 1f), Gala.tono(this@MensajeSheet, 0x1AFFFFFF))
         }
-        btnLapiz.background = GalaPiezas.vidrio(this, 24f)
+        btnLapiz.background = GalaPiezas.boton(this, 24f)
         btnLapiz.setColorFilter(ContextCompat.getColor(this, R.color.gala_oro_claro))
         btnEnviar.background = android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(Gala.tono(this@MensajeSheet, 0x33FFFFFF)), GalaPiezas.oro(this, 20f), null)
         btnEnviar.elevation = Gala.dpF(this, 8f)
-        btnCopiar.background = GalaPiezas.vidrio(this, 18f)
+        btnCopiar.background = GalaPiezas.boton(this, 18f)
         btnGuardar.background = android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(Gala.tono(this@MensajeSheet, 0x24D9C08A)), null,
             android.graphics.drawable.GradientDrawable().apply {
                 cornerRadius = Gala.dpF(this@MensajeSheet, 16f); setColor(Gala.tono(this@MensajeSheet, 0xFFFFFFFF))
@@ -1139,7 +1139,7 @@ class MensajeSheet : AppCompatActivity() {
         fila.addView(btnCopiar, LinearLayout.LayoutParams(0, Gala.dp(this, 52f), 1f))
         fila.visibility = View.VISIBLE
         findViewById<TextView>(R.id.msBtnOtra).apply {
-            background = GalaPiezas.vidrio(this@MensajeSheet, 18f)
+            background = GalaPiezas.boton(this@MensajeSheet, 18f)
             contentDescription = "Otra versión del mensaje"
             setOnClickListener { generar() }
         }

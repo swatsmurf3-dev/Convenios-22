@@ -207,6 +207,13 @@ class CarteraGala(private val act: CarteraSheet) {
     private var baseCompletar = 0
     private var pendientes = CampanaNav.conteo()
 
+    /**
+     * v558 · «Ocultar datos sensibles» (Gala.PRIVACIDAD, Privado), como se pintó la pantalla. Encendida,
+     * de cada cliente solo salen su nombre, número y zona (y su WhatsApp): cli() quita el estado y las
+     * listas van A–Z; sin filtros, «Campañas», «actualizados», «Donde ibas» ni «Para atender».
+     */
+    private var privado = GalaEstado.privado(act)
+
     private val semanas = Semanas()
     private val adaptador = CarteraGalaAdapter(
         alTocar = { c -> ocultarTeclado(); guardarLugar(c); act.verFichaGala(c.clienteId) },
@@ -214,17 +221,18 @@ class CarteraGala(private val act: CarteraSheet) {
         textoSemana = { d -> ClientesGala.textoSemana(d, System.currentTimeMillis(), zonaHoraria) },
         diaDelUltimoMensaje = { d -> ClientesGala.diaDelUltimoMensaje(d, System.currentTimeMillis(), zonaHoraria) },
         alWhatsApp = { c -> ocultarTeclado(); guardarLugar(c); abrirWhatsApp(c) },
-        marca = { c -> semanas.marca(c) },
+        marca = { c -> if (privado) MarcasHoy.NADA else semanas.marca(c) },
         conSeguimiento = { hoyFiltro == ClientesGala.Hoy.ESCRITOS || filtro == ClientesGala.Filtro.ESCRITOS },
-        sinDeuda = { c -> sinDeudaDe(c) },
-        nota = { c -> notaDe(c) },
+        sinDeuda = { c -> if (privado) null else sinDeudaDe(c) },
+        nota = { c -> if (privado) null else notaDe(c) },
         alQuitarTodos = { pedirQuitarTodos() },
-        cifras = { c -> cifrasDe(c) },
-        actualizado = { c -> actualizadoDe(c) },
-        sinWhatsApp = { c -> AgendaContactos.sinWhatsApp(ctx, c.clienteId, c.telefono) },
-        campana = { c -> campanaDe(c) },
-        abono = { c -> abonoDe(c) },
-        ultimoAbono = { c -> ultimoAbonoDe(c) },
+        cifras = { c -> if (privado) null else cifrasDe(c) },
+        actualizado = { c -> if (privado) null else actualizadoDe(c) },
+        sinWhatsApp = { c -> !privado && AgendaContactos.sinWhatsApp(ctx, c.clienteId, c.telefono) },
+        campana = { c -> if (privado) null else campanaDe(c) },
+        abono = { c -> if (privado) null else abonoDe(c) },
+        ultimoAbono = { c -> if (privado) null else ultimoAbonoDe(c) },
+        privado = { privado },
     )
 
     /** v520 · La pregunta de Android del permiso de contactos (Gala.AGENDA_WHATSAPP); se registra al montar. */
@@ -606,7 +614,7 @@ class CarteraGala(private val act: CarteraSheet) {
      * o sin ninguno, no sale. Va la forma más completa que quepa sin recortar la cuenta.
      */
     private fun pintarActualizados(r: ClientesGala.Resultado) {
-        if (!Gala.ACTUALIZADOS || busqueda.isNotBlank()) {
+        if (!Gala.ACTUALIZADOS || privado || busqueda.isNotBlank()) {
             listaActualizados.visibility = View.GONE
             return
         }
@@ -650,7 +658,7 @@ class CarteraGala(private val act: CarteraSheet) {
      */
     private fun pintarCampanas() {
         val va = try {
-            Gala.LISTA_CAMPANAS && listaConCampanas() && busqueda.isBlank() &&
+            Gala.LISTA_CAMPANAS && !privado && listaConCampanas() && busqueda.isBlank() &&
                 Gala.LECTOR_BANCO && PaxBluebird.hayLector(LecturaPaxNube.lector())
         } catch (err: Throwable) {
             Traza.anota("CarteraGala.campanas", err)
@@ -776,6 +784,7 @@ class CarteraGala(private val act: CarteraSheet) {
         montarDonde()
         montarZonas()
         montarAtender()
+        acomodarPrivado()
         montarLista()
 
         todos.background = GradientDrawable(
@@ -854,6 +863,7 @@ class CarteraGala(private val act: CarteraSheet) {
 
     /** «Ver los vencidos» desde Hoy con Clientes vivo debajo. */
     fun ponerFiltros(f: CarteraContrato.Filtros) {
+        if (privado) return
         if (f.estado == "vencido" && f.busqueda.isEmpty()) {
             estado = "vencido"
             busqueda = ""
@@ -864,7 +874,7 @@ class CarteraGala(private val act: CarteraSheet) {
 
     /** Al crearse: si viene con «vencidos» (desde Hoy), abre esa lista. */
     fun arrancarCon(f: CarteraContrato.Filtros?) {
-        if (f != null && f.estado == "vencido" && f.busqueda.isEmpty() && f.tipo.isEmpty()) {
+        if (!privado && f != null && f.estado == "vencido" && f.busqueda.isEmpty() && f.tipo.isEmpty()) {
             estado = "vencido"
             abrirLista(ClientesGala.Lista.TODOS, pedirFiltros = false, animar = false)
         } else if (f != null && !f.vacios()) {
@@ -879,6 +889,7 @@ class CarteraGala(private val act: CarteraSheet) {
 
     /** onResume: pudo cambiar la memoria de mensajes (se mandó uno) o los recientes. */
     fun alVolver() {
+        revisarPrivado()
         // v469 · Pudo haber intentos nuevos (un mensaje, un WhatsApp, los de otro teléfono).
         refrescarContactos()
         if (semanas.refrescar() || Gala.FILTROS_CONTACTO) {
@@ -902,7 +913,7 @@ class CarteraGala(private val act: CarteraSheet) {
         // v479 · El renglón «Para escribir hoy» de Hoy.
         filtroAlAbrir?.let { f ->
             filtroAlAbrir = null
-            if (Gala.FILTROS_CONTACTO) abrirLista(ClientesGala.Lista.TODOS, filtroInicial = f)
+            if (Gala.FILTROS_CONTACTO && !privado) abrirLista(ClientesGala.Lista.TODOS, filtroInicial = f)
         }
         // v520 · La agenda: la primera vez en este teléfono se pide el permiso de contactos;
         // con él, una revisión (la regla de los 15 minutos avanza sola).
@@ -982,10 +993,58 @@ class CarteraGala(private val act: CarteraSheet) {
         return out
     }
 
-    private fun cli(c: ClienteCartera, g: GrupoZona) = ClientesGala.Cli(
-        clienteId = c.clienteId, nombre = c.nombre, numCliente = c.numCliente, telefono = c.telefono,
-        zonaKey = g.zonaKey, zonaTitulo = g.zonaTitulo, estado = c.estado, eco = c.esEcoZona,
-    )
+    private fun cli(c: ClienteCartera, g: GrupoZona): ClientesGala.Cli {
+        if (privado) return cliPrivado(c, g)
+        return ClientesGala.Cli(
+            clienteId = c.clienteId, nombre = c.nombre, numCliente = c.numCliente, telefono = c.telefono,
+            zonaKey = g.zonaKey, zonaTitulo = g.zonaTitulo, estado = c.estado, eco = c.esEcoZona,
+        )
+    }
+
+    /**
+     * v558 · Sin su estado (ni «VENCIDO», ni el grupo de los vencidos arriba, ni el eco apagado) y, si está
+     * en «Cambio de domicilio», en su zona original: esa zona es un estado, no una dirección (Privado.zona).
+     */
+    private fun cliPrivado(c: ClienteCartera, g: GrupoZona): ClientesGala.Cli {
+        var clave = g.zonaKey
+        var titulo = g.zonaTitulo
+        if (clave == FichaAcciones.ZONA_NC) {
+            val original = FirebaseNativeBridge.clientesCrudosParaEspejo()?.let { crudos ->
+                if (crudos !== crudosCifras) {
+                    crudoPorId = crudos.toMap()
+                    crudosCifras = crudos
+                }
+                crudoPorId[c.clienteId]?.get("zonaOriginal") as? String
+            }
+            titulo = Privado.zona(clave, original.orEmpty())
+            clave = titulo.ifEmpty { CarteraContrato.SIN_ZONA }
+        }
+        return ClientesGala.Cli(
+            clienteId = c.clienteId, nombre = c.nombre, numCliente = c.numCliente, telefono = c.telefono,
+            zonaKey = clave, zonaTitulo = titulo, estado = "", eco = false,
+        )
+    }
+
+    /** v558 · ¿Cambió «Ocultar datos sensibles» desde la última vez? Se rehace todo, desde el inicio. */
+    private fun revisarPrivado() {
+        val ahora = GalaEstado.privado(ctx)
+        if (ahora == privado) return
+        privado = ahora
+        if (modo == Modo.LISTA) volver()
+        huellaRejilla = ""
+        acomodarPrivado()
+        aplicar(kpiTotal, kpiVencidos, urg, zonas)
+    }
+
+    /** v558 · «Para atender» (vencidos, pagan hoy, pendientes…), con su rótulo, y «Donde ibas». */
+    private fun acomodarPrivado() {
+        val v = if (privado) View.GONE else View.VISIBLE
+        for (id in intArrayOf(R.id.crgAtenderRotulo, R.id.crgAtenderFila1, R.id.crgAtenderFila2)) act.findViewById<View>(id).visibility = v
+        if (privado) {
+            atEscribir.visibility = View.GONE
+            donde.visibility = View.GONE
+        } else if (Gala.ESCRIBIR_MANANA && Gala.FILTROS_CONTACTO) atEscribir.visibility = View.VISIBLE
+    }
 
     // ═════════════════════════════════════════════════════════════════
     // EL BUSCADOR
@@ -1134,7 +1193,7 @@ class CarteraGala(private val act: CarteraSheet) {
      * ninguna marca en esa misma lista. Sin lugar de hoy, no se ve.
      */
     private fun pintarDonde() {
-        val l = if (Gala.MARCAS_HOY) GalaEstado.lugar(ctx) else null
+        val l = if (Gala.MARCAS_HOY && !privado) GalaEstado.lugar(ctx) else null
         val c = l?.let { porId[it.clienteId] }
         if (l == null || c == null) {
             donde.visibility = View.GONE
@@ -1282,7 +1341,7 @@ class CarteraGala(private val act: CarteraSheet) {
 
     /** Las zonas reales (sin «Sin zona»), de la cartera completa, en orden del español. */
     private fun zonasReales(): List<GrupoZona> =
-        zonasCompletas.filter { it.zonaKey != CarteraContrato.SIN_ZONA }
+        zonasCompletas.filter { it.zonaKey != CarteraContrato.SIN_ZONA && !(privado && it.zonaKey == FichaAcciones.ZONA_NC) }
             .sortedWith(Comparator { a, b -> HoyContrato.compararEs(a.zonaTitulo, b.zonaTitulo) })
 
     private fun sinZona(): GrupoZona? = zonasCompletas.firstOrNull { it.zonaKey == CarteraContrato.SIN_ZONA }
@@ -1731,7 +1790,8 @@ class CarteraGala(private val act: CarteraSheet) {
         // (un «Donde ibas» guardado con la v467 los traía).
         mensajes = if (Gala.FILTROS_CONTACTO) ClientesGala.Mensajes.TODOS else mensajesIniciales
         hoyFiltro = if (Gala.FILTROS_CONTACTO) ClientesGala.Hoy.TODOS else hoy
-        filtro = filtroInicial
+        // v558 · Con «Ocultar datos sensibles» no hay filtros: todos dicen algo del cliente.
+        filtro = if (privado) ClientesGala.Filtro.TODOS else filtroInicial
         busquedaPintada = null
         if (pedirFiltros) pedirFiltros()
 
@@ -1739,15 +1799,15 @@ class CarteraGala(private val act: CarteraSheet) {
         tituloLista.visibility = View.VISIBLE
         // v469 · Con los filtros por contacto, su fila (no en «Por completar»: es una lista de tarea).
         val conFila = Gala.FILTROS_CONTACTO
-        filtros.visibility = if (conFila) View.GONE else View.VISIBLE
-        pestanas.visibility = if (!conFila && Gala.MARCAS_HOY) View.VISIBLE else View.GONE
-        chips.visibility = if (conFila && tipo != ClientesGala.Lista.COMPLETAR) View.VISIBLE else View.GONE
+        filtros.visibility = if (conFila || privado) View.GONE else View.VISIBLE
+        pestanas.visibility = if (!conFila && !privado && Gala.MARCAS_HOY) View.VISIBLE else View.GONE
+        chips.visibility = if (conFila && !privado && tipo != ClientesGala.Lista.COMPLETAR) View.VISIBLE else View.GONE
         if (conFila) chips.scrollTo(0, 0)
         inicio.visibility = View.GONE
         lista.visibility = View.VISIBLE
         if (animar && desdeInicio) {
             GalaMov.entrarDeLado(tituloLista, 0L, 40f, 380L)
-            if (!conFila) GalaMov.aparecer(filtros, 0L, 350L)
+            if (filtros.visibility == View.VISIBLE) GalaMov.aparecer(filtros, 0L, 350L)
             if (pestanas.visibility == View.VISIBLE) GalaMov.aparecer(pestanas, 0L, 350L)
             if (chips.visibility == View.VISIBLE) GalaMov.aparecer(chips, 0L, 350L)
             GalaMov.entrarDeLado(rv, 0L, 40f, 480L)

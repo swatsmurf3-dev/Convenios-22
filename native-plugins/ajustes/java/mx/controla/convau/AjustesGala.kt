@@ -396,6 +396,8 @@ class AjustesGala(private val act: AjustesSheet) {
     /** (fondo del cuadro, tinta del ícono, ícono) de cada fila, por su clave o su ícono. */
     private fun aspecto(clave: String, icono: String): Triple<Int, Int, Int> = when {
         clave == "sol" -> Triple(Gala.conAlfa(cAmbar, 0x1F), cAmbar, R.drawable.gala_ic_sol)
+        // v558 · «Ocultar datos sensibles» (Gala.PRIVACIDAD): el ojo tachado.
+        icono == Privado.ICONO -> Triple(Gala.conAlfa(cSalvia, 0x1F), cSalvia, R.drawable.gala_ic_ocultar)
         icono == "zonas" -> Triple(Gala.tono(ctx, 0x267FC8B8), Gala.tono(ctx, 0xFF7FC8B8), R.drawable.gala_ic_pin)
         icono == "avisos" -> Triple(Gala.tono(ctx, 0x1AD9C08A), cOro, R.drawable.gala_ic_campana)
         icono == "permisos" -> Triple(Gala.tono(ctx, 0x1AD9C08A), cOro, R.drawable.gala_ic_camara)

@@ -168,6 +168,9 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
     /** v523 · Lo que leyó en WhatsApp (Gala.LECTOR_WHATSAPP). */
     private var whatsapp: FichaWhatsAppGala? = null
 
+    /** v558 · «Ocultar datos sensibles» (Gala.PRIVACIDAD), como estaba al abrir la ficha. */
+    private val privado = GalaEstado.privado(ctx)
+
     private fun dp(v: Float) = Gala.dp(ctx, v)
 
     // ═════════════════════════════════════════════════════════════════
@@ -292,6 +295,8 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
         aviso.elevation = Gala.dpF(ctx, 16f)
         v<View>(R.id.fgAvisoMarca).background = GalaPiezas.oro(ctx, 13f)
 
+        // v558 · Con «Ocultar datos sensibles», ni lo del banco, ni la PAX, ni lo que se leyó en WhatsApp.
+        if (privado) return
         if (Gala.FICHA_CONSULTA) montarConsulta()
         if (Gala.MANDAR_PAX) montarPax()
         if (Gala.LECTOR_BANCO || Gala.RESUMEN_FICHA) montarLectura()
@@ -415,7 +420,7 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
         val nombreVisible = ClientesGala.nombreVisible(nom)
 
         // El medallón: la foto si hay; si no, las iniciales.
-        val bm = ClienteSheet.decodificarFoto(fotoPersonaB64)
+        val bm = if (privado) null else ClienteSheet.decodificarFoto(fotoPersonaB64)
         if (bm != null) {
             fotoPersona.setImageDrawable(RoundedBitmapDrawableFactory.create(ctx.resources, bm).apply { isCircular = true })
             fotoPersona.visibility = View.VISIBLE
@@ -426,6 +431,11 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
             iniciales.text = if (nombreVisible == ClientesGala.SIN_NOMBRE) "?" else HoyContrato.iniciales(nombreVisible).ifEmpty { "?" }
         }
         nombre.text = nombreVisible
+        if (privado) {
+            pintarPrivado(nombreVisible, numCliente, telefono, domicilio, zona, zonaOriginal)
+            if (primeraVez) animarEntrada()
+            return
+        }
         pintarChips(zona, diaPago, estado, semanasAtraso, esNoContactable)
         pintarNumero(numCliente)
         pax?.let {
@@ -522,6 +532,28 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
         }
 
         if (primeraVez) animarEntrada()
+    }
+
+    /**
+     * v558 · La ficha con «Ocultar datos sensibles»: su nombre, su zona, su número, Llamar, Escribir y Cómo
+     * llegar, su teléfono y su domicilio. Lo demás se quita por LISTA DE LO QUE SÍ: una sección nueva de la
+     * ficha queda oculta sin que nadie se acuerde de ocultarla. «Escribir» abre su WhatsApp vacío
+     * (GalaWhatsApp): la hoja Mensaje enseña lo que debe.
+     */
+    private fun pintarPrivado(nombreVisible: String, numCliente: String, telefono: String, domicilio: String, zona: String, zonaOriginal: String) {
+        val quedan = setOf(editar.parent, medallon, nombre, chips, tarjeta, acciones, datos)
+        val columna = v<LinearLayout>(R.id.fgColumna)
+        for (i in 0 until columna.childCount) {
+            val h = columna.getChildAt(i)
+            if (h !in quedan) h.visibility = View.GONE
+        }
+        chips.removeAllViews()
+        val z = Privado.zona(zona, zonaOriginal)
+        val sinZona = GalaJoyas.esSinZona(z)
+        chips.addView(chip(if (sinZona) ClientesGala.SIN_ZONA_TEXTO else z, GalaJoyas.color(ctx, z), cTinta, Gala.tono(ctx, 0x0DFFFFFF), Gala.tono(ctx, 0x1AFFFFFF)))
+        pintarNumero(numCliente)
+        pintarAcciones(nombreVisible, telefono, true, domicilio, false)
+        pintarDatos(Privado.datos(FichaGala.datos(telefono, domicilio, "", false, "", "", "", false)), false)
     }
 
     // ── Las piezas ───────────────────────────────────────────────────
@@ -643,7 +675,8 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
         }
         if (hayTel) llamar.contentDescription = "Llamar a $nombreVisible"
         accion(escribir, escribirIcono, escribirTexto, mostrarWhatsapp && hayTel, primario = false, sinDato = "Escribir: sin teléfono registrado") {
-            hoja.accionGala("whatsapp", clienteId, cerrar = true)
+            if (privado) hoja.activity?.let { GalaWhatsApp.abrir(it, telefono, clienteId) }
+            else hoja.accionGala("whatsapp", clienteId, cerrar = true)
         }
         // v520 · No tiene WhatsApp: «Escribir» en rojo (la etiqueta va junto al teléfono). Abre igual.
         if (sinWhatsApp && mostrarWhatsapp && hayTel) {

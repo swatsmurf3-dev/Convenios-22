@@ -13,18 +13,21 @@ QUÉ HACE
 Corre en el CI justo antes de «Compilar», y solo si se pidió Ubaldo, sobre
 android/ (la carpeta que el CI genera en cada build; no está en el repo):
 
-  1. Ícono y splash          marcas/<marca>/android-icons, splash.png, web/, res/
+  1. Ícono, splash y letra   marcas/<marca>/android-icons, splash.png, web/, res/
   2. Colores                 los de marca.json, en el Kotlin, los XML y www/.
                              Solo cambia el RGB: la transparencia se conserva.
                              Los ESTADOS (vencido, cobrado, ruta, sin deuda…) no
                              están en la tabla: significan lo mismo en las dos.
+                             «tokens» (v558) cambia unos pocos por su nombre.
   3. Nombre                  los textos donde «Convenios» es la app, uno por uno.
                              «Convenios de hoy» (los convenios de pago) se queda.
   4. Paquete                 applicationId propio: para Android es OTRA app. Se
                              instala junto a Convenios, no encima.
   5. Actualización           apagada: app-version contesta con el APK de Convenios.
 
-No toca lógica: ni una condición, ni una fecha, ni dinero, ni Firebase. Corre
+No toca lógica: ni una condición, ni una fecha, ni dinero, ni Firebase. Lo más
+que hace es mover un interruptor de Gala.kt («textos»): PRIVACIDAD (v558), que
+solo Ubaldo trae prendido, y ACTUALIZAR. Corre
 después de las pruebas y los validadores, que ven siempre el código del repo.
 
 SI ALGO NO CUADRA, FALLA (código 1) y ese APK no se publica: un texto de
@@ -143,8 +146,9 @@ class Vestir:
             shutil.copyfile(os.path.join(self.carpeta, 'splash.png'), s)
         for f in glob.glob(os.path.join(self.carpeta, 'web', '*.png')):
             shutil.copyfile(f, os.path.join(self.www, os.path.basename(f)))
+        # Dibujos y letra (v558: gala_serif) propios de la marca, con el nombre del que reemplazan.
         extra = os.path.join(self.carpeta, 'res')
-        for origen in glob.glob(os.path.join(extra, '**', '*.xml'), recursive=True):
+        for origen in glob.glob(os.path.join(extra, '*', '*.*')):
             destino = os.path.join(self.res, os.path.relpath(origen, extra))
             if not os.path.isfile(destino):
                 raise NoCuadra(f'la marca reemplaza {os.path.relpath(origen, extra)}, que ya no existe')
@@ -180,6 +184,26 @@ class Vestir:
         if p.endswith('.kt'):
             return self.t_kt, HEX_SOL if os.path.basename(p) == 'SolGala.kt' else HEX_KT
         return self.t_xml, HEX_XML
+
+    # v558 · Por nombre, cuando la tabla no alcanza: el mismo color en otro token no cambia.
+    def tokens(self):
+        n = 0
+        for carpeta, t in self.m.get('tokens', {}).items():
+            if carpeta.startswith('_'):
+                continue
+            p = os.path.join(self.res, carpeta, 'colors_gala.xml')
+            s = leer(p)
+            for token, valor in t.items():
+                if not re.fullmatch('#[0-9A-F]{8}', valor):
+                    raise NoCuadra(f'marca.json: el token {token} dice «{valor}», no un #AARRGGBB')
+                if valor[3:] in self.t_xml:
+                    raise NoCuadra(f'marca.json: el token {token} usa {valor[3:]}, un color de Convenios')
+                s, k = re.subn(rf'(<color name="{re.escape(token)}">)[^<]*(</color>)', rf'\g<1>{valor}\g<2>', s)
+                if k != 1:
+                    raise NoCuadra(f'{carpeta}/colors_gala.xml ya no tiene el token {token}')
+                n += 1
+            escribir(p, s)
+        print(f'tokens: {n}')
 
     # ── 3. Nombre · 5. Actualización ────────────────────────────────
     def textos(self):
@@ -248,6 +272,7 @@ class Vestir:
         print(f'Vistiendo la app de «{self.m["nombre"]}»')
         self.dibujos()
         self.colores()
+        self.tokens()
         self.textos()
         self.paquete()
         self.revisar()
@@ -265,7 +290,7 @@ def copia_chica(destino):
             os.path.join(RAIZ, 'native-plugins', 'tema'),
             os.path.join(RAIZ, 'resources', 'android-icons'), os.path.join(RAIZ, 'resources', 'android-shortcuts')]:
         for sub in os.listdir(base):
-            if os.path.isdir(os.path.join(base, sub)) and sub != 'font':
+            if os.path.isdir(os.path.join(base, sub)):
                 shutil.copytree(os.path.join(base, sub), os.path.join(res, sub), dirs_exist_ok=True)
     escribir(os.path.join(res, 'values', 'strings.xml'),
              '<resources><string name="app_name">Convenios</string>'
@@ -289,6 +314,9 @@ def probar(marca):
                 os.path.join(java, 'Nuevo.kt'), 'val x = "Abre Convenios otra vez"\n'),
             'un texto de marca.json que ya no está': lambda java, res: escribir(
                 os.path.join(java, 'IntroRonda.kt'), leer(os.path.join(java, 'IntroRonda.kt')).replace('"CONVENIOS"', '"OTRO"')),
+            'un token de la marca que ya no está': lambda java, res: escribir(
+                os.path.join(res, 'values', 'colors_gala.xml'),
+                leer(os.path.join(res, 'values', 'colors_gala.xml')).replace('"gala_sobre_oro"', '"gala_sobre_otro"')),
             'un XML roto': lambda java, res: escribir(os.path.join(res, 'values', 'roto.xml'), '<resources><color>'),
         }
         for i, (nombre, romper) in enumerate(casos.items()):

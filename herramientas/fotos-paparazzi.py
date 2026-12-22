@@ -53,6 +53,8 @@ GRADLE = '8.7'
 GRADLE_APP = """
 // [fotos-paparazzi] solo en la copia de trabajo, nunca en el repo
 apply plugin: 'app.cash.paparazzi'
+// Las clases de fotos no comparten nada entre procesos: tres a la vez (v558, ya son más de 400).
+android.testOptions.unitTests.all { maxParallelForks = 3 }
 dependencies.constraints {
     testImplementation('com.google.guava:guava') {
         attributes {

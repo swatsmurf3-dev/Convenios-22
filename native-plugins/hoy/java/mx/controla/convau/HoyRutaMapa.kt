@@ -1815,7 +1815,9 @@ class HoyRutaMapa(
         dondeBusque = Pair(lat, lng)
         // «Ahora» el de Hoy: el reloj fijo de las fotos o el de verdad.
         val ahora = HoyPantallaGala.relojFijo ?: System.currentTimeMillis()
-        val r = Cercanos.buscar(crudosCerca, lat, lng, ahora, java.util.TimeZone.getDefault())
+        val todo = Cercanos.buscar(crudosCerca, lat, lng, ahora, java.util.TimeZone.getDefault())
+        // v558 · «Ocultar datos sensibles»: sin cifra, letrero, días ni el color de su estado.
+        val r = if (GalaEstado.privado(ctx)) Privado.cerca(todo) else todo
         cerca = r
         val puntos = puntosCerca()
         val abierto = puntos.firstOrNull { it.clienteId == elegidoCerca }
@@ -1961,7 +1963,7 @@ class HoyRutaMapa(
             minimumHeight = Gala.dp(ctx, 48f)
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             contentDescription = c.orden + ": " + c.nombre + ", " + Cercanos.distancia(c.metros) + ". " +
-                (if (c.monto.isEmpty()) "" else c.monto + ", ") + c.etiqueta + ". Toca para ver su tarjeta."
+                (if (c.monto.isEmpty()) "" else c.monto + ", ") + (if (c.etiqueta.isEmpty()) "" else c.etiqueta + ". ") + "Toca para ver su tarjeta."
             stateListAnimator = android.animation.AnimatorInflater.loadStateListAnimator(ctx, R.animator.gala_toque)
             isClickable = true
             isFocusable = true
@@ -2013,7 +2015,8 @@ class HoyRutaMapa(
             gravity = Gravity.END
             maxLines = 1
         })
-        renglon.addView(cifra)
+        // v558 · Sin letrero (Privado.cerca), la distancia queda a la orilla.
+        if (c.etiqueta.isNotEmpty()) renglon.addView(cifra)
         return renglon
     }
 
@@ -2060,6 +2063,7 @@ class HoyRutaMapa(
             // Sin cifra, el letrero va en su lugar («RUTA», «sin cifra»).
             text = c.monto.ifEmpty { c.etiqueta }
             setTextColor(if (c.monto.isEmpty()) colorEtiqueta(c) else cTinta)
+            visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
         }
         v.findViewById<TextView>(R.id.hgpNumero).text = c.numero
         v.findViewById<TextView>(R.id.hgpMeta).text = Cercanos.distancia(c.metros) + " · " + c.meta
@@ -2070,7 +2074,7 @@ class HoyRutaMapa(
         }
         v.findViewById<View>(R.id.hgpMarca).visibility = View.GONE
         v.contentDescription = c.nombre + ", número " + c.numero + ". " + Cercanos.distancia(c.metros) + ", " + c.meta + ". " +
-            (if (c.monto.isEmpty()) "" else c.monto + ", ") + c.etiqueta + ". Toca para abrir su ficha."
+            (if (c.monto.isEmpty()) "" else c.monto + ", ") + (if (c.etiqueta.isEmpty()) "" else c.etiqueta + ". ") + "Toca para abrir su ficha."
         v.setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
             act.fichaGala(c.clienteId)
